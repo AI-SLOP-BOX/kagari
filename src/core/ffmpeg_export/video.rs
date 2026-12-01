@@ -90,6 +90,47 @@ pub fn start_export_cancelable_with_expected_identity_tracked<F>(
 where
     F: Fn(u32) -> Vec<u8> + Send + Sync + 'static,
 {
+    start_export_inner_tracked(
+        config,
+        tx,
+        cancel_flag,
+        overwrite_identity,
+        false,
+        render_frame_fn,
+    )
+}
+
+pub fn start_export_rgba16_cancelable_with_expected_identity_tracked<F>(
+    config: ExportConfig,
+    tx: Sender<ExportEvent>,
+    cancel_flag: Arc<std::sync::atomic::AtomicBool>,
+    overwrite_identity: Option<super::types::FileIdentity>,
+    render_frame_fn: F,
+) -> Result<std::thread::JoinHandle<()>, String>
+where
+    F: Fn(u32) -> Vec<u8> + Send + Sync + 'static,
+{
+    start_export_inner_tracked(
+        config,
+        tx,
+        cancel_flag,
+        overwrite_identity,
+        true,
+        render_frame_fn,
+    )
+}
+
+fn start_export_inner_tracked<F>(
+    config: ExportConfig,
+    tx: Sender<ExportEvent>,
+    cancel_flag: Arc<std::sync::atomic::AtomicBool>,
+    overwrite_identity: Option<super::types::FileIdentity>,
+    input_rgba16: bool,
+    render_frame_fn: F,
+) -> Result<std::thread::JoinHandle<()>, String>
+where
+    F: Fn(u32) -> Vec<u8> + Send + Sync + 'static,
+{
     if let Err(error) = validate_export_config(&config, false) {
         let _ = tx.send(ExportEvent::Error(error.clone()));
         return Err(error);
@@ -123,7 +164,7 @@ where
                 "-f",
                 "rawvideo",
                 "-pix_fmt",
-                "rgba",
+                if input_rgba16 { "rgba64le" } else { "rgba" },
                 "-s",
                 &format!("{}x{}", config.width, config.height),
                 "-r",
@@ -164,6 +205,12 @@ where
                     cmd.args(["-c:v", "libx265", "-preset", "medium", "-crf"])
                         .arg(crf.to_string())
                         .args(["-pix_fmt", "yuv420p"]);
+                }
+                VideoCodec::H265TenBit => {
+                    let crf = 51u8 - ((u16::from(config.quality) * 33 + 50) / 100) as u8;
+                    cmd.args(["-c:v", "libx265", "-preset", "medium", "-crf"])
+                        .arg(crf.to_string())
+                        .args(["-pix_fmt", "yuv420p10le"]);
                 }
                 VideoCodec::Gif => {}
                 VideoCodec::WebP => {
@@ -230,12 +277,24 @@ where
                 }
             };
 
-            let Some(frame_bytes) =
+            let Some(base_frame_bytes) =
                 crate::core::software_renderer::rgba_buffer_size(config.width, config.height)
             else {
                 let _ = terminate_child_and_collect_stderr(&mut guard, stderr_handle);
                 let _ = tx.send(ExportEvent::Error(format!(
                     "Invalid dimensions: {}x{}",
+                    config.width, config.height
+                )));
+                return;
+            };
+            let Some(frame_bytes) = (if input_rgba16 {
+                base_frame_bytes.checked_mul(2)
+            } else {
+                Some(base_frame_bytes)
+            }) else {
+                let _ = terminate_child_and_collect_stderr(&mut guard, stderr_handle);
+                let _ = tx.send(ExportEvent::Error(format!(
+                    "Invalid 16-bit dimensions: {}x{}",
                     config.width, config.height
                 )));
                 return;

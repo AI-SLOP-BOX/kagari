@@ -111,19 +111,18 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // --- Vignette ---
     if (layer.effect_vignette_enabled == 1u) {
         let uv = in.local_pos * 2.0;
-        let r = layer.effect_vignette_roundness;
-        let dist_sq = uv.x * uv.x * (1.0 - r * 0.5) + uv.y * uv.y * (1.0 - r * 0.5);
-        let dist_circ = sqrt(uv.x * uv.x + uv.y * uv.y);
-        let dist = mix(dist_sq, dist_circ, r);
-
-        let feather = max(layer.effect_vignette_feather / 100.0, 0.001) * 1.5;
-        let inner = 1.0 - feather;
-        let vignette_factor = smoothstep(inner, inner + feather, dist);
-        let vignette_strength = (layer.effect_vignette_intensity / 100.0) * vignette_factor;
+        let aspect = globals.viewport_size.x / max(globals.viewport_size.y, 1.0);
+        let rx = uv.x * aspect;
+        let ry = uv.y;
+        let r = clamp(layer.effect_vignette_roundness, 0.1, 10.0);
+        let norm_dist = min(pow(max(rx * rx + ry * ry, 0.00001), r * 0.5), 1.0);
+        let soft_start = max(1.0 - clamp(layer.effect_vignette_feather, 0.0, 1.0), 0.001);
+        let vignette = clamp((norm_dist - soft_start) / max(1.0 - soft_start, 0.0001), 0.0, 1.0);
+        let vignette_strength = vignette * clamp(layer.effect_vignette_intensity, 0.0, 1.0);
 
         let vcolor = vec4<f32>(layer.effect_vignette_color_r, layer.effect_vignette_color_g, layer.effect_vignette_color_b, layer.effect_vignette_color_a);
         final_color = vec4<f32>(
-            mix(final_color.rgb, vcolor.rgb, vignette_strength * vcolor.a),
+            mix(final_color.rgb, vcolor.rgb, vignette_strength),
             final_color.a
         );
     }
@@ -149,10 +148,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // --- Hue / Saturation ---
     if (layer.huesat_enabled == 1u) {
-        let luma = dot(final_color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-        let desat = mix(vec3<f32>(luma), final_color.rgb, layer.huesat_sat);
+        let hsl = rgb_to_hsl(clamp(final_color.rgb, vec3<f32>(0.0), vec3<f32>(1.0)));
+        let new_h = fract(hsl.x + layer.huesat_hue + 1.0);
+        let new_s = clamp(hsl.y * layer.huesat_sat, 0.0, 1.0);
+        let new_l = clamp(hsl.z + layer.huesat_light, 0.0, 1.0);
         final_color = vec4<f32>(
-            clamp(desat * layer.huesat_light, vec3<f32>(0.0), vec3<f32>(1.0)),
+            hsl_to_rgb(vec3<f32>(new_h, new_s, new_l)),
             final_color.a
         );
     }
@@ -207,16 +208,20 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         );
     }
 
-    // --- Posterize ---
+    // --- Posterize / Threshold ---
     if (layer.posterize_enabled == 1u && layer.posterize_levels >= 2.0) {
         let l = floor(layer.posterize_levels);
         final_color = vec4<f32>(
             clamp(floor(final_color.rgb * l) / l, vec3<f32>(0.0), vec3<f32>(1.0)),
             final_color.a
         );
+    } else if (layer.posterize_enabled == 2u) {
+        let luma = dot(final_color.rgb, vec3<f32>(0.299, 0.587, 0.114));
+        let val = select(0.0, 1.0, luma >= layer.threshold_level);
+        final_color = vec4<f32>(vec3<f32>(val), final_color.a);
     }
 
-    // --- Tint ---
+    // --- Tint / Tritone ---
     if (layer.tint_enabled == 1u && layer.tint_amount > 0.0) {
         let luma = dot(final_color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
         let tb = vec3<f32>(layer.tint_black_r, layer.tint_black_g, layer.tint_black_b);
@@ -224,6 +229,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let mapped = mix(tb, tw, luma);
         let tinted = mix(final_color.rgb, mapped, layer.tint_amount);
         final_color = vec4<f32>(tinted, final_color.a);
+    } else if (layer.tint_enabled == 2u) {
+        let luma = clamp(dot(final_color.rgb, vec3<f32>(0.299, 0.587, 0.114)), 0.0, 1.0);
+        let tb = vec3<f32>(layer.tint_black_r, layer.tint_black_g, layer.tint_black_b);
+        let tm = vec3<f32>(layer.effect_shadow_color_r, layer.effect_shadow_color_g, layer.effect_shadow_color_b);
+        let tw = vec3<f32>(layer.tint_white_r, layer.tint_white_g, layer.tint_white_b);
+        let mapped = select(mix(tm, tw, (luma - 0.5) * 2.0), mix(tb, tm, luma * 2.0), luma < 0.5);
+        final_color = vec4<f32>(clamp(mapped, vec3<f32>(0.0), vec3<f32>(1.0)), final_color.a);
     }
 
     // --- Vignette / Lens Falloff ---
@@ -344,7 +356,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             discard;
         }
         return vec4<f32>(
-            round(clamp(final_color.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0) / 255.0,
+            round(clamp(final_color.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0) / 255.0 * final_color.a,
             final_color.a
         );
     }

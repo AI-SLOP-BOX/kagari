@@ -126,17 +126,18 @@ pub fn apply_venetian_blinds(
     let cut_w = (blind_w as f32 * (completion * 0.01)) as usize;
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
 
-    for y in 0..height as usize {
+    use rayon::prelude::*;
+    let row_bytes = width as usize * 4;
+    pixels.par_chunks_exact_mut(row_bytes).for_each(|row| {
         if super::render_cancelled(&cancel_flag) {
             return;
         }
         for x in 0..width as usize {
             if (x % blind_w) < cut_w {
-                let idx = (y * width as usize + x) * 4;
-                pixels[idx + 3] = 0;
+                row[x * 4 + 3] = 0;
             }
         }
-    }
+    });
 }
 
 // 20. Linear Wipe
@@ -147,6 +148,7 @@ pub fn apply_linear_wipe(
     completion: f32,
     angle_deg: f32,
 ) {
+    use rayon::prelude::*;
     if width == 0 || height == 0 || !super::valid_rgba_dimensions(pixels, width, height) {
         return;
     }
@@ -154,13 +156,7 @@ pub fn apply_linear_wipe(
         return;
     }
     if completion >= 100.0 {
-        let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-        for i in (3..pixels.len()).step_by(4) {
-            if i.is_multiple_of(4096 * 4) && super::render_cancelled(&cancel_flag) {
-                return;
-            }
-            pixels[i] = 0;
-        }
+        pixels.par_chunks_exact_mut(4).for_each(|px| px[3] = 0);
         return;
     }
 
@@ -175,22 +171,28 @@ pub fn apply_linear_wipe(
     let min_proj = corners.iter().copied().fold(f32::INFINITY, f32::min);
     let max_proj = corners.iter().copied().fold(f32::NEG_INFINITY, f32::max);
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
+    let row_bytes = width as usize * 4;
+    let threshold = completion * 0.01;
+    let span = max_proj - min_proj;
 
-    for y in 0..height {
-        if super::render_cancelled(&cancel_flag) {
-            return;
-        }
-        for x in 0..width {
-            let proj = x as f32 * dir[0] + y as f32 * dir[1];
-            let normalized = if max_proj > min_proj {
-                (proj - min_proj) / (max_proj - min_proj)
-            } else {
-                0.0
-            };
-            if normalized > completion * 0.01 {
-                let idx = ((y * width + x) * 4 + 3) as usize;
-                pixels[idx] = 0;
+    pixels
+        .par_chunks_exact_mut(row_bytes)
+        .enumerate()
+        .for_each(|(y, row)| {
+            if super::render_cancelled(&cancel_flag) {
+                return;
             }
-        }
-    }
+            let y_proj = y as f32 * dir[1];
+            for x in 0..width as usize {
+                let proj = x as f32 * dir[0] + y_proj;
+                let normalized = if span > 0.0 {
+                    (proj - min_proj) / span
+                } else {
+                    0.0
+                };
+                if normalized > threshold {
+                    row[x * 4 + 3] = 0;
+                }
+            }
+        });
 }

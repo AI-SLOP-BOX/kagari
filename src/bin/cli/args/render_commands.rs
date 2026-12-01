@@ -196,6 +196,66 @@ pub(crate) enum RenderCommands {
         import: bool,
     },
 
+    /// Export or Import composition timeline to/from CMX 3600 EDL (.edl)
+    Edl {
+        /// Path to project JSON file
+        #[arg(short, long)]
+        project: String,
+
+        /// Composition name or zero-based index (default: active comp)
+        #[arg(short, long)]
+        comp: Option<String>,
+
+        /// CMX 3600 EDL path (exported to or imported from)
+        #[arg(short, long, default_value = "./timeline.edl")]
+        output: String,
+
+        /// Import the EDL file into the project instead of exporting
+        #[arg(long)]
+        import: bool,
+    },
+
+    /// Export or Import composition timeline to/from Final Cut Pro XML (.fcpxml)
+    Fcpxml {
+        /// Path to project JSON file
+        #[arg(short, long)]
+        project: String,
+
+        /// Composition name or zero-based index (default: active comp)
+        #[arg(short, long)]
+        comp: Option<String>,
+
+        /// FCPXML path (exported to or imported from)
+        #[arg(short, long, default_value = "./timeline.fcpxml")]
+        output: String,
+
+        /// Import the FCPXML file into the project instead of exporting
+        #[arg(long)]
+        import: bool,
+    },
+
+    /// Import a Lottie JSON animation as a new composition in the project
+    LottieImport {
+        /// Path to project JSON file
+        #[arg(short, long)]
+        project: String,
+
+        /// Input Lottie JSON file path
+        #[arg(short, long)]
+        input: String,
+    },
+
+    /// Import a Pixar USDA (.usda) 3D scene/camera as a new composition in the project
+    UsdaImport {
+        /// Path to project JSON file
+        #[arg(short, long)]
+        project: String,
+
+        /// Input USDA file path
+        #[arg(short, long)]
+        input: String,
+    },
+
     /// Autonomous Visual & Rhythm Critique: inspect frames for contrast, clipping, sharpness, audio sync, and emit actionable tuning suggestions
     Critique {
         /// Path to project JSON file

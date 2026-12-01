@@ -183,6 +183,167 @@ pub(super) fn cmd_otio(
     Ok(())
 }
 
+pub(super) fn cmd_edl(
+    project_path: &str,
+    comp_ref: Option<&str>,
+    output: &str,
+    import: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut project = load_project(project_path)?;
+
+    if import {
+        let edl_text = std::fs::read_to_string(output)?;
+        let (fps, w, h) = project
+            .compositions
+            .get(project.active_composition_idx)
+            .map(|c| (c.fps, c.width, c.height))
+            .unwrap_or((30, 1920, 1080));
+        let imported_comp = kagari_vfx::core::edl::import_edl_to_composition(&edl_text, fps, w, h)?;
+        let comp_name = imported_comp.name.clone();
+        project.compositions.push(imported_comp);
+        project.active_composition_idx = project.compositions.len() - 1;
+        kagari_vfx::core::project_migration::save_project_atomic(&project, project_path)
+            .map_err(|error| format!("Failed to save project after EDL import: {error}"))?;
+        eprintln!(
+            "Imported CMX 3600 EDL '{}' from {} into {} (active comp index: {})",
+            comp_name, output, project_path, project.active_composition_idx
+        );
+        return Ok(());
+    }
+
+    let comp = if let Some(ref_name) = comp_ref {
+        if let Ok(idx) = ref_name.parse::<usize>() {
+            project
+                .compositions
+                .get(idx)
+                .cloned()
+                .ok_or_else(|| format!("Composition index {idx} not found"))?
+        } else {
+            project
+                .compositions
+                .iter()
+                .find(|c| c.name == ref_name || c.id == ref_name)
+                .cloned()
+                .ok_or_else(|| format!("Composition '{ref_name}' not found"))?
+        }
+    } else {
+        let idx = project
+            .active_composition_idx
+            .min(project.compositions.len().saturating_sub(1));
+        project
+            .compositions
+            .get(idx)
+            .cloned()
+            .ok_or("No compositions in project")?
+    };
+
+    let edl = kagari_vfx::core::edl::export_composition_to_edl(&comp);
+    ensure_output_does_not_replace_source(project_path, output)?;
+    write_text_atomically(output, &edl)?;
+    eprintln!(
+        "CMX 3600 EDL exported: \"{}\" → {} ({} bytes)",
+        comp.name,
+        output,
+        edl.len()
+    );
+    Ok(())
+}
+
+pub(super) fn cmd_fcpxml(
+    project_path: &str,
+    comp_ref: Option<&str>,
+    output: &str,
+    import: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut project = load_project(project_path)?;
+    if import {
+        let xml = std::fs::read_to_string(output)?;
+        let imported_comp = kagari_vfx::core::fcpxml::import_fcpxml_to_composition(&xml)?;
+        let comp_name = imported_comp.name.clone();
+        project.compositions.push(imported_comp);
+        project.active_composition_idx = project.compositions.len() - 1;
+        kagari_vfx::core::project_migration::save_project_atomic(&project, project_path)
+            .map_err(|error| format!("Failed to save project after FCPXML import: {error}"))?;
+        eprintln!(
+            "Imported FCPXML '{}' from {} into {} (active comp index: {})",
+            comp_name, output, project_path, project.active_composition_idx
+        );
+        return Ok(());
+    }
+    let comp = if let Some(ref_name) = comp_ref {
+        if let Ok(idx) = ref_name.parse::<usize>() {
+            project
+                .compositions
+                .get(idx)
+                .cloned()
+                .ok_or_else(|| format!("Composition index {idx} not found"))?
+        } else {
+            project
+                .compositions
+                .iter()
+                .find(|c| c.name == ref_name || c.id == ref_name)
+                .cloned()
+                .ok_or_else(|| format!("Composition '{ref_name}' not found"))?
+        }
+    } else {
+        let idx = project
+            .active_composition_idx
+            .min(project.compositions.len().saturating_sub(1));
+        project
+            .compositions
+            .get(idx)
+            .cloned()
+            .ok_or("No compositions in project")?
+    };
+    let xml = kagari_vfx::core::fcpxml::export_composition_to_fcpxml(&comp);
+    ensure_output_does_not_replace_source(project_path, output)?;
+    write_text_atomically(output, &xml)?;
+    eprintln!(
+        "FCPXML exported: \"{}\" → {} ({} bytes)",
+        comp.name,
+        output,
+        xml.len()
+    );
+    Ok(())
+}
+
+pub(super) fn cmd_lottie_import(
+    project_path: &str,
+    input_path: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut project = load_project(project_path)?;
+    let json = std::fs::read_to_string(input_path)?;
+    let imported_comp = kagari_vfx::core::lottie_importer::import_lottie_json(&json)?;
+    let comp_name = imported_comp.name.clone();
+    project.compositions.push(imported_comp);
+    project.active_composition_idx = project.compositions.len() - 1;
+    kagari_vfx::core::project_migration::save_project_atomic(&project, project_path)
+        .map_err(|error| format!("Failed to save project after Lottie import: {error}"))?;
+    eprintln!("Imported Lottie '{}' into {}", comp_name, project_path);
+    Ok(())
+}
+
+pub(super) fn cmd_usda_import(
+    project_path: &str,
+    input_path: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut project = load_project(project_path)?;
+    let text = std::fs::read_to_string(input_path)?;
+    let (w, h) = project
+        .compositions
+        .get(project.active_composition_idx)
+        .map(|c| (c.width, c.height))
+        .unwrap_or((1920, 1080));
+    let imported_comp = kagari_vfx::core::usda_loader::import_usda_to_composition(&text, w, h)?;
+    let comp_name = imported_comp.name.clone();
+    project.compositions.push(imported_comp);
+    project.active_composition_idx = project.compositions.len() - 1;
+    kagari_vfx::core::project_migration::save_project_atomic(&project, project_path)
+        .map_err(|error| format!("Failed to save project after USDA import: {error}"))?;
+    eprintln!("Imported USDA '{}' into {}", comp_name, project_path);
+    Ok(())
+}
+
 pub(super) fn ensure_output_does_not_replace_source(
     source: &str,
     output: &str,

@@ -16,6 +16,7 @@ pub(crate) fn render_matte_buffer(
     frame: u32,
     width: u32,
     height: u32,
+    render_scale: super::resolution::RenderScale,
 ) -> Result<Option<Vec<u8>>, ()> {
     if super::render_cancelled() {
         return Err(());
@@ -40,6 +41,8 @@ pub(crate) fn render_matte_buffer(
                 let source_frame = matte_layer.effective_render_frame(frame, comp.fps);
                 let (m_pos, m_scale, m_rot, m_opa) =
                     comp.resolve_world_transform(matte_layer, frame);
+                let m_pos = render_scale.point(m_pos);
+                let m_scale = [m_scale[0] * render_scale.x, m_scale[1] * render_scale.y];
                 let m_opacity = (m_opa / 100.0).clamp(0.0, 1.0);
                 let m_rad = m_rot.to_radians();
                 let _m_cos = m_rad.cos();
@@ -89,7 +92,7 @@ pub(crate) fn render_matte_buffer(
                         use crate::core::font_rasterizer::with_font_rasterizer;
                         let text_color = *color;
                         let text_str = text.clone();
-                        let fs = *font_size as f32;
+                        let fs = *font_size as f32 * render_scale.radius();
                         let tk = *tracking;
                         let family = font_family.clone();
                         with_font_rasterizer(|rasterizer| {
@@ -404,7 +407,7 @@ mod tests {
         let flag = Arc::new(AtomicBool::new(true));
 
         let matte = super::super::with_render_cancel_flag(flag, || {
-            render_matte_buffer(&comp, &layer, 0, 8, 8)
+            render_matte_buffer(&comp, &layer, 0, 8, 8, super::super::resolution::RenderScale::FULL)
         });
 
         assert!(matte.is_err());

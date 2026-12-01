@@ -20,6 +20,8 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
         bh,
         cx,
         cy,
+        cos_r,
+        sin_r,
         bounds_x,
         bounds_y,
         base_color,
@@ -37,8 +39,14 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
     else {
         return;
     };
+    let render_scale_r = super::resolution::RenderScale::from_dimensions(
+        [ctx.comp.width, ctx.comp.height],
+        [ctx.width, ctx.height],
+    )
+    .map(|s| s.radius())
+    .unwrap_or(1.0);
     let sc = *stroke_color;
-    let sw = *stroke_width;
+    let sw = *stroke_width * render_scale_r;
     let ft = fill_type;
     // Check for MergePaths effect to enable boolean operations
     let merge_op = layer.effects.iter().find_map(|e| {
@@ -171,8 +179,10 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
             );
         }
     } else {
+        let rotation_deg = sin_r.atan2(cos_r).to_degrees();
         if *extrusion_depth > 0.1 {
-            let steps = (*extrusion_depth as usize).min(64);
+            let max_steps = if super::is_preview_render() { 8 } else { 64 };
+            let steps = (*extrusion_depth as usize).min(max_steps);
             let side_col = [
                 base_color[0] * 0.65,
                 base_color[1] * 0.65,
@@ -182,7 +192,7 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
             // Render back-to-front extrusion slices with isometric/perspective depth
             for step in (1..=steps).rev() {
                 let offset_d = step as f32;
-                rasterize_shape_sdf(
+                rasterize_shape_sdf_with_rotation(
                     &mut *layer_buf,
                     bw,
                     bh,
@@ -200,10 +210,11 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
                     shape_type,
                     effective_frame,
                     layer.trim_paths.as_ref(),
+                    rotation_deg,
                 );
             }
         }
-        rasterize_shape_sdf(
+        rasterize_shape_sdf_with_rotation(
             &mut *layer_buf,
             bw,
             bh,
@@ -221,6 +232,7 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
             shape_type,
             effective_frame,
             layer.trim_paths.as_ref(),
+            rotation_deg,
         );
         // Pre-effect mask (isolate): shape rasterization has no
         // baked mask, so multiply it here before effects run.

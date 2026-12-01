@@ -512,7 +512,7 @@ pub(crate) fn render_particle_layer(
             }
         }
 
-        let matte = match render_matte_buffer(comp, layer, frame, width, height) {
+        let matte = match render_matte_buffer(comp, layer, frame, width, height, super::resolution::RenderScale::FULL) {
             Ok(matte) => matte,
             Err(()) => return Err(()),
         };

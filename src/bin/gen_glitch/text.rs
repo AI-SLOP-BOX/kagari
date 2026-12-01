@@ -31,6 +31,7 @@ pub fn add_glitch_text_layers(comp: &mut Composition) {
                 stroke_color: [0.0; 4],
                 stroke_width: 0.0,
                 text_on_path: false,
+                vertical: false,
             },
             DUR,
         ));

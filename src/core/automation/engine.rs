@@ -183,6 +183,7 @@ pub fn build_engine(log_sink: Arc<Mutex<LogSink>>) -> rhai::Engine {
                         stroke_color: [1.0, 1.0, 1.0, 1.0],
                         stroke_width: 0.0,
                         text_on_path: false,
+                        vertical: false,
                     },
                     comp_len,
                 );

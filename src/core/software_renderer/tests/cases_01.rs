@@ -529,6 +529,7 @@ fn test_text_on_path_renders_glyphs() {
             stroke_color: [0.0, 0.0, 0.0, 1.0],
             stroke_width: 0.0,
             text_on_path: true,
+            vertical: false,
         },
         30,
     );

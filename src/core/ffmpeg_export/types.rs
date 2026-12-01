@@ -217,7 +217,10 @@ pub(crate) fn validate_export_config(config: &ExportConfig, gif: bool) -> Result
         ));
     }
     if !gif
-        && matches!(config.codec, VideoCodec::H264 | VideoCodec::H265)
+        && matches!(
+            config.codec,
+            VideoCodec::H264 | VideoCodec::H265 | VideoCodec::H265TenBit
+        )
         && (!config.width.is_multiple_of(2) || !config.height.is_multiple_of(2))
     {
         return Err(format!(
@@ -461,6 +464,8 @@ pub enum VideoCodec {
     ProRes4444,
     /// HEVC / H.265 — next-gen compression, smaller files than H.264
     H265,
+    /// HEVC / H.265 10-bit (`yuv420p10le`) — high bit-depth delivery
+    H265TenBit,
     /// GIF animation
     Gif,
     /// WebP animation

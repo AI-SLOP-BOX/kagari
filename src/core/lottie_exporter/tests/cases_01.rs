@@ -71,6 +71,7 @@ fn test_lottie_layer_types_and_parent() {
             stroke_color: [0.0; 4],
             stroke_width: 0.0,
             text_on_path: false,
+            vertical: false,
         },
         30,
     );
@@ -218,6 +219,7 @@ fn test_lottie_text_document_is_exported() {
             stroke_color: [0.0; 4],
             stroke_width: 0.0,
             text_on_path: false,
+            vertical: false,
         },
         60,
     ));

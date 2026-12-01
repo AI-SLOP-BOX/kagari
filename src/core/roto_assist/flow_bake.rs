@@ -232,20 +232,28 @@ where
     if anchor_small.len() != flow_buffer_len {
         return Err("Could not allocate downsampled Roto source frame".into());
     }
+    let anchor_strokes =
+        crate::core::roto_brush_engine::strokes_for_frame(source_strokes, anchor_frame);
+    let anchor_palette = super::motion_prior::sample_anchor_foreground_palette(
+        &anchor_pixels,
+        width,
+        height,
+        &anchor_boundary,
+        &anchor_strokes,
+    );
     drop(anchor_pixels);
     let mut keyframes = vec![Keyframe::new(
         anchor_frame,
         boundary.clone(),
         InterpolationType::Linear,
     )];
-    let anchor_strokes =
-        crate::core::roto_brush_engine::strokes_for_frame(source_strokes, anchor_frame);
 
     for direction in [-1i64, 1i64] {
         let mut previous_frame = anchor_frame;
         let mut previous_small = anchor_small.clone();
         boundary = anchor_boundary.clone();
         let mut propagated_strokes = anchor_strokes.clone();
+        let mut last_subject_velocity: Option<[f32; 2]> = None;
         loop {
             if is_cancelled() {
                 return Err("Roto optical-flow propagation cancelled".into());
@@ -330,14 +338,53 @@ where
             if is_cancelled() {
                 return Err("Roto optical-flow propagation cancelled".into());
             }
-            boundary = warp_roto_boundary_with_flow(&boundary, &flow, &reverse_flow, width, height);
-            propagated_strokes =
-                warp_roto_strokes(&propagated_strokes, &flow, &reverse_flow, width, height);
+            let pre_warp_boundary = boundary.clone();
+            let (mut warped_boundary, boundary_consensus) =
+                super::motion_prior::warp_points_with_flow_consensus(
+                    &boundary,
+                    &flow,
+                    &reverse_flow,
+                    width,
+                    height,
+                    last_subject_velocity,
+                );
+            // If an opposite-moving occluder hijacked the consensus flow, fall back to
+            // the subject's established velocity rather than dragging the matte backward.
+            let effective_consensus = match (boundary_consensus, last_subject_velocity) {
+                (Some(c), Some(v)) if (v[0] * v[0] + v[1] * v[1]) >= 0.25 && (c[0] * v[0] + c[1] * v[1]) < 0.0 => {
+                    warped_boundary =
+                        super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
+                    Some(v)
+                }
+                (c, _) => c.or(last_subject_velocity),
+            };
+            boundary = warped_boundary;
+            propagated_strokes = warp_roto_strokes(
+                &propagated_strokes,
+                &flow,
+                &reverse_flow,
+                width,
+                height,
+                effective_consensus,
+            );
             let frame_corrections = source_strokes
                 .iter()
                 .filter(|stroke| stroke.frame == Some(next_frame))
                 .cloned()
                 .collect::<Vec<_>>();
+            let mut active_strokes = super::motion_prior::filter_occluded_propagated_strokes(
+                &propagated_strokes,
+                &pixels,
+                width,
+                height,
+                &boundary,
+                &anchor_palette,
+                85.0,
+            );
+            active_strokes.extend(frame_corrections.iter().cloned().map(|mut stroke| {
+                stroke.frame = None;
+                stroke
+            }));
             propagated_strokes.extend(frame_corrections.iter().cloned().map(|mut stroke| {
                 stroke.frame = None;
                 stroke
@@ -348,7 +395,7 @@ where
                 width,
                 height,
                 &boundary,
-                &propagated_strokes,
+                &active_strokes,
                 &frame_corrections,
                 settings,
                 &mut is_cancelled,
@@ -371,7 +418,22 @@ where
                     max_area_ratio,
                     has_user_correction,
                 ) {
+                    if let (Some(prev_c), Some(next_c)) = (
+                        super::motion_prior::polygon_centroid(&pre_warp_boundary),
+                        super::motion_prior::polygon_centroid(&refined_boundary),
+                    ) {
+                        last_subject_velocity = Some([next_c[0] - prev_c[0], next_c[1] - prev_c[1]]);
+                    }
                     boundary = refined_boundary;
+                    super::motion_prior::ensure_foreground_seed_in_boundary(
+                        &mut propagated_strokes,
+                        &boundary,
+                        &pixels,
+                        width,
+                        height,
+                        &anchor_palette,
+                        85.0,
+                    );
                 } else if has_user_correction {
                     return Err(format!(
                         "Roto Brush correction at frame {next_frame} could not be applied safely"
@@ -402,13 +464,25 @@ pub(crate) fn warp_roto_strokes(
     reverse_flow: &crate::core::optical_flow_timewarp::DenseFlowField,
     width: u32,
     height: u32,
+    foreground_consensus: Option<[f32; 2]>,
 ) -> Vec<crate::core::roto_brush_engine::RotoStroke> {
     strokes
         .iter()
         .cloned()
         .map(|mut stroke| {
-            stroke.points =
-                warp_roto_boundary_with_flow(&stroke.points, flow, reverse_flow, width, height);
+            let fallback = match stroke.stroke_type {
+                crate::core::roto_brush_engine::RotoStrokeType::Foreground => foreground_consensus,
+                crate::core::roto_brush_engine::RotoStrokeType::Background => None,
+            };
+            stroke.points = super::motion_prior::warp_points_with_flow_consensus(
+                &stroke.points,
+                flow,
+                reverse_flow,
+                width,
+                height,
+                fallback,
+            )
+            .0;
             stroke.frame = None;
             stroke
         })
@@ -484,7 +558,7 @@ pub(crate) fn resegment_propagated_boundary(
         previous_boundary,
         &polygon,
         max_area_ratio,
-        has_user_correction,
+        true,
     ) {
         return None;
     }
@@ -642,44 +716,6 @@ fn downsample_rgba(
         }
     }
     Some(output)
-}
-
-pub(crate) fn warp_roto_boundary_with_flow(
-    boundary: &[[f32; 2]],
-    flow: &crate::core::optical_flow_timewarp::DenseFlowField,
-    reverse_flow: &crate::core::optical_flow_timewarp::DenseFlowField,
-    width: u32,
-    height: u32,
-) -> Vec<[f32; 2]> {
-    if width == 0
-        || height == 0
-        || flow.width == 0
-        || flow.height == 0
-        || reverse_flow.width != flow.width
-        || reverse_flow.height != flow.height
-    {
-        return boundary.to_vec();
-    }
-    boundary
-        .iter()
-        .map(|point| {
-            let forward = sample_dense_flow(flow, point[0], point[1], width, height);
-            let scale_x = width as f32 / flow.width as f32;
-            let scale_y = height as f32 / flow.height as f32;
-            let mapped = [
-                point[0] + forward[0] * scale_x,
-                point[1] + forward[1] * scale_y,
-            ];
-            let backward = sample_dense_flow(reverse_flow, mapped[0], mapped[1], width, height);
-            let round_trip_error = (forward[0] + backward[0]).hypot(forward[1] + backward[1]);
-            let tolerance = 1.5 + forward[0].hypot(forward[1]) * 0.5;
-            if !round_trip_error.is_finite() || round_trip_error > tolerance {
-                *point
-            } else {
-                mapped
-            }
-        })
-        .collect()
 }
 
 pub(crate) fn sample_dense_flow(

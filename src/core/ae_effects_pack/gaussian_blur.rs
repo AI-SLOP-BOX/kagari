@@ -100,6 +100,37 @@ pub fn apply_gaussian_blur(pixels: &mut [u8], width: u32, height: u32, radius: u
     }
 }
 
+fn box_blur_line_rgba(
+    src_line: &[u8],
+    dst_line: &mut [u8],
+    len: usize,
+    r: i64,
+    count: f32,
+) {
+    let mut sum = [0u64; 4];
+    let last = len as i64 - 1;
+    for dx in -r..=r {
+        let px = dx.clamp(0, last) as usize * 4;
+        for ch in 0..4 {
+            sum[ch] += u64::from(src_line[px + ch]);
+        }
+    }
+    for x in 0..len {
+        let oidx = x * 4;
+        for ch in 0..4 {
+            dst_line[oidx + ch] = (sum[ch] as f32 / count).round() as u8;
+        }
+        if x + 1 < len {
+            let outgoing_x = (x as i64 - r).clamp(0, last) as usize * 4;
+            let incoming_x = (x as i64 + r + 1).clamp(0, last) as usize * 4;
+            for ch in 0..4 {
+                sum[ch] -= u64::from(src_line[outgoing_x + ch]);
+                sum[ch] += u64::from(src_line[incoming_x + ch]);
+            }
+        }
+    }
+}
+
 /// One separable box blur: horizontal src -> scratch, vertical scratch -> dst.
 /// Returns false when the render cancellation flag is set.
 fn box_blur_separable(
@@ -111,77 +142,78 @@ fn box_blur_separable(
     radius: u32,
     cancel_flag: Option<&std::sync::Arc<std::sync::atomic::AtomicBool>>,
 ) -> bool {
+    use rayon::prelude::*;
+
+    let w = width as usize;
+    let h = height as usize;
+    let row_bytes = w * 4;
     let r = i64::from(radius.min(1000));
     let count = (2 * r + 1) as f32;
     let cancelled =
         || cancel_flag.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed));
 
-    // Horizontal: src -> scratch. Maintain a rolling channel sum so each
-    // pixel costs O(1), independent of blur radius.
-    for y in 0..height {
-        if cancelled() {
-            return false;
-        }
-        let mut sum = [0u64; 4];
-        for dx in -r..=r {
-            let px = dx.clamp(0, i64::from(width) - 1) as u32;
-            let idx = ((y * width + px) * 4) as usize;
-            for ch in 0..4 {
-                sum[ch] += u64::from(src[idx + ch]);
+    // Horizontal: src -> scratch in parallel across rows.
+    scratch
+        .par_chunks_exact_mut(row_bytes)
+        .enumerate()
+        .for_each(|(y, out_row)| {
+            if cancelled() {
+                return;
             }
-        }
-        for x in 0..width {
-            let oidx = ((y * width + x) * 4) as usize;
-            for ch in 0..4 {
-                scratch[oidx + ch] = (sum[ch] as f32 / count).round() as u8;
-            }
-            if x + 1 < width {
-                let outgoing_x = (i64::from(x) - r).clamp(0, i64::from(width) - 1) as u32;
-                let incoming_x = (i64::from(x) + r + 1).clamp(0, i64::from(width) - 1) as u32;
-                let outgoing_idx = ((y * width + outgoing_x) * 4) as usize;
-                let incoming_idx = ((y * width + incoming_x) * 4) as usize;
-                for ch in 0..4 {
-                    sum[ch] -= u64::from(src[outgoing_idx + ch]);
-                    sum[ch] += u64::from(src[incoming_idx + ch]);
-                }
-            }
-        }
+            let src_row = &src[y * row_bytes..(y + 1) * row_bytes];
+            box_blur_line_rgba(src_row, out_row, w, r, count);
+        });
+    if cancelled() {
+        return false;
     }
 
-    // Vertical: scratch -> dst, using the same rolling-window update.
-    for x in 0..width {
-        if cancelled() {
-            return false;
-        }
-        let mut sum = [0u64; 4];
-        for dy in -r..=r {
-            let py = dy.clamp(0, i64::from(height) - 1) as u32;
-            let idx = ((py * width + x) * 4) as usize;
-            for ch in 0..4 {
-                sum[ch] += u64::from(scratch[idx + ch]);
+    // Vertical: transpose scratch (w x h) -> (h x w), run O(1) rolling sum per column in parallel,
+    // then write back row-major into dst.
+    let col_bytes = h * 4;
+    let mut trans_in = vec![0u8; src.len()];
+    let mut trans_out = vec![0u8; src.len()];
+    trans_in
+        .par_chunks_exact_mut(col_bytes)
+        .enumerate()
+        .for_each(|(x, col)| {
+            if cancelled() {
+                return;
             }
-        }
-        for y in 0..height {
-            if y % 64 == 0 && cancelled() {
-                return false;
+            for y in 0..h {
+                let s = (y * w + x) * 4;
+                let d = y * 4;
+                col[d..d + 4].copy_from_slice(&scratch[s..s + 4]);
             }
-            let oidx = ((y * width + x) * 4) as usize;
-            for ch in 0..4 {
-                dst[oidx + ch] = (sum[ch] as f32 / count).round() as u8;
-            }
-            if y + 1 < height {
-                let outgoing_y = (i64::from(y) - r).clamp(0, i64::from(height) - 1) as u32;
-                let incoming_y = (i64::from(y) + r + 1).clamp(0, i64::from(height) - 1) as u32;
-                let outgoing_idx = ((outgoing_y * width + x) * 4) as usize;
-                let incoming_idx = ((incoming_y * width + x) * 4) as usize;
-                for ch in 0..4 {
-                    sum[ch] -= u64::from(scratch[outgoing_idx + ch]);
-                    sum[ch] += u64::from(scratch[incoming_idx + ch]);
-                }
-            }
-        }
+        });
+    if cancelled() {
+        return false;
     }
-    true
+    trans_out
+        .par_chunks_exact_mut(col_bytes)
+        .enumerate()
+        .for_each(|(_x, out_col)| {
+            if cancelled() {
+                return;
+            }
+            let in_col = &trans_in[_x * col_bytes..(_x + 1) * col_bytes];
+            box_blur_line_rgba(in_col, out_col, h, r, count);
+        });
+    if cancelled() {
+        return false;
+    }
+    dst.par_chunks_exact_mut(row_bytes)
+        .enumerate()
+        .for_each(|(y, out_row)| {
+            if cancelled() {
+                return;
+            }
+            for x in 0..w {
+                let s = (x * h + y) * 4;
+                let d = x * 4;
+                out_row[d..d + 4].copy_from_slice(&trans_out[s..s + 4]);
+            }
+        });
+    !cancelled()
 }
 
 #[cfg(test)]

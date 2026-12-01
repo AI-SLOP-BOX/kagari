@@ -69,100 +69,104 @@ pub fn apply_fractal_noise(
     let evo = evolution * 0.1; // slow down evolution
     let seed = (evo * 1000.0) as u32;
 
+    use rayon::prelude::*;
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    for py in 0..height {
-        if cancel_flag
-            .as_ref()
-            .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
-        {
-            return;
-        }
-        for px in 0..width {
-            if px.is_multiple_of(4096)
-                && cancel_flag
-                    .as_ref()
-                    .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
+    let row_bytes = (width as usize) * 4;
+    pixels
+        .par_chunks_exact_mut(row_bytes)
+        .enumerate()
+        .take(height as usize)
+        .for_each(|(py, row)| {
+            if cancel_flag
+                .as_ref()
+                .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
             {
                 return;
             }
-            let nx = px as f32 / w * scale;
-            let ny = py as f32 / h * scale;
-            let mut n = 0.0f32;
+            let py = py as u32;
+            for px in 0..width {
+                let nx = px as f32 / w * scale;
+                let ny = py as f32 / h * scale;
+                let mut n = 0.0f32;
 
-            match ft {
-                0 => {
-                    // Basic fBm
-                    n = fbm(nx + evo, ny + evo, octaves, seed);
-                }
-                1 => {
-                    // Turbulence: abs of each octave
-                    let mut amp = 0.5f32;
-                    let mut freq = 1.0f32;
-                    for o in 0..octaves {
-                        n += noise_2d(
-                            (nx + evo) * freq,
-                            (ny + evo) * freq,
-                            seed.wrapping_add(o * 1000),
-                        )
-                        .abs()
-                            * amp;
-                        amp *= 0.5;
-                        freq *= 2.0;
+                match ft {
+                    0 => {
+                        // Basic fBm
+                        n = fbm(nx + evo, ny + evo, octaves, seed);
                     }
-                    n = n.clamp(0.0, 1.0);
-                }
-                2 => {
-                    // Dynamic (evolving turbulence)
-                    let mut amp = 0.5f32;
-                    let mut freq = 1.0f32;
-                    for o in 0..octaves {
-                        let ev = evo * (o as f32 + 1.0);
-                        n += noise_2d(
-                            (nx + ev) * freq,
-                            (ny + ev * 0.7) * freq,
-                            seed.wrapping_add(o * 1000),
-                        )
-                        .abs()
-                            * amp;
-                        amp *= 0.5;
-                        freq *= 2.0;
+                    1 => {
+                        // Turbulence: abs of each octave
+                        let mut amp = 0.5f32;
+                        let mut freq = 1.0f32;
+                        for o in 0..octaves {
+                            n += noise_2d(
+                                (nx + evo) * freq,
+                                (ny + evo) * freq,
+                                seed.wrapping_add(o * 1000),
+                            )
+                            .abs()
+                                * amp;
+                            amp *= 0.5;
+                            freq *= 2.0;
+                        }
+                        n = n.clamp(0.0, 1.0);
                     }
-                    n = n.clamp(0.0, 1.0);
-                }
-                3 => {
-                    // Crane (ridged noise)
-                    let mut amp = 0.5f32;
-                    let mut freq = 1.0f32;
-                    for o in 0..octaves {
-                        let val = noise_2d(
-                            (nx + evo) * freq,
-                            (ny + evo) * freq,
-                            seed.wrapping_add(o * 1000),
-                        );
-                        n += (1.0 - (val * 2.0 - 1.0).abs()).powf(2.0) * amp;
-                        amp *= 0.5;
-                        freq *= 2.0;
+                    2 => {
+                        // Dynamic (evolving turbulence)
+                        let mut amp = 0.5f32;
+                        let mut freq = 1.0f32;
+                        for o in 0..octaves {
+                            let ev = evo * (o as f32 + 1.0);
+                            n += noise_2d(
+                                (nx + ev) * freq,
+                                (ny + ev * 0.7) * freq,
+                                seed.wrapping_add(o * 1000),
+                            )
+                            .abs()
+                                * amp;
+                            amp *= 0.5;
+                            freq *= 2.0;
+                        }
+                        n = n.clamp(0.0, 1.0);
                     }
-                    n = n.clamp(0.0, 1.0);
+                    3 => {
+                        // Crane (ridged noise)
+                        let mut amp = 0.5f32;
+                        let mut freq = 1.0f32;
+                        for o in 0..octaves {
+                            let val = noise_2d(
+                                (nx + evo) * freq,
+                                (ny + evo) * freq,
+                                seed.wrapping_add(o * 1000),
+                            );
+                            n += (1.0 - (val * 2.0 - 1.0).abs()).powf(2.0) * amp;
+                            amp *= 0.5;
+                            freq *= 2.0;
+                        }
+                        n = n.clamp(0.0, 1.0);
+                    }
+                    _ => {
+                        n = fbm(nx + evo, ny + evo, octaves, seed);
+                    }
                 }
-                _ => {
-                    n = fbm(nx + evo, ny + evo, octaves, seed);
-                }
-            }
 
-            // Apply contrast and brightness
-            n = ((n - 0.5) * contrast + 0.5 + brightness - 0.5).clamp(0.0, 1.0);
-            let gray = (n * 255.0) as u8;
-            let idx = ((py * width + px) * 4) as usize;
-            if idx + 3 < pixels.len() {
-                pixels[idx] = gray;
-                pixels[idx + 1] = gray;
-                pixels[idx + 2] = gray;
+                // Support both AE % units (e.g. contrast=100..240, brightness=-100..100, matching GPU)
+                // and legacy normalized CPU test inputs (e.g. contrast=0.6, brightness=0.5).
+                let (c, b) = if contrast.abs() > 10.0 || brightness.abs() > 2.0 {
+                    (contrast / 100.0, 0.5 + brightness / 100.0)
+                } else {
+                    (contrast, brightness)
+                };
+                n = ((n - 0.5) * c + b).clamp(0.0, 1.0);
+                let gray = (n * 255.0) as u8;
+                let idx = (px as usize) * 4;
+                row[idx] = gray;
+                row[idx + 1] = gray;
+                row[idx + 2] = gray;
                 // Alpha untouched: layer opacity / mattes live in alpha and
                 // must survive generator effects (see BlockGlitch brief).
             }
-        }
-    }
+        });
 }
 
 // ──────────────────────────── CompoundBlur ─────────────────────────────

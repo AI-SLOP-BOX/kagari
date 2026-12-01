@@ -125,6 +125,39 @@ impl HdrF32Buffer {
         out
     }
 
+    /// Converts HDR float buffer to 16bpc sRGB RGBA little-endian (`rgba64le`) bytes
+    /// for 10-bit/16-bit precision video and image sequence exports.
+    pub fn to_rgba16le(&self, tonemap: bool, exposure: f32) -> Vec<u8> {
+        let num_pixels = (self.width as usize) * (self.height as usize);
+        let mut out = vec![0u8; num_pixels * 8];
+        let exp_factor = 2.0f32.powf(exposure);
+
+        for (i, chunk) in self.data.as_chunks::<4>().0.iter().enumerate() {
+            let base = i * 8;
+            let mut r = chunk[0] * exp_factor;
+            let mut g = chunk[1] * exp_factor;
+            let mut b = chunk[2] * exp_factor;
+            let a = chunk[3].clamp(0.0, 1.0);
+
+            if tonemap {
+                r = r / (1.0 + r.max(0.0));
+                g = g / (1.0 + g.max(0.0));
+                b = b / (1.0 + b.max(0.0));
+            }
+
+            let sr = (linear_to_srgb(r).clamp(0.0, 1.0) * 65535.0).round() as u16;
+            let sg = (linear_to_srgb(g).clamp(0.0, 1.0) * 65535.0).round() as u16;
+            let sb = (linear_to_srgb(b).clamp(0.0, 1.0) * 65535.0).round() as u16;
+            let sa = (a * 65535.0).round() as u16;
+
+            out[base..base + 2].copy_from_slice(&sr.to_le_bytes());
+            out[base + 2..base + 4].copy_from_slice(&sg.to_le_bytes());
+            out[base + 4..base + 6].copy_from_slice(&sb.to_le_bytes());
+            out[base + 6..base + 8].copy_from_slice(&sa.to_le_bytes());
+        }
+        out
+    }
+
     /// Alpha blend source layer over this buffer in scene-linear float space.
     pub fn blend_over(&mut self, src: &HdrF32Buffer, opacity: f32) {
         if self.width != src.width || self.height != src.height {

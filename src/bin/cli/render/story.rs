@@ -192,6 +192,7 @@ pub fn cmd_story(
             stroke_color: [0.0, 0.0, 0.0, 0.8],
             stroke_width: 2.0,
             text_on_path: false,
+            vertical: false,
         },
         total_frames,
     );
@@ -251,6 +252,7 @@ pub fn cmd_story(
             stroke_color: [0.0, 0.0, 0.0, 0.6],
             stroke_width: 1.0,
             text_on_path: false,
+            vertical: false,
         },
         total_frames,
     );

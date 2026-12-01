@@ -232,6 +232,7 @@ fn versioned_project_roundtrip_preserves_repeater_render() {
         active_composition_idx: 0,
         assets: Vec::new(),
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
     let before = render_frame_to_pixels(&project.compositions[0], 0, 128, 64, 0.0, 0);
     let json = save_project_versioned(&project).expect("project serializes");

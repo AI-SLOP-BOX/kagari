@@ -53,13 +53,30 @@ pub(crate) fn apply_adjustment_layer(
         );
         return Err(());
     };
+    let scale_r = super::resolution::RenderScale::from_dimensions(
+        [comp.width, comp.height],
+        [width, height],
+    )
+    .map(|s| s.radius())
+    .unwrap_or(1.0);
+    let scaled_effects: Vec<crate::core::timeline::Effect>;
+    let effects_slice = if (scale_r - 1.0).abs() > 0.001 {
+        scaled_effects = layer
+            .effects
+            .iter()
+            .map(|e| super::postfx::scale_effect_for_preview(e, scale_r))
+            .collect();
+        &scaled_effects
+    } else {
+        &layer.effects
+    };
     crate::core::cpu_effects::apply_layer_effects(
         Some(comp),
         Some(sorted_idx),
         &mut adjusted,
         width,
         height,
-        &layer.effects,
+        effects_slice,
         source_frame,
         comp.fps,
     );

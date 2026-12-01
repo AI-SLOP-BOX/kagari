@@ -99,7 +99,7 @@ fn valid_extraction_fps(fps: f32) -> bool {
     fps.is_finite() && (1.0..=MAX_IMPORT_FPS).contains(&fps)
 }
 
-fn write_frame_cache_rate(frames_dir: &str, fps: f32) -> io::Result<()> {
+pub(crate) fn write_frame_cache_rate(frames_dir: &str, fps: f32) -> io::Result<()> {
     let rate = FrameCacheRate { version: 1, fps };
     let bytes = serde_json::to_vec(&rate)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;

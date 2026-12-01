@@ -230,6 +230,7 @@ impl WgpuRenderer {
             faux_italic: params.faux_style.italic,
             all_caps: params.faux_style.all_caps,
             small_caps: params.faux_style.small_caps,
+            vertical: params.vertical,
             animator_hash: params.animator_hash,
         };
         // Cached: return stored dimensions — no CPU rasterization on hits
@@ -280,6 +281,16 @@ impl WgpuRenderer {
                     alignment,
                     anim,
                     params.time_sec,
+                    params.faux_style,
+                )
+            } else if params.vertical {
+                r.rasterize_text_vertical_styled(
+                    &family,
+                    text,
+                    font_size as f32,
+                    color,
+                    tracking,
+                    leading,
                     params.faux_style,
                 )
             } else {

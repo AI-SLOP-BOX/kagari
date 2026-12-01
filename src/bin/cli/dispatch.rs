@@ -196,6 +196,28 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
         }) => {
             cmd_otio(&project, comp.as_deref(), &output, import)?;
         }
+        Commands::Render(RenderCommands::Edl {
+            project,
+            comp,
+            output,
+            import,
+        }) => {
+            cmd_edl(&project, comp.as_deref(), &output, import)?;
+        }
+        Commands::Render(RenderCommands::Fcpxml {
+            project,
+            comp,
+            output,
+            import,
+        }) => {
+            cmd_fcpxml(&project, comp.as_deref(), &output, import)?;
+        }
+        Commands::Render(RenderCommands::LottieImport { project, input }) => {
+            cmd_lottie_import(&project, &input)?;
+        }
+        Commands::Render(RenderCommands::UsdaImport { project, input }) => {
+            cmd_usda_import(&project, &input)?;
+        }
         Commands::Mocap {
             frames,
             points,

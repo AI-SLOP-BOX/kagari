@@ -58,6 +58,12 @@ mod tests {
         };
         let cfg2 = cfg.clone();
         assert_eq!(cfg.output_path, cfg2.output_path);
+
+        let ten_bit = ExportConfig {
+            codec: VideoCodec::H265TenBit,
+            ..cfg
+        };
+        assert!(types::validate_export_config(&ten_bit, false).is_ok());
     }
 
     #[test]

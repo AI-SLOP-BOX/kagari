@@ -209,11 +209,14 @@ impl WgpuRenderer {
         crate::core::software_renderer::inject_audio_reactive_data(comp, frame);
 
         {
-            // Viewport projection matrix:
-            // Maps [0, width] to [-1, 1] on X, and [0, height] to [1, -1] on Y.
+            // Viewport projection matrix in composition space:
+            // Maps [0, comp.width] to [-1, 1] on X, and [0, comp.height] to [1, -1] on Y
+            // regardless of preview downscale resolution.
+            let comp_w = comp.width.max(1) as f32;
+            let comp_h = comp.height.max(1) as f32;
             let m_proj = [
-                [2.0 / width as f32, 0.0, 0.0, 0.0],
-                [0.0, -2.0 / height as f32, 0.0, 0.0],
+                [2.0 / comp_w, 0.0, 0.0, 0.0],
+                [0.0, -2.0 / comp_h, 0.0, 0.0],
                 [0.0, 0.0, 1.0, 0.0],
                 [-1.0, 1.0, 0.0, 1.0], // Column-major translation: -1 on x, 1 on y
             ];

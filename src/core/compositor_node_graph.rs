@@ -9,6 +9,7 @@ use std::collections::{HashMap, VecDeque};
 
 use crate::core::color_wheel_gpu::{apply_color_wheel_grade_cpu, ColorWheelGradeParams};
 use crate::core::deep_compositor::DeepImage;
+use crate::core::frei0r_bridge::Frei0rPluginInstance;
 use crate::core::openfx_bridge::{OfxStatus, OpenFxPluginBridge};
 use crate::core::pro_keyer::{apply_pro_keyer_cpu, ProKeyerParams};
 #[cfg(feature = "wgpu")]
@@ -71,6 +72,11 @@ pub enum NodeKind {
     OverMerge,
     ProKeyer(ProKeyerParams),
     OpenFx { plugin_name: String, frame: f64 },
+    Frei0r {
+        plugin_name: String,
+        binary_path: String,
+        time_sec: f64,
+    },
     #[cfg(feature = "wgpu")]
     SapphireOptical(SapphireOpticalParams),
     #[cfg(feature = "wgpu")]
@@ -360,6 +366,24 @@ impl CompositorNodeGraph {
                             ))
                         }
                     }
+                }
+                NodeKind::Frei0r {
+                    plugin_name,
+                    binary_path,
+                    time_sec,
+                } => {
+                    let src = slot0.ok_or_else(|| format!("Frei0r {id} missing input"))?;
+                    let in_u8: Vec<u8> = src
+                        .rgba
+                        .iter()
+                        .map(|&v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+                        .collect();
+                    let mut out_u8 = vec![0u8; in_u8.len()];
+                    let inst = Frei0rPluginInstance::attach(std::path::Path::new(binary_path))
+                        .map_err(|e| format!("Frei0r '{plugin_name}' load failed: {e}"))?;
+                    inst.render_rgba8(&in_u8, &mut out_u8, src.width, src.height, *time_sec, &[])?;
+                    let rgba: Vec<f32> = out_u8.into_iter().map(|b| b as f32 / 255.0).collect();
+                    FrameBufferF32::new(src.width, src.height, rgba, src.depth.clone())?
                 }
                 #[cfg(feature = "wgpu")]
                 NodeKind::SapphireOptical(params) => {

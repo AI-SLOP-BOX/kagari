@@ -428,6 +428,7 @@ pub struct WgpuRenderer {
     text_texture_cache: std::cell::RefCell<TextTextureCache>,
     video_frame_cache: std::cell::RefCell<VideoFrameCache>,
     video_cache_version: std::cell::Cell<u64>,
+    preview_readback_buffer: Option<(wgpu::Buffer, u64)>,
 }
 
 /// The layer uniform buffer is allocated for this many entries.  Keeping the
@@ -527,12 +528,20 @@ impl WgpuRenderer {
         let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
         let buffer_size = u64::from(padded_bytes_per_row) * u64::from(h);
-        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("kagari_gpu_preview_readback"),
-            size: buffer_size,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let needs_alloc = self
+            .preview_readback_buffer
+            .as_ref()
+            .is_none_or(|(_, cap)| *cap < buffer_size);
+        if needs_alloc {
+            let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("kagari_gpu_preview_readback"),
+                size: buffer_size,
+                usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            self.preview_readback_buffer = Some((buf, buffer_size));
+        }
+        let readback = &self.preview_readback_buffer.as_ref()?.0;
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -546,7 +555,7 @@ impl WgpuRenderer {
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::ImageCopyBuffer {
-                buffer: &readback,
+                buffer: readback,
                 layout: wgpu::ImageDataLayout {
                     offset: 0,
                     bytes_per_row: Some(padded_bytes_per_row),
@@ -557,7 +566,7 @@ impl WgpuRenderer {
         );
         self.queue.submit(Some(encoder.finish()));
 
-        let slice = readback.slice(..);
+        let slice = readback.slice(..buffer_size);
         let (tx, rx) = std::sync::mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |res| {
             let _ = tx.send(res);

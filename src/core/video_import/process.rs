@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::{Duration, Instant};
 
-pub(super) fn create_private_import_directory(path: &Path) -> io::Result<()> {
+pub(crate) fn create_private_import_directory(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::DirBuilderExt;
@@ -19,7 +19,7 @@ pub(super) fn create_private_import_directory(path: &Path) -> io::Result<()> {
     }
 }
 
-pub(super) fn dimensions_within_import_budget(width: u32, height: u32) -> bool {
+pub(crate) fn dimensions_within_import_budget(width: u32, height: u32) -> bool {
     if width < 2 || height < 2 || width > MAX_IMPORT_DIMENSION || height > MAX_IMPORT_DIMENSION {
         return false;
     }
@@ -29,7 +29,7 @@ pub(super) fn dimensions_within_import_budget(width: u32, height: u32) -> bool {
         .is_some_and(|bytes| bytes <= MAX_IMPORT_DECODED_BYTES)
 }
 
-pub(super) fn decode_import_image(path: &Path) -> Result<image::DynamicImage, String> {
+pub(crate) fn decode_import_image(path: &Path) -> Result<image::DynamicImage, String> {
     let reader =
         image::ImageReader::open(path).map_err(|error| format!("could not open image: {error}"))?;
     let dimensions = reader
@@ -55,18 +55,18 @@ pub(super) fn decode_import_image(path: &Path) -> Result<image::DynamicImage, St
     Ok(decoded)
 }
 
-pub(super) struct FfmpegOutput {
-    pub(super) status: ExitStatus,
-    pub(super) stderr: String,
+pub(crate) struct FfmpegOutput {
+    pub(crate) status: ExitStatus,
+    pub(crate) stderr: String,
 }
 
-pub(super) struct ImportSafety<'a> {
-    pub(super) cancel: &'a AtomicBool,
-    pub(super) disk_path: &'a Path,
-    pub(super) minimum_free_bytes: u64,
+pub(crate) struct ImportSafety<'a> {
+    pub(crate) cancel: &'a AtomicBool,
+    pub(crate) disk_path: &'a Path,
+    pub(crate) minimum_free_bytes: u64,
 }
 
-pub(super) fn run_cancellable_probe(
+pub(crate) fn run_cancellable_probe(
     command: &mut Command,
     cancel: &AtomicBool,
 ) -> io::Result<Output> {
@@ -157,7 +157,7 @@ pub(super) fn run_cancellable_probe(
     })
 }
 
-pub(super) fn run_ffmpeg(
+pub(crate) fn run_ffmpeg(
     command: &mut Command,
     safety: Option<&ImportSafety<'_>>,
 ) -> io::Result<FfmpegOutput> {
@@ -320,7 +320,7 @@ pub(crate) fn estimate_import_disk_bytes(
     frame_estimate.checked_add(audio_estimate)
 }
 
-pub(super) fn format_disk_bytes(bytes: u64) -> String {
+pub(crate) fn format_disk_bytes(bytes: u64) -> String {
     const GIB: u64 = 1024 * 1024 * 1024;
     if bytes >= GIB {
         format!("{:.1} GiB", bytes as f64 / GIB as f64)
@@ -329,9 +329,9 @@ pub(super) fn format_disk_bytes(bytes: u64) -> String {
     }
 }
 
-pub(super) struct ImportDirectoryGuard {
-    pub(super) path: PathBuf,
-    pub(super) keep: bool,
+pub(crate) struct ImportDirectoryGuard {
+    pub(crate) path: PathBuf,
+    pub(crate) keep: bool,
 }
 
 impl Drop for ImportDirectoryGuard {

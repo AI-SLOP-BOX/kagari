@@ -649,4 +649,51 @@ impl FontRasterizer {
         )?;
         Some(apply_faux_bitmap_style(rasterized, style))
     }
+
+    /// Measure `(line_height_px, per_char_positions)` for `0..=chars.count()` using loaded glyph
+    /// advance widths and kerning, falling back to proportional CJK/ASCII estimates if unloaded.
+    pub fn measure_text_cursor_positions(
+        &self,
+        family_name: &str,
+        text: &str,
+        font_size: f32,
+        tracking: f32,
+        leading: f32,
+    ) -> (f32, Vec<(usize, f32)>) {
+        let size = font_size.clamp(1.0, 8192.0);
+        let line_height = size * leading.clamp(0.4, 10.0);
+        let resolved = self.resolve_family(family_name);
+        let parsed = self
+            .fonts
+            .get(&resolved)
+            .and_then(|bytes| parse_font(bytes));
+        let mut positions = Vec::with_capacity(text.chars().count() + 1);
+        let mut line = 0usize;
+        let mut x = 0.0f32;
+        positions.push((0, 0.0));
+        let mut chars = text.chars().peekable();
+        while let Some(ch) = chars.next() {
+            if ch == '\n' {
+                line += 1;
+                x = 0.0;
+                positions.push((line, 0.0));
+                continue;
+            }
+            if let Some(ref font) = parsed {
+                let scaled = font.as_scaled(PxScale::from(size));
+                let gid = font.glyph_id(ch);
+                x += scaled.h_advance(gid);
+                if let Some(&next) = chars.peek() {
+                    if next != '\n' {
+                        x += scaled.kern(gid, font.glyph_id(next)) + tracking;
+                    }
+                }
+            } else {
+                let width_factor = if ch.is_ascii() { 0.58 } else { 1.0 };
+                x += size * width_factor + tracking;
+            }
+            positions.push((line, x));
+        }
+        (line_height, positions)
+    }
 }

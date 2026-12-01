@@ -276,6 +276,7 @@ fn text_document(layer_type: &LayerType) -> Option<Value> {
         tracking,
         leading,
         align,
+        vertical,
         ..
     } = layer_type
     {
@@ -285,16 +286,20 @@ fn text_document(layer_type: &LayerType) -> Option<Value> {
             2 => 1,
             _ => 0,
         };
+        let mut doc = json!({
+            "t": text,
+            "f": font_family,
+            "s": font_size,
+            "fc": [color[0], color[1], color[2]],
+            "j": justify,
+            "tr": tracking,
+            "lh": *leading * (*font_size as f32),
+        });
+        if *vertical {
+            doc["x_kagari_vertical"] = json!(true);
+        }
         Some(json!({
-            "d": { "k": [{ "s": {
-                "t": text,
-                "f": font_family,
-                "s": font_size,
-                "fc": [color[0], color[1], color[2]],
-                "j": justify,
-                "tr": tracking,
-                "lh": *leading * (*font_size as f32),
-            }, "t": 0 }] },
+            "d": { "k": [{ "s": doc, "t": 0 }] },
             "p": {},
             "m": { "g": 1, "a": { "a": 0, "k": [0.0, 0.0] } },
             "a": [],

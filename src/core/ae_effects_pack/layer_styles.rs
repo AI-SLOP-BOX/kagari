@@ -36,64 +36,73 @@ pub fn apply_inner_shadow(
     let dx = (rad.sin() * distance).round() as i32;
     let dy = (-rad.cos() * distance).round() as i32;
 
+    use rayon::prelude::*;
+
     // Mask M = A(x,y) × (1 − A(x−dx, y−dy)): the band of opaque pixels whose
     // back-shifted sample falls outside the shape.
+    let w_usize = width as usize;
+    let h_i32 = height as i32;
+    let w_i32 = width as i32;
     let mut mask = vec![0u8; pixel_count];
-    for y in 0..height {
-        if cancellation_requested() {
-            return;
-        }
-        for x in 0..width {
-            if x.is_multiple_of(4096) && cancellation_requested() {
+    mask.par_chunks_exact_mut(w_usize)
+        .enumerate()
+        .for_each(|(y, mask_row)| {
+            if cancellation_requested() {
                 return;
             }
-            let idx = ((y * width + x) * 4) as usize;
-            let a = pixels[idx + 3] as f32 / 255.0;
-            if a <= 0.003 {
-                continue;
+            for x in 0..w_usize {
+                let idx = (y * w_usize + x) * 4;
+                let a = pixels[idx + 3] as f32 / 255.0;
+                if a <= 0.003 {
+                    continue;
+                }
+                let sx = (x as i32 - dx).clamp(0, w_i32 - 1) as usize;
+                let sy = (y as i32 - dy).clamp(0, h_i32 - 1) as usize;
+                let s_a = pixels[(sy * w_usize + sx) * 4 + 3] as f32 / 255.0;
+                mask_row[x] = (a * (1.0 - s_a) * 255.0).round() as u8;
             }
-            let sx = (x as i32 - dx).clamp(0, width as i32 - 1) as u32;
-            let sy = (y as i32 - dy).clamp(0, height as i32 - 1) as u32;
-            let s_a = pixels[((sy * width + sx) * 4) as usize + 3] as f32 / 255.0;
-            mask[(y * width + x) as usize] = (a * (1.0 - s_a) * 255.0).round() as u8;
-        }
+        });
+    if cancellation_requested() {
+        return;
     }
 
     // Soften the band into an RGBA buffer so gaussian blur can run on alpha.
     let mut soft = vec![shadow_color[0]; pixel_bytes];
-    for i in (0..soft.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && cancellation_requested() {
-            return;
-        }
-        soft[i] = shadow_color[0];
-        soft[i + 1] = shadow_color[1];
-        soft[i + 2] = shadow_color[2];
-        soft[i + 3] = mask[i / 4];
-    }
+    soft.par_chunks_exact_mut(4)
+        .zip(mask.par_iter())
+        .for_each(|(dst, &m)| {
+            dst[0] = shadow_color[0];
+            dst[1] = shadow_color[1];
+            dst[2] = shadow_color[2];
+            dst[3] = m;
+        });
     if softness > 0 {
         apply_gaussian_blur(&mut soft, width, height, softness);
+    }
+    if cancellation_requested() {
+        return;
     }
 
     // Under-composite: shadow sits beneath the original pixels but only where
     // the original is opaque (inner region), scaled by its own alpha.
-    for i in (0..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && cancellation_requested() {
-            return;
-        }
-        let base_a = pixels[i + 3] as f32 / 255.0;
-        let sh_a = (soft[i + 3] as f32 / 255.0) * (shadow_color[3] as f32 / 255.0);
-        let m = sh_a.min(1.0);
-        if m <= 0.003 || base_a <= 0.003 {
-            continue;
-        }
-        for c in 0..3 {
-            let base = pixels[i + c] as f32 / 255.0;
-            let sc = soft[i + c] as f32 / 255.0;
-            // Multiply-ish darkening toward shadow color, preserving base alpha
-            let blended = base * (1.0 - m) + sc * m;
-            pixels[i + c] = (blended * 255.0).round() as u8;
-        }
-    }
+    let sh_alpha_scale = shadow_color[3] as f32 / 255.0;
+    pixels
+        .par_chunks_exact_mut(4)
+        .zip(soft.par_chunks_exact(4))
+        .for_each(|(dst, s)| {
+            let base_a = dst[3] as f32 / 255.0;
+            let sh_a = (s[3] as f32 / 255.0) * sh_alpha_scale;
+            let m = sh_a.min(1.0);
+            if m <= 0.003 || base_a <= 0.003 {
+                return;
+            }
+            for c in 0..3 {
+                let base = dst[c] as f32 / 255.0;
+                let sc = s[c] as f32 / 255.0;
+                let blended = base * (1.0 - m) + sc * m;
+                dst[c] = (blended * 255.0).round() as u8;
+            }
+        });
 }
 
 /// Inner Glow: brightens the interior edges of the layer's alpha with
@@ -122,40 +131,44 @@ pub fn apply_inner_glow(
     }
     let strength = (opacity / 100.0).clamp(0.0, 1.0);
 
+    use rayon::prelude::*;
+
     // Invert alpha, blur it, then re-mask by original alpha: brightest just
     // inside the edge, fading toward the interior.
     let mut inv = vec![0u8; pixel_bytes];
-    for i in (0..inv.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && cancellation_requested() {
-            return;
-        }
-        inv[i + 3] = 255 - pixels[i + 3];
-    }
+    inv.par_chunks_exact_mut(4)
+        .zip(pixels.par_chunks_exact(4))
+        .for_each(|(dst, src)| {
+            dst[3] = 255 - src[3];
+        });
     if size > 0 {
         apply_gaussian_blur(&mut inv, width, height, size);
     }
-
-    for i in (0..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && cancellation_requested() {
-            return;
-        }
-        let base_a = pixels[i + 3] as f32 / 255.0;
-        if base_a <= 0.003 {
-            continue;
-        }
-        let edge = (inv[i + 3] as f32 / 255.0).min(1.0);
-        let g = edge * strength * (glow_color[3] as f32 / 255.0);
-        if g <= 0.003 {
-            continue;
-        }
-        for c in 0..3 {
-            let base = pixels[i + c] as f32;
-            let gc = glow_color[c] as f32;
-            // Additive-leaning screen blend keeps interiors luminous
-            let screened = 255.0 - ((255.0 - base) * (255.0 - gc) / 255.0);
-            pixels[i + c] = (base + (screened - base) * g).round() as u8;
-        }
+    if cancellation_requested() {
+        return;
     }
+
+    let gc_alpha = glow_color[3] as f32 / 255.0;
+    pixels
+        .par_chunks_exact_mut(4)
+        .zip(inv.par_chunks_exact(4))
+        .for_each(|(dst, s)| {
+            let base_a = dst[3] as f32 / 255.0;
+            if base_a <= 0.003 {
+                return;
+            }
+            let edge = (s[3] as f32 / 255.0).min(1.0);
+            let g = edge * strength * gc_alpha;
+            if g <= 0.003 {
+                return;
+            }
+            for c in 0..3 {
+                let base = dst[c] as f32;
+                let gc = glow_color[c] as f32;
+                let screened = 255.0 - ((255.0 - base) * (255.0 - gc) / 255.0);
+                dst[c] = (base + (screened - base) * g).round() as u8;
+            }
+        });
 }
 
 // ── Bevel/Emboss (layer style) ──
@@ -212,41 +225,47 @@ pub fn apply_bevel_emboss(pixels: &mut [u8], width: u32, height: u32, p: &BevelE
         pixels[((y as u32 * width + x as u32) * 4) as usize + 3] as f32 / 255.0
     };
 
+    use rayon::prelude::*;
+
     // Two masks: edges whose toward-light sample is empty → lit side;
     // edges whose away-from-light sample is empty → shaded side.
+    let w_usize = width as usize;
     let mut mask_lit = vec![0u8; (width * height) as usize];
     let mut mask_shade = vec![0u8; (width * height) as usize];
-    for y in 0..height as i32 {
-        if cancellation_requested() {
-            return;
-        }
-        for x in 0..width as i32 {
-            if (x as u32).is_multiple_of(4096) && cancellation_requested() {
+    mask_lit
+        .par_chunks_exact_mut(w_usize)
+        .zip(mask_shade.par_chunks_exact_mut(w_usize))
+        .enumerate()
+        .for_each(|(y_u, (lit_row, shade_row))| {
+            if cancellation_requested() {
                 return;
             }
-            let a = sample_a(x, y);
-            if a <= 0.003 {
-                continue;
+            let y = y_u as i32;
+            for x in 0..width as i32 {
+                let a = sample_a(x, y);
+                if a <= 0.003 {
+                    continue;
+                }
+                let a_light = sample_a(x + dx, y + dy);
+                let a_away = sample_a(x - dx, y - dy);
+                lit_row[x as usize] = (a * (1.0 - a_light) * 255.0).round() as u8;
+                shade_row[x as usize] = (a * (1.0 - a_away) * 255.0).round() as u8;
             }
-            let idx = (y as u32 * width + x as u32) as usize;
-            let a_light = sample_a(x + dx, y + dy); // toward the light
-            let a_away = sample_a(x - dx, y - dy); // away from the light
-            mask_lit[idx] = (a * (1.0 - a_light) * 255.0).round() as u8;
-            mask_shade[idx] = (a * (1.0 - a_away) * 255.0).round() as u8;
-        }
+        });
+    if cancellation_requested() {
+        return;
     }
 
     let soften = |mask: &[u8], color: [u8; 4]| -> Vec<u8> {
         let mut soft = vec![0u8; (width * height * 4) as usize];
-        for i in (0..soft.len()).step_by(4) {
-            if i.is_multiple_of(16_384) && cancellation_requested() {
-                break;
-            }
-            soft[i] = color[0];
-            soft[i + 1] = color[1];
-            soft[i + 2] = color[2];
-            soft[i + 3] = mask[i / 4];
-        }
+        soft.par_chunks_exact_mut(4)
+            .zip(mask.par_iter())
+            .for_each(|(dst, &m)| {
+                dst[0] = color[0];
+                dst[1] = color[1];
+                dst[2] = color[2];
+                dst[3] = m;
+            });
         if size_px > 0 {
             apply_gaussian_blur(&mut soft, width, height, size_px);
         }
@@ -261,26 +280,26 @@ pub fn apply_bevel_emboss(pixels: &mut [u8], width: u32, height: u32, p: &BevelE
         return;
     }
 
-    for i in (0..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && cancellation_requested() {
-            return;
-        }
-        let base_a = pixels[i + 3] as f32 / 255.0;
-        if base_a <= 0.003 {
-            continue;
-        }
-        let m_hl = ((lit_buf[i + 3] as f32 / 255.0) * hl).min(1.0);
-        let m_sh = ((shade_buf[i + 3] as f32 / 255.0) * sh).min(1.0);
-        // Shade first, then highlight wins where both overlap
-        for c in 0..3 {
-            let base = pixels[i + c] as f32 / 255.0;
-            let dark_c = shade_buf[i + c] as f32 / 255.0;
-            let light_c = lit_buf[i + c] as f32 / 255.0;
-            let v = base * (1.0 - m_sh) + dark_c * m_sh;
-            let v = v * (1.0 - m_hl) + light_c * m_hl;
-            pixels[i + c] = (v * 255.0).round().clamp(0.0, 255.0) as u8;
-        }
-    }
+    pixels
+        .par_chunks_exact_mut(4)
+        .zip(lit_buf.par_chunks_exact(4))
+        .zip(shade_buf.par_chunks_exact(4))
+        .for_each(|((dst, l), s)| {
+            let base_a = dst[3] as f32 / 255.0;
+            if base_a <= 0.003 {
+                return;
+            }
+            let m_hl = ((l[3] as f32 / 255.0) * hl).min(1.0);
+            let m_sh = ((s[3] as f32 / 255.0) * sh).min(1.0);
+            for c in 0..3 {
+                let base = dst[c] as f32 / 255.0;
+                let dark_c = s[c] as f32 / 255.0;
+                let light_c = l[c] as f32 / 255.0;
+                let v = base * (1.0 - m_sh) + dark_c * m_sh;
+                let v = v * (1.0 - m_hl) + light_c * m_hl;
+                dst[c] = (v * 255.0).round().clamp(0.0, 255.0) as u8;
+            }
+        });
 }
 
 // ── Satin (layer style) ──
@@ -314,40 +333,45 @@ pub fn apply_satin(pixels: &mut [u8], width: u32, height: u32, p: &SatinParams) 
     let dx = (rad.sin() * p.distance).round() as i32;
     let dy = (-rad.cos() * p.distance).round() as i32;
 
+    use rayon::prelude::*;
+
     // Band M(x,y) = A(x,y) × Ainv_shifted(x,y): opaque pixels whose
     // forward-shifted sample falls outside the shape.
+    let w_usize = width as usize;
+    let w_i32 = width as i32;
+    let h_i32 = height as i32;
     let mut mask = vec![0u8; (width * height) as usize];
-    for y in 0..height {
-        if cancellation_requested() {
-            return;
-        }
-        for x in 0..width {
-            if x.is_multiple_of(4096) && cancellation_requested() {
+    mask.par_chunks_exact_mut(w_usize)
+        .enumerate()
+        .for_each(|(y, mask_row)| {
+            if cancellation_requested() {
                 return;
             }
-            let idx = ((y * width + x) * 4) as usize;
-            let a = pixels[idx + 3] as f32 / 255.0;
-            if a <= 0.003 {
-                continue;
+            for x in 0..w_usize {
+                let idx = (y * w_usize + x) * 4;
+                let a = pixels[idx + 3] as f32 / 255.0;
+                if a <= 0.003 {
+                    continue;
+                }
+                let sx = (x as i32 - dx).clamp(0, w_i32 - 1) as usize;
+                let sy = (y as i32 - dy).clamp(0, h_i32 - 1) as usize;
+                let s_a = pixels[(sy * w_usize + sx) * 4 + 3] as f32 / 255.0;
+                mask_row[x] = (a * (1.0 - s_a) * 255.0).round() as u8;
             }
-            let sx = (x as i32 - dx).clamp(0, width as i32 - 1) as u32;
-            let sy = (y as i32 - dy).clamp(0, height as i32 - 1) as u32;
-            let s_a = pixels[((sy * width + sx) * 4) as usize + 3] as f32 / 255.0;
-            // Inverted shifted alpha intersected with the shape
-            mask[(y * width + x) as usize] = (a * (1.0 - s_a) * 255.0).round() as u8;
-        }
+        });
+    if cancellation_requested() {
+        return;
     }
 
     let mut soft = vec![0u8; (width * height * 4) as usize];
-    for i in (0..soft.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && cancellation_requested() {
-            return;
-        }
-        soft[i] = p.color[0];
-        soft[i + 1] = p.color[1];
-        soft[i + 2] = p.color[2];
-        soft[i + 3] = mask[i / 4];
-    }
+    soft.par_chunks_exact_mut(4)
+        .zip(mask.par_iter())
+        .for_each(|(dst, &m)| {
+            dst[0] = p.color[0];
+            dst[1] = p.color[1];
+            dst[2] = p.color[2];
+            dst[3] = m;
+        });
     if p.size > 0 {
         apply_gaussian_blur(&mut soft, width, height, p.size);
     }
@@ -446,36 +470,34 @@ pub fn apply_gradient_overlay(
     let span = ((t_max - t_min) * (p.scale_pct / 100.0).clamp(0.05, 4.0)).max(1e-3);
     let mid = (t_min + t_max) * 0.5;
 
-    for y in 0..height {
-        if cancellation_requested() {
-            return;
-        }
-        for x in 0..width {
-            if x.is_multiple_of(4096) && cancellation_requested() {
+    use rayon::prelude::*;
+    let row_bytes = width as usize * 4;
+    pixels
+        .par_chunks_exact_mut(row_bytes)
+        .enumerate()
+        .for_each(|(y, row)| {
+            if cancellation_requested() {
                 return;
             }
-            let idx = ((y * width + x) * 4) as usize;
-            if idx + 3 >= pixels.len() {
-                continue;
-            }
-            let a = pixels[idx + 3] as f32 / 255.0;
-            if a < 0.003 {
-                continue;
-            }
-            let px = x as f32 + 0.5;
             let py = y as f32 + 0.5;
-            let t = (((px * dx + py * dy) - mid) / span + 0.5).clamp(0.0, 1.0);
-            let or = p.start[0] as f32 + (p.end[0] as f32 - p.start[0] as f32) * t;
-            let og = p.start[1] as f32 + (p.end[1] as f32 - p.start[1] as f32) * t;
-            let ob = p.start[2] as f32 + (p.end[2] as f32 - p.start[2] as f32) * t;
-            let oa = p.start[3] as f32 + (p.end[3] as f32 - p.start[3] as f32) * t;
-            // Blend overlay color at (mix × overlay alpha)
-            let m = mix_max * (oa / 255.0);
-            pixels[idx] = (pixels[idx] as f32 + (or - pixels[idx] as f32) * m) as u8;
-            pixels[idx + 1] = (pixels[idx + 1] as f32 + (og - pixels[idx + 1] as f32) * m) as u8;
-            pixels[idx + 2] = (pixels[idx + 2] as f32 + (ob - pixels[idx + 2] as f32) * m) as u8;
-        }
-    }
+            for x in 0..width as usize {
+                let idx = x * 4;
+                let a = row[idx + 3] as f32 / 255.0;
+                if a < 0.003 {
+                    continue;
+                }
+                let px = x as f32 + 0.5;
+                let t = (((px * dx + py * dy) - mid) / span + 0.5).clamp(0.0, 1.0);
+                let or = p.start[0] as f32 + (p.end[0] as f32 - p.start[0] as f32) * t;
+                let og = p.start[1] as f32 + (p.end[1] as f32 - p.start[1] as f32) * t;
+                let ob = p.start[2] as f32 + (p.end[2] as f32 - p.start[2] as f32) * t;
+                let oa = p.start[3] as f32 + (p.end[3] as f32 - p.start[3] as f32) * t;
+                let m = mix_max * (oa / 255.0);
+                row[idx] = (row[idx] as f32 + (or - row[idx] as f32) * m) as u8;
+                row[idx + 1] = (row[idx + 1] as f32 + (og - row[idx + 1] as f32) * m) as u8;
+                row[idx + 2] = (row[idx + 2] as f32 + (ob - row[idx + 2] as f32) * m) as u8;
+            }
+        });
 }
 
 // ── Lens Flare (CPU mirror of the WGSL screen-space flare) ──
@@ -514,54 +536,49 @@ pub fn apply_lens_flare(pixels: &mut [u8], width: u32, height: u32, p: &LensFlar
     let cg = p.color[1] as f32 / 255.0;
     let cb = p.color[2] as f32 / 255.0;
 
-    for y in 0..height {
-        if cancellation_requested() {
-            return;
-        }
-        let ny = (y as f32 + 0.5) / h;
-        for x in 0..width {
-            if x.is_multiple_of(4096) && cancellation_requested() {
+    use rayon::prelude::*;
+    let row_bytes = width as usize * 4;
+    pixels
+        .par_chunks_exact_mut(row_bytes)
+        .enumerate()
+        .for_each(|(y, row)| {
+            if cancellation_requested() {
                 return;
             }
-            let nx = (x as f32 + 0.5) / w;
-
-            let dx = nx - cx;
+            let ny = (y as f32 + 0.5) / h;
             let dy = ny - cy;
-            let d = (dx * dx + dy * dy).sqrt();
-            let d_norm = d * 2.0;
+            for x in 0..width as usize {
+                let nx = (x as f32 + 0.5) / w;
+                let dx = nx - cx;
+                let d = (dx * dx + dy * dy).sqrt();
+                let d_norm = d * 2.0;
 
-            // Core glow
-            let core_radius = 0.02;
-            let core = (-d_norm * d_norm / (core_radius * core_radius)).exp() * intensity;
+                let core_radius = 0.02;
+                let core = (-d_norm * d_norm / (core_radius * core_radius)).exp() * intensity;
 
-            // Concentric rings fading with distance
-            let ring_phase = d_norm * 12.0;
-            let ring = (ring_phase.sin() * 0.3) + 0.5;
-            let ring_mask = (-d_norm * 3.0).exp();
-            let rings = ring * ring_mask * intensity * 0.3;
+                let ring_phase = d_norm * 12.0;
+                let ring = (ring_phase.sin() * 0.3) + 0.5;
+                let ring_mask = (-d_norm * 3.0).exp();
+                let rings = ring * ring_mask * intensity * 0.3;
 
-            // Horizontal + vertical star streaks
-            let streak_h = (-dy.abs() * 80.0).exp() * (-dx.abs() * 8.0).exp();
-            let streak_v = (-dx.abs() * 80.0).exp() * (-dy.abs() * 8.0).exp();
-            let streaks = (streak_h + streak_v) * intensity * 0.4;
+                let streak_h = (-dy.abs() * 80.0).exp() * (-dx.abs() * 8.0).exp();
+                let streak_v = (-dx.abs() * 80.0).exp() * (-dy.abs() * 8.0).exp();
+                let streaks = (streak_h + streak_v) * intensity * 0.4;
 
-            let flare = ((core + rings + streaks) * threshold).min(4.0);
-            if flare < 0.002 {
-                continue;
+                let flare = ((core + rings + streaks) * threshold).min(4.0);
+                if flare < 0.002 {
+                    continue;
+                }
+
+                let idx = x * 4;
+                let r = row[idx] as f32 + cr * flare * 255.0;
+                let g = row[idx + 1] as f32 + cg * flare * 255.0;
+                let b = row[idx + 2] as f32 + cb * flare * 255.0;
+                row[idx] = r.min(255.0) as u8;
+                row[idx + 1] = g.min(255.0) as u8;
+                row[idx + 2] = b.min(255.0) as u8;
             }
-
-            let idx = ((y * width + x) * 4) as usize;
-            if idx + 3 >= pixels.len() {
-                continue;
-            }
-            let r = pixels[idx] as f32 + cr * flare * 255.0;
-            let g = pixels[idx + 1] as f32 + cg * flare * 255.0;
-            let b = pixels[idx + 2] as f32 + cb * flare * 255.0;
-            pixels[idx] = r.min(255.0) as u8;
-            pixels[idx + 1] = g.min(255.0) as u8;
-            pixels[idx + 2] = b.min(255.0) as u8;
-        }
-    }
+        });
 }
 
 // ── Camera Shake ──

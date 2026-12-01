@@ -1,5 +1,27 @@
 use super::*;
 
+pub(super) fn cli_video_codec_for_output(
+    output_path: &str,
+    is_hdr: bool,
+) -> kagari_vfx::core::ffmpeg_export::VideoCodec {
+    let ext = std::path::Path::new(output_path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if ext == "mov" {
+        if is_hdr {
+            kagari_vfx::core::ffmpeg_export::VideoCodec::ProRes4444
+        } else {
+            kagari_vfx::core::ffmpeg_export::VideoCodec::ProRes422
+        }
+    } else if is_hdr {
+        kagari_vfx::core::ffmpeg_export::VideoCodec::H265TenBit
+    } else {
+        kagari_vfx::core::ffmpeg_export::VideoCodec::H264
+    }
+}
+
 pub(super) fn render_to_png_sequence_with_bindings(
     document: &kagari_vfx::core::production_document::ProductionDocument,
     composition_index: usize,
@@ -235,6 +257,15 @@ pub(super) fn render_to_mp4(
         }
     };
 
+    let is_hdr = comp.bit_depth.is_hdr();
+    let codec = cli_video_codec_for_output(spec.output, is_hdr);
+    let use_16bit_pipe = is_hdr
+        && matches!(
+            codec,
+            kagari_vfx::core::ffmpeg_export::VideoCodec::ProRes422
+                | kagari_vfx::core::ffmpeg_export::VideoCodec::ProRes4444
+                | kagari_vfx::core::ffmpeg_export::VideoCodec::H265TenBit
+        );
     let config = ExportConfig {
         output_path: spec.output.to_string(),
         width: spec.w,
@@ -244,7 +275,7 @@ pub(super) fn render_to_mp4(
         quality: 85,
         audio_bitrate_kbps: 192,
         audio_wav: audio_wav.clone(),
-        codec: kagari_vfx::core::ffmpeg_export::VideoCodec::H264,
+        codec,
     };
 
     let (from, _to, w, h, exposure, lut) =
@@ -252,24 +283,53 @@ pub(super) fn render_to_mp4(
     let comp_clone = comp.clone();
     let production_clone = production.cloned();
     let binding_values = spec.bindings.clone();
-    let worker_result = start_export_cancelable(config, tx, cancel_flag, move |frame_idx| {
-        let actual_frame = from + frame_idx;
-        let frame_comp = production_clone.as_ref().and_then(|document| {
-            document.composition_for_frame_with_sources(
-                composition_index,
-                actual_frame,
-                &binding_values,
-            )
-        });
-        render_frame_to_pixels(
-            frame_comp.as_ref().unwrap_or(&comp_clone),
-            actual_frame,
-            w,
-            h,
-            exposure,
-            lut,
+    let worker_result = if use_16bit_pipe {
+        kagari_vfx::core::ffmpeg_export::start_export_rgba16_cancelable_with_expected_identity_tracked(
+            config,
+            tx,
+            cancel_flag,
+            None,
+            move |frame_idx| {
+                let actual_frame = from + frame_idx;
+                let frame_comp = production_clone.as_ref().and_then(|document| {
+                    document.composition_for_frame_with_sources(
+                        composition_index,
+                        actual_frame,
+                        &binding_values,
+                    )
+                });
+                kagari_vfx::core::software_renderer::render_frame_to_hdr_f32(
+                    frame_comp.as_ref().unwrap_or(&comp_clone),
+                    actual_frame,
+                    w,
+                    h,
+                    exposure,
+                    lut,
+                )
+                .to_rgba16le(false, 0.0)
+            },
         )
-    });
+        .map(|_| ())
+    } else {
+        start_export_cancelable(config, tx, cancel_flag, move |frame_idx| {
+            let actual_frame = from + frame_idx;
+            let frame_comp = production_clone.as_ref().and_then(|document| {
+                document.composition_for_frame_with_sources(
+                    composition_index,
+                    actual_frame,
+                    &binding_values,
+                )
+            });
+            render_frame_to_pixels(
+                frame_comp.as_ref().unwrap_or(&comp_clone),
+                actual_frame,
+                w,
+                h,
+                exposure,
+                lut,
+            )
+        })
+    };
     let mut event_error = None;
 
     while let Ok(event) = rx.recv() {
@@ -386,5 +446,31 @@ pub(super) fn validate_video_frame_selection(spec: &RenderSpec<'_>) -> Result<()
         Ok(())
     } else {
         Err("MP4/GIF export requires a contiguous frame range; use PNG or EXR output for stepped or sparse frame selections".to_owned())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cli_video_codec_for_output;
+    use kagari_vfx::core::ffmpeg_export::VideoCodec;
+
+    #[test]
+    fn cli_codec_selects_prores_and_10bit_hevc_by_extension_and_bit_depth() {
+        assert!(matches!(
+            cli_video_codec_for_output("out.mp4", false),
+            VideoCodec::H264
+        ));
+        assert!(matches!(
+            cli_video_codec_for_output("out.mp4", true),
+            VideoCodec::H265TenBit
+        ));
+        assert!(matches!(
+            cli_video_codec_for_output("out.mov", false),
+            VideoCodec::ProRes422
+        ));
+        assert!(matches!(
+            cli_video_codec_for_output("out.MOV", true),
+            VideoCodec::ProRes4444
+        ));
     }
 }

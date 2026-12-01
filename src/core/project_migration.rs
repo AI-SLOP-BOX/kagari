@@ -297,6 +297,7 @@ mod backup_tests {
             active_composition_idx: 0,
             assets: Vec::new(),
             use_gpu_compute: false,
+            active_subcomp_path: Vec::new(),
         }
     }
 

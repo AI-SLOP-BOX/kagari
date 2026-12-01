@@ -92,6 +92,9 @@ pub struct Project {
     /// GPU compute effects (blurs) run when true AND a compatible adapter exists.
     #[serde(default)]
     pub use_gpu_compute: bool,
+    /// Stack of nested `sub_compositions` IDs currently open for editing in Studio.
+    #[serde(skip)]
+    pub active_subcomp_path: Vec<String>,
 }
 
 impl Default for Project {
@@ -176,6 +179,7 @@ impl Default for Project {
             active_composition_idx: 0,
             assets: default_assets,
             use_gpu_compute: false,
+            active_subcomp_path: Vec::new(),
         }
     }
 }
@@ -230,6 +234,7 @@ impl Project {
             active_composition_idx: 0,
             assets: Vec::new(),
             use_gpu_compute: false,
+            active_subcomp_path: Vec::new(),
         }
     }
 
@@ -244,14 +249,76 @@ impl Project {
         let idx = self
             .active_composition_idx
             .min(self.compositions.len().saturating_sub(1));
-        &self.compositions[idx]
+        let mut comp = &self.compositions[idx];
+        for sub_id in &self.active_subcomp_path {
+            if let Some(child) = comp.sub_compositions.iter().find(|s| s.id == *sub_id) {
+                comp = child;
+            } else {
+                break;
+            }
+        }
+        comp
     }
 
     pub fn active_composition_mut(&mut self) -> &mut Composition {
         let idx = self
             .active_composition_idx
             .min(self.compositions.len().saturating_sub(1));
-        &mut self.compositions[idx]
+        let mut comp = &mut self.compositions[idx];
+        for sub_id in &self.active_subcomp_path {
+            if let Some(pos) = comp.sub_compositions.iter().position(|s| s.id == *sub_id) {
+                comp = &mut comp.sub_compositions[pos];
+            } else {
+                break;
+            }
+        }
+        comp
+    }
+
+    /// Enter a nested sub-composition by ID inside the currently active composition.
+    pub fn enter_sub_composition(&mut self, comp_id: &str) -> bool {
+        if self
+            .active_composition()
+            .sub_compositions
+            .iter()
+            .any(|s| s.id == comp_id)
+        {
+            self.active_subcomp_path.push(comp_id.to_owned());
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Exit one level up from a nested sub-composition.
+    pub fn exit_sub_composition(&mut self) -> bool {
+        self.active_subcomp_path.pop().is_some()
+    }
+
+    /// Return to the root active composition.
+    pub fn exit_to_root_composition(&mut self) {
+        self.active_subcomp_path.clear();
+    }
+
+    pub fn is_in_sub_composition(&self) -> bool {
+        !self.active_subcomp_path.is_empty()
+    }
+
+    pub fn active_composition_breadcrumb(&self) -> String {
+        let idx = self
+            .active_composition_idx
+            .min(self.compositions.len().saturating_sub(1));
+        let mut comp = &self.compositions[idx];
+        let mut parts = vec![comp.name.clone()];
+        for sub_id in &self.active_subcomp_path {
+            if let Some(child) = comp.sub_compositions.iter().find(|s| s.id == *sub_id) {
+                parts.push(child.name.clone());
+                comp = child;
+            } else {
+                break;
+            }
+        }
+        parts.join(" › ")
     }
 
     /// Collect all unique external asset file paths used across compositions and project items (Collect Files).

@@ -105,6 +105,50 @@ impl<T: Clone> Animatable<T> {
         }
     }
 
+    /// Apply Easy Ease bezier interpolation only to keyframes at `frame`.
+    pub fn easy_ease_at(&mut self, frame: u32) -> bool {
+        let Some(kfs) = self.keyframes_mut() else {
+            return false;
+        };
+        let mut changed = false;
+        for kf in kfs.iter_mut() {
+            if kf.frame == frame {
+                kf.interpolation = InterpolationType::Bezier {
+                    outgoing: BezierControlPoint {
+                        influence: 0.333,
+                        speed: 0.0,
+                    },
+                    incoming: BezierControlPoint {
+                        influence: 0.333,
+                        speed: 0.0,
+                    },
+                    custom_bezier: None,
+                };
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Remove any keyframes at `frame`, collapsing to `Constant` if none remain.
+    pub fn remove_keyframe_at(&mut self, frame: u32) -> bool {
+        let Animatable::Animated(kfs) = self else {
+            return false;
+        };
+        let before = kfs.len();
+        let fallback = kfs.first().map(|k| k.value.clone());
+        kfs.retain(|kf| kf.frame != frame);
+        if kfs.len() == before {
+            return false;
+        }
+        if kfs.is_empty() {
+            if let Some(v) = fallback {
+                *self = Animatable::Constant(v);
+            }
+        }
+        true
+    }
+
     pub fn add_keyframe(&mut self, new_kf: Keyframe<T>) {
         match self {
             Animatable::Constant(val) => {

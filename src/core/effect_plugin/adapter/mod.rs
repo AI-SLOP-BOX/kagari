@@ -120,9 +120,9 @@ impl RenderEffectPlugin for EnumEffectPlugin {
                 lightness,
             } => {
                 params.huesat_enabled = 1;
-                params.huesat_hue = hue_shift.evaluate(frame);
-                params.huesat_sat = 1.0 + (saturation.evaluate(frame) / 100.0);
-                params.huesat_light = 1.0 + (lightness.evaluate(frame) / 100.0);
+                params.huesat_hue = hue_shift.evaluate(frame) / 360.0;
+                params.huesat_sat = 1.0 + saturation.evaluate(frame);
+                params.huesat_light = lightness.evaluate(frame);
             }
             EffectType::Glow {
                 threshold,
@@ -144,7 +144,7 @@ impl RenderEffectPlugin for EnumEffectPlugin {
                 params.glow_enabled = 1;
                 params.glow_threshold = threshold.evaluate(frame).clamp(0.0, 1.0);
                 params.glow_radius = radius.evaluate(frame);
-                params.glow_intensity = (intensity.evaluate(frame) / 4.0).clamp(0.0, 1.0);
+                params.glow_intensity = (intensity.evaluate(frame) / 2.0).clamp(0.0, 2.0);
             }
             EffectType::MeshWarp {
                 top_left,
@@ -191,20 +191,22 @@ impl RenderEffectPlugin for EnumEffectPlugin {
                 params.posterize_levels = levels.evaluate(frame);
             }
             EffectType::Threshold { threshold } => {
-                params.posterize_enabled = 1;
+                params.posterize_enabled = 2;
                 params.posterize_levels = 2.0;
-                params.threshold_level = threshold.evaluate(frame) / 255.0;
+                params.threshold_level = threshold.evaluate(frame).clamp(0.0, 255.0) / 255.0;
             }
             EffectType::Tritone {
                 highlight_color,
+                mid_color,
                 shadow_color,
-                ..
             } => {
-                params.tint_enabled = 1;
+                params.tint_enabled = 2;
                 params.tint_amount = 1.0;
                 let sh = shadow_color.evaluate(frame);
+                let mid = mid_color.evaluate(frame);
                 let hi = highlight_color.evaluate(frame);
                 params.tint_black = [sh[0], sh[1], sh[2], 1.0];
+                params.shadow_color = [mid[0], mid[1], mid[2], 1.0];
                 params.tint_white = [hi[0], hi[1], hi[2], 1.0];
             }
             EffectType::CrtScanlines {
@@ -238,7 +240,7 @@ impl RenderEffectPlugin for EnumEffectPlugin {
             } => {
                 params.sim_enabled = 1;
                 params.sim_type = 2;
-                params.sim_p1 = amount.evaluate(frame);
+                params.sim_p1 = amount.evaluate(frame) / 50.0;
                 params.sim_p2 = size.evaluate(frame) / 10.0;
                 params.sim_p3 = evolution.evaluate(frame) / 360.0;
             }
@@ -340,9 +342,9 @@ impl RenderEffectPlugin for EnumEffectPlugin {
                 params.sim_enabled = 3;
                 params.sim_type = 4;
                 params.shadow_color = [sc[0], sc[1], sc[2], 1.0];
-                params.sim_p1 = screen_gain.evaluate(frame).max(0.01);
-                params.sim_p2 = (clip_black.evaluate(frame) / 100.0).clamp(0.0, 1.0);
-                params.sim_p3 = (clip_white.evaluate(frame) / 100.0).clamp(0.0, 1.0);
+                params.sim_p1 = screen_gain.evaluate(frame).max(0.0);
+                params.sim_p2 = clip_black.evaluate(frame).clamp(0.0, 1.0);
+                params.sim_p3 = clip_white.evaluate(frame).clamp(0.0, 1.0);
             }
             EffectType::Vibrance { amount } => {
                 params.sim_enabled = 3;
@@ -469,10 +471,11 @@ impl RenderEffectPlugin for EnumEffectPlugin {
                 shadows,
                 midtones,
                 highlights,
-                ..
+                preserve_luminosity,
             } => {
                 params.sim_enabled = 3;
                 params.sim_type = 22;
+                params.sim_p1 = if *preserve_luminosity { 1.0 } else { 0.0 };
                 params.tint_black = [shadows[0], shadows[1], shadows[2], 1.0];
                 params.shadow_color = [midtones[0], midtones[1], midtones[2], 1.0];
                 params.tint_white = [highlights[0], highlights[1], highlights[2], 1.0];

@@ -55,6 +55,7 @@ pub(super) fn cmd_init(
         active_composition_idx: 0,
         assets: Vec::new(),
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
     // Add default background solid
     let mut bg = Layer::new(
@@ -109,6 +110,7 @@ pub(super) fn cmd_add_layer(
                 stroke_color: [0.0, 0.0, 0.0, 0.0],
                 stroke_width: 0.0,
                 text_on_path: false,
+                vertical: false,
             }
         }
         "image" => {

@@ -520,7 +520,7 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
 
         // Phase 3: composite the (effect-processed) buffer over the frame.
         // First, check if this layer uses a track matte from the layer below.
-        let matte_pixels = match render_matte_buffer(comp, layer, frame, width, height) {
+        let matte_pixels = match render_matte_buffer(comp, layer, frame, width, height, render_scale) {
             Ok(matte) => matte,
             Err(()) => return Vec::new(),
         };

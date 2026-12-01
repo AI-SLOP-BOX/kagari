@@ -118,6 +118,7 @@ impl ProductionDocument {
             active_composition_idx: 0,
             assets: Vec::new(),
             use_gpu_compute: self.project.use_gpu_compute,
+            active_subcomp_path: Vec::new(),
         });
         snapshot.apply_binding_targets_at_frame_in_composition(targets, frame, 0);
         snapshot.project.compositions.pop()

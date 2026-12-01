@@ -116,9 +116,24 @@ pub(super) fn apply_secondary_effect(
                 params.sim_enabled = 3;
                 params.sim_type = 42;
                 params.sim_p1 = if *monochrome { 1.0 } else { 0.0 };
-                params.tint_black = [matrix[0][0], matrix[0][1], matrix[0][2], 1.0];
-                params.shadow_color = [matrix[1][0], matrix[1][1], matrix[1][2], 1.0];
-                params.tint_white = [matrix[2][0], matrix[2][1], matrix[2][2], 1.0];
+                params.tint_black = [
+                    matrix[0][0] / 100.0,
+                    matrix[0][1] / 100.0,
+                    matrix[0][2] / 100.0,
+                    1.0,
+                ];
+                params.shadow_color = [
+                    matrix[1][0] / 100.0,
+                    matrix[1][1] / 100.0,
+                    matrix[1][2] / 100.0,
+                    1.0,
+                ];
+                params.tint_white = [
+                    matrix[2][0] / 100.0,
+                    matrix[2][1] / 100.0,
+                    matrix[2][2] / 100.0,
+                    1.0,
+                ];
             }
             EffectType::HslAdjust {
                 hue_deg,
@@ -128,8 +143,8 @@ pub(super) fn apply_secondary_effect(
                 params.sim_enabled = 3;
                 params.sim_type = 43;
                 params.sim_p1 = hue_deg.evaluate(frame) / 360.0;
-                params.sim_p2 = saturation.evaluate(frame);
-                params.sim_p3 = lightness.evaluate(frame);
+                params.sim_p2 = 1.0 + (saturation.evaluate(frame) / 100.0).clamp(-1.0, 1.0);
+                params.sim_p3 = (lightness.evaluate(frame) / 100.0).clamp(-1.0, 1.0) * 0.5;
             }
             EffectType::DirectionalSharpen { angle_deg, strength } => {
                 params.sim_enabled = 3;

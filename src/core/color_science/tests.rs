@@ -189,3 +189,20 @@ fn test_bit_depth_cycle() {
     assert!(BitDepth::ThirtyTwoBitFloat.is_hdr());
     assert!(!BitDepth::EightBit.is_hdr());
 }
+
+#[test]
+fn test_hdr_f32_to_rgba16le_precision() {
+    let mut buf = HdrF32Buffer::new(2, 1);
+    buf.data = vec![
+        1.0, 0.5, 0.0, 1.0, // pixel 0
+        0.0, 0.0, 1.0, 0.5, // pixel 1
+    ];
+    let bytes = buf.to_rgba16le(false, 0.0);
+    assert_eq!(bytes.len(), 16);
+    let r0 = u16::from_le_bytes([bytes[0], bytes[1]]);
+    let g0 = u16::from_le_bytes([bytes[2], bytes[3]]);
+    let a1 = u16::from_le_bytes([bytes[14], bytes[15]]);
+    assert_eq!(r0, 65535);
+    assert!(g0 > 40000 && g0 < 55000, "sRGB 0.5 linear ~0.735 -> {g0}");
+    assert!((i32::from(a1) - 32768).abs() <= 1);
+}

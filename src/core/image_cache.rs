@@ -378,6 +378,9 @@ pub fn load_image_shared(path: &str) -> Option<Arc<CachedImage>> {
             }
         }
     } else {
+        if let Some(frame) = crate::core::video_decode::load_ondemand_video_frame_for_path(path) {
+            return Some(frame);
+        }
         let mut lock = cache.lock().unwrap_or_else(|error| error.into_inner());
         if let Some(removed) = lock.cache.remove(path) {
             lock.current_bytes = lock.current_bytes.saturating_sub(removed.byte_size);

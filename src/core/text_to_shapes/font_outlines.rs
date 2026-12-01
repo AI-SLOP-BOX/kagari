@@ -12,6 +12,7 @@ pub(super) struct FontOutlineLayout {
     pub leading: f32,
     pub alignment: usize,
     pub box_width: f32,
+    pub vertical: bool,
 }
 
 pub(super) fn apply_faux_outline_style(
@@ -60,6 +61,56 @@ fn generate_with_rasterizer(
     text: &str,
     options: FontOutlineLayout,
 ) -> OutlineGeneration {
+    if options.vertical {
+        let layout = crate::core::text_layout::layout_vertical_text(
+            text,
+            options.font_size,
+            options.tracking,
+            options.leading,
+        );
+        let half_w = layout.total_width * 0.5;
+        let half_h = layout.total_height * 0.5;
+        let mut contours = Vec::new();
+        let mut point_count = 0usize;
+        let mut char_buf = [0u8; 4];
+        for gp in &layout.glyphs {
+            if gp.ch == ' ' || gp.ch == '\u{3000}' {
+                continue;
+            }
+            let s = gp.ch.encode_utf8(&mut char_buf);
+            let Some((glyphs, ascent)) =
+                rasterizer.text_glyph_outlines(family, s, options.font_size)
+            else {
+                return Ok(None);
+            };
+            let Some(glyph) = glyphs.first() else {
+                continue;
+            };
+            let mut glyph_contours = Vec::new();
+            let ox = gp.x - half_w + (options.font_size - glyph.advance) * 0.5;
+            let oy = gp.y - half_h + ascent;
+            append_glyph_contours(&glyph.curves, [ox, oy], &mut glyph_contours, &mut point_count)?;
+            if gp.rotate_90_cw {
+                let cx = gp.x - half_w + options.font_size * 0.5;
+                let cy = gp.y - half_h + options.font_size * 0.5;
+                for c in &mut glyph_contours {
+                    for p in c {
+                        let dx = p[0] - cx;
+                        let dy = p[1] - cy;
+                        p[0] = cx - dy;
+                        p[1] = cy + dx;
+                    }
+                }
+            }
+            let modes = super::classify_glyph_contours(&glyph_contours);
+            contours.try_reserve(glyph_contours.len()).map_err(|_| ())?;
+            contours.extend(glyph_contours.into_iter().zip(modes));
+        }
+        return Ok(Some((
+            contours,
+            (layout.total_width.max(10.0), layout.total_height.max(10.0)),
+        )));
+    }
     let alignment_mode = match options.alignment {
         1 => crate::core::text_layout::TextAlign::Center,
         2 => crate::core::text_layout::TextAlign::Right,

@@ -205,6 +205,10 @@ pub(super) fn text_layer_type(doc: &Value) -> LayerType {
         stroke_color: [0.0; 4],
         stroke_width: 0.0,
         text_on_path: false,
+        vertical: s
+            .get("x_kagari_vertical")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
     }
 }
 

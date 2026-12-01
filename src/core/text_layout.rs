@@ -170,6 +170,65 @@ pub fn get_alignment_offset(line_width: f32, box_width: f32, alignment: TextAlig
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct VerticalGlyphPlacement {
+    pub ch: char,
+    pub x: f32,
+    pub y: f32,
+    pub rotate_90_cw: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct VerticalTextLayout {
+    pub glyphs: Vec<VerticalGlyphPlacement>,
+    pub total_width: f32,
+    pub total_height: f32,
+}
+
+pub fn is_vertical_rotated_char(ch: char) -> bool {
+    matches!(
+        ch,
+        'ー' | '〜' | '～' | '（' | '）' | '「' | '」' | '『' | '』' | '【' | '】' | '〈' | '〉' | '《' | '》' | '-' | '–' | '—'
+    )
+}
+
+/// Lay out text vertically (columns right-to-left, characters top-to-bottom),
+/// flagging CJK punctuation / dashes that require 90-degree clockwise rotation.
+pub fn layout_vertical_text(
+    text: &str,
+    font_size: f32,
+    tracking: f32,
+    leading: f32,
+) -> VerticalTextLayout {
+    let size = font_size.max(1.0);
+    let col_advance = size * leading.max(0.5);
+    let char_advance = size + tracking;
+    let columns: Vec<&str> = text.split('\n').collect();
+    let num_cols = columns.len().max(1);
+    let max_chars = columns.iter().map(|c| c.chars().count()).max().unwrap_or(0);
+    let total_width = (num_cols as f32) * col_advance;
+    let total_height = (max_chars as f32 * char_advance).max(size);
+
+    let mut glyphs = Vec::new();
+    for (col_idx, col_text) in columns.iter().enumerate() {
+        let x = ((num_cols - 1 - col_idx) as f32) * col_advance;
+        for (row_idx, ch) in col_text.chars().enumerate() {
+            let y = (row_idx as f32) * char_advance;
+            glyphs.push(VerticalGlyphPlacement {
+                ch,
+                x,
+                y,
+                rotate_90_cw: is_vertical_rotated_char(ch),
+            });
+        }
+    }
+    VerticalTextLayout {
+        glyphs,
+        total_width,
+        total_height,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,5 +273,20 @@ mod tests {
         assert_eq!(get_alignment_offset(50.0, 100.0, TextAlign::Left), 0.0);
         assert_eq!(get_alignment_offset(50.0, 100.0, TextAlign::Center), 25.0);
         assert_eq!(get_alignment_offset(50.0, 100.0, TextAlign::Right), 50.0);
+    }
+
+    #[test]
+    fn test_vertical_text_layout_columns_rtl_and_rotation() {
+        let layout = layout_vertical_text("あー\nい", 20.0, 2.0, 1.5);
+        assert_eq!(layout.glyphs.len(), 3);
+        // Column 0 ("あー") sits on the right (x = 30.0), column 1 ("い") sits on the left (x = 0.0)
+        assert_eq!(layout.glyphs[0].ch, 'あ');
+        assert!((layout.glyphs[0].x - 30.0).abs() < 1e-3);
+        assert!(!layout.glyphs[0].rotate_90_cw);
+        assert_eq!(layout.glyphs[1].ch, 'ー');
+        assert!(layout.glyphs[1].rotate_90_cw);
+        assert!((layout.glyphs[1].y - 22.0).abs() < 1e-3);
+        assert_eq!(layout.glyphs[2].ch, 'い');
+        assert!((layout.glyphs[2].x - 0.0).abs() < 1e-3);
     }
 }

@@ -76,6 +76,7 @@ fn compressed_audio_asset_survives_project_reload_and_mixes() {
             },
         )],
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
     let document = ProductionDocument::new(project);
     let project_path = workspace.path().join("audio.kagari");

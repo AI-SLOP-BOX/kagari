@@ -168,65 +168,54 @@ pub fn apply_color_grade_lut(
 /// Apply color space conversion.
 pub fn apply_color_space_convert(pixels: &mut [u8], _width: u32, _height: u32, mode: u32) {
     let cancel_flag = super::render_cancel_flag();
-    match mode {
-        0 => {
-            pixels.par_chunks_mut(4).enumerate().for_each(|(i, chunk)| {
-                if i.is_multiple_of(4096) && super::cancellation_requested(&cancel_flag) {
-                    return;
-                }
-                if chunk.len() < 4 {
-                    return;
-                }
-                for ch in chunk.iter_mut().take(3) {
-                    let v = *ch as f32 / 255.0;
-                    let linear = if v <= 0.04045 {
-                        v / 12.92
+    pixels.par_chunks_mut(4).enumerate().for_each(|(i, chunk)| {
+        if i.is_multiple_of(4096) && super::cancellation_requested(&cancel_flag) {
+            return;
+        }
+        if chunk.len() < 4 {
+            return;
+        }
+        for ch in chunk.iter_mut().take(3) {
+            let v = *ch as f32 / 255.0;
+            let out = match mode {
+                // 0: ARRI LogC3 to Linear
+                0 => {
+                    if v <= 0.149_658_2 {
+                        (v - 0.092_809) / 5.367_655
                     } else {
-                        ((v + 0.055) / 1.055).powf(2.2)
-                    };
-                    *ch = (linear.clamp(0.0, 1.0) * 255.0) as u8;
+                        (10.0f32.powf((v - 0.385_537) / 0.247_190) - 0.052_272) / 5.555_556
+                    }
                 }
-            });
-        }
-        1 => {
-            pixels.par_chunks_mut(4).enumerate().for_each(|(i, chunk)| {
-                if i.is_multiple_of(4096) && super::cancellation_requested(&cancel_flag) {
-                    return;
-                }
-                if chunk.len() < 4 {
-                    return;
-                }
-                for ch in chunk.iter_mut().take(3) {
-                    let v = *ch as f32 / 255.0;
-                    let srgb = if v <= 0.0031308 {
-                        v * 12.92
+                // 1: Linear to ARRI LogC3
+                1 => {
+                    if v <= 0.010_591 {
+                        5.367_655 * v + 0.092_809
                     } else {
-                        1.055 * v.powf(1.0 / 2.2) - 0.055
-                    };
-                    *ch = (srgb.clamp(0.0, 1.0) * 255.0) as u8;
+                        0.247_190 * (v * 5.555_556 + 0.052_272).max(0.0001).log10() + 0.385_537
+                    }
                 }
-            });
+                // 2: Sony S-Log3 to Linear
+                2 => {
+                    const CUT: f32 = 171.210_294_692_9 / 1023.0;
+                    if v <= CUT {
+                        (v * 1023.0 - 95.0) * 0.01125 / (171.210_294_692_9 - 95.0)
+                    } else {
+                        10.0f32.powf((v * 1023.0 - 420.0) / 261.5) * 0.19 - 0.01
+                    }
+                }
+                // 3: Linear to Sony S-Log3
+                3 => {
+                    if v < 0.01125 {
+                        (v * (171.210_294_692_9 - 95.0) / 0.01125 + 95.0) / 1023.0
+                    } else {
+                        (420.0 + ((v + 0.01) / 0.19).max(0.0001).log10() * 261.5) / 1023.0
+                    }
+                }
+                _ => v,
+            };
+            *ch = (out.clamp(0.0, 1.0) * 255.0).round() as u8;
         }
-        2 => {
-            pixels.par_chunks_mut(4).enumerate().for_each(|(i, chunk)| {
-                if i.is_multiple_of(4096) && super::cancellation_requested(&cancel_flag) {
-                    return;
-                }
-                if chunk.len() < 4 {
-                    return;
-                }
-                let r = chunk[0] as f32 / 255.0;
-                let g = chunk[1] as f32 / 255.0;
-                let b = chunk[2] as f32 / 255.0;
-                let (_h, _s, l) = effect_utils::rgb_to_hsl(r, g, b);
-                let v = (l * 255.0) as u8;
-                chunk[0] = v;
-                chunk[1] = v;
-                chunk[2] = v;
-            });
-        }
-        _ => {}
-    }
+    });
 }
 
 /// Apply per-channel bezier spline tone curves.

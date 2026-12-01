@@ -52,7 +52,22 @@ impl WgpuRenderer {
                     LayerType::Model3D { .. } => (comp.width as f32, comp.height as f32),
                     LayerType::Video { .. } => (1.0, 1.0),
                     LayerType::Text { font_size, .. } => (1.0, *font_size as f32 * 10.0), // Overridden below if text texture rasterization succeeds
-                    LayerType::Shape { .. } => (1.0, 1.0),
+                    LayerType::Shape { shape_type, .. } => match shape_type {
+                        crate::core::timeline::ShapeType::Rectangle { width, height, .. }
+                        | crate::core::timeline::ShapeType::Ellipse { width, height, .. } => (
+                            width.evaluate(effective_frame).max(1.0),
+                            height.evaluate(effective_frame).max(1.0),
+                        ),
+                        crate::core::timeline::ShapeType::Polygon { radius, .. } => {
+                            let d = (radius.evaluate(effective_frame) * 2.0).max(1.0);
+                            (d, d)
+                        }
+                        crate::core::timeline::ShapeType::Star { outer_radius, .. } => {
+                            let d = (outer_radius.evaluate(effective_frame) * 2.0).max(1.0);
+                            (d, d)
+                        }
+                        crate::core::timeline::ShapeType::FreeformBezier { .. } => (1.0, 1.0),
+                    },
                     LayerType::Null => (0.0, 0.0),
                     LayerType::PreComp { .. } => (comp.width as f32, comp.height as f32),
                     LayerType::AdjustmentLayer => (comp.width as f32, comp.height as f32),
@@ -190,6 +205,7 @@ impl WgpuRenderer {
                     align,
                     stroke_color,
                     stroke_width,
+                    vertical,
                     ..
                 } = &layer.layer_type
                 {
@@ -268,6 +284,7 @@ impl WgpuRenderer {
                         stroke_color: effective_stroke_color,
                         stroke_width: effective_stroke_width,
                         faux_style,
+                        vertical: *vertical,
                         animator_hash,
                         time_sec: frame as f32 / comp.fps.max(1) as f32,
                         text_animator: resolved_anim,
@@ -351,13 +368,21 @@ impl WgpuRenderer {
                 };
 
                 // Compute layer-to-world transformation matrix
+                let is_centered_shape = matches!(layer.layer_type, LayerType::Shape { .. })
+                    && !is_raster_layer
+                    && !is_textured_text;
+                let (size_offset_x, size_offset_y) = if is_centered_shape {
+                    (0.0, 0.0)
+                } else {
+                    (layer_w * 0.5, layer_h * 0.5)
+                };
                 let m_size = [
                     [layer_w, 0.0, 0.0, 0.0],
                     [0.0, layer_h, 0.0, 0.0],
                     [0.0, 0.0, 1.0, 0.0],
                     // Convert the centered unit quad to layer-local pixel
                     // coordinates; the anchor matrix then places its pivot.
-                    [layer_w * 0.5, layer_h * 0.5, 0.0, 1.0],
+                    [size_offset_x, size_offset_y, 0.0, 1.0],
                 ];
 
                 let m_anc = [

@@ -52,6 +52,7 @@ fn document(compositions: Vec<Composition>, active: usize) -> ProductionDocument
         compositions,
         active_composition_idx: active,
         assets: Vec::new(),
+        active_subcomp_path: Vec::new(),
     })
 }
 

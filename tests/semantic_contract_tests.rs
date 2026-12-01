@@ -48,6 +48,7 @@ fn semantic_project() -> Project {
         compositions: vec![composition],
         active_composition_idx: 0,
         assets: Vec::new(),
+        active_subcomp_path: Vec::new(),
     }
 }
 

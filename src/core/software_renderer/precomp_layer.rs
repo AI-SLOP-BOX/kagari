@@ -178,7 +178,7 @@ pub(crate) fn render_precomp_layer(
                         }
                     }
 
-                    let matte_pixels = match render_matte_buffer(comp, layer, frame, width, height)
+                    let matte_pixels = match render_matte_buffer(comp, layer, frame, width, height, super::resolution::RenderScale::FULL)
                     {
                         Ok(matte) => matte,
                         Err(()) => return Err(()),

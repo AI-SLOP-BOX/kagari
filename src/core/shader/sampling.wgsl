@@ -433,24 +433,6 @@ fn sample_layer_color(local_pos_in: vec2<f32>, tc_in: vec2<f32>, blur_extend: f3
         c = vec4<f32>(f_col, f_col, f_col, 1.0);
     }
 
-    /// ── Vignette: darkened edges ──
-    if (layer.effect_vignette_enabled == 1u) {
-        let center_uv = vec2<f32>(0.5, 0.5);
-        let d = distance(local_pos, center_uv) * 2.0;
-        let vig = 1.0 - smoothstep(
-            1.0 - layer.effect_vignette_feather,
-            1.0,
-            d * (1.0 - layer.effect_vignette_roundness * 0.3)
-        );
-        let vig_amount = layer.effect_vignette_intensity;
-        let vig_color = vec3<f32>(layer.effect_vignette_color_r, layer.effect_vignette_color_g, layer.effect_vignette_color_b);
-        let vig_alpha = layer.effect_vignette_color_a;
-        c = vec4<f32>(
-            mix(c.rgb, vig_color * c.rgb, (1.0 - vig) * vig_amount),
-            c.a
-        );
-    }
-
     // ── Chromatic Aberration: radial RGB separation ──
     if (layer.effect_ca_enabled == 1u) {
         let center = vec2<f32>(0.5, 0.5);
@@ -627,47 +609,89 @@ fn sample_layer_color(local_pos_in: vec2<f32>, tc_in: vec2<f32>, blur_extend: f3
             let sol = select(c.rgb, vec3<f32>(1.0) - c.rgb, c.rgb > vec3<f32>(thr));
             c = vec4<f32>(clamp(sol, vec3<f32>(0.0), vec3<f32>(1.0)), c.a);
         } else if (layer.sim_type == 3u) {
-            // LinearWipe
-            let dir = vec2<f32>(cos(layer.sim_p2), sin(layer.sim_p2));
-            let proj = dot(tc - vec2<f32>(0.5), dir) + 0.5;
-            let mask = step(layer.sim_p1, proj);
-            c = vec4<f32>(c.rgb, c.a * mask);
+            // LinearWipe (normalized corner-to-corner projection, keep <= completion)
+            if (layer.sim_p1 >= 1.0) {
+                c = vec4<f32>(c.rgb, 0.0);
+            } else if (layer.sim_p1 > 0.0) {
+                let dir = vec2<f32>(cos(layer.sim_p2), sin(layer.sim_p2));
+                let w = max(vp.x - 1.0, 1.0);
+                let h = max(vp.y - 1.0, 1.0);
+                let p1 = w * dir.x;
+                let p2 = h * dir.y;
+                let p3 = p1 + p2;
+                let min_p = min(min(0.0, p1), min(p2, p3));
+                let max_p = max(max(0.0, p1), max(p2, p3));
+                let px = tc * vp - vec2<f32>(0.5);
+                let proj = dot(px, dir);
+                let norm = (proj - min_p) / max(max_p - min_p, 0.0001);
+                let mask = select(0.0, 1.0, norm <= layer.sim_p1);
+                c = vec4<f32>(c.rgb, c.a * mask);
+            }
         } else if (layer.sim_type == 4u) {
-            // ChromaKey
-            let key = vec3<f32>(layer.effect_shadow_color_r, layer.effect_shadow_color_g, layer.effect_shadow_color_b);
-            let dist = length(c.rgb - key) * layer.sim_p1;
-            let lo = min(layer.sim_p2, layer.sim_p3 - 0.001);
-            let hi = max(layer.sim_p3, lo + 0.001);
-            let matte = smoothstep(lo, hi, dist);
-            c = vec4<f32>(c.rgb, c.a * matte);
+            // ChromaKey (YCbCr chroma distance + clip_black/clip_white + despill)
+            let key = clamp(vec3<f32>(layer.effect_shadow_color_r, layer.effect_shadow_color_g, layer.effect_shadow_color_b), vec3<f32>(0.0), vec3<f32>(1.0));
+            let k_cb = 0.5 - 0.16873589 * key.r - 0.3312641 * key.g + 0.5 * key.b;
+            let k_cr = 0.5 + 0.5 * key.r - 0.4186876 * key.g - 0.08131241 * key.b;
+            let cb = 0.5 - 0.16873589 * c.r - 0.3312641 * c.g + 0.5 * c.b;
+            let cr = 0.5 + 0.5 * c.r - 0.4186876 * c.g - 0.08131241 * c.b;
+            let dist = length(vec2<f32>(cb - k_cb, cr - k_cr));
+            let raw_matte = clamp((dist - 0.15) * 3.0 * layer.sim_p1, 0.0, 1.0);
+            let matte = select(
+                raw_matte,
+                clamp((raw_matte - layer.sim_p2) / max(layer.sim_p3 - layer.sim_p2, 0.001), 0.0, 1.0),
+                layer.sim_p3 > layer.sim_p2 + 0.001
+            );
+            let is_green = key.g >= key.r && key.g >= key.b;
+            var rgb = c.rgb;
+            if (is_green) {
+                let max_allowed = max(rgb.r, rgb.b);
+                if (rgb.g > max_allowed) {
+                    rgb.g = rgb.g - (rgb.g - max_allowed) * 0.8;
+                }
+            } else {
+                let max_allowed = max(rgb.r, rgb.g);
+                if (rgb.b > max_allowed) {
+                    rgb.b = rgb.b - (rgb.b - max_allowed) * 0.8;
+                }
+            }
+            c = vec4<f32>(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)), c.a * matte);
         } else if (layer.sim_type == 5u) {
             // Vibrance
+            let amt = clamp(layer.sim_p1, -1.0, 1.0);
             let max_c = max(c.r, max(c.g, c.b));
             let min_c = min(c.r, min(c.g, c.b));
-            let sat = max_c - min_c;
+            let sat = (max_c - min_c) / (max_c + 0.000001);
+            let skin_guard = select(0.0, 1.0, c.r > c.g && c.g >= c.b);
+            let boost = select(amt, amt * (1.0 - sat) * (1.0 - 0.5 * skin_guard), amt >= 0.0);
             let luma = dot(c.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-            let amt = layer.sim_p1 * (1.0 - sat);
-            c = vec4<f32>(clamp(mix(vec3<f32>(luma), c.rgb, 1.0 + amt), vec3<f32>(0.0), vec3<f32>(1.0)), c.a);
+            c = vec4<f32>(clamp(mix(vec3<f32>(luma), c.rgb, 1.0 + boost), vec3<f32>(0.0), vec3<f32>(1.0)), c.a);
         } else if (layer.sim_type == 6u) {
             // WhiteBalance
-            let temp = layer.sim_p1 * 0.25;
-            let tint = layer.sim_p2 * 0.25;
-            let wb = vec3<f32>(c.r + temp, c.g - tint, c.b - temp);
+            let temp = clamp(layer.sim_p1, -1.0, 1.0) * 0.25;
+            let gshift = -clamp(layer.sim_p2, -1.0, 1.0) * 0.20;
+            let wb = vec3<f32>(c.r * (1.0 + temp), c.g * (1.0 + gshift), c.b * (1.0 - temp));
             c = vec4<f32>(clamp(wb, vec3<f32>(0.0), vec3<f32>(1.0)), c.a);
         } else if (layer.sim_type == 7u) {
-            // SobelEdges / FindEdges
-            let luma = vec3<f32>(0.2126, 0.7152, 0.0722);
-            let tl = dot(sample_diffuse(clamp(tc + vec2<f32>(-texel.x, -texel.y), vec2<f32>(0.0), vec2<f32>(1.0))).rgb, luma);
-            let tr = dot(sample_diffuse(clamp(tc + vec2<f32>(texel.x, -texel.y), vec2<f32>(0.0), vec2<f32>(1.0))).rgb, luma);
-            let bl = dot(sample_diffuse(clamp(tc + vec2<f32>(-texel.x, texel.y), vec2<f32>(0.0), vec2<f32>(1.0))).rgb, luma);
-            let br = dot(sample_diffuse(clamp(tc + vec2<f32>(texel.x, texel.y), vec2<f32>(0.0), vec2<f32>(1.0))).rgb, luma);
-            let gx = (tr + br) - (tl + bl);
-            let gy = (bl + br) - (tl + tr);
-            var edge = clamp(sqrt(gx * gx + gy * gy) * 2.0, 0.0, 1.0);
-            if (layer.sim_p1 > 0.5) {
-                edge = 1.0 - edge;
+            // SobelEdges / FindEdges (3x3 Sobel on interior pixels; 1px border preserved)
+            let px = floor(tc * vp);
+            if (px.x >= 1.0 && px.x < vp.x - 1.0 && px.y >= 1.0 && px.y < vp.y - 1.0) {
+                let luma_w = vec3<f32>(1.0 / 3.0);
+                let tl = dot(sample_diffuse(tc + vec2<f32>(-texel.x, -texel.y)).rgb, luma_w);
+                let tm = dot(sample_diffuse(tc + vec2<f32>(0.0, -texel.y)).rgb, luma_w);
+                let tr = dot(sample_diffuse(tc + vec2<f32>(texel.x, -texel.y)).rgb, luma_w);
+                let ml = dot(sample_diffuse(tc + vec2<f32>(-texel.x, 0.0)).rgb, luma_w);
+                let mr = dot(sample_diffuse(tc + vec2<f32>(texel.x, 0.0)).rgb, luma_w);
+                let bl = dot(sample_diffuse(tc + vec2<f32>(-texel.x, texel.y)).rgb, luma_w);
+                let bm = dot(sample_diffuse(tc + vec2<f32>(0.0, texel.y)).rgb, luma_w);
+                let br = dot(sample_diffuse(tc + vec2<f32>(texel.x, texel.y)).rgb, luma_w);
+                let gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+                let gy = (bl + 2.0 * bm + br) - (tl + 2.0 * tm + tr);
+                var edge = clamp(sqrt(gx * gx + gy * gy), 0.0, 1.0);
+                if (layer.sim_p1 > 0.5) {
+                    edge = 1.0 - edge;
+                }
+                c = vec4<f32>(vec3<f32>(edge), c.a);
             }
-            c = vec4<f32>(vec3<f32>(edge), c.a);
         } else if (layer.sim_type == 8u) {
             // Letterbox
             let bar = layer.sim_p1;
@@ -700,19 +724,34 @@ fn sample_layer_color(local_pos_in: vec2<f32>, tc_in: vec2<f32>, blur_extend: f3
             c = acc / 24.0;
         } else if (layer.sim_type == 12u) {
             // VenetianBlinds
-            let stripe = fract((tc.x * vp.x) / max(layer.sim_p2, 1.0));
-            let mask = step(layer.sim_p1, stripe);
+            let blind_w = max(floor(layer.sim_p2), 1.0);
+            let cut_w = floor(blind_w * layer.sim_p1);
+            let px_x = floor(max(tc.x * vp.x - 0.5, 0.0));
+            let stripe_px = px_x - floor(px_x / blind_w) * blind_w;
+            let mask = select(0.0, 1.0, stripe_px >= cut_w);
             c = vec4<f32>(c.rgb, c.a * mask);
         } else if (layer.sim_type == 13u) {
             // IrisWipe
-            let dist = length(tc - vec2<f32>(0.5)) / 0.70710678;
-            let mask = step(layer.sim_p1, dist);
+            let px = tc * vp - vec2<f32>(0.5);
+            let center_px = vp * 0.5;
+            let r_px = length(px - center_px);
+            let max_r = length(center_px);
+            let cut_r = max_r * layer.sim_p1;
+            let mask = select(0.0, 1.0, r_px >= cut_r);
             c = vec4<f32>(c.rgb, c.a * mask);
         } else if (layer.sim_type == 14u) {
             // RadialWipe
-            let p = tc - vec2<f32>(0.5);
-            let ang = fract((atan2(p.y, p.x) + 1.5707963) / 6.2831853 + 1.0);
-            let mask = step(layer.sim_p1, ang);
+            let px = tc * vp - vec2<f32>(0.5);
+            let rel = px - vp * 0.5;
+            var ang = 1.57079632679;
+            if (abs(rel.x) >= 0.001 || abs(rel.y) >= 0.001) {
+                ang = atan2(rel.y, rel.x) + 1.57079632679;
+            }
+            if (ang < 0.0) {
+                ang = ang + 6.28318530718;
+            }
+            let max_ang = layer.sim_p1 * 6.28318530718;
+            let mask = select(1.0, 0.0, layer.sim_p1 > 0.0 && ang < max_ang);
             c = vec4<f32>(c.rgb, c.a * mask);
         } else if (layer.sim_type == 15u) {
             // RGBSplit
@@ -764,15 +803,22 @@ fn sample_layer_color(local_pos_in: vec2<f32>, tc_in: vec2<f32>, blur_extend: f3
             let g = clamp(luma * layer.sim_p1 + noise, 0.0, 1.0);
             c = vec4<f32>(g * 0.15, g, g * 0.25, c.a);
         } else if (layer.sim_type == 22u) {
-            // ColorBalance (shadows/midtones/highlights)
+            // ColorBalance (quadratic Bernstein weights + 127/25500 scale + preserve_luminosity)
             let luma = dot(c.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-            let w_sh = clamp(1.0 - luma * 2.0, 0.0, 1.0);
-            let w_hi = clamp((luma - 0.5) * 2.0, 0.0, 1.0);
-            let w_mid = clamp(1.0 - w_sh - w_hi, 0.0, 1.0);
+            let inv_l = 1.0 - luma;
+            let w_sh = inv_l * inv_l;
+            let w_hi = luma * luma;
+            let w_mid = 2.0 * luma * inv_l;
             let sh = vec3<f32>(layer.tint_black_r, layer.tint_black_g, layer.tint_black_b);
             let mid = vec3<f32>(layer.effect_shadow_color_r, layer.effect_shadow_color_g, layer.effect_shadow_color_b);
             let hi = vec3<f32>(layer.tint_white_r, layer.tint_white_g, layer.tint_white_b);
-            c = vec4<f32>(clamp(c.rgb + sh * w_sh + mid * w_mid + hi * w_hi, vec3<f32>(0.0), vec3<f32>(1.0)), c.a);
+            let shift = (sh * w_sh + mid * w_mid + hi * w_hi) * (127.0 / 25500.0);
+            var out_rgb = clamp(c.rgb + shift, vec3<f32>(0.0), vec3<f32>(1.0));
+            if (layer.sim_p1 > 0.5) {
+                let luma_out = dot(out_rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+                out_rgb = clamp(out_rgb + vec3<f32>(luma - luma_out), vec3<f32>(0.0), vec3<f32>(1.0));
+            }
+            c = vec4<f32>(out_rgb, c.a);
         } else if (layer.sim_type == 23u) {
             // SimpleChoker
             let r_px = clamp(abs(layer.sim_p1), 0.5, 8.0);
@@ -937,17 +983,18 @@ fn sample_layer_color(local_pos_in: vec2<f32>, tc_in: vec2<f32>, blur_extend: f3
             let r_row = vec3<f32>(layer.tint_black_r, layer.tint_black_g, layer.tint_black_b);
             let g_row = vec3<f32>(layer.effect_shadow_color_r, layer.effect_shadow_color_g, layer.effect_shadow_color_b);
             let b_row = vec3<f32>(layer.tint_white_r, layer.tint_white_g, layer.tint_white_b);
-            var out_rgb = clamp(vec3<f32>(dot(c.rgb, r_row), dot(c.rgb, g_row), dot(c.rgb, b_row)), vec3<f32>(0.0), vec3<f32>(1.0));
             if (layer.sim_p1 > 0.5) {
-                let m = dot(out_rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-                out_rgb = vec3<f32>(m);
+                let m = clamp(dot(c.rgb, r_row), 0.0, 1.0);
+                c = vec4<f32>(vec3<f32>(m), c.a);
+            } else {
+                let out_rgb = clamp(vec3<f32>(dot(c.rgb, r_row), dot(c.rgb, g_row), dot(c.rgb, b_row)), vec3<f32>(0.0), vec3<f32>(1.0));
+                c = vec4<f32>(out_rgb, c.a);
             }
-            c = vec4<f32>(out_rgb, c.a);
         } else if (layer.sim_type == 43u) {
             // HslAdjust
             var hsl = rgb_to_hsl(c.rgb);
             hsl.x = fract(hsl.x + layer.sim_p1 + 1.0);
-            hsl.y = clamp(hsl.y + layer.sim_p2, 0.0, 1.0);
+            hsl.y = clamp(hsl.y * layer.sim_p2, 0.0, 1.0);
             hsl.z = clamp(hsl.z + layer.sim_p3, 0.0, 1.0);
             c = vec4<f32>(hsl_to_rgb(hsl), c.a);
         } else if (layer.sim_type == 44u) {
@@ -1518,47 +1565,51 @@ fn sample_layer_color(local_pos_in: vec2<f32>, tc_in: vec2<f32>, blur_extend: f3
         }
     }
 
-    // ── Glow: screen-space bloom from bright areas ──
-    if (layer.glow_enabled == 1u && c.a > 0.01) {
+    // ── Glow: resolution-independent Gaussian disk bloom (including outer halo on transparent pixels) ──
+    if (layer.glow_enabled == 1u) {
         let vp = max(globals.viewport_size, vec2<f32>(1.0, 1.0));
-        let texel = vec2<f32>(1.0) / vp;
-        let gr = layer.glow_radius * texel;
+        let aspect = max(vp.x / vp.y, 0.1);
+        let radius_y = clamp(layer.glow_radius / 540.0, 0.002, 0.14);
+        let gr = vec2<f32>(radius_y / aspect, radius_y);
         let thresh = max(layer.glow_threshold, 0.001);
 
         var bloom = vec3<f32>(0.0);
-        var bloom_weight = 0.0;
+        var weight_sum = 0.0;
 
-        for (var s = 0; s < 8; s = s + 1) {
-            let angle = f32(s) * 0.785398;
-            let offset = vec2<f32>(cos(angle), sin(angle)) * gr;
-            let sc = sample_diffuse(tc + offset);
-            let luma = dot(sc.rgb, vec3<f32>(0.299, 0.587, 0.114));
-            if (luma > thresh) {
-                let contribution = (luma - thresh) / max(luma, 0.001);
-                bloom += sc.rgb * contribution;
-                bloom_weight += contribution;
+        // Center sample
+        let l_center = dot(c.rgb, vec3<f32>(0.299, 0.587, 0.114)) * c.a;
+        weight_sum += 1.0;
+        if (l_center > thresh) {
+            bloom += c.rgb * c.a * ((l_center - thresh) / max(l_center, 0.001));
+        }
+
+        // 7 concentric rings x 16 staggered angles eliminates discrete parallel stripes on thin beams
+        for (var r = 0; r < 7; r = r + 1) {
+            let t = (f32(r) + 0.5) / 7.0;
+            let ring_w = exp(-3.2 * t * t);
+            let ring_r = gr * t;
+            let phase = f32(r) * 0.19634954; // pi / 16 stagger
+            for (var s = 0; s < 16; s = s + 1) {
+                let ang = f32(s) * 0.39269908 + phase;
+                let offset = vec2<f32>(cos(ang), sin(ang)) * ring_r;
+                let sc = sample_diffuse(clamp(tc + offset, vec2<f32>(0.0), vec2<f32>(1.0)));
+                let lum = dot(sc.rgb, vec3<f32>(0.299, 0.587, 0.114)) * sc.a;
+                weight_sum += ring_w;
+                if (lum > thresh) {
+                    bloom += sc.rgb * sc.a * ((lum - thresh) / max(lum, 0.001)) * ring_w;
+                }
             }
         }
-
-        for (var s = 0; s < 8; s = s + 1) {
-            let angle = f32(s) * 0.785398 + 0.392699;
-            let offset = vec2<f32>(cos(angle), sin(angle)) * gr * 2.0;
-            let sc = sample_diffuse(tc + offset);
-            let luma = dot(sc.rgb, vec3<f32>(0.299, 0.587, 0.114));
-            if (luma > thresh) {
-                let contribution = (luma - thresh) / max(luma, 0.001) * 0.5;
-                bloom += sc.rgb * contribution;
-                bloom_weight += contribution;
-            }
-        }
-
-        if (bloom_weight > 0.01) {
-            bloom = bloom / max(bloom_weight, 1.0) * layer.glow_intensity;
-        }
+        bloom = (bloom / max(weight_sum, 0.001)) * layer.glow_intensity * 2.4;
 
         let gc = vec3<f32>(layer.glow_color_r, layer.glow_color_g, layer.glow_color_b);
         let gc_lum = max(dot(gc, vec3<f32>(0.333)), 0.001);
-        c = vec4<f32>(c.r + bloom.r * gc.r / gc_lum, c.g + bloom.g * gc.g / gc_lum, c.b + bloom.b * gc.b / gc_lum, c.a);
+        let added = bloom * (gc / gc_lum);
+        let added_peak = clamp(max(added.r, max(added.g, added.b)), 0.0, 1.0);
+        if (added_peak > 0.001 || c.a > 0.01) {
+            let out_a = clamp(c.a + added_peak * (1.0 - c.a), 0.0, 1.0);
+            c = vec4<f32>(clamp(c.rgb * c.a + added, vec3<f32>(0.0), vec3<f32>(1.0)), out_a);
+        }
     }
 
     // ── Lens Flare ──

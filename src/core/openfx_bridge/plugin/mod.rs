@@ -168,21 +168,6 @@ unsafe extern "C" fn ofx_get_property_set(
     0
 }
 
-unsafe extern "C" fn ofx_stub_ok_2(
-    _a: *const std::ffi::c_void,
-    _b: *mut *mut std::ffi::c_void,
-) -> std::ffi::c_int {
-    0
-}
-
-unsafe extern "C" fn ofx_clip_define(
-    _image_effect: *const std::ffi::c_void,
-    _name: *const std::ffi::c_char,
-    _property_set: *mut *mut OfxPropertySet,
-) -> std::ffi::c_int {
-    0
-}
-
 std::thread_local! {
     static ACTIVE_OFX_IMAGES: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
 }
@@ -198,13 +183,6 @@ unsafe extern "C" fn ofx_clip_get_handle(
     }
     let is_output = !name.is_null() && unsafe { cstr(name) } == Some("Output");
     unsafe { *clip = (if is_output { 2usize } else { 1usize }) as *mut std::ffi::c_void };
-    0
-}
-
-unsafe extern "C" fn ofx_clip_get_property_set(
-    _clip: *const std::ffi::c_void,
-    _prop_handle: *mut *mut OfxPropertySet,
-) -> std::ffi::c_int {
     0
 }
 
@@ -232,59 +210,24 @@ unsafe extern "C" fn ofx_clip_release_image(
     0
 }
 
-unsafe extern "C" fn ofx_clip_get_rod(
-    _clip: *const std::ffi::c_void,
-    _time: f64,
-    _bounds: *mut std::ffi::c_void,
-) -> std::ffi::c_int {
-    0
-}
-
 unsafe extern "C" fn ofx_abort(_image_effect: *const std::ffi::c_void) -> std::ffi::c_int {
-    0
-}
-
-unsafe extern "C" fn ofx_image_memory_alloc(
-    _instance_handle: *const std::ffi::c_void,
-    _n_bytes: usize,
-    _memory_handle: *mut *mut std::ffi::c_void,
-) -> std::ffi::c_int {
-    0
-}
-
-unsafe extern "C" fn ofx_image_memory_free(
-    _memory_handle: *mut std::ffi::c_void,
-) -> std::ffi::c_int {
-    0
-}
-
-unsafe extern "C" fn ofx_image_memory_lock(
-    _memory_handle: *mut std::ffi::c_void,
-    _returned_ptr: *mut *mut std::ffi::c_void,
-) -> std::ffi::c_int {
-    0
-}
-
-unsafe extern "C" fn ofx_image_memory_unlock(
-    _memory_handle: *mut std::ffi::c_void,
-) -> std::ffi::c_int {
     0
 }
 
 static IMAGE_EFFECT_SUITE_V1: OfxImageEffectSuiteV1 = OfxImageEffectSuiteV1 {
     get_property_set: ofx_get_property_set,
-    get_param_set: ofx_stub_ok_2,
-    clip_define: ofx_clip_define,
+    get_param_set: host_props::host_get_param_set,
+    clip_define: host_props::host_clip_define,
     clip_get_handle: ofx_clip_get_handle,
-    clip_get_property_set: ofx_clip_get_property_set,
+    clip_get_property_set: host_props::host_clip_get_property_set,
     clip_get_image: ofx_clip_get_image,
     clip_release_image: ofx_clip_release_image,
-    clip_get_region_of_definition: ofx_clip_get_rod,
+    clip_get_region_of_definition: host_props::host_clip_get_rod,
     abort: ofx_abort,
-    image_memory_alloc: ofx_image_memory_alloc,
-    image_memory_free: ofx_image_memory_free,
-    image_memory_lock: ofx_image_memory_lock,
-    image_memory_unlock: ofx_image_memory_unlock,
+    image_memory_alloc: host_props::host_image_memory_alloc,
+    image_memory_free: host_props::host_image_memory_free,
+    image_memory_lock: host_props::host_image_memory_lock,
+    image_memory_unlock: host_props::host_image_memory_unlock,
 };
 
 #[repr(C)]
@@ -336,7 +279,7 @@ unsafe extern "C" fn ofx_param_define(
     _param_set: *const std::ffi::c_void,
     param_type: *const std::ffi::c_char,
     name: *const std::ffi::c_char,
-    _property_set: *mut *mut OfxPropertySet,
+    property_set: *mut *mut OfxPropertySet,
 ) -> std::ffi::c_int {
     if let (Some(pt), Some(n)) = (unsafe { cstr(param_type) }, unsafe { cstr(name) }) {
         let mut guard = match defined_ofx_params().lock() {
@@ -349,41 +292,16 @@ unsafe extern "C" fn ofx_param_define(
                 param_type: pt.to_string(),
             });
         }
+        host_props::register_param_props(n, pt, property_set);
     }
-    0
-}
-
-unsafe extern "C" fn ofx_param_get_handle(
-    _param_set: *const std::ffi::c_void,
-    _name: *const std::ffi::c_char,
-    param: *mut *mut std::ffi::c_void,
-    _property_set: *mut *mut OfxPropertySet,
-) -> std::ffi::c_int {
-    if !param.is_null() {
-        unsafe { *param = std::ptr::dangling_mut::<std::ffi::c_void>() };
-    }
-    0
-}
-
-unsafe extern "C" fn ofx_param_set_get_property_set(
-    _param_set: *const std::ffi::c_void,
-    _prop_handle: *mut *mut OfxPropertySet,
-) -> std::ffi::c_int {
-    0
-}
-
-unsafe extern "C" fn ofx_param_get_property_set(
-    _param: *const std::ffi::c_void,
-    _prop_handle: *mut *mut OfxPropertySet,
-) -> std::ffi::c_int {
     0
 }
 
 static PARAM_SUITE_V1: OfxParamSuiteV1 = OfxParamSuiteV1 {
     param_define: ofx_param_define,
-    param_get_handle: ofx_param_get_handle,
-    param_set_get_property_set: ofx_param_set_get_property_set,
-    param_get_property_set: ofx_param_get_property_set,
+    param_get_handle: host_props::host_param_get_handle,
+    param_set_get_property_set: host_props::host_param_set_get_property_set,
+    param_get_property_set: host_props::host_param_get_property_set,
 };
 
 #[repr(C)]
@@ -773,5 +691,6 @@ type OfxMainEntryFn = unsafe extern "C" fn(
 
 /// A third-party plugin whose binary is held open for its lifetime.
 
+mod host_props;
 mod loader;
 pub use loader::*;

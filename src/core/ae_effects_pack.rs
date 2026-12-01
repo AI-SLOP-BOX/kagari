@@ -305,23 +305,27 @@ pub fn apply_glow(
     let num_bytes = pixels.len();
     let mut glow_map = vec![0u8; num_bytes];
 
+    use rayon::prelude::*;
+
     // Soft threshold: pixels near the cutoff get partial weight, which removes
     // the harsh banding edge a hard binary threshold produces.
     let soft_width = (radius.max(2) as f32 * 8.0).min(64.0);
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    for i in (0..num_bytes).step_by(4) {
-        if i.is_multiple_of(16_384) && render_cancelled(&cancel_flag) {
-            return;
-        }
-        let luma =
-            pixels[i] as f32 * 0.299 + pixels[i + 1] as f32 * 0.587 + pixels[i + 2] as f32 * 0.114;
-        let t = ((luma - threshold * 255.0) / soft_width + 0.5).clamp(0.0, 1.0);
-        // Smoothstep the transition for a filmic rolloff
-        let w = t * t * (3.0 - 2.0 * t);
-        glow_map[i] = (pixels[i] as f32 * w) as u8;
-        glow_map[i + 1] = (pixels[i + 1] as f32 * w) as u8;
-        glow_map[i + 2] = (pixels[i + 2] as f32 * w) as u8;
-        glow_map[i + 3] = pixels[i + 3];
+    let thresh_255 = threshold * 255.0;
+    glow_map
+        .par_chunks_exact_mut(4)
+        .zip(pixels.par_chunks_exact(4))
+        .for_each(|(dst, src)| {
+            let luma = src[0] as f32 * 0.299 + src[1] as f32 * 0.587 + src[2] as f32 * 0.114;
+            let t = ((luma - thresh_255) / soft_width + 0.5).clamp(0.0, 1.0);
+            let w = t * t * (3.0 - 2.0 * t);
+            dst[0] = (src[0] as f32 * w) as u8;
+            dst[1] = (src[1] as f32 * w) as u8;
+            dst[2] = (src[2] as f32 * w) as u8;
+            dst[3] = src[3];
+        });
+    if render_cancelled(&cancel_flag) {
+        return;
     }
 
     // True Gaussian on the glow map: bloom quality depends directly on this blur
@@ -330,16 +334,16 @@ pub fn apply_glow(
         return;
     }
 
-    for i in (0..num_bytes).step_by(4) {
-        if i.is_multiple_of(16_384) && render_cancelled(&cancel_flag) {
-            return;
-        }
-        for c in 0..3 {
-            let base = pixels[i + c] as f32;
-            let g = glow_map[i + c] as f32 * intensity;
-            pixels[i + c] = (base + g).clamp(0.0, 255.0) as u8;
-        }
-    }
+    pixels
+        .par_chunks_exact_mut(4)
+        .zip(glow_map.par_chunks_exact(4))
+        .for_each(|(dst, src)| {
+            for c in 0..3 {
+                let base = dst[c] as f32;
+                let g = src[c] as f32 * intensity;
+                dst[c] = (base + g).clamp(0.0, 255.0) as u8;
+            }
+        });
 }
 
 // 7. Drop Shadow
@@ -405,25 +409,26 @@ pub fn apply_drop_shadow(
         return;
     }
 
-    // Composite original over shadow
-    for i in (0..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && render_cancelled(&cancel_flag) {
-            return;
-        }
-        let fg_a = pixels[i + 3] as f32 / 255.0;
-        let bg_a = shadow_buf[i + 3] as f32 / 255.0;
-        let out_a = fg_a + bg_a * (1.0 - fg_a);
+    // Composite original over shadow in parallel
+    use rayon::prelude::*;
+    pixels
+        .par_chunks_exact_mut(4)
+        .zip(shadow_buf.par_chunks_exact(4))
+        .for_each(|(dst, bg)| {
+            let fg_a = dst[3] as f32 / 255.0;
+            let bg_a = bg[3] as f32 / 255.0;
+            let out_a = fg_a + bg_a * (1.0 - fg_a);
 
-        if out_a > 0.0 {
-            for c in 0..3 {
-                let fg_c = pixels[i + c] as f32 / 255.0;
-                let bg_c = shadow_buf[i + c] as f32 / 255.0;
-                let out_c = (fg_c * fg_a + bg_c * bg_a * (1.0 - fg_a)) / out_a;
-                pixels[i + c] = (out_c * 255.0).round() as u8;
+            if out_a > 0.0 {
+                for c in 0..3 {
+                    let fg_c = dst[c] as f32 / 255.0;
+                    let bg_c = bg[c] as f32 / 255.0;
+                    let out_c = (fg_c * fg_a + bg_c * bg_a * (1.0 - fg_a)) / out_a;
+                    dst[c] = (out_c * 255.0).round() as u8;
+                }
+                dst[3] = (out_a * 255.0).round() as u8;
             }
-            pixels[i + 3] = (out_a * 255.0).round() as u8;
-        }
-    }
+        });
 }
 
 // 8. CC Radial Fast Blur
@@ -433,123 +438,119 @@ pub fn apply_radial_fast_blur(pixels: &mut [u8], width: u32, height: u32, amount
 
 // 9. Simple Choker
 pub fn apply_simple_choker(pixels: &mut [u8], choke_amount: f32) {
+    use rayon::prelude::*;
     let k = 1.0 - (choke_amount * 0.01).clamp(-1.0, 1.0);
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    for i in (3..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && render_cancelled(&cancel_flag) {
+    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
+        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
             return;
         }
-        let a = pixels[i] as f32 / 255.0;
-        pixels[i] = (a * k * 255.0).round().clamp(0.0, 255.0) as u8;
-    }
+        let a = px[3] as f32 / 255.0;
+        px[3] = (a * k * 255.0).round().clamp(0.0, 255.0) as u8;
+    });
 }
 
 // 10. Matte Choker
 pub fn apply_matte_choker(pixels: &mut [u8], choke_amount: f32, gray_level: f32) {
+    use rayon::prelude::*;
     apply_simple_choker(pixels, choke_amount);
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
     if render_cancelled(&cancel_flag) {
         return;
     }
     let thresh = (gray_level * 255.0) as u8;
-    for i in (3..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && render_cancelled(&cancel_flag) {
-            return;
+    pixels.par_chunks_exact_mut(4).for_each(|px| {
+        if px[3] < thresh {
+            px[3] = 0;
         }
-        if pixels[i] < thresh {
-            pixels[i] = 0;
-        }
-    }
+    });
 }
 
 // 11. Tint
 pub fn apply_tint(pixels: &mut [u8], black_to: [u8; 3], white_to: [u8; 3], amount: f32) {
+    use rayon::prelude::*;
     let k = amount.clamp(0.0, 1.0);
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    for i in (0..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && render_cancelled(&cancel_flag) {
+    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
+        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
             return;
         }
-        let luma = (pixels[i] as f32 * 0.299
-            + pixels[i + 1] as f32 * 0.587
-            + pixels[i + 2] as f32 * 0.114)
-            / 255.0;
+        let luma = (px[0] as f32 * 0.299 + px[1] as f32 * 0.587 + px[2] as f32 * 0.114) / 255.0;
         for c in 0..3 {
             let tinted = black_to[c] as f32 + (white_to[c] as f32 - black_to[c] as f32) * luma;
-            let orig = pixels[i + c] as f32;
-            pixels[i + c] = (orig + (tinted - orig) * k).round() as u8;
+            let orig = px[c] as f32;
+            px[c] = (orig + (tinted - orig) * k).round() as u8;
         }
-    }
+    });
 }
 
 // 12. Tritone
 pub fn apply_tritone(pixels: &mut [u8], shadow_c: [u8; 3], mid_c: [u8; 3], high_c: [u8; 3]) {
+    use rayon::prelude::*;
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    for i in (0..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && render_cancelled(&cancel_flag) {
+    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
+        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
             return;
         }
-        let luma = (pixels[i] as f32 * 0.299
-            + pixels[i + 1] as f32 * 0.587
-            + pixels[i + 2] as f32 * 0.114)
-            / 255.0;
+        let luma = (px[0] as f32 * 0.299 + px[1] as f32 * 0.587 + px[2] as f32 * 0.114) / 255.0;
         for c in 0..3 {
             let val = if luma < 0.5 {
                 shadow_c[c] as f32 + (mid_c[c] as f32 - shadow_c[c] as f32) * (luma * 2.0)
             } else {
                 mid_c[c] as f32 + (high_c[c] as f32 - mid_c[c] as f32) * ((luma - 0.5) * 2.0)
             };
-            pixels[i + c] = val.round() as u8;
+            px[c] = val.round() as u8;
         }
-    }
+    });
 }
 
 // 13. Posterize
 pub fn apply_posterize(pixels: &mut [u8], levels: u32) {
+    use rayon::prelude::*;
     let l = levels.max(2) as f32;
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    for i in (0..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && render_cancelled(&cancel_flag) {
+    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
+        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
             return;
         }
         for c in 0..3 {
-            let norm = pixels[i + c] as f32 / 255.0;
-            pixels[i + c] = ((norm * l).floor() / l * 255.0).round() as u8;
+            let norm = px[c] as f32 / 255.0;
+            px[c] = ((norm * l).floor() / l * 255.0).round() as u8;
         }
-    }
+    });
 }
 
 // 14. Invert
 pub fn apply_invert(pixels: &mut [u8], invert_alpha: bool) {
+    use rayon::prelude::*;
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    for i in (0..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && render_cancelled(&cancel_flag) {
+    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
+        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
             return;
         }
-        pixels[i] = 255 - pixels[i];
-        pixels[i + 1] = 255 - pixels[i + 1];
-        pixels[i + 2] = 255 - pixels[i + 2];
+        px[0] = 255 - px[0];
+        px[1] = 255 - px[1];
+        px[2] = 255 - px[2];
         if invert_alpha {
-            pixels[i + 3] = 255 - pixels[i + 3];
+            px[3] = 255 - px[3];
         }
-    }
+    });
 }
 
 // 15. Threshold
 pub fn apply_threshold(pixels: &mut [u8], threshold: u8) {
+    use rayon::prelude::*;
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    for i in (0..pixels.len()).step_by(4) {
-        if i.is_multiple_of(16_384) && render_cancelled(&cancel_flag) {
+    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
+        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
             return;
         }
-        let luma =
-            (pixels[i] as u32 * 299 + pixels[i + 1] as u32 * 587 + pixels[i + 2] as u32 * 114)
-                / 1000;
+        let luma = (px[0] as u32 * 299 + px[1] as u32 * 587 + px[2] as u32 * 114) / 1000;
         let val = if luma as u8 >= threshold { 255 } else { 0 };
-        pixels[i] = val;
-        pixels[i + 1] = val;
-        pixels[i + 2] = val;
-    }
+        px[0] = val;
+        px[1] = val;
+        px[2] = val;
+    });
 }
 
 #[cfg(test)]

@@ -9,6 +9,7 @@ pub mod global;
 pub mod glyph;
 pub mod rasterizer;
 pub mod types;
+pub mod vertical;
 
 pub const MAX_FONT_FAMILY_NAME_BYTES: usize = 256;
 

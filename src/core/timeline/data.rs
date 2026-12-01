@@ -99,6 +99,9 @@ pub enum LayerType {
         /// Text on Path: use first mask as text path
         #[serde(default)]
         text_on_path: bool,
+        /// Vertical text layout (top-to-bottom, right-to-left columns)
+        #[serde(default)]
+        vertical: bool,
     },
     Shape {
         shape_type: ShapeType,
@@ -255,6 +258,7 @@ impl LayerType {
             stroke_color: [0.0, 0.0, 0.0, 1.0],
             stroke_width: 0.0,
             text_on_path: false,
+            vertical: false,
         }
     }
 }

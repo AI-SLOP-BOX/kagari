@@ -35,7 +35,7 @@ use edit::{
     cmd_add_effect, cmd_add_layer, cmd_animate, cmd_init, cmd_mask, cmd_matte, cmd_parent,
     cmd_transition, cmd_trim,
 };
-use frame::{cmd_frame, cmd_lottie, cmd_otio};
+use frame::{cmd_edl, cmd_fcpxml, cmd_frame, cmd_lottie, cmd_lottie_import, cmd_otio, cmd_usda_import};
 use info::{cmd_effects, cmd_info, cmd_production_info};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

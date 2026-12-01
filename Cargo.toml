@@ -72,6 +72,8 @@ resvg = { version = "0.48.1", default-features = false, features = ["text", "sys
 libc = "=0.2.189"
 # naga: runtime WGSL syntax and type validation for custom shader plugins
 naga = { version = "0.19", features = ["wgsl-in"] }
+# cpal: cross-platform real-time OS audio output (CoreAudio / ALSA / WASAPI)
+cpal = { version = "0.15", optional = true }
 
 [build-dependencies]
 serde_json = "1.0"
@@ -85,7 +87,8 @@ preview = ["dep:winit", "dep:pollster", "wgpu"]
 cli = ["dep:clap", "dep:png", "exr-compression"]
 cli-gpu = ["cli", "dep:pollster", "wgpu"]
 wgpu = ["dep:wgpu", "dep:pollster"]
-ame = ["dep:ame-ui", "dep:vello", "dep:rfd", "wgpu", "exr-compression"]
+audio-output = ["dep:cpal"]
+ame = ["dep:ame-ui", "dep:vello", "dep:rfd", "wgpu", "exr-compression", "audio-output"]
 exr-compression = ["dep:flate2"]
 
 [target.'cfg(windows)'.dependencies]

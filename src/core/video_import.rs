@@ -15,9 +15,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::core::external_tools::{ffmpeg_command, ffprobe_command};
 
-const MAX_IMPORT_FPS: f32 = 240.0;
-const MAX_IMPORT_DURATION_SECONDS: f64 = 24.0 * 60.0 * 60.0;
-const MAX_IMPORT_FRAMES: u64 = 2_000_000;
+pub(crate) const MAX_IMPORT_FPS: f32 = 240.0;
+pub(crate) const MAX_IMPORT_DURATION_SECONDS: f64 = 24.0 * 60.0 * 60.0;
+pub(crate) const MAX_IMPORT_FRAMES: u64 = 2_000_000;
 const MAX_IMPORT_DIMENSION: u32 = 16_384;
 const MAX_IMPORT_DECODED_BYTES: u64 = 128 * 1024 * 1024;
 const MIN_IMPORT_FREE_BYTES: u64 = 512 * 1024 * 1024;
@@ -29,13 +29,14 @@ const FRAME_CACHE_MANIFEST_FILE: &str = ".kagari-frame-cache-v1.json";
 mod frame_cache;
 #[cfg(test)]
 use frame_cache::video_frame_cache_is_complete;
+pub(crate) use frame_cache::write_frame_cache_rate;
 pub use frame_cache::{frame_path, frame_path_in_dir, refresh_missing_video_caches};
 use frame_cache::{write_image_sequence_frame_cache_manifest, write_video_frame_cache_manifest};
 mod image_sequence;
 mod process;
 pub use image_sequence::{import_image_sequence, import_image_sequence_with_cancel};
 pub(crate) use process::{available_disk_space, estimate_import_disk_bytes};
-use process::{
+pub(crate) use process::{
     create_private_import_directory, decode_import_image, dimensions_within_import_budget,
     format_disk_bytes, run_cancellable_probe, run_ffmpeg, ImportDirectoryGuard, ImportSafety,
 };
@@ -84,7 +85,7 @@ pub fn ffmpeg_available() -> bool {
         .unwrap_or(false)
 }
 
-fn probe_duration_seconds(path: &Path, cancel: &AtomicBool) -> Result<f64, String> {
+pub(crate) fn probe_duration_seconds(path: &Path, cancel: &AtomicBool) -> Result<f64, String> {
     let out = run_cancellable_probe(
         ffprobe_command()
             .args([
@@ -109,7 +110,7 @@ fn probe_duration_seconds(path: &Path, cancel: &AtomicBool) -> Result<f64, Strin
         .map_err(|_| "could not determine video duration".to_owned())
 }
 
-fn probe_dimensions(path: &Path, cancel: &AtomicBool) -> Result<(u32, u32), String> {
+pub(crate) fn probe_dimensions(path: &Path, cancel: &AtomicBool) -> Result<(u32, u32), String> {
     let out = run_cancellable_probe(
         ffprobe_command()
             .args([
@@ -143,7 +144,7 @@ fn probe_dimensions(path: &Path, cancel: &AtomicBool) -> Result<(u32, u32), Stri
     Ok((w, h))
 }
 
-fn probe_has_audio(path: &Path, cancel: &AtomicBool) -> Result<bool, String> {
+pub(crate) fn probe_has_audio(path: &Path, cancel: &AtomicBool) -> Result<bool, String> {
     let output = run_cancellable_probe(
         ffprobe_command()
             .args([
@@ -167,13 +168,13 @@ fn probe_has_audio(path: &Path, cancel: &AtomicBool) -> Result<bool, String> {
     Ok(String::from_utf8_lossy(&output.stdout).contains("audio"))
 }
 
-fn audio_fits_decode_limit(duration_seconds: f64) -> bool {
+pub(crate) fn audio_fits_decode_limit(duration_seconds: f64) -> bool {
     let audio_frames = (duration_seconds * 44_100.0).ceil();
     let decoded_bytes = audio_frames * 2.0 * std::mem::size_of::<f32>() as f64;
     decoded_bytes <= crate::core::audio_engine::MAX_DECODED_AUDIO_BYTES as f64
 }
 
-fn discard_partial_audio(path: &Path) -> Option<String> {
+pub(crate) fn discard_partial_audio(path: &Path) -> Option<String> {
     match std::fs::remove_file(path) {
         Ok(()) => None,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
@@ -181,7 +182,7 @@ fn discard_partial_audio(path: &Path) -> Option<String> {
     }
 }
 
-fn create_unique_import_dir(dest_dir: &Path) -> Result<PathBuf, String> {
+pub(crate) fn create_unique_import_dir(dest_dir: &Path) -> Result<PathBuf, String> {
     let parent = dest_dir
         .parent()
         .filter(|path| !path.as_os_str().is_empty())

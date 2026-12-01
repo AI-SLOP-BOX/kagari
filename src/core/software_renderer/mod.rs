@@ -151,6 +151,10 @@ thread_local! {
     static RENDER_PREVIEW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+pub(super) fn is_preview_render() -> bool {
+    RENDER_PREVIEW.with(|preview| preview.get())
+}
+
 struct RenderPreviewGuard {
     previous: bool,
 }
@@ -221,6 +225,74 @@ pub fn render_frame_to_pixels_preview(
     }
 }
 
+fn is_resolution_invariant_effect(effect: &crate::core::timeline::EffectType) -> bool {
+    use crate::core::timeline::EffectType;
+    matches!(
+        effect,
+        EffectType::GaussianBlur { .. }
+            | EffectType::DropShadow { .. }
+            | EffectType::Glow { .. }
+            | EffectType::DirectionalBlur { .. }
+            | EffectType::ChromaticAberration { .. }
+            | EffectType::Vignette { .. }
+            | EffectType::ColorTint { .. }
+            | EffectType::Levels { .. }
+            | EffectType::HueSaturation { .. }
+            | EffectType::ColorGradeLUT { .. }
+            | EffectType::ColorSpaceConvert { .. }
+            | EffectType::Posterize { .. }
+            | EffectType::Invert { .. }
+            | EffectType::Threshold { .. }
+            | EffectType::ChromaKey { .. }
+            | EffectType::Colorama { .. }
+            | EffectType::Curves { .. }
+            | EffectType::ShiftChannels { .. }
+            | EffectType::ColorBalance { .. }
+            | EffectType::ChannelMixer { .. }
+            | EffectType::Tritone { .. }
+            | EffectType::Vibrance { .. }
+            | EffectType::WhiteBalance { .. }
+            | EffectType::HslAdjust { .. }
+            | EffectType::AlphaFromLuminance { .. }
+            | EffectType::FilmEmulation { .. }
+            | EffectType::LinearColorKey { .. }
+            | EffectType::LumaKeyRange { .. }
+            | EffectType::Solarize { .. }
+            | EffectType::GradientMap { .. }
+            | EffectType::Flicker { .. }
+            | EffectType::SliderControl { .. }
+            | EffectType::AngleControl { .. }
+            | EffectType::PointControl { .. }
+            | EffectType::ColorControl { .. }
+            | EffectType::CheckboxControl { .. }
+            | EffectType::DropdownControl { .. }
+            | EffectType::Point3DControl { .. }
+    )
+}
+
+fn matte_source_supports_target_resolution(comp: &Composition, layer: &Layer) -> bool {
+    if layer.track_matte == TrackMatteMode::None {
+        return true;
+    }
+    let matte_layer = if let Some(target_id) = &layer.track_matte_layer_id {
+        comp.layers.iter().find(|l| l.id == *target_id)
+    } else {
+        comp.layers
+            .iter()
+            .position(|l| l.id == layer.id)
+            .and_then(|idx| idx.checked_sub(1).and_then(|prev| comp.layers.get(prev)))
+    };
+    matte_layer.is_some_and(|src| {
+        matches!(
+            src.layer_type,
+            LayerType::Solid { .. }
+                | LayerType::Image { .. }
+                | LayerType::Video { .. }
+                | LayerType::Text { .. }
+        )
+    })
+}
+
 fn preview_can_render_at_target_resolution(comp: &Composition) -> bool {
     !comp.layers.iter().any(|layer| {
         !layer.paint_strokes.is_empty()
@@ -228,30 +300,20 @@ fn preview_can_render_at_target_resolution(comp: &Composition) -> bool {
             || layer.is_3d
             || layer.motion_blur
             || layer.shape_repeater.is_some()
-            || layer.track_matte != TrackMatteMode::None
-            || layer.style.drop_shadow.enabled
-            || layer.style.inner_shadow.enabled
-            || layer.style.outer_glow.enabled
-            || layer.style.inner_glow.enabled
-            || layer.style.satin.enabled
-            || layer.style.bevel_emboss.enabled
-            || layer.style.stroke.enabled
-            || layer.style.gradient_overlay.enabled
-            || layer.style.color_overlay.enabled
-            || matches!(
-                &layer.layer_type,
-                LayerType::Shape { stroke_width, .. } if *stroke_width > 0.0
-            )
-            || (layer.effects_enabled && layer.effects.iter().any(|effect| effect.enabled))
+            || !matte_source_supports_target_resolution(comp, layer)
+            || (layer.effects_enabled
+                && layer
+                    .effects
+                    .iter()
+                    .any(|effect| effect.enabled && !is_resolution_invariant_effect(&effect.effect_type)))
             || matches!(
                 layer.layer_type,
                 LayerType::Particle { .. }
                     | LayerType::PreComp { .. }
                     | LayerType::Model3D { .. }
-                    | LayerType::AdjustmentLayer
             )
             || (layer.is_collapsed && matches!(layer.layer_type, LayerType::PreComp { .. }))
-    }) && !comp.lights.iter().any(|light| light.casts_shadows)
+    })
 }
 
 fn resize_preview_rgba(

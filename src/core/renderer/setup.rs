@@ -660,6 +660,7 @@ impl WgpuRenderer {
             text_texture_cache: std::cell::RefCell::new(std::collections::HashMap::new()),
             video_frame_cache: std::cell::RefCell::new(VideoFrameCache::new()),
             video_cache_version: std::cell::Cell::new(0),
+            preview_readback_buffer: None,
             last_main_key: None,
             last_snapshot_key: None,
             ram_ring: Vec::new(),

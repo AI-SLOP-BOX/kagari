@@ -249,11 +249,16 @@ fn apply_one_ctx(
         }
         EffectType::LinearWipe { completion, angle } => {
             let c = completion.evaluate(frame).clamp(0.0, 100.0) / 100.0;
-            let a = angle.evaluate(frame).to_radians();
+            let deg = angle.evaluate(frame);
             if !crate::core::compute_pipeline::try_gpu_linear_wipe(
-                pixels, width, height, c, a, 0.01,
+                pixels,
+                width,
+                height,
+                c,
+                deg.to_radians(),
+                0.01,
             ) {
-                pack::apply_linear_wipe(pixels, width, height, c * 100.0, a);
+                pack::apply_linear_wipe(pixels, width, height, c * 100.0, deg);
             }
         }
         EffectType::SimpleChoker { choke_amount } => {

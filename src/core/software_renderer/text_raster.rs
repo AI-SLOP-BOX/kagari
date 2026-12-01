@@ -40,6 +40,7 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
         leading,
         align,
         text_on_path,
+        vertical,
         ..
     } = &layer.layer_type
     else {
@@ -250,6 +251,16 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
                 alignment,
                 &anim_owned,
                 frame as f32 / comp.fps.max(1) as f32,
+                faux_style,
+            )
+        } else if *vertical {
+            rasterizer.rasterize_text_vertical_styled(
+                &family_name,
+                &text_str,
+                fs,
+                text_color,
+                tk,
+                ld,
                 faux_style,
             )
         } else {

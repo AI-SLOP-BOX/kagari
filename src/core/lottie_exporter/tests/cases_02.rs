@@ -114,6 +114,7 @@ fn test_export_import_roundtrip_preserves_structure() {
             stroke_color: [0.0; 4],
             stroke_width: 0.0,
             text_on_path: false,
+            vertical: false,
         },
         30,
     );
@@ -246,6 +247,7 @@ fn test_export_project_with_precomp_tree() {
         active_composition_idx: 0,
         assets: Vec::new(),
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
 
     let v: Value =
@@ -288,6 +290,7 @@ fn test_export_project_with_precomp_tree() {
         active_composition_idx: 0,
         assets: Vec::new(),
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
     let v2: Value =
         serde_json::from_str(&export_project_to_json(&p2).expect("export succeeds")).unwrap();
@@ -300,6 +303,7 @@ fn test_export_project_with_precomp_tree() {
         active_composition_idx: 0,
         assets: Vec::new(),
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
     assert!(export_project_to_json(&empty).is_err());
 }
@@ -351,6 +355,7 @@ fn test_project_roundtrip_through_precomp_export() {
         active_composition_idx: 0,
         assets: Vec::new(),
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
 
     let exported = export_project_to_json(&project).expect("export succeeds");
@@ -384,4 +389,33 @@ fn test_project_roundtrip_through_precomp_export() {
     // Single-comp importer still ignores assets gracefully.
     let single = LottieImporter::import_from_str(&exported).expect("single-comp import");
     assert_eq!(single.name, "Root");
+}
+
+#[test]
+fn test_lottie_vertical_text_roundtrip() {
+    let mut comp = Composition::new("c_vert".into(), "VertComp".into(), 640, 360, 30, 60);
+    comp.layers.push(Layer::new(
+        "tv".into(),
+        "VertTitle".into(),
+        LayerType::Text {
+            text: "縦書き".into(),
+            font_size: 40,
+            color: [1.0; 4],
+            font_family: "Inter".into(),
+            tracking: 0.0,
+            leading: 1.2,
+            align: 0,
+            stroke_color: [0.0; 4],
+            stroke_width: 0.0,
+            text_on_path: false,
+            vertical: true,
+        },
+        60,
+    ));
+    let json = LottieExporter::export_to_json(&comp).expect("export succeeds");
+    let imported = LottieImporter::import_from_str(&json).expect("import succeeds");
+    match &imported.layers[0].layer_type {
+        LayerType::Text { vertical, .. } => assert!(*vertical, "vertical flag must roundtrip"),
+        other => panic!("expected text layer, got {other:?}"),
+    }
 }

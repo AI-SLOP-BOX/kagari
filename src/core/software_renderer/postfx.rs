@@ -28,6 +28,58 @@ pub(crate) struct PostFxCtx<'a> {
     pub dof_blur: f32,
 }
 
+fn scale_anim_f32(anim: &crate::core::property::Animatable<f32>, factor: f32) -> crate::core::property::Animatable<f32> {
+    match anim {
+        crate::core::property::Animatable::Constant(v) => {
+            crate::core::property::Animatable::Constant(v * factor)
+        }
+        crate::core::property::Animatable::Animated(keys) => {
+            let scaled = keys
+                .iter()
+                .map(|k| {
+                    let mut nk = k.clone();
+                    nk.value *= factor;
+                    nk
+                })
+                .collect();
+            crate::core::property::Animatable::Animated(scaled)
+        }
+    }
+}
+
+pub(crate) fn scale_effect_for_preview(
+    effect: &crate::core::timeline::Effect,
+    scale_r: f32,
+) -> crate::core::timeline::Effect {
+    use crate::core::timeline::EffectType;
+    let mut cloned = effect.clone();
+    match &mut cloned.effect_type {
+        EffectType::GaussianBlur { blur_radius } => {
+            *blur_radius = scale_anim_f32(blur_radius, scale_r);
+        }
+        EffectType::DropShadow {
+            distance, softness, ..
+        } => {
+            *distance = scale_anim_f32(distance, scale_r);
+            *softness = scale_anim_f32(softness, scale_r);
+        }
+        EffectType::Glow { radius, .. } => {
+            *radius = scale_anim_f32(radius, scale_r);
+        }
+        EffectType::DirectionalBlur { length, .. } => {
+            *length = scale_anim_f32(length, scale_r);
+        }
+        EffectType::ChromaticAberration {
+            shift_r, shift_b, ..
+        } => {
+            *shift_r = scale_anim_f32(shift_r, scale_r);
+            *shift_b = scale_anim_f32(shift_b, scale_r);
+        }
+        _ => {}
+    }
+    cloned
+}
+
 /// Match the software renderer's flat-plane material lighting in the GPU
 /// uniform builder so CPU and GPU image layers use the same evaluated shade.
 pub(crate) fn layer_3d_shading(
@@ -172,13 +224,30 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
         None
     };
     if layer.effects_enabled {
+        let scale_r = super::resolution::RenderScale::from_dimensions(
+            [comp.width, comp.height],
+            [width, height],
+        )
+        .map(|s| s.radius())
+        .unwrap_or(1.0);
+        let scaled_effects: Vec<crate::core::timeline::Effect>;
+        let effects_slice = if (scale_r - 1.0).abs() > 0.001 {
+            scaled_effects = layer
+                .effects
+                .iter()
+                .map(|e| scale_effect_for_preview(e, scale_r))
+                .collect();
+            &scaled_effects
+        } else {
+            &layer.effects
+        };
         crate::core::cpu_effects::apply_layer_effects_ctx(
             Some(comp),
             Some(sorted_idx),
             &mut *layer_buf,
             bw,
             bh,
-            &layer.effects,
+            effects_slice,
             effective_frame,
             comp.fps,
             flare_light_screen,
@@ -245,6 +314,12 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
 
     // Phase 2.65: AE Layer Styles (Drop Shadow / Outer Glow / Stroke)
     {
+        let scale_r = super::resolution::RenderScale::from_dimensions(
+            [comp.width, comp.height],
+            [width, height],
+        )
+        .map(|s| s.radius())
+        .unwrap_or(1.0);
         let st = &layer.style;
         let to_rgba8 = |c: [f32; 4]| {
             [
@@ -261,9 +336,9 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
                 &mut *layer_buf,
                 bw,
                 bh,
-                st.drop_shadow.distance,
+                st.drop_shadow.distance * scale_r,
                 st.drop_shadow.angle,
-                (st.drop_shadow.size.round() as u32).max(1),
+                ((st.drop_shadow.size * scale_r).round() as u32).max(1),
                 to_rgba8(color),
             );
         }
@@ -275,9 +350,9 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
                 &mut *layer_buf,
                 bw,
                 bh,
-                s.distance,
+                s.distance * scale_r,
                 s.angle,
-                (s.size.round() as u32).min(64),
+                ((s.size * scale_r).round() as u32).min(64),
                 to_rgba8(color),
             );
         }
@@ -287,7 +362,7 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
                 bw,
                 bh,
                 1.0,
-                (st.outer_glow.size.round() as u32).max(1),
+                ((st.outer_glow.size * scale_r).round() as u32).max(1),
                 (st.outer_glow.opacity / 50.0).clamp(0.0, 2.0),
             );
         }
@@ -296,7 +371,7 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
                 &mut *layer_buf,
                 bw,
                 bh,
-                (st.inner_glow.size.round() as u32).min(64),
+                ((st.inner_glow.size * scale_r).round() as u32).min(64),
                 to_rgba8(st.inner_glow.color),
                 st.inner_glow.opacity,
             );
@@ -308,9 +383,9 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
                 bw,
                 bh,
                 &crate::core::ae_effects_pack::SatinParams {
-                    distance: s.distance,
+                    distance: s.distance * scale_r,
                     angle_deg: s.angle,
-                    size: (s.size.round() as u32).min(64),
+                    size: ((s.size * scale_r).round() as u32).min(64),
                     color: to_rgba8(s.color),
                     opacity: s.opacity,
                 },
@@ -324,8 +399,8 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
                 bh,
                 &crate::core::ae_effects_pack::BevelEmbossParams {
                     angle_deg: s.angle,
-                    depth_px: s.depth.max(1.0),
-                    size_px: (s.size.round() as u32).min(64),
+                    depth_px: (s.depth * scale_r).max(1.0),
+                    size_px: ((s.size * scale_r).round() as u32).min(64),
                     color_light: to_rgba8(s.color_light),
                     color_dark: to_rgba8(s.color_dark),
                     highlight_strength: s.highlight,
@@ -339,7 +414,7 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
                 bw,
                 bh,
                 to_rgba8(st.stroke.color),
-                (st.stroke.size.round() as u32).max(1),
+                ((st.stroke.size * scale_r).round() as u32).max(1),
                 st.stroke.position,
             );
         }

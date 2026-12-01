@@ -256,6 +256,7 @@ fn large_project_idle_zero_clone_cost() {
         active_composition_idx: 0,
         assets: Vec::new(),
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
 
     let mut history = ProjectHistory::new(project.clone());
@@ -310,6 +311,7 @@ fn large_project_discrete_action_cost() {
         active_composition_idx: 0,
         assets: Vec::new(),
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
 
     let mut history = ProjectHistory::new(project);

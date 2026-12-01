@@ -222,6 +222,7 @@ pub(super) fn add(comp: &mut Composition, ctr: [f32; 2], base: f32, lin: Interpo
             stroke_color: [0.0; 4],
             stroke_width: 0.0,
             text_on_path: false,
+            vertical: false,
         },
         150,
     ));
@@ -244,6 +245,7 @@ pub(super) fn add(comp: &mut Composition, ctr: [f32; 2], base: f32, lin: Interpo
             stroke_color: [0.0; 4],
             stroke_width: 0.0,
             text_on_path: false,
+            vertical: false,
         },
         150,
     ));
@@ -293,6 +295,7 @@ pub(super) fn add(comp: &mut Composition, ctr: [f32; 2], base: f32, lin: Interpo
             stroke_color: [0.0; 4],
             stroke_width: 0.0,
             text_on_path: false,
+            vertical: false,
         },
         150,
     ));

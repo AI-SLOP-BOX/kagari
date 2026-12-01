@@ -74,6 +74,7 @@ fn layer_type_text_roundtrip() {
         stroke_color: [0.0, 0.0, 0.0, 1.0],
         stroke_width: 0.0,
         text_on_path: false,
+        vertical: false,
     };
     let json = serde_json::to_string(&lt).unwrap();
     let loaded: LayerType = serde_json::from_str(&json).unwrap();

@@ -347,7 +347,7 @@ fn test_video_frame_blending_works_for_luma_matte() {
     content.track_matte = TrackMatteMode::LumaMatte;
     comp.layers.push(content);
 
-    let matte = render_matte_buffer(&comp, &comp.layers[1], 1, 16, 16)
+    let matte = render_matte_buffer(&comp, &comp.layers[1], 1, 16, 16, crate::core::software_renderer::resolution::RenderScale::FULL)
         .unwrap()
         .expect("active matte source should render");
     let matte_center = (8 * 16 * 4 + 8 * 4) as usize;

@@ -19,6 +19,7 @@ pub fn add_title_and_tagline(comp: &mut Composition) {
             stroke_color: [0.0; 4],
             stroke_width: 0.0,
             text_on_path: false,
+            vertical: false,
         },
         150,
     ));
@@ -50,6 +51,7 @@ pub fn add_title_and_tagline(comp: &mut Composition) {
             stroke_color: [0.0; 4],
             stroke_width: 0.0,
             text_on_path: false,
+            vertical: false,
         },
         150,
     ));
@@ -109,6 +111,7 @@ pub fn add_title_and_tagline(comp: &mut Composition) {
             stroke_color: [0.0; 4],
             stroke_width: 0.0,
             text_on_path: false,
+            vertical: false,
         },
         150,
     ));

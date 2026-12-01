@@ -50,6 +50,7 @@ pub fn try_convert_text_to_shapes(
         leading,
         align,
         font_family: base_family,
+        vertical,
         ..
     } = &text_layer.layer_type
     {
@@ -106,6 +107,7 @@ pub fn try_convert_text_to_shapes(
                 leading: ld,
                 alignment,
                 box_width,
+                vertical: *vertical,
             },
         ) {
             Ok(Some(outlines)) => outlines,
@@ -424,6 +426,7 @@ mod tests {
                 leading: 1.2,
                 align: 1, // Center
                 text_on_path: false,
+                vertical: false,
             },
             300,
         );
@@ -443,5 +446,42 @@ mod tests {
         assert!(!contours.is_empty());
         assert!(bounds.0 > 0.0);
         assert!(bounds.1 > 0.0);
+    }
+
+    #[test]
+    fn test_vertical_text_to_shapes_produces_tall_shape() {
+        crate::core::font_rasterizer::with_font_rasterizer_mut(|r| {
+            let valid = include_bytes!("../../assets/fonts/Inter.ttf").to_vec();
+            r.load_font("Inter", valid);
+        });
+        let text_layer = Layer::new(
+            "t_vert".to_string(),
+            "Vertical".to_string(),
+            LayerType::Text {
+                text: "ABCD".to_string(),
+                font_size: 40,
+                color: [1.0; 4],
+                font_family: "Inter".to_string(),
+                tracking: 0.0,
+                leading: 1.2,
+                align: 0,
+                stroke_color: [0.0; 4],
+                stroke_width: 0.0,
+                text_on_path: false,
+                vertical: true,
+            },
+            300,
+        );
+        let shape = convert_text_to_shapes(&text_layer, 1920, 1080).expect("vertical shape");
+        assert!(!shape.masks.is_empty());
+        if let LayerType::Shape {
+            shape_type: ShapeType::Rectangle { width, height, .. },
+            ..
+        } = &shape.layer_type
+        {
+            assert!(height.evaluate(0) > width.evaluate(0));
+        } else {
+            panic!("expected shape layer");
+        }
     }
 }
