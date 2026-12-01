@@ -63,7 +63,8 @@ CASES = {
 def run_case(item):
     name, args = item
     t0 = time.time()
-    proc = subprocess.run([AMEC] + args, capture_output=True, text=True, timeout=120)
+    run_args = args + (["--assert-no-missing-glyphs"] if args[0] == "measure" else [])
+    proc = subprocess.run([AMEC] + run_args, capture_output=True, text=True, timeout=120)
     elapsed = round(time.time() - t0, 2)
     result = {"rc": proc.returncode, "sec": elapsed}
     if args[0] == "measure" and proc.returncode == 0:
@@ -72,6 +73,7 @@ def run_case(item):
         result["passed"] = data.get("passed")
         result["clipped_text_pixels"] = vp.get("clipped_text_pixels")
         result["layout_overflows"] = vp.get("layout_overflows")
+        result["missing_glyphs"] = vp.get("missing_glyphs")
         if vp.get("overflow_details"):
             result["top_overflows"] = [
                 f"{d.get('label')}(+{d.get('overflow_x', 0)}x,{d.get('overflow_y', 0)}y)"
