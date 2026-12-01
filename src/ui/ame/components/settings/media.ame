@@ -5,7 +5,7 @@ component SettingsMediaPage() {
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("読み込み", size: 13)
       SettingsRow("静止画のデフォルト長", label_width: 180) {
-        HStack(spacing: 6) {
+        HStack(spacing: 6, align_items: center) {
           DragValue(still_duration_secs, min: 0.1, max: 600.0, action: setting_still_duration_changed)
           Caption("秒")
         }
@@ -41,7 +41,8 @@ component SettingsMediaPage() {
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("キャッシュとメディア管理", size: 13)
-      SettingsRow("メディアキャッシュの場所", label_width: 190) {
+      VStack(spacing: 4) {
+        Caption("メディアキャッシュの場所")
         AttachedButton("参照…", action: setting_cache_path_browse) {
           TextField(cache_path, "メディアキャッシュ", action: setting_cache_path_changed)
         }
@@ -53,12 +54,16 @@ component SettingsMediaPage() {
         Caption("{cache_usage_text} / {cache_limit} GB")
       }
       ProgressBar(cache_usage_progress)
-      HStack(spacing: 8) {
-        Caption("最大キャッシュサイズ")
-        MaxWidth(80) { TextField(cache_limit, "GB", action: setting_cache_limit_changed) }
-        Caption("GB")
-        Spacer
-        Button("キャッシュを削除", action: clear_cache, tone: secondary, size: small)
+      VStack(spacing: 6) {
+        HStack(spacing: 8, align_items: center) {
+          Caption("最大キャッシュサイズ")
+          Spacer
+          Button("キャッシュを削除", action: clear_cache, tone: secondary, size: small)
+        }
+        HStack(spacing: 6, align_items: center) {
+          Grow(1) { TextField(cache_limit, "GB", action: setting_cache_limit_changed) }
+          Caption("GB")
+        }
       }
     }
   }

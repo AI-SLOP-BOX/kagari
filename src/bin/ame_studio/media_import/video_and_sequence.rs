@@ -166,12 +166,20 @@ impl AfterEffectsStudio {
         let worker = std::thread::Builder::new()
             .name("kagari-video-import".to_owned())
             .spawn(move || {
-                let result = kagari_vfx::core::video_import::import_video_with_cancel(
+                let result = kagari_vfx::core::video_decode::import_video_ondemand_with_cancel(
                     &source,
                     &destination,
                     fps as f32,
                     &worker_cancel,
-                );
+                )
+                .or_else(|_| {
+                    kagari_vfx::core::video_import::import_video_with_cancel(
+                        &source,
+                        &destination,
+                        fps as f32,
+                        &worker_cancel,
+                    )
+                });
                 let _ = sender.send(result);
             });
         let worker = match worker {

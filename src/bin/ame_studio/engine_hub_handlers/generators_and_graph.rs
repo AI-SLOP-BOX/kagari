@@ -31,15 +31,24 @@ impl AfterEffectsStudio {
                     .iter_mut()
                     .find(|l| l.id == layer_id)
                 {
+                    layer.transform.anchor_point = Animatable::new_constant([center[0] as f32, center[1] as f32]);
                     match gen_idx {
                         2 => {
+                            layer.effects.push(Effect {
+                                id: format!("proc_bg_noise_{}", self.current_frame),
+                                name: "Nebula Noise".to_owned(),
+                                effect_type: EffectType::FractalNoise {
+                                    fractal_type: Animatable::new_constant(0.0), contrast: Animatable::new_constant(225.0), brightness: Animatable::new_constant(8.0), complexity: Animatable::new_constant(4.0), evolution: Animatable::new_constant(45.0),
+                                },
+                                enabled: true,
+                            });
                             layer.effects.push(Effect {
                                 id: format!("proc_grad_{}", self.current_frame),
                                 name: "Gradient Map (非破壊)".to_owned(),
                                 effect_type: EffectType::GradientMap {
-                                    low_color: Animatable::new_constant([0.08, 0.18, 0.48]),
-                                    mid_color: Animatable::new_constant([0.32, 0.62, 0.96]),
-                                    high_color: Animatable::new_constant([0.98, 0.68, 0.24]),
+                                    low_color: Animatable::new_constant([0.01, 0.015, 0.03]),
+                                    mid_color: Animatable::new_constant([0.06, 0.18, 0.42]),
+                                    high_color: Animatable::new_constant([0.32, 0.68, 0.96]),
                                 },
                                 enabled: true,
                             });
@@ -48,7 +57,7 @@ impl AfterEffectsStudio {
                                 name: "Turbulent Flow".to_owned(),
                                 effect_type: EffectType::TurbulentDisplace {
                                     amount: Animatable::new_constant(24.0),
-                                    size: Animatable::new_constant(90.0),
+                                    size: Animatable::new_constant(80.0),
                                     evolution: Animatable::new_constant(0.0),
                                     complexity: Animatable::new_constant(2.0),
                                 },
@@ -379,7 +388,7 @@ impl AfterEffectsStudio {
         }
     }
 
-    pub(super) fn node_graph_insert_before_out(
+    pub(crate) fn node_graph_insert_before_out(
         &mut self,
         label: &str,
         kind: kagari_vfx::core::compositor_node_graph::NodeKind,
@@ -588,7 +597,8 @@ impl AfterEffectsStudio {
                 kagari_vfx::core::compositor_node_graph::NodeKind::DeepMerge { .. } => {
                     Color::from_rgb8(92, 225, 198)
                 }
-                kagari_vfx::core::compositor_node_graph::NodeKind::OpenFx { .. } => {
+                kagari_vfx::core::compositor_node_graph::NodeKind::OpenFx { .. }
+                | kagari_vfx::core::compositor_node_graph::NodeKind::Frei0r { .. } => {
                     Color::from_rgb8(255, 132, 86)
                 }
                 kagari_vfx::core::compositor_node_graph::NodeKind::MediaOut => {

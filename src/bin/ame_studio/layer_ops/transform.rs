@@ -46,7 +46,7 @@ impl AfterEffectsStudio {
             } else {
                 layer.transform.scale = kagari_vfx::core::timeline::Animatable::new_constant(scale);
             }
-            let rotation = self.rotation_degrees.to_radians() as f32;
+            let rotation = self.rotation_degrees as f32;
             if layer.transform.rotation.keyframes().is_some() {
                 layer.transform.rotation.set_keyframe(Keyframe::new(
                     frame,
@@ -211,6 +211,51 @@ impl AfterEffectsStudio {
     }
 
     pub(crate) fn ease_selected_layer_keyframes(&mut self) {
+        if !self.selected_keyframe_frames.is_empty() {
+            let targets: Vec<(String, u32)> =
+                self.selected_keyframe_frames.iter().cloned().collect();
+            let composition = self.project_model.active_composition_mut();
+            let mut changed = false;
+            for (layer_id, frame) in targets {
+                let Some(layer) = composition
+                    .layers
+                    .iter_mut()
+                    .find(|l| l.id == layer_id && !l.locked)
+                else {
+                    continue;
+                };
+                changed |= layer.transform.position.easy_ease_at(frame);
+                changed |= layer.transform.anchor_point.easy_ease_at(frame);
+                changed |= layer.transform.scale.easy_ease_at(frame);
+                changed |= layer.transform.rotation.easy_ease_at(frame);
+                changed |= layer.transform.opacity.easy_ease_at(frame);
+                if layer.is_3d {
+                    changed |= layer.transform_3d.position.easy_ease_at(frame);
+                    changed |= layer.transform_3d.rotation.easy_ease_at(frame);
+                    changed |= layer.transform_3d.scale.easy_ease_at(frame);
+                }
+                if let Some(track) = &mut layer.time_remap {
+                    changed |= track.easy_ease_at(frame);
+                }
+                for effect in &mut layer.effects {
+                    for (_, parameter) in effect.effect_type.animatable_params() {
+                        use kagari_vfx::core::effect_params::ParamRef;
+                        match parameter {
+                            ParamRef::Scalar(t) => changed |= t.easy_ease_at(frame),
+                            ParamRef::Vec2(t) => changed |= t.easy_ease_at(frame),
+                            ParamRef::Vec3(t) => changed |= t.easy_ease_at(frame),
+                            ParamRef::Vec4Color(t) => changed |= t.easy_ease_at(frame),
+                        }
+                    }
+                }
+            }
+            if changed {
+                self.sync_selected_layer_controls();
+                self.mark_project_changed();
+                self.sync_bindings_logged();
+            }
+            return;
+        }
         let Some(id) = self.selected_layer_id.clone() else {
             return;
         };

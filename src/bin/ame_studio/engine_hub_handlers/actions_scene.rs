@@ -1,14 +1,26 @@
 use super::*;
 
 impl AfterEffectsStudio {
-    pub(super) fn load_demo_vfx_scene(&mut self) {
+    pub(crate) fn load_demo_vfx_scene(&mut self) {
         self.screen = Screen::Editor;
         self.render_queue = false;
         self.tutorial_step = 1;
         self.add_ae_generator_layer(2, "VFX 背景グラデーション");
         self.add_saber_beam_layer();
+        let saber_id = self.selected_layer_id.clone();
         self.add_3d_extruded_shape();
         self.add_tracked_3d_camera();
+        self.selected_layer_id = saber_id.clone();
+        self.selected_effect_id = saber_id.and_then(|id| {
+            self.project_model
+                .active_composition()
+                .layers
+                .iter()
+                .find(|l| l.id == id)
+                .and_then(|l| l.effects.first().map(|e| e.id.clone()))
+        });
+        self.workspace = Workspace::Effects;
+        self.sync_selected_layer_controls();
         #[cfg(feature = "wgpu")]
         self.node_graph_insert_before_out(
             "SapphireGlow",
@@ -480,12 +492,12 @@ impl AfterEffectsStudio {
             "3D押し出しシェイプ".to_owned(),
             LayerType::Shape {
                 shape_type: ShapeType::Rectangle {
-                    width: Animatable::new_constant(180.0),
-                    height: Animatable::new_constant(180.0),
-                    corner_radius: Animatable::new_constant(16.0),
+                    width: Animatable::new_constant(220.0),
+                    height: Animatable::new_constant(220.0),
+                    corner_radius: Animatable::new_constant(24.0),
                 },
-                color: [0.22, 0.68, 0.98, 1.0],
-                stroke_color: [1.0, 1.0, 1.0, 1.0],
+                color: [0.08, 0.32, 0.68, 0.92],
+                stroke_color: [0.42, 0.88, 1.0, 1.0],
                 stroke_width: 2.0,
                 fill_type: ShapeFillType::Solid,
                 extrusion_depth: 36.0,
@@ -502,7 +514,12 @@ impl AfterEffectsStudio {
                 .find(|l| l.id == layer_id)
             {
                 layer.is_3d = true;
-                layer.transform_3d.rotation = Animatable::new_constant([15.0, 25.0, 0.0]);
+                layer.transform_3d.position = Animatable::new_constant([
+                    center[0] as f32 - 240.0,
+                    center[1] as f32 + 20.0,
+                    0.0,
+                ]);
+                layer.transform_3d.rotation = Animatable::new_constant([18.0, 26.0, 0.0]);
             }
             self.mark_project_changed();
         }
@@ -557,7 +574,7 @@ impl AfterEffectsStudio {
 
     pub(super) fn add_saber_beam_layer(&mut self) {
         use kagari_vfx::core::timeline::{
-            Animatable, Effect, EffectType, LayerType, ShapeFillType, ShapeType,
+            Animatable, BlendMode, Effect, EffectType, LayerType, ShapeFillType, ShapeType,
         };
         let center = {
             let comp = self.project_model.active_composition();
@@ -567,12 +584,12 @@ impl AfterEffectsStudio {
             "Saber ビーム (非破壊)".to_owned(),
             LayerType::Shape {
                 shape_type: ShapeType::Rectangle {
-                    width: Animatable::new_constant(640.0),
-                    height: Animatable::new_constant(12.0),
+                    width: Animatable::new_constant(720.0),
+                    height: Animatable::new_constant(18.0),
                     corner_radius: Animatable::new_constant(6.0),
                 },
-                color: [0.65, 0.96, 1.0, 1.0],
-                stroke_color: [0.15, 0.82, 1.0, 1.0],
+                color: [0.92, 0.99, 1.0, 1.0],
+                stroke_color: [0.05, 0.85, 1.0, 1.0],
                 stroke_width: 2.0,
                 fill_type: ShapeFillType::Solid,
                 extrusion_depth: 0.0,
@@ -589,13 +606,14 @@ impl AfterEffectsStudio {
                 .find(|l| l.id == layer_id)
             {
                 layer.transform.rotation = Animatable::new_constant(-18.0);
+                layer.blend_mode = BlendMode::Screen;
                 layer.effects.push(Effect {
                     id: "saber_glow_pro".to_owned(),
                     name: "Glow Pro (Saber Core)".to_owned(),
                     effect_type: EffectType::GlowPro {
-                        threshold: Animatable::new_constant(10.0),
-                        radius: Animatable::new_constant(32.0),
-                        intensity: Animatable::new_constant(140.0),
+                        threshold: Animatable::new_constant(0.25),
+                        radius: Animatable::new_constant(36.0),
+                        intensity: Animatable::new_constant(2.8),
                     },
                     enabled: true,
                 });
@@ -603,7 +621,7 @@ impl AfterEffectsStudio {
                     id: "saber_turb".to_owned(),
                     name: "Energy Flicker".to_owned(),
                     effect_type: EffectType::TurbulentDisplace {
-                        amount: Animatable::new_constant(8.0),
+                        amount: Animatable::new_constant(4.5),
                         size: Animatable::new_constant(28.0),
                         evolution: Animatable::new_constant(0.0),
                         complexity: Animatable::new_constant(2.0),

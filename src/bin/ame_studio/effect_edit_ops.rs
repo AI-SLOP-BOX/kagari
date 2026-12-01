@@ -209,6 +209,28 @@ impl AfterEffectsStudio {
                                 )),
                                 _ => None,
                             },
+                            kagari_vfx::core::timeline::EffectType::GlowPro {
+                                threshold,
+                                radius,
+                                intensity,
+                            } => match parameter {
+                                "threshold" => Some(set_animatable_at_frame(
+                                    threshold,
+                                    frame,
+                                    value.clamp(0.0, 1.0),
+                                )),
+                                "radius" => Some(set_animatable_at_frame(
+                                    radius,
+                                    frame,
+                                    value.clamp(0.0, 128.0),
+                                )),
+                                "intensity" => Some(set_animatable_at_frame(
+                                    intensity,
+                                    frame,
+                                    value.clamp(0.0, 4.0),
+                                )),
+                                _ => None,
+                            },
                             kagari_vfx::core::timeline::EffectType::MotionBlur {
                                 shutter_angle,
                                 ..
@@ -273,7 +295,7 @@ impl AfterEffectsStudio {
                         use kagari_vfx::core::effect_params::ParamRef;
                         effect.effect_type.animatable_params().into_iter().find_map(
                             |(id, param_ref)| {
-                                if id != parameter {
+                                if !effect_param_id_matches(id, parameter) {
                                     None
                                 } else {
                                     match param_ref {
@@ -359,7 +381,7 @@ impl AfterEffectsStudio {
                     .effect_type
                     .animatable_params()
                     .into_iter()
-                    .find(|(id, _)| *id == parameter_id)
+                    .find(|(id, _)| effect_param_id_matches(id, parameter_id))
                 else {
                     return false;
                 };

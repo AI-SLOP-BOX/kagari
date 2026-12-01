@@ -58,64 +58,9 @@ impl App for AfterEffectsStudio {
         &self,
         canvas_id: &str,
     ) -> Vec<ame_ui::app::CanvasAccessibilityItem> {
-        use ame_ui::app::{CanvasAccessibilityItem, CanvasItemRole};
-        let comp = self.project_model.active_composition();
         match canvas_id {
-            "kagari.viewport" => {
-                let mut items = Vec::with_capacity(comp.layers.len() + 1);
-                items.push(CanvasAccessibilityItem {
-                    label: comp.name.clone(),
-                    role: CanvasItemRole::Label,
-                    x: 8.0,
-                    y: 8.0,
-                    width: 240.0,
-                    height: 24.0,
-                    value: Some(format!("{}x{}", comp.width, comp.height)),
-                    selected: None,
-                });
-                for (idx, layer) in comp.layers.iter().take(64).enumerate() {
-                    items.push(CanvasAccessibilityItem {
-                        label: layer.name.clone(),
-                        role: CanvasItemRole::Button,
-                        x: 12.0,
-                        y: 36.0 + idx as f32 * 24.0,
-                        width: 220.0,
-                        height: 22.0,
-                        value: Some(format!(
-                            "visible={} frames={}..={}",
-                            layer.visible, layer.in_frame, layer.out_frame
-                        )),
-                        selected: Some(self.selected_layer_id.as_deref() == Some(layer.id.as_str())),
-                    });
-                }
-                items
-            }
-            "kagari.timeline" => {
-                let mut items = Vec::with_capacity(comp.layers.len() + 1);
-                items.push(CanvasAccessibilityItem {
-                    label: "Playhead".to_owned(),
-                    role: CanvasItemRole::Slider,
-                    x: 0.0,
-                    y: 0.0,
-                    width: 16.0,
-                    height: 28.0,
-                    value: Some(format!("frame {}", self.current_frame)),
-                    selected: None,
-                });
-                for (idx, layer) in comp.layers.iter().take(64).enumerate() {
-                    items.push(CanvasAccessibilityItem {
-                        label: layer.name.clone(),
-                        role: CanvasItemRole::Button,
-                        x: 16.0,
-                        y: 32.0 + idx as f32 * 28.0,
-                        width: 260.0,
-                        height: 24.0,
-                        value: Some(format!("{}..={}", layer.in_frame, layer.out_frame)),
-                        selected: Some(self.selected_layer_id.as_deref() == Some(layer.id.as_str())),
-                    });
-                }
-                items
-            }
+            "kagari.viewport" => build_viewport_accessibility_items(self),
+            "kagari.timeline" => build_timeline_accessibility_items(self),
             _ => Vec::new(),
         }
     }
@@ -137,7 +82,16 @@ impl App for AfterEffectsStudio {
     }
 
     fn native_menus(&self) -> Vec<ame_ui::app::NativeMenu> {
-        ame_ui::app::App::native_menus(&self.ui)
+        #[cfg(target_os = "linux")]
+        {
+            // AmeUI's Linux winit backend does not expose a GTK-backed window for OS menu bars;
+            // returning empty lets kagari-studio launch cleanly using its in-app toolbar/palette.
+            Vec::new()
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            ame_ui::app::App::native_menus(&self.ui)
+        }
     }
 
     fn on_native_menu_action(&mut self, id: &str) {
@@ -169,11 +123,34 @@ impl App for AfterEffectsStudio {
         self.exit_requested
     }
 
+    fn on_canvas_focus_changed(&mut self, canvas_id: &str, focused: bool) {
+        self.handle_viewport_canvas_focus_changed(canvas_id, focused);
+    }
+
+    fn on_canvas_key_event(&mut self, canvas_id: &str, event: ame_ui::app::CanvasKeyEvent) -> bool {
+        if canvas_id == "kagari.viewport"
+            && event.pressed
+            && self.handle_pen_key_event(&event.key.to_ascii_lowercase())
+        {
+            return true;
+        }
+        self.handle_viewport_canvas_key_event(canvas_id, event)
+    }
+
+    fn on_canvas_ime_event(&mut self, canvas_id: &str, event: ame_ui::app::CanvasImeEvent) -> bool {
+        self.handle_viewport_canvas_ime_event(canvas_id, event)
+    }
+
+    fn canvas_ime_cursor_area(&self, canvas_id: &str) -> Option<(f64, f64, f64, f64)> {
+        self.compute_viewport_ime_cursor_area(canvas_id)
+    }
+
     fn on_canvas_pointer_event(&mut self, canvas_id: &str, event: CanvasPointerEvent) -> bool {
         match canvas_id {
             "kagari.graph" => self.handle_graph_canvas_pointer(event),
             "kagari.viewport" => self.handle_viewport_canvas_pointer(event),
             "kagari.timeline" => self.handle_timeline_canvas_pointer(event),
+            "kagari.asset_grid" => self.handle_asset_grid_pointer(event),
             "kagari.flowchart" => self.handle_flowchart_canvas_pointer(event),
             "kagari.node_graph" => self.handle_node_graph_canvas_pointer(event),
             "kagari.scopes" => self.handle_scopes_canvas_pointer(event),
@@ -183,11 +160,24 @@ impl App for AfterEffectsStudio {
     }
 
     fn on_canvas_scroll(&mut self, canvas_id: &str, event: CanvasScrollEvent) -> bool {
-        if canvas_id != "kagari.timeline"
-            || !event.x.is_finite()
-            || !event.delta_x.is_finite()
-            || !event.delta_y.is_finite()
-        {
+        if !event.x.is_finite() || !event.delta_x.is_finite() || !event.delta_y.is_finite() {
+            return false;
+        }
+        if canvas_id == "kagari.viewport" {
+            if event.modifiers.is_primary() || event.modifiers.alt {
+                let zoom_factor = (1.0 - event.delta_y / 320.0).clamp(0.5, 2.0);
+                self.adjust_composition_zoom(zoom_factor);
+            } else {
+                self.viewport_pan[0] += event.delta_x;
+                self.viewport_pan[1] += event.delta_y;
+            }
+            self.sync_bindings_logged();
+            return true;
+        }
+        if canvas_id == "kagari.asset_grid" {
+            return self.handle_asset_grid_scroll(event);
+        }
+        if canvas_id != "kagari.timeline" {
             return false;
         }
 
@@ -234,6 +224,128 @@ impl App for AfterEffectsStudio {
         true
     }
 
+    fn on_canvas_gesture(
+        &mut self,
+        canvas_id: &str,
+        event: ame_ui::app::CanvasGestureEvent,
+    ) -> bool {
+        use ame_ui::app::CanvasGestureKind;
+        match canvas_id {
+            "kagari.viewport" => match event.gesture {
+                CanvasGestureKind::Pinch { delta, .. } if delta.is_finite() => {
+                    self.adjust_composition_zoom((1.0 + delta).clamp(0.5, 2.0));
+                    self.sync_bindings_logged();
+                    true
+                }
+                CanvasGestureKind::Pan {
+                    delta_x, delta_y, ..
+                } if delta_x.is_finite() && delta_y.is_finite() => {
+                    self.viewport_pan[0] += delta_x;
+                    self.viewport_pan[1] += delta_y;
+                    self.sync_bindings_logged();
+                    true
+                }
+                _ => false,
+            },
+            "kagari.timeline" => {
+                let duration = self
+                    .project_model
+                    .active_composition()
+                    .duration_frames
+                    .max(1);
+                let total = f64::from(duration);
+                let width = self.timeline_width.max(1.0);
+                let (old_start, old_span) = self.timeline_window(duration);
+                match event.gesture {
+                    CanvasGestureKind::Pinch { delta, .. }
+                        if delta.is_finite() && event.x.is_finite() =>
+                    {
+                        let anchor_fraction = (event.x / width).clamp(0.0, 1.0);
+                        let anchor_frame = old_start + anchor_fraction * old_span;
+                        self.timeline_zoom =
+                            (self.timeline_zoom * (1.0 + delta).clamp(0.5, 2.0)).clamp(1.0, 64.0);
+                        let new_span = (total / self.timeline_zoom).clamp(1.0, total);
+                        self.timeline_start_frame = (anchor_frame - anchor_fraction * new_span)
+                            .clamp(0.0, (total - new_span).max(0.0));
+                        self.sync_bindings_logged();
+                        true
+                    }
+                    CanvasGestureKind::Pan { delta_x, .. } if delta_x.is_finite() => {
+                        self.timeline_start_frame = (old_start - delta_x * old_span / width)
+                            .clamp(0.0, (total - old_span).max(0.0));
+                        self.sync_bindings_logged();
+                        true
+                    }
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
+    fn canvas_cursor(&self, canvas_id: &str, x: f64, y: f64) -> Option<ame_ui::CursorIcon> {
+        use ame_ui::CursorIcon;
+        match canvas_id {
+            "kagari.viewport" => Some(self.hovered_viewport_cursor(x, y)),
+            "kagari.timeline" => {
+                if self.timeline_work_area_drag.is_some() || self.timeline_clip_drag.is_some() {
+                    return Some(CursorIcon::EwResize);
+                }
+                if self.timeline_width > 0.0 {
+                    let duration = self
+                        .project_model
+                        .active_composition()
+                        .duration_frames
+                        .max(1);
+                    let (timeline_start, visible_frames) = self.timeline_window(duration);
+                    if y <= 12.0 {
+                        if let Some((start_frame, end_frame)) = self.playback_range {
+                            let start_x = self.timeline_width
+                                * (f64::from(start_frame) - timeline_start)
+                                / visible_frames;
+                            let end_x = self.timeline_width
+                                * (f64::from(end_frame.saturating_add(1)) - timeline_start)
+                                / visible_frames;
+                            if (x - start_x).abs().min((x - end_x).abs()) <= 10.0 {
+                                return Some(CursorIcon::EwResize);
+                            }
+                        }
+                    }
+                    if y <= 22.0 {
+                        return Some(CursorIcon::ColResize);
+                    }
+                    let track_index = ((y - 22.0 + self.timeline_vertical_scroll) / 28.0).floor();
+                    if track_index >= 0.0 {
+                        if let Some(layer) = self.timeline_layers().get(track_index as usize) {
+                            let clip_start = self.timeline_width
+                                * (f64::from(layer.in_frame) - timeline_start)
+                                / visible_frames;
+                            let clip_end = self.timeline_width
+                                * (f64::from(layer.out_frame) - timeline_start)
+                                / visible_frames;
+                            if (x - clip_start).abs() <= 8.0 || (x - clip_end).abs() <= 8.0 {
+                                return Some(CursorIcon::EwResize);
+                            }
+                            if x >= clip_start && x <= clip_end {
+                                return Some(CursorIcon::Grab);
+                            }
+                        }
+                    }
+                }
+                None
+            }
+            "kagari.graph" | "kagari.color_wheels" => {
+                if self.graph_key_drag.is_some() {
+                    Some(CursorIcon::Grabbing)
+                } else {
+                    Some(CursorIcon::Crosshair)
+                }
+            }
+            "kagari.node_graph" | "kagari.flowchart" => Some(CursorIcon::Grab),
+            _ => None,
+        }
+    }
+
     fn draw_canvas(
         &mut self,
         canvas_id: &str,
@@ -259,13 +371,13 @@ impl App for AfterEffectsStudio {
             || self.video_import.is_some()
             || self.proxy_generation.is_some()
             || self.render_refresh_ticks > 0
+            || self.viewport_preview_inflight
         {
             Some(std::time::Duration::from_millis(16))
         } else if self.screen == Screen::Editor
             && (!self.waveform_requested.is_empty()
                 || !self.asset_render_preview_requested.is_empty()
-                || !self.asset_render_preview_pending.is_empty()
-                || self.viewport_preview_inflight)
+                || !self.asset_render_preview_pending.is_empty())
         {
             Some(std::time::Duration::from_millis(100))
         } else if self.screen == Screen::Editor
@@ -315,47 +427,11 @@ impl App for AfterEffectsStudio {
     }
 
     fn theme(&self) -> Theme {
-        let accent =
-            parse_hex_color(&self.accent_color).unwrap_or_else(|| Color::from_rgb8(245, 140, 75));
-        (Theme {
-            // Sharp Linear/Raycast/DaVinci-inspired studio chrome (see DESIGN.md).
-            density: ame_ui::theme::UiDensity::Standard,
-            panel_radius: 6.0,
-            panel_padding_x: 0.0,
-            panel_padding_y: 0.0,
-            control_radius: 5.0,
-            input_radius: 5.0,
-            body_font_size: 14.0,
-            title_font_size: 24.0,
-            caption_font_size: 13.0,
-            background: Color::from_rgb8(11, 12, 14),
-            surface: Color::from_rgb8(23, 26, 32),
-            surface_border: Color::from_rgb8(46, 52, 64),
-            text: Color::from_rgb8(245, 247, 250),
-            secondary_text: Color::from_rgb8(184, 192, 206),
-            placeholder_text: Color::from_rgb8(124, 134, 150),
-            accent,
-            accent_hover: Color::from_rgb8(255, 160, 99),
-            accent_pressed: Color::from_rgb8(222, 113, 54),
-            accent_text: Color::from_rgb8(255, 255, 255),
-            // Navigation uses text-only secondary buttons, matching the original
-            // sidebar where only the selected row owns a background surface.
-            secondary_button: Color::from_rgb8(42, 48, 58),
-            secondary_button_hover: Color::from_rgb8(54, 61, 74),
-            secondary_button_pressed: Color::from_rgb8(66, 74, 88),
-            secondary_button_text: Color::from_rgb8(236, 240, 246),
-            destructive_button: Color::from_rgb8(69, 43, 45),
-            destructive_button_hover: Color::from_rgb8(84, 49, 52),
-            destructive_button_pressed: Color::from_rgb8(98, 52, 55),
-            destructive_text: Color::from_rgb8(255, 166, 166),
-            disabled_button: Color::from_rgb8(43, 47, 51),
-            disabled_text: Color::from_rgb8(112, 114, 120),
-            input_background: Color::from_rgb8(13, 15, 18),
-            input_border: Color::from_rgb8(43, 48, 58),
-            selection: Color::from_rgba8(245, 126, 53, 108),
-            focus_ring: Color::from_rgb8(255, 151, 88),
-        })
-        .with_accent(accent)
+        ame_studio_prefs_runtime::build_studio_theme(
+            &self.ui_theme,
+            &self.ui_scale,
+            &self.accent_color,
+        )
     }
 
     fn window_config(&self) -> WindowConfig {
@@ -449,8 +525,26 @@ impl App for AfterEffectsStudio {
             modifiers,
         } = event
         {
-            let action = if !modifiers.alt && !modifiers.shift && key.eq_ignore_ascii_case("escape")
-            {
+            let lower_key = key.to_ascii_lowercase();
+            let key_str = lower_key.as_str();
+            let is_escape = matches!(key_str, "escape" | "named(escape)");
+            let can_edit = self.screen == Screen::Editor
+                && !self.captures_keyboard_input()
+                && !self.viewport_text_editing;
+            let custom_action = if !self.captures_keyboard_input() && !self.viewport_text_editing {
+                ame_studio_prefs_runtime::match_custom_shortcut_action(
+                    key,
+                    *modifiers,
+                    &self.shortcut_preset,
+                    &self.custom_shortcuts,
+                    self.screen == Screen::Editor,
+                )
+            } else {
+                None
+            };
+            let action = if let Some(custom_act) = custom_action {
+                Some(custom_act)
+            } else if !modifiers.alt && !modifiers.shift && is_escape {
                 if self.exit_confirm_open {
                     Some("cancel_exit_app")
                 } else if self.project_switch_confirm_open {
@@ -461,15 +555,25 @@ impl App for AfterEffectsStudio {
                     Some("cancel_remove_selected_layer")
                 } else if self.settings_open {
                     Some("close_settings")
+                } else if can_edit {
+                    self.clear_editor_selection();
+                    needs_redraw = true;
+                    None
                 } else {
                     None
                 }
             } else if modifiers.is_primary() {
-                match key.to_ascii_lowercase().as_str() {
+                match key_str {
+                    "a" if can_edit => { self.select_all_layers(); needs_redraw = true; None }
                     "z" if modifiers.shift => Some("redo_project"),
                     "z" => Some("undo_project"),
                     "y" => Some("redo_project"),
                     "s" if self.screen == Screen::Editor => Some("save_project"),
+                    "d" if modifiers.shift && self.screen == Screen::Editor => Some("split_selected_layer_at_playhead"),
+                    "d" if self.screen == Screen::Editor => Some("duplicate_selected_layer"),
+                    "c" if modifiers.shift && can_edit => Some("precompose_selected_layers"),
+                    "c" if can_edit => { self.copy_selected_layer(); needs_redraw = true; None }
+                    "v" if can_edit => { self.paste_copied_layer(); needs_redraw = true; None }
                     "n" => Some("new_project"),
                     "m" if self.screen == Screen::Editor => Some("go_export"),
                     "," => Some("go_settings"),
@@ -477,28 +581,68 @@ impl App for AfterEffectsStudio {
                     _ => None,
                 }
             } else if self.screen == Screen::Projects && !modifiers.alt && !modifiers.shift {
-                match key.to_ascii_lowercase().as_str() {
-                    "enter" | "return" => Some("project_open_selected"),
-                    "delete" | "backspace" => Some("project_remove_selected"),
-                    "escape" => Some("project_clear_selection"),
+                match key_str {
+                    "enter" | "return" | "named(enter)" => Some("project_open_selected"),
+                    "delete" | "backspace" | "named(delete)" | "named(backspace)" => {
+                        Some("project_remove_selected")
+                    }
+                    "escape" | "named(escape)" => Some("project_clear_selection"),
                     _ => None,
                 }
             } else if self.screen == Screen::Editor && !modifiers.alt && !modifiers.shift {
-                match key.to_ascii_lowercase().as_str() {
-                    "f5" => Some("reload_ame_ui"),
-                    "f9" => Some("ease_selected_layer"),
-                    " " | "space" => Some("play_toggle"),
-                    "j" => Some("previous_keyframe"),
-                    "k" => Some("next_keyframe"),
-                    "b" => Some("set_playback_range_start"),
-                    "n" => Some("set_playback_range_end"),
-                    "[" => Some("layer_in_to_playhead"),
-                    "]" => Some("layer_out_to_playhead"),
+                match key_str {
+                    "f5" | "named(f5)" => Some("reload_ame_ui"),
+                    "f9" | "named(f9)" => Some("ease_selected_layer"),
+                    _ if !self.captures_keyboard_input() && !self.viewport_text_editing => {
+                        match key_str {
+                            " " | "space" | "named(space)" => Some("play_toggle"),
+                            "j" => Some("previous_keyframe"),
+                            "k" => Some("next_keyframe"),
+                            "u" => {
+                                self.toggle_selected_timeline_properties();
+                                needs_redraw = true;
+                                None
+                            }
+                            "b" => Some("set_playback_range_start"),
+                            "n" => Some("set_playback_range_end"),
+                            "m" => Some("add_timeline_marker"),
+                            "[" => Some("layer_in_to_playhead"),
+                            "]" => Some("layer_out_to_playhead"),
+                            "v" => Some("tool_select"),
+                            "h" => Some("tool_hand"),
+                            "z" => Some("tool_zoom"),
+                            "t" => Some("tool_text"),
+                            "q" => Some("tool_shape"),
+                            "g" => Some("tool_pen"),
+                            "r" => Some("tool_roto"),
+                            "delete" | "backspace" | "named(delete)" | "named(backspace)"
+                                if self.viewport_pen_nodes.is_empty() =>
+                            {
+                                self.remove_selected_keyframes_or_layers();
+                                needs_redraw = true;
+                                None
+                            }
+                            "," | "arrowleft" | "named(arrowleft)" | "pageup" | "named(pageup)" => {
+                                Some("step_frame_backward")
+                            }
+                            "." | "arrowright" | "named(arrowright)" | "pagedown"
+                            | "named(pagedown)" => Some("step_frame_forward"),
+                            _ => None,
+                        }
+                    }
                     _ => None,
                 }
             } else {
                 None
             };
+            let action = action.filter(|act| {
+                custom_action.is_some()
+                    || !ame_studio_prefs_runtime::action_has_custom_override(
+                        act,
+                        &self.shortcut_preset,
+                        &self.custom_shortcuts,
+                    )
+            });
             if let Some(name) = action {
                 needs_redraw = true;
                 let _ = self.handle_action(HostAction {

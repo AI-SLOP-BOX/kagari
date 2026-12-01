@@ -164,10 +164,15 @@ impl AfterEffectsStudio {
                     .map(|(id, label, value, unit)| {
                         let (min_v, max_v) = effect_parameter_range(&effect.effect_type, id);
                         let normalized = normalize_effect_param(value, min_v, max_v);
+                        let formatted = if value.abs() >= 10.0 {
+                            format!("{value:.1}")
+                        } else {
+                            format!("{value:.2}")
+                        };
                         Value::Record(std::collections::BTreeMap::from([
                             ("id".to_owned(), Value::String(id.to_owned())),
                             ("label".to_owned(), Value::String(label.to_owned())),
-                            ("value".to_owned(), Value::String(format!("{value:.2}"))),
+                            ("value".to_owned(), Value::String(formatted)),
                             ("unit".to_owned(), Value::String(unit.to_owned())),
                             ("normalized".to_owned(), Value::Float(normalized)),
                             ("is_numeric".to_owned(), Value::Bool(true)),

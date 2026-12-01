@@ -63,6 +63,9 @@ fn graph_editor_keyframe_right_click_toggles_easing_and_draws_handles() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
 
     // Trigger right-click toggle
@@ -153,6 +156,9 @@ fn test_viewport_alt_camera_navigation() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
     assert!(app.on_canvas_pointer_event("kagari.viewport", down_orbit));
     assert!(app.camera_nav_drag.is_some());
@@ -170,6 +176,9 @@ fn test_viewport_alt_camera_navigation() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
     assert!(app.on_canvas_pointer_event("kagari.viewport", move_orbit));
 
@@ -186,6 +195,9 @@ fn test_viewport_alt_camera_navigation() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
     assert!(app.on_canvas_pointer_event("kagari.viewport", up_orbit));
     assert!(app.camera_nav_drag.is_none());
@@ -220,6 +232,9 @@ fn test_viewport_alt_camera_navigation() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
     assert!(app.on_canvas_pointer_event("kagari.viewport", down_pan));
 
@@ -236,6 +251,9 @@ fn test_viewport_alt_camera_navigation() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
     assert!(app.on_canvas_pointer_event("kagari.viewport", move_pan));
 
@@ -252,6 +270,9 @@ fn test_viewport_alt_camera_navigation() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
     assert!(app.on_canvas_pointer_event("kagari.viewport", up_pan));
 
@@ -291,6 +312,9 @@ fn test_viewport_alt_camera_navigation() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
     assert!(app.on_canvas_pointer_event("kagari.viewport", down_dolly));
 
@@ -307,6 +331,9 @@ fn test_viewport_alt_camera_navigation() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
     assert!(app.on_canvas_pointer_event("kagari.viewport", move_dolly));
 
@@ -323,6 +350,9 @@ fn test_viewport_alt_camera_navigation() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
     assert!(app.on_canvas_pointer_event("kagari.viewport", up_dolly));
 

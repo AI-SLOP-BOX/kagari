@@ -1,9 +1,12 @@
 component EffectPanel() {
   Padding(4) {
     VStack(spacing: 5) {
-        Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
-          HStack(spacing: 8) {
-            Text("エフェクト", size: 13).weight(semibold)
+        Surface(padding: 6, spacing: 0, radius: 4, border: true, background: "#14181f") {
+          HStack(spacing: 8, align_items: center) {
+            If(tutorial_step_1) {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><circle cx='6' cy='6' r='5' fill='none' stroke='#ff8a2a' stroke-width='1.5'/><circle cx='6' cy='6' r='2.5' fill='#ff8a2a'/></svg>", 12, 12)
+            }
+            Text("エフェクト", size: 14).weight(semibold)
             Spacer
             If(selected_layer) { Button("＋ ブラー", action: add_gaussian_blur, tone: ghost, size: small, disabled: selected_layer_locked) } else { Caption("レイヤー未選択") }
           }
@@ -11,10 +14,10 @@ component EffectPanel() {
         TextField(effect_search, "エフェクトを検索・追加", action: effect_search_changed)
         If(selected_layer && effect_search != "") {
           If(has_effect_catalog_items) {
-            HStack(spacing: 3) {
+            HStack(spacing: 3, align_items: center) {
               Caption("検索結果から追加")
               HorizontalScrollView(360) {
-                HStack(spacing: 3) {
+                HStack(spacing: 3, align_items: center) {
                   ForEach(effect_catalog_items, candidate, key: id) {
                     Button("{candidate.label}", action: add_effect_catalog, tone: ghost, size: small, disabled: selected_layer_locked)
                   }
@@ -26,6 +29,8 @@ component EffectPanel() {
           }
         }
         If(selected_layer) {
+          Accordion("+ エフェクトを追加") {
+            VStack(spacing: 4) {
           Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#141820") {
             Wrap(item_spacing: 3, line_spacing: 3) {
               If(effect_cat_all) { Button("すべて", action: effect_cat_all, tone: primary, size: small) } else { Button("すべて", action: effect_cat_all, tone: ghost, size: small) }
@@ -36,55 +41,65 @@ component EffectPanel() {
             }
           }
           Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#11141a") {
-            Wrap(item_spacing: 2, line_spacing: 2) {
+            VStack(spacing: 2) {
             If(effect_cat_all || effect_cat_color) {
-              Button("色調", action: add_color_tint, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("HSL", action: add_hue_saturation, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Levels", action: add_levels, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Curves", action: add_curves, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("WB", action: add_white_balance, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Tritone", action: add_tritone, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("ビネット", action: add_vignette, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Posterize", action: add_posterize, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Colorama", action: add_colorama, tone: ghost, size: small, disabled: selected_layer_locked)
+              Wrap(item_spacing: 2, line_spacing: 2) {
+                Button("色調", action: add_color_tint, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("HSL", action: add_hue_saturation, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Levels", action: add_levels, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Curves", action: add_curves, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("WB", action: add_white_balance, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Tritone", action: add_tritone, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("ビネット", action: add_vignette, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Posterize", action: add_posterize, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Colorama", action: add_colorama, tone: ghost, size: small, disabled: selected_layer_locked)
+              }
             }
             If(effect_cat_all || effect_cat_blur) {
-              Button("Glow", action: add_glow, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Glow Pro", action: add_glow_pro, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Motion Blur", action: add_motion_blur, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("方向ぼかし", action: add_directional_blur, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Radial Blur", action: add_radial_blur, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("CompoundBlur", action: add_compound_blur, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Sharpen", action: add_sharpen, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("LightSweep", action: add_light_sweep, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("色収差", action: add_chromatic_aberration, tone: ghost, size: small, disabled: selected_layer_locked)
+              Wrap(item_spacing: 2, line_spacing: 2) {
+                Button("Glow", action: add_glow, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Glow Pro", action: add_glow_pro, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Motion Blur", action: add_motion_blur, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("方向ぼかし", action: add_directional_blur, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Radial Blur", action: add_radial_blur, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("CompoundBlur", action: add_compound_blur, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Sharpen", action: add_sharpen, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("LightSweep", action: add_light_sweep, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("色収差", action: add_chromatic_aberration, tone: ghost, size: small, disabled: selected_layer_locked)
+              }
             }
             If(effect_cat_all || effect_cat_distort) {
-              Button("レンズ補正", action: add_lens_correction, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("CC Lens", action: add_cc_lens, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Turbulent", action: add_turbulent_displace, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Vortex", action: add_vortex, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("極座標", action: add_polar_coordinates, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("WaveWarp", action: add_wave_warp, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("MeshWarp", action: add_mesh_warp, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("CornerPin", action: add_corner_pin, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("DispMap", action: add_displacement_map, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("グリッチ", action: add_glitch_displacement, tone: ghost, size: small, disabled: selected_layer_locked)
+              Wrap(item_spacing: 2, line_spacing: 2) {
+                Button("レンズ補正", action: add_lens_correction, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("CC Lens", action: add_cc_lens, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Turbulent", action: add_turbulent_displace, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Vortex", action: add_vortex, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("極座標", action: add_polar_coordinates, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("WaveWarp", action: add_wave_warp, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("MeshWarp", action: add_mesh_warp, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("CornerPin", action: add_corner_pin, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("DispMap", action: add_displacement_map, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("グリッチ", action: add_glitch_displacement, tone: ghost, size: small, disabled: selected_layer_locked)
+              }
             }
             If(effect_cat_all || effect_cat_key) {
-              Button("クロマキー", action: add_chroma_key, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("LumaKey", action: add_luma_key_range, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("MatteChoker", action: apply_matte_choker, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("影", action: add_drop_shadow, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("粒状", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("フラクタル", action: add_fractal_noise, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("CRT", action: add_crt_scanlines, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Mosaic", action: add_mosaic, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Emboss", action: add_emboss, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Bevel", action: add_bevel_alpha, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Median", action: add_median_filter, tone: ghost, size: small, disabled: selected_layer_locked)
-              Button("Sobel", action: add_sobel_edges, tone: ghost, size: small, disabled: selected_layer_locked)
+              Wrap(item_spacing: 2, line_spacing: 2) {
+                Button("クロマキー", action: add_chroma_key, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("LumaKey", action: add_luma_key_range, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("MatteChoker", action: apply_matte_choker, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("影", action: add_drop_shadow, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("粒状", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("フラクタル", action: add_fractal_noise, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("CRT", action: add_crt_scanlines, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Mosaic", action: add_mosaic, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Emboss", action: add_emboss, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Bevel", action: add_bevel_alpha, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Median", action: add_median_filter, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("Sobel", action: add_sobel_edges, tone: ghost, size: small, disabled: selected_layer_locked)
+              }
             }
+            }
+          }
             }
           }
         }
@@ -101,21 +116,21 @@ component EffectPanel() {
         If(selected_layer) {
           Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#11141a") {
             Wrap(item_spacing: 2, line_spacing: 2) {
-            Button("コピー", action: copy_selected_effect, tone: ghost, size: small, disabled: !has_selected_effect)
-            Button("複製", action: duplicate_selected_effect, tone: ghost, size: small, disabled: !has_selected_effect || selected_layer_locked)
-            Button("貼付", action: paste_effect_to_layer, tone: ghost, size: small, disabled: !has_effect_clipboard || selected_layer_locked)
+            Button("コピー", action: copy_selected_effect, tone: secondary, size: small, disabled: !has_selected_effect)
+            Button("複製", action: duplicate_selected_effect, tone: secondary, size: small, disabled: !has_selected_effect || selected_layer_locked)
+            Button("貼付", action: paste_effect_to_layer, tone: secondary, size: small, disabled: !has_effect_clipboard || selected_layer_locked)
             }
           }
           If(has_effect_items) {
-            ForEach(effect_items, effect, key: id, height: 240, row_height: 28, overscan: 4) {
-              HStack(spacing: 4) {
-                If(effect.selected) { Button("{effect.name}", action: select_effect, tone: primary, size: small) } else { Button("{effect.name}", action: select_effect, tone: ghost, size: small) }
-                Spacer
-                Caption("{effect.kind}")
-                If(effect.can_move_up) { IconButton("arrow_up", action: move_effect_up, tone: ghost, size: small, disabled: selected_layer_locked) }
-                If(effect.can_move_down) { IconButton("arrow_down", action: move_effect_down, tone: ghost, size: small, disabled: selected_layer_locked) }
-                If(effect.enabled) { IconButton("eye", action: toggle_effect, tone: primary, size: small, disabled: selected_layer_locked) } else { IconButton("eye_off", action: toggle_effect, tone: ghost, size: small, disabled: selected_layer_locked) }
-                IconButton("close", action: remove_effect, tone: destructive, size: small, disabled: selected_layer_locked)
+            ForEach(effect_items, effect, key: id, height: 120, row_height: 58, overscan: 4) {
+              Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#161b24") {
+                HStack(spacing: 3, align_items: center) {
+                  Grow(1) { If(effect.selected) { Button("{effect.name}", action: select_effect, tone: primary, size: small) } else { Button("{effect.name}", action: select_effect, tone: ghost, size: small) } }
+                  If(effect.can_move_up) { IconButton("arrow_up", action: move_effect_up, tone: ghost, size: small, disabled: selected_layer_locked) }
+                  If(effect.can_move_down) { IconButton("arrow_down", action: move_effect_down, tone: ghost, size: small, disabled: selected_layer_locked) }
+                  If(effect.enabled) { IconButton("eye", action: toggle_effect, tone: primary, size: small, disabled: selected_layer_locked) } else { IconButton("eye_off", action: toggle_effect, tone: ghost, size: small, disabled: selected_layer_locked) }
+                  IconButton("close", action: remove_effect, tone: destructive, size: small, disabled: selected_layer_locked)
+                }
               }
             }
           } else {
@@ -125,25 +140,35 @@ component EffectPanel() {
           Caption("シーンからエフェクトを適用するレイヤーを選んでください。")
         }
         If(has_effect_parameters) {
-          Spacer
-          VStack(spacing: 4) {
-            ForEach(effect_parameters, parameter, key: id) {
-              HStack(spacing: 5) {
-                MinWidth(72) { Caption("{parameter.label}") }
-                If(parameter.is_numeric && !selected_layer_locked) {
-                  Grow(1) { Slider(parameter.normalized, min: 0.0, max: 1.0, action: effect_parameter_slider_changed) }
-                  MaxWidth(72) { TextField(parameter.value, "0", action: effect_parameter_changed) }
-                } else {
-                  If(selected_layer_locked) { Caption("{parameter.value}") } else { TextField(parameter.value, "0", action: effect_parameter_changed) }
+          Surface(padding: 6, spacing: 0, radius: 6, border: true, background: "#13171f") {
+            VStack(spacing: 6) {
+              ForEach(effect_parameters, parameter, key: id) {
+              MaxWidth(238) { VStack(spacing: 2) {
+                HStack(spacing: 4, align_items: center) {
+                  Caption("{parameter.label}")
+                  If(parameter.unit != "") { Caption("({parameter.unit})") }
+                  Spacer
+                  If(selected_layer_locked || !parameter.is_numeric) {
+                    Caption("{parameter.value}")
+                  } else {
+                    MinWidth(56) { MaxWidth(76) { TextField(parameter.value, "0", action: effect_parameter_changed) } }
+                  }
+                  IconButton("diamond", action: effect_parameter_keyframe, tone: ghost, size: small, disabled: selected_layer_locked)
                 }
-                Caption("{parameter.unit}")
-                IconButton("diamond", action: effect_parameter_keyframe, tone: ghost, size: small, disabled: selected_layer_locked)
-              }
+                If(!selected_layer_locked) {
+                  If(parameter.is_numeric) {
+                    MaxWidth(230) { Slider(parameter.normalized, min: 0.0, max: 1.0, action: effect_parameter_slider_changed) }
+                  } else {
+                    MaxWidth(230) { TextField(parameter.value, "0", action: effect_parameter_changed) }
+                  }
+                }
+              } }
             }
-          }
+            }
+          }.material(GlassCard)
         }
         If(has_selected_effect_color) {
-          HStack(spacing: 5) {
+          Wrap(item_spacing: 5, line_spacing: 2) {
             MinWidth(72) { Caption("エフェクト色") }
             If(selected_layer_locked) { Caption("{selected_effect_color}") } else { ColorPicker(selected_effect_color, action: effect_color_changed) }
           }
@@ -154,7 +179,7 @@ component EffectPanel() {
 
 component ColorWorkspacePanel() {
   VStack(spacing: 6) {
-    Card { Padding(8) { VStack(spacing: 5) {
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 5) {
       HStack(spacing: 6) { Text("色補正", size: 16) Spacer If(selected_layer) { Caption("{layer_name}") } else { Caption("レイヤー未選択") } }
       If(selected_layer) {
         Wrap(item_spacing: 4, line_spacing: 4) {
@@ -183,10 +208,9 @@ component ColorWorkspacePanel() {
       Canvas("kagari.color_wheels").frame(height: 96)
       Caption("Lift: {color_lift_label} · Gamma: {color_gamma_label} · Gain: {color_gain_label}")
     } } }
-    Card { Padding(8) { VStack(spacing: 5) {
-      HStack(spacing: 6) {
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 5) {
+      Wrap(item_spacing: 6, line_spacing: 3) {
         Text("VFX エンジン統合ハブ", size: 14).weight(semibold)
-        Spacer
         If(engine_hub_expanded) { Button("閉じる", action: engine_hub_toggle, tone: ghost, size: small) } else { Button("展開 (13機能)", action: engine_hub_toggle, tone: ghost, size: small) }
       }
       If(engine_hub_expanded) {

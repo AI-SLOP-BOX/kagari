@@ -79,9 +79,11 @@ impl AfterEffectsStudio {
                 stroke_color: [0.0, 0.0, 0.0, 1.0],
                 stroke_width: 0.0,
                 text_on_path: false,
+                vertical: false,
             },
             position,
         );
+        self.begin_viewport_text_edit();
         self.sync_bindings_logged();
     }
 

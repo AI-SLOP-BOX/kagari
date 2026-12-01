@@ -1,7 +1,7 @@
 use super::*;
 
-const MAX_VIEWPORT_PREVIEW_CACHE_ENTRIES: usize = 120;
-const MAX_VIEWPORT_PREVIEW_CACHE_BYTES: u64 = 128 * 1024 * 1024;
+pub(crate) const MAX_VIEWPORT_PREVIEW_CACHE_ENTRIES: usize = 120;
+pub(crate) const MAX_VIEWPORT_PREVIEW_CACHE_BYTES: u64 = 128 * 1024 * 1024;
 const MAX_SCALED_VIEWPORT_PREVIEW_CACHE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
 fn viewport_preview_cache_limits(memory_limit_gb: f64) -> (usize, u64) {
@@ -29,7 +29,7 @@ fn viewport_preview_cache_needs_eviction_with_limits(
     entry_count >= max_entries || cached_bytes.saturating_add(incoming) > max_bytes
 }
 
-fn viewport_preview_job_should_cancel(
+pub(crate) fn viewport_preview_job_should_cancel(
     active: ViewportPreviewKey,
     requested: ViewportPreviewKey,
     is_playing: bool,
@@ -42,14 +42,14 @@ fn viewport_preview_job_should_cancel(
                 || active.media_revision != requested.media_revision))
 }
 
-fn viewport_preview_cache_entry_bytes(width: u32, height: u32) -> u64 {
+pub(crate) fn viewport_preview_cache_entry_bytes(width: u32, height: u32) -> u64 {
     u64::from(width)
         .saturating_mul(u64::from(height))
         .saturating_mul(4)
 }
 
 #[cfg(test)]
-fn viewport_preview_cache_needs_eviction(
+pub(crate) fn viewport_preview_cache_needs_eviction(
     entry_count: usize,
     cached_bytes: u64,
     incoming: u64,
@@ -63,7 +63,7 @@ fn viewport_preview_cache_needs_eviction(
     )
 }
 
-fn viewport_preview_cache_eviction_key(
+pub(crate) fn viewport_preview_cache_eviction_key(
     keys: &[(u64, u32, u32, u32, u64)],
     current_revision: u64,
     current_frame: u32,
@@ -81,28 +81,28 @@ fn viewport_preview_cache_eviction_key(
 impl AfterEffectsStudio {
     pub(crate) fn viewport_preview_limit(&self) -> f64 {
         let mut preview_limit: f64 = match self.playback_quality.as_str() {
-            "full" => 960.0,
-            "high" => 768.0,
-            "balanced" => 640.0,
-            "performance" => 480.0,
+            "full" => 1920.0,
+            "high" => 1280.0,
+            "balanced" => 960.0,
+            "performance" => 640.0,
             _ => {
                 if self.adaptive_preview && self.is_playing {
-                    320.0
+                    480.0
                 } else {
-                    640.0
+                    1280.0
                 }
             }
         };
         if let Some(limit) = match self.preview_resolution.as_str() {
-            "full" => Some(960.0_f64),
-            "half" => Some(480.0),
-            "quarter" => Some(320.0),
+            "full" => Some(1920.0_f64),
+            "half" => Some(960.0),
+            "quarter" => Some(480.0),
             _ => None,
         } {
             preview_limit = preview_limit.min(limit);
         }
         if !self.high_quality_preview {
-            preview_limit = preview_limit.min(480.0);
+            preview_limit = preview_limit.min(640.0);
         }
         preview_limit
     }
@@ -154,8 +154,7 @@ impl AfterEffectsStudio {
             let cancel_for_playhead = !current_preview_cached
                 && viewport_preview_job_should_cancel(active, preview_key, self.is_playing);
             let cancel_for_config = active.revision != preview_key.revision
-                || active.width != preview_key.width
-                || active.height != preview_key.height;
+                || active.media_revision != preview_key.media_revision;
             cancel_for_playhead || cancel_for_config
         }) {
             if let Some(cancel) = &self.viewport_preview_cancel {
@@ -170,17 +169,21 @@ impl AfterEffectsStudio {
                         self.viewport_preview_active_key = None;
                         self.viewport_preview_cancel = None;
                     }
-                    if result.key == preview_key {
+                    let res_w = result.key.width;
+                    let res_h = result.key.height;
+                    if result.key.revision == preview_key.revision
+                        && result.key.media_revision == preview_key.media_revision
+                    {
                         if let Some(pixels) = result.pixels.filter(|pixels| {
                             pixels.len()
-                                == (preview_width as usize)
-                                    .saturating_mul(preview_height as usize)
+                                == (res_w as usize)
+                                    .saturating_mul(res_h as usize)
                                     .saturating_mul(4)
                         }) {
                             let pixels = if self.node_graph_live_preview {
                                 std::sync::Arc::new(self.evaluate_compositor_graph_rgba8(
-                                    preview_width,
-                                    preview_height,
+                                    res_w,
+                                    res_h,
                                     pixels.as_ref().clone(),
                                 ))
                             } else {
@@ -190,8 +193,8 @@ impl AfterEffectsStudio {
                                 data: vello::peniko::Blob::new(pixels),
                                 format: vello::peniko::ImageFormat::Rgba8,
                                 alpha_type: vello::peniko::ImageAlphaType::Alpha,
-                                width: preview_width,
-                                height: preview_height,
+                                width: res_w,
+                                height: res_h,
                             };
                             let cache_k = (
                                 result.key.revision,
@@ -266,20 +269,34 @@ impl AfterEffectsStudio {
             preview_key.media_revision,
         );
         let current_preview = self.preview_cache.get(&current_k).cloned();
-        let preview = current_preview.clone().or_else(|| {
-            // Fallback to closest cached frame of the same revision and dimensions
-            self.preview_cache
-                .iter()
-                .filter(|(k, _)| {
-                    k.0 == preview_key.revision
-                        && k.1 == preview_key.width
-                        && k.2 == preview_key.height
-                        && k.4 == preview_key.media_revision
-                })
-                .min_by_key(|(k, _)| (k.3 as i64 - preview_key.frame as i64).abs())
-                .map(|(_, img)| img.clone())
-        });
-        if (current_preview.is_none() || (!self.is_playing && !self.viewport_preview_inflight))
+        let preview = current_preview
+            .clone()
+            .or_else(|| {
+                // Progressive preview: prefer any cached resolution of the exact same frame first.
+                self.preview_cache
+                    .iter()
+                    .filter(|(k, _)| {
+                        k.0 == preview_key.revision
+                            && k.3 == preview_key.frame
+                            && k.4 == preview_key.media_revision
+                    })
+                    .max_by_key(|(k, _)| k.1.saturating_mul(k.2))
+                    .map(|(_, img)| img.clone())
+            })
+            .or_else(|| {
+                // Fallback to closest cached frame of the same revision and dimensions
+                self.preview_cache
+                    .iter()
+                    .filter(|(k, _)| {
+                        k.0 == preview_key.revision
+                            && k.1 == preview_key.width
+                            && k.2 == preview_key.height
+                            && k.4 == preview_key.media_revision
+                    })
+                    .min_by_key(|(k, _)| (k.3 as i64 - preview_key.frame as i64).abs())
+                    .map(|(_, img)| img.clone())
+            });
+        if (current_preview.is_none() || !self.viewport_preview_inflight)
             && !self.viewport_preview_worker_failed
         {
             if self.viewport_preview_inflight {
@@ -288,8 +305,30 @@ impl AfterEffectsStudio {
                 let target_key = if current_preview.is_none()
                     && self.viewport_preview_failed != Some(preview_key)
                 {
-                    Some(preview_key)
-                } else if !self.is_playing && composition.duration_frames > 1 {
+                    if preview.is_none() && preview_width > 480 {
+                        // Fast-first progressive preview: render a quick 480px proxy before full preview.
+                        let fast_scale = (480.0 / (f64::from(source_width) * pixel_aspect))
+                            .min(480.0 / f64::from(source_height))
+                            .min(1.0)
+                            * proxy_scale;
+                        let fast_w = (f64::from(source_width) * fast_scale).round().max(1.0) as u32;
+                        let fast_h = (f64::from(source_height) * fast_scale).round().max(1.0) as u32;
+                        let fast_key = ViewportPreviewKey {
+                            revision: preview_key.revision,
+                            media_revision: preview_key.media_revision,
+                            frame: preview_key.frame,
+                            width: fast_w,
+                            height: fast_h,
+                        };
+                        if self.viewport_preview_failed != Some(fast_key) {
+                            Some(fast_key)
+                        } else {
+                            Some(preview_key)
+                        }
+                    } else {
+                        Some(preview_key)
+                    }
+                } else if composition.duration_frames > 1 {
                     let (max_entries, max_bytes) =
                         viewport_preview_cache_limits(self.memory_limit_gb);
                     let cached_bytes = self
@@ -302,9 +341,7 @@ impl AfterEffectsStudio {
                     if self.preview_cache.len() < max_entries
                         && cached_bytes.saturating_add(entry_bytes) <= max_bytes
                     {
-                        let total = composition.duration_frames;
-                        (1..=16.min(total - 1)).find_map(|offset| {
-                            let candidate_frame = (frame_index + offset) % total;
+                        self.next_background_ram_preview_frame().and_then(|candidate_frame| {
                             let candidate_media_rev =
                                 kagari_vfx::core::media_revision::composition_media_revision(
                                     composition,
@@ -339,6 +376,9 @@ impl AfterEffectsStudio {
                         key: job_key,
                         composition: Box::new(composition.clone()),
                         cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                        color_management: self.color_management.clone(),
+                        gamma: self.gamma.clone(),
+                        hdr_enabled: self.hdr_enabled,
                     };
                     let cancel = job.cancel.clone();
                     match self.viewport_preview_request_tx.try_send(job) {
@@ -370,13 +410,15 @@ impl AfterEffectsStudio {
                 .unwrap_or(100.0)
                 .clamp(10.0, 800.0)
                 / 100.0;
+            let img_w = image.width.max(1);
+            let img_h = image.height.max(1);
             let fit = (width - 32.0).max(1.0).min(
-                (height - 32.0).max(1.0) * f64::from(preview_width) * pixel_aspect
-                    / f64::from(preview_height),
-            ) / (f64::from(preview_width) * pixel_aspect)
+                (height - 32.0).max(1.0) * f64::from(img_w) * pixel_aspect
+                    / f64::from(img_h),
+            ) / (f64::from(img_w) * pixel_aspect)
                 * zoom_factor;
-            let draw_width = f64::from(preview_width) * pixel_aspect * fit;
-            let draw_height = f64::from(preview_height) * fit;
+            let draw_width = f64::from(img_w) * pixel_aspect * fit;
+            let draw_height = f64::from(img_h) * fit;
             let left = x + (width - draw_width) * 0.5 + self.viewport_pan[0];
             let top = y + (height - draw_height) * 0.5 + self.viewport_pan[1];
             let filtered_image =
@@ -702,96 +744,5 @@ impl AfterEffectsStudio {
         }
 
         scene.pop_layer();
-    }
-}
-
-#[cfg(test)]
-mod preview_cancellation_tests {
-    use super::*;
-
-    fn key(revision: u64, frame: u32, width: u32, height: u32) -> ViewportPreviewKey {
-        ViewportPreviewKey {
-            revision,
-            media_revision: frame as u64,
-            frame,
-            width,
-            height,
-        }
-    }
-
-    #[test]
-    fn paused_scrubbing_cancels_an_obsolete_frame() {
-        assert!(viewport_preview_job_should_cancel(
-            key(4, 12, 640, 360),
-            key(4, 13, 640, 360),
-            false,
-        ));
-    }
-
-    #[test]
-    fn playback_does_not_cancel_every_frame_render() {
-        assert!(!viewport_preview_job_should_cancel(
-            key(4, 12, 640, 360),
-            key(4, 13, 640, 360),
-            true,
-        ));
-    }
-
-    #[test]
-    fn project_edits_and_preview_resize_cancel_even_during_playback() {
-        assert!(viewport_preview_job_should_cancel(
-            key(4, 12, 640, 360),
-            key(5, 12, 640, 360),
-            true,
-        ));
-        assert!(viewport_preview_job_should_cancel(
-            key(4, 12, 640, 360),
-            key(4, 12, 480, 270),
-            true,
-        ));
-    }
-
-    #[test]
-    fn preview_cache_obeys_both_entry_and_byte_budgets() {
-        assert!(viewport_preview_cache_needs_eviction(
-            MAX_VIEWPORT_PREVIEW_CACHE_ENTRIES,
-            0,
-            4,
-        ));
-        assert!(viewport_preview_cache_needs_eviction(
-            10,
-            MAX_VIEWPORT_PREVIEW_CACHE_BYTES - 1,
-            2,
-        ));
-        let square_preview_bytes = viewport_preview_cache_entry_bytes(960, 960);
-        assert!(viewport_preview_cache_needs_eviction(
-            40,
-            square_preview_bytes * 39,
-            square_preview_bytes,
-        ));
-        assert!(!viewport_preview_cache_needs_eviction(
-            16,
-            square_preview_bytes * 15,
-            square_preview_bytes,
-        ));
-    }
-
-    #[test]
-    fn preview_cache_evicts_old_revisions_before_distant_frames() {
-        let keys = [
-            (4, 640, 360, 3, 7),
-            (5, 640, 360, 20, 8),
-            (5, 640, 360, 2, 9),
-        ];
-        assert_eq!(
-            viewport_preview_cache_eviction_key(&keys, 5, 10),
-            Some(keys[0])
-        );
-
-        let current_revision = &keys[1..];
-        assert_eq!(
-            viewport_preview_cache_eviction_key(current_revision, 5, 10),
-            Some(keys[1])
-        );
     }
 }

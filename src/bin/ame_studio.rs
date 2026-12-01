@@ -20,8 +20,16 @@ use vello::{
 
 #[path = "../ui/ame_sources.rs"]
 mod ame_sources;
+#[path = "ame_studio/asset_grid.rs"]
+mod ame_studio_asset_grid;
 #[path = "ame_studio/asset_placement.rs"]
 mod ame_studio_asset_placement;
+#[path = "ame_studio/nle_tracks.rs"]
+mod ame_studio_nle_tracks;
+pub(crate) use ame_studio_nle_tracks::*;
+#[path = "ame_studio/parallel_preview.rs"]
+mod ame_studio_parallel_preview;
+pub(crate) use ame_studio_parallel_preview::*;
 #[path = "ame_studio/effect_edit_ops.rs"]
 mod ame_studio_effect_edit_ops;
 #[path = "ame_studio/effect_ops.rs"]
@@ -71,12 +79,16 @@ mod ame_studio_media_import;
 mod ame_studio_media_proxy;
 #[path = "ame_studio/preset_ops.rs"]
 mod ame_studio_preset_ops;
+#[path = "ame_studio/pro_trim_shuttle.rs"]
+mod ame_studio_pro_trim_shuttle;
 #[path = "ame_studio/project_io.rs"]
 mod ame_studio_project_io;
 #[path = "ame_studio/roto_brush.rs"]
 mod ame_studio_roto_brush;
 #[path = "ame_studio/roto_brush_messages.rs"]
 mod ame_studio_roto_brush_messages;
+#[path = "ame_studio/studio_prefs_runtime.rs"]
+mod ame_studio_prefs_runtime;
 #[path = "ame_studio/sync_assets.rs"]
 mod ame_studio_sync_assets;
 #[path = "ame_studio/sync_bindings.rs"]
@@ -105,6 +117,9 @@ mod ame_studio_sync_shapes;
 mod ame_studio_sync_text_layer_bindings;
 #[path = "ame_studio/viewport.rs"]
 mod ame_studio_viewport;
+#[path = "ame_studio/viewport_gizmos.rs"]
+mod ame_studio_viewport_gizmos;
+pub(crate) use ame_studio_viewport_gizmos::*;
 #[path = "ame_studio/viewport_overlays.rs"]
 mod ame_studio_viewport_overlays;
 
@@ -143,6 +158,11 @@ pub struct AfterEffectsStudio {
     settings_category: usize,
     openfx_plugins: Vec<DetectedOfxPlugin>,
     openfx_search_paths: String,
+    openfx_status: String,
+    frei0r_plugins: Vec<DetectedFrei0rPlugin>,
+    frei0r_search_paths: String,
+    frei0r_status: String,
+    aegp_status: String,
     settings_open: bool,
     command_palette_open: bool,
     exit_confirm_open: bool,
@@ -172,6 +192,8 @@ pub struct AfterEffectsStudio {
     cache_limit: String,
     cache_usage_bytes: u64,
     accent_color: String,
+    ui_theme: String,
+    ui_scale: String,
     ui_locale: String,
     auto_project_names: bool,
     renderer: String,
@@ -200,6 +222,18 @@ pub struct AfterEffectsStudio {
     scrub_audio: bool,
     show_audio_peaks: bool,
     project_dir: String,
+    timeline_nle_mode: bool,
+    timeline_height_expanded: bool,
+    project_asset_grid_mode: bool,
+    asset_grid_scroll: f64,
+    asset_grid_width: f64,
+    asset_grid_height: f64,
+    shuttle_speed: f64,
+    layer_attribute_clipboard: Option<kagari_vfx::core::pro_color_attrs::LayerAttributeSnapshot>,
+    clean_feed_enabled: bool,
+    viewport_split_wipe_enabled: bool,
+    viewport_split_wipe_pos: f64,
+    export_lufs_normalize: bool,
     preview_cache_dir: String,
     temp_dir: String,
     autosave_dir: String,
@@ -207,6 +241,8 @@ pub struct AfterEffectsStudio {
     backup_generations: u64,
     asset_library_dir: String,
     shortcut_filter: String,
+    shortcut_preset: String,
+    custom_shortcuts: std::collections::HashMap<String, String>,
     compact: bool,
     narrow: bool,
     wide: bool,
@@ -239,12 +275,19 @@ pub struct AfterEffectsStudio {
     workspace_left_ratios: [f64; 15],
     workspace_center_ratios: [f64; 15],
     workspace_vertical_ratios: [f64; 15],
+    dock_swap_sides: bool,
+    dock_timeline_top: bool,
+    dock_left_panel: String,
+    dock_right_panel: String,
     viewport_channel_mode: String,
     viewport_exposure_ev: f64,
     viewport_wipe_enabled: bool,
     viewport_wipe_split: f64,
     viewport_wipe_dragging: bool,
     viewport_scale_drag: Option<(String, [f32; 2], [f32; 2], [f64; 2])>,
+    viewport_rotation_drag: Option<ViewportRotationDrag>,
+    viewport_hover_pos: Option<[f64; 2]>,
+    timeline_hover_pos: Option<[f64; 2]>,
     preview_revision: u64,
     preview_cache: std::collections::HashMap<(u64, u32, u32, u32, u64), vello::peniko::ImageData>,
     viewport_preview_request_tx: std::sync::mpsc::SyncSender<ViewportPreviewJob>,
@@ -261,6 +304,9 @@ pub struct AfterEffectsStudio {
     viewport_pan_drag: Option<([f64; 2], [f64; 2])>,
     viewport_pen_start: Option<[f64; 2]>,
     viewport_pen_current: Option<[f64; 2]>,
+    viewport_pen_nodes: Vec<PenBezierNode>,
+    viewport_pen_dragging_handle: bool,
+    bezier_shape_vertex_drag: Option<BezierShapeHandleDrag>,
     roto_live_stroke: Option<RotoLiveStroke>,
     roto_analysis_job: Option<RotoAnalysisJob>,
     roto_propagation_job: Option<RotoPropagationJob>,
@@ -270,6 +316,16 @@ pub struct AfterEffectsStudio {
     timeline_clip_drag: Option<TimelineClipDrag>,
     timeline_work_area_drag: Option<TimelineWorkAreaDragMode>,
     timeline_snap_frame: Option<u32>,
+    expanded_timeline_layers: std::collections::HashSet<String>,
+    timeline_prop_drag: Option<(String, TimelinePropKind, u32)>,
+    copied_layer: Option<kagari_vfx::core::timeline::Layer>,
+    copied_layers: Vec<kagari_vfx::core::timeline::Layer>,
+    selected_keyframe_frames: std::collections::BTreeSet<(String, u32)>,
+    timeline_marquee: Option<(f64, f64, f64, f64)>,
+    git_commit_message: String,
+    git_branch_input: String,
+    git_status_feedback: String,
+    git_repo_status: kagari_vfx::core::project_git::GitRepoStatus,
     timeline_view: TimelineView,
     properties_section: PropertiesSection,
     timeline_snap_enabled: bool,
@@ -360,6 +416,7 @@ pub struct AfterEffectsStudio {
     is_playing: bool,
     playback_loop: bool,
     playback_range: Option<(u32, u32)>,
+    audio_playback: kagari_vfx::core::audio_playback::AudioPlaybackEngine,
     render_progress: i64,
     render_status: String,
     render_events: Option<std::sync::mpsc::Receiver<kagari_vfx::core::ffmpeg_export::ExportEvent>>,
@@ -377,6 +434,10 @@ pub struct AfterEffectsStudio {
     proxy_progress: i64,
     recent_projects: Vec<RecentProjectItem>,
     exit_requested: bool,
+    viewport_text_editing: bool,
+    viewport_ime_preedit: String,
+    viewport_text_cursor: usize,
+    viewport_text_anchor: Option<usize>,
 }
 
 #[path = "ame_studio/types.rs"]
@@ -435,9 +496,12 @@ mod ame_studio_audio_video_ops;
 
 #[path = "ame_studio/playback_ops.rs"]
 mod ame_studio_playback_ops;
+#[path = "ame_studio/viewport_text_edit.rs"]
+mod ame_studio_viewport_text_edit;
 
 impl Drop for AfterEffectsStudio {
     fn drop(&mut self) {
+        self.audio_playback.stop();
         if let Some(cancel) = &self.render_cancel {
             cancel.store(true, std::sync::atomic::Ordering::SeqCst);
         }
@@ -469,6 +533,22 @@ impl Drop for AfterEffectsStudio {
         let _ = write_preference(
             "workspace_vertical_ratios",
             serde_json::json!(self.workspace_vertical_ratios),
+        );
+        let _ = write_preference(
+            "dock_swap_sides",
+            serde_json::json!(self.dock_swap_sides),
+        );
+        let _ = write_preference(
+            "dock_timeline_top",
+            serde_json::json!(self.dock_timeline_top),
+        );
+        let _ = write_preference(
+            "dock_left_panel",
+            serde_json::json!(self.dock_left_panel),
+        );
+        let _ = write_preference(
+            "dock_right_panel",
+            serde_json::json!(self.dock_right_panel),
         );
         if let Some(job) = self.video_import.take() {
             if let Some(worker) = job.worker {
@@ -540,6 +620,17 @@ pub(crate) use ame_studio_timeline_waveform::*;
 #[path = "ame_studio/color_grading_ui.rs"]
 mod ame_studio_color_grading_ui;
 pub(crate) use ame_studio_color_grading_ui::*;
+#[path = "ame_studio/viewport_pen.rs"]
+mod ame_studio_viewport_pen;
+pub(crate) use ame_studio_viewport_pen::*;
+#[path = "ame_studio/timeline_property_rows.rs"]
+mod ame_studio_timeline_property_rows;
+pub(crate) use ame_studio_timeline_property_rows::*;
+#[path = "ame_studio/git_ops.rs"]
+mod ame_studio_git_ops;
+#[path = "ame_studio/ram_preview_bar.rs"]
+mod ame_studio_ram_preview_bar;
+pub(crate) use ame_studio_ram_preview_bar::*;
 
 fn parse_timecode(value: &str, fps: u32) -> Option<u32> {
     let [hours, minutes, seconds, frames] = value

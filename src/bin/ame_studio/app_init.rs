@@ -155,6 +155,27 @@ impl AfterEffectsStudio {
             .clamp(1, 100);
         let asset_library_dir = saved_string("asset_library_dir", default_asset_library_dir());
         let shortcut_filter = saved_string("shortcut_filter", "all".to_owned());
+        let ui_theme = match saved_string("ui_theme", "dark".to_owned()).as_str() {
+            "light" => "light".to_owned(),
+            _ => "dark".to_owned(),
+        };
+        let ui_scale = match saved_string("ui_scale", "100".to_owned()).as_str() {
+            s @ ("85" | "100" | "115" | "125") => s.to_owned(),
+            _ => "100".to_owned(),
+        };
+        let shortcut_preset = match saved_string("shortcut_preset", "default".to_owned()).as_str() {
+            s @ ("default" | "after_effects" | "custom") => s.to_owned(),
+            _ => "default".to_owned(),
+        };
+        let custom_shortcuts: std::collections::HashMap<String, String> = saved
+            .get("custom_shortcuts")
+            .and_then(serde_json::Value::as_object)
+            .map(|map| {
+                map.iter()
+                    .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_owned())))
+                    .collect()
+            })
+            .unwrap_or_default();
         let configured_cache_path = saved
             .get("disk_cache_directory")
             .and_then(serde_json::Value::as_str)
@@ -395,6 +416,11 @@ impl AfterEffectsStudio {
             settings_category: 0,
             openfx_plugins: Vec::new(),
             openfx_search_paths: String::new(),
+            openfx_status: "再スキャンで検出済み OpenFX バンドルを検査できます。".to_owned(),
+            frei0r_plugins: Vec::new(),
+            frei0r_search_paths: String::new(),
+            frei0r_status: "再スキャンで Frei0r 1.x プラグインを検出できます。".to_owned(),
+            aegp_status: "待機中 (C-ABI PF_Cmd_RENDER ブリッジ準備完了)".to_owned(),
             settings_open: false,
             command_palette_open: false,
             exit_confirm_open: false,
@@ -424,6 +450,8 @@ impl AfterEffectsStudio {
             cache_limit,
             cache_usage_bytes,
             accent_color,
+            ui_theme,
+            ui_scale,
             ui_locale,
             auto_project_names,
             renderer,
@@ -459,6 +487,8 @@ impl AfterEffectsStudio {
             backup_generations,
             asset_library_dir,
             shortcut_filter,
+            shortcut_preset,
+            custom_shortcuts,
             compact: false,
             narrow: false,
             wide: true,
@@ -491,12 +521,35 @@ impl AfterEffectsStudio {
             workspace_left_ratios,
             workspace_center_ratios,
             workspace_vertical_ratios,
+            dock_swap_sides: saved
+                .get("dock_swap_sides")
+                .and_then(|value| value.as_bool())
+                .unwrap_or(false),
+            dock_timeline_top: saved
+                .get("dock_timeline_top")
+                .and_then(|value| value.as_bool())
+                .unwrap_or(false),
+            dock_left_panel: saved
+                .get("dock_left_panel")
+                .and_then(|value| value.as_str())
+                .filter(|s| matches!(*s, "project" | "scene" | "assets"))
+                .unwrap_or("project")
+                .to_owned(),
+            dock_right_panel: saved
+                .get("dock_right_panel")
+                .and_then(|value| value.as_str())
+                .filter(|s| matches!(*s, "properties" | "effects" | "color" | "scene"))
+                .unwrap_or("properties")
+                .to_owned(),
             viewport_channel_mode: "RGBA".to_string(),
             viewport_exposure_ev: 0.0,
             viewport_wipe_enabled: false,
             viewport_wipe_split: 0.5,
             viewport_wipe_dragging: false,
             viewport_scale_drag: None,
+            viewport_rotation_drag: None,
+            viewport_hover_pos: None,
+            timeline_hover_pos: None,
             preview_revision: 0,
             preview_cache: std::collections::HashMap::new(),
             viewport_mapping: None,
@@ -506,6 +559,9 @@ impl AfterEffectsStudio {
             viewport_pan_drag: None,
             viewport_pen_start: None,
             viewport_pen_current: None,
+            viewport_pen_nodes: Vec::new(),
+            viewport_pen_dragging_handle: false,
+            bezier_shape_vertex_drag: None,
             roto_live_stroke: None,
             roto_analysis_job: None,
             roto_propagation_job: None,
@@ -515,6 +571,16 @@ impl AfterEffectsStudio {
             timeline_clip_drag: None,
             timeline_work_area_drag: None,
             timeline_snap_frame: None,
+            expanded_timeline_layers: std::collections::HashSet::new(),
+            timeline_prop_drag: None,
+            copied_layer: None,
+            copied_layers: Vec::new(),
+            selected_keyframe_frames: std::collections::BTreeSet::new(),
+            timeline_marquee: None,
+            git_commit_message: String::new(),
+            git_branch_input: String::new(),
+            git_status_feedback: String::new(),
+            git_repo_status: kagari_vfx::core::project_git::GitRepoStatus::default(),
             timeline_view: TimelineView::All,
             properties_section: PropertiesSection::Transform,
             timeline_snap_enabled: true,
@@ -592,6 +658,18 @@ impl AfterEffectsStudio {
             project_asset_search: String::new(),
             project_asset_search_all_folders: false,
             project_assets_sort_by_type: false,
+            timeline_nle_mode: false,
+            timeline_height_expanded: false,
+            project_asset_grid_mode: false,
+            asset_grid_scroll: 0.0,
+            asset_grid_width: 0.0,
+            asset_grid_height: 0.0,
+            shuttle_speed: 0.0,
+            layer_attribute_clipboard: None,
+            clean_feed_enabled: false,
+            viewport_split_wipe_enabled: false,
+            viewport_split_wipe_pos: 0.5,
+            export_lufs_normalize: true,
             selected_project_asset_id: None,
             selected_layer: true,
             selected_layer_id: None,
@@ -662,6 +740,15 @@ impl AfterEffectsStudio {
             proxy_progress: 0,
             recent_projects: recents,
             exit_requested: false,
+            viewport_text_editing: false,
+            viewport_ime_preedit: String::new(),
+            viewport_text_cursor: 0,
+            viewport_text_anchor: None,
+            audio_playback: if cfg!(test) {
+                kagari_vfx::core::audio_playback::AudioPlaybackEngine::new_headless(48_000)
+            } else {
+                kagari_vfx::core::audio_playback::AudioPlaybackEngine::new()
+            },
         };
         app.history.set_max_history_entries(app.undo_steps);
         if !app.show_home_on_startup && app.restore_previous_state {
@@ -682,8 +769,16 @@ impl AfterEffectsStudio {
             }
         }
         kagari_vfx::core::compute_pipeline::set_gpu_effects_enabled(app.gpu_enabled);
+        kagari_vfx::core::video_decode::set_hardware_decode_config(
+            app.hardware_decode,
+            &app.preferred_decoder,
+        );
         app.sync_bindings()?;
         app.sync_recent_projects_bindings()?;
+        if std::env::var_os("KAGARI_OPEN_DEMO").is_some() {
+            app.load_demo_vfx_scene();
+            app.sync_bindings()?;
+        }
         Ok(app)
     }
 }

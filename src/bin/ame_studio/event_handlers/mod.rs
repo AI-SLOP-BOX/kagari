@@ -147,7 +147,11 @@ impl AfterEffectsStudio {
             _ if self.handle_navigation_setup_action(action.name.as_str(), action_val.clone()) => {}
             _ if self.handle_engine_hub_action(action.name.as_str()) => {}
             _ if self.handle_editor_workspace_action(action.name.as_str(), action_val.clone()) => {}
-            _ if self.handle_settings_action(action.name.as_str(), action_val.as_ref()) => {}
+            _ if self.handle_settings_action(
+                action.name.as_str(),
+                action_val.as_ref(),
+                selected_row_id.as_deref(),
+            ) => {}
 
             ("open_project", _) => {
                 #[cfg(target_os = "macos")]
@@ -426,6 +430,15 @@ impl AfterEffectsStudio {
                     );
                 }
             }
+            (name, _) if name.starts_with("select_layer_id:") => {
+                if let Some(id) = name.strip_prefix("select_layer_id:") {
+                    if self.selected_layer_id.as_deref() != Some(id) {
+                        self.selected_layer_marker_frame = None;
+                    }
+                    self.selected_layer_id = Some(id.to_owned());
+                    self.sync_selected_layer_controls();
+                }
+            }
             ("select_layer", ref val) => {
                 let id_opt = match val {
                     Some(ActionValue::Text(s)) => Some(s.clone()),
@@ -519,6 +532,7 @@ impl AfterEffectsStudio {
             ("add_text_layer", _) => self.add_text_layer(),
             ("import_subtitles", _) => self.import_subtitles(),
             ("toggle_text_on_path", _) => self.toggle_selected_text_on_path(),
+            ("toggle_text_vertical", _) => self.toggle_selected_text_vertical(),
             ("add_shape_layer", _) => self.add_shape_layer(),
             ("add_ellipse_layer", _) => self.add_ellipse_layer(),
             ("add_star_layer", _) => self.add_star_layer(),
@@ -581,6 +595,23 @@ impl AfterEffectsStudio {
 
         if self.current_frame != prior_frame {
             self.sync_selected_layer_controls();
+        }
+        // Action-driven progression for VFX Guide Tour: performing the
+        // highlighted action automatically advances to the next step.
+        match (self.tutorial_step, action.name.as_str()) {
+            (1, name) if name.starts_with("effect_") || name == "toggle_effect_enabled" => {
+                self.tutorial_step = 2;
+            }
+            (2, "timeline_view_flowchart") => {
+                self.tutorial_step = 3;
+            }
+            (3, "workspace_color") => {
+                self.tutorial_step = 4;
+            }
+            (4, "go_export") => {
+                self.tutorial_step = 0;
+            }
+            _ => {}
         }
         self.sync_bindings()
     }

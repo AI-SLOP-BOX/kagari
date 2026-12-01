@@ -40,7 +40,7 @@ impl AfterEffectsStudio {
             self.position_y = f64::from(position[1]);
             self.anchor_x = f64::from(anchor[0]);
             self.anchor_y = f64::from(anchor[1]);
-            self.rotation_degrees = f64::from(rotation).to_degrees();
+            self.rotation_degrees = f64::from(rotation);
             self.scale_x = f64::from(scale[0]);
             self.scale_y = f64::from(scale[1]);
             self.opacity = f64::from(opacity);
@@ -57,7 +57,10 @@ impl AfterEffectsStudio {
         let interaction_active = self.timeline_clip_drag.is_some()
             || self.graph_key_drag.is_some()
             || self.viewport_drag.is_some()
+            || self.viewport_scale_drag.is_some()
+            || self.viewport_rotation_drag.is_some()
             || self.mask_vertex_drag.is_some()
+            || self.bezier_shape_vertex_drag.is_some()
             || self.light_gizmo_drag.is_some()
             || self.camera_nav_drag.is_some();
         if interaction_active && self.history_interaction_snapshot.is_none() {
@@ -94,12 +97,15 @@ impl AfterEffectsStudio {
         self.timeline_work_area_drag = None;
         self.timeline_scrubbing = false;
         self.timeline_snap_frame = None;
+        self.timeline_prop_drag = None;
         self.graph_key_drag = None;
         self.viewport_drag = None;
+        self.viewport_scale_drag = None;
+        self.viewport_rotation_drag = None;
         self.mask_vertex_drag = None;
+        self.bezier_shape_vertex_drag = None;
         self.viewport_pan_drag = None;
-        self.viewport_pen_start = None;
-        self.viewport_pen_current = None;
+        self.clear_viewport_pen();
         self.light_gizmo_drag = None;
         self.camera_nav_drag = None;
         self.flowchart_wire_drag = None;

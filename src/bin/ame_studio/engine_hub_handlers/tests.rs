@@ -511,6 +511,9 @@ mod engine_hub_tests {
             tilt: None,
             coalesced_samples: Vec::new(),
             space_pressed: false,
+            delta_x: 0.0,
+            delta_y: 0.0,
+            locked: false,
         };
         app.node_graph_bounds = Some((0.0, 0.0, 600.0, 120.0));
         let rects = app.node_graph_layout_rects(0.0, 0.0, 600.0, 120.0);
@@ -602,6 +605,98 @@ mod engine_hub_tests {
         assert_eq!(app.screen, Screen::Editor);
         assert!(app.project_model.active_composition().layers.len() >= base_layers + 4);
         assert!(app.engine_hub_status.contains("VFX サンプルシーン構築完了"));
+        assert_eq!(app.workspace, Workspace::Effects);
+        assert!(app.layer_name.contains("Saber"));
+        assert_eq!(app.selected_effect_id.as_deref(), Some("saber_glow_pro"));
+        let comp = app.project_model.active_composition();
+        let bg_layer = comp.layers.iter().find(|l| l.name == "VFX 背景グラデーション").expect("demo bg");
+        let bg_anchor = bg_layer.transform.anchor_point.evaluate(0);
+        assert!((bg_anchor[0] - comp.width as f32 * 0.5).abs() < 1.0);
+        assert!((bg_anchor[1] - comp.height as f32 * 0.5).abs() < 1.0);
+        let mut bg_comp = kagari_vfx::core::timeline::Composition::new(
+            "demo_bg".into(), "Demo BG".into(), 64, 36, 30, 1,
+        );
+        let mut scaled_bg = bg_layer.clone();
+        scaled_bg.transform.position = kagari_vfx::core::timeline::Animatable::new_constant([32.0, 18.0]);
+        scaled_bg.transform.anchor_point = kagari_vfx::core::timeline::Animatable::new_constant([32.0, 18.0]);
+        bg_comp.layers.push(scaled_bg);
+        let bg_rgba = kagari_vfx::core::software_renderer::render_frame_to_pixels(&bg_comp, 0, 64, 36, 0.0, 0);
+        assert_eq!(bg_rgba.len(), 64 * 36 * 4);
+        let (min_luma, max_luma) = bg_rgba.chunks_exact(4).fold((u16::MAX, 0u16), |(lo, hi), px| {
+            let l = (u16::from(px[0]) * 2 + u16::from(px[1]) * 6 + u16::from(px[2])) / 9;
+            (lo.min(l), hi.max(l))
+        });
+        assert!(max_luma.saturating_sub(min_luma) > 15, "expected nebula range, got min={min_luma} max={max_luma}");
+
+        let cube_layer = comp.layers.iter().find(|l| l.name == "3D押し出しシェイプ").expect("3D shape");
+        assert!(cube_layer.is_3d);
+        let cube_pos = cube_layer.transform_3d.position.evaluate(0);
+        assert!((cube_pos[0] - 720.0).abs() < 1.0 && (cube_pos[1] - 560.0).abs() < 1.0 && cube_pos[2].abs() < 1.0);
+
+        let saber_layer = comp
+            .layers
+            .iter()
+            .find(|l| Some(l.id.as_str()) == app.selected_layer_id.as_deref())
+            .expect("saber layer");
+        assert_eq!(saber_layer.blend_mode, kagari_vfx::core::timeline::BlendMode::Screen);
+        assert!((saber_layer.transform.rotation.evaluate(0) + 18.0).abs() < 0.01);
+        match &saber_layer.layer_type {
+            kagari_vfx::core::timeline::LayerType::Shape {
+                shape_type: kagari_vfx::core::timeline::ShapeType::Rectangle { width, height, .. },
+                ..
+            } => assert!((width.evaluate(0) - 720.0).abs() < 0.01 && (height.evaluate(0) - 18.0).abs() < 0.01),
+            other => panic!("expected Saber rectangle, got {other:?}"),
+        }
+        let glow = saber_layer
+            .effects
+            .iter()
+            .find(|e| e.id == "saber_glow_pro")
+            .expect("saber glow");
+        assert_eq!(
+            effect_parameter_specs(&glow.effect_type, app.current_frame).len(),
+            3
+        );
+        app.handle_action(HostAction {
+            name: "effect_parameter_slider_changed".to_owned(),
+            value: Some(ActionValue::Number(0.5)),
+            target: Some(ame_ui::view::NodePath {
+                segments: vec![ame_ui::view::NodePathSegment::Key(
+                    ame_ui::view::StableKey::String("intensity".to_owned()),
+                )],
+            }),
+        })
+        .unwrap();
+        let slid_glow = app
+            .project_model
+            .active_composition()
+            .layers
+            .iter()
+            .find(|l| Some(l.id.as_str()) == app.selected_layer_id.as_deref())
+            .and_then(|l| l.effects.iter().find(|e| e.id == "saber_glow_pro"))
+            .expect("slid glow");
+        if let kagari_vfx::core::timeline::EffectType::GlowPro { intensity, .. } =
+            &slid_glow.effect_type
+        {
+            assert!((intensity.evaluate(app.current_frame) - 2.0).abs() < 0.05);
+        } else {
+            panic!("expected GlowPro");
+        }
+        app.update_selected_effect_parameter("intensity", "2.6");
+        let updated_glow = app
+            .project_model
+            .active_composition()
+            .layers
+            .iter()
+            .find(|l| Some(l.id.as_str()) == app.selected_layer_id.as_deref())
+            .and_then(|l| l.effects.iter().find(|e| e.id == "saber_glow_pro"))
+            .expect("updated glow");
+        if let kagari_vfx::core::timeline::EffectType::GlowPro { intensity, .. } =
+            &updated_glow.effect_type
+        {
+            assert!((intensity.evaluate(app.current_frame) - 2.6).abs() < 0.05);
+        } else {
+            panic!("expected GlowPro");
+        }
     }
 
     #[test]
@@ -650,6 +745,9 @@ mod engine_hub_tests {
             tilt: None,
             coalesced_samples: Vec::new(),
             space_pressed: false,
+            delta_x: 0.0,
+            delta_y: 0.0,
+            locked: false,
         };
         // Grab top-left corner at (0, 0) and drag to (192, 108)
         assert!(app.handle_viewport_canvas_pointer(make_event(
@@ -674,5 +772,27 @@ mod engine_hub_tests {
         let sample = vec![128u8; 8 * 8 * 4];
         let out = app.evaluate_compositor_graph_rgba8(8, 8, sample.clone());
         assert_eq!(out.len(), sample.len());
+    }
+
+    #[test]
+    fn demo_vfx_scene_renders_non_black_preview() {
+        let mut app = AfterEffectsStudio::new().expect("studio app");
+        app.load_demo_vfx_scene();
+        let comp = app.project_model.active_composition();
+        let pixels = crate::render_preview_pixels_gpu_or_cpu(comp, 0, 320, 180, 0.0, 0);
+        assert_eq!(pixels.len(), 320 * 180 * 4);
+        let max_rgb = pixels
+            .chunks_exact(4)
+            .map(|p| p[0].max(p[1]).max(p[2]))
+            .max()
+            .unwrap_or(0);
+        let non_black = pixels
+            .chunks_exact(4)
+            .filter(|p| p[0] > 5 || p[1] > 5 || p[2] > 5)
+            .count();
+        assert!(
+            max_rgb > 40 && non_black > 100,
+            "expected visible demo VFX preview, got max_rgb={max_rgb}, non_black={non_black}"
+        );
     }
 }

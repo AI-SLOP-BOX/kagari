@@ -179,6 +179,7 @@ pub(super) fn action_edits_selected_layer(action: &str) -> bool {
             | "move_layer_up"
             | "move_layer_down"
             | "duplicate_selected_layer"
+            | "precompose_selected_layers"
             | "toggle_effect"
             | "fit_selected_image_to_composition"
             | "fill_selected_image_to_composition"
@@ -473,6 +474,7 @@ pub(super) struct TimelineClipDrag {
     pub(super) initial_out: u32,
     pub(super) keyframe_source: Option<u32>,
     pub(super) keyframe_current: Option<u32>,
+    pub(super) companions: Vec<(String, u32, u32)>,
     pub(super) mode: TimelineClipDragMode,
 }
 
@@ -526,6 +528,15 @@ pub(super) enum LayerProxyGenerationMessage {
 pub(super) struct DetectedOfxPlugin {
     pub(super) name: String,
     pub(super) path: String,
+    pub(super) binary_path: String,
+    pub(super) status: String,
+}
+
+#[derive(Clone)]
+pub(super) struct DetectedFrei0rPlugin {
+    pub(super) name: String,
+    pub(super) path: String,
+    pub(super) status: String,
 }
 
 #[derive(Clone, Debug)]
@@ -575,7 +586,7 @@ pub(super) const WORKSPACE_LEFT_DEFAULTS: [f64; 15] = [
     0.22, 0.22, 0.30, 0.20, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.34, 0.22, 0.22, 0.22, 0.22,
 ];
 pub(super) const WORKSPACE_CENTER_DEFAULTS: [f64; 15] = [
-    0.70, 0.62, 0.72, 0.72, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70,
+    0.70, 0.62, 0.72, 0.70, 0.70, 0.70, 0.62, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70,
 ];
 pub(super) const WORKSPACE_VERTICAL_DEFAULT: f64 = 0.54;
 
@@ -625,6 +636,9 @@ pub(super) struct ViewportPreviewJob {
     pub(super) key: ViewportPreviewKey,
     pub(super) composition: Box<kagari_vfx::core::timeline::Composition>,
     pub(super) cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub(super) color_management: String,
+    pub(super) gamma: String,
+    pub(super) hdr_enabled: bool,
 }
 
 pub(super) struct ViewportPreviewResult {
@@ -655,6 +669,8 @@ pub(super) struct SettingsDraft {
     pub(super) cache_path: String,
     pub(super) cache_limit: String,
     pub(super) accent_color: String,
+    pub(super) ui_theme: String,
+    pub(super) ui_scale: String,
     pub(super) ui_locale: String,
     pub(super) auto_project_names: bool,
     pub(super) renderer: String,
@@ -690,4 +706,6 @@ pub(super) struct SettingsDraft {
     pub(super) backup_generations: u64,
     pub(super) asset_library_dir: String,
     pub(super) shortcut_filter: String,
+    pub(super) shortcut_preset: String,
+    pub(super) custom_shortcuts: std::collections::HashMap<String, String>,
 }

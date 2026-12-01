@@ -1,0 +1,49 @@
+component GitVersionPanel() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 6) {
+    Accordion("バージョン管理 (Git)") { VStack(spacing: 6) {
+      If(!git_initialized) {
+        VStack(spacing: 5) {
+          Caption("プロジェクトを Git で履歴・ブランチ管理できます。")
+          Button("Git 管理を開始 (.gitignore 生成)", action: git_init_repo, tone: primary, size: small)
+        }
+      } else {
+        VStack(spacing: 6) {
+          HStack(spacing: 6, align_items: center) {
+            Caption("ブランチ: {git_branch}")
+            If(git_dirty) { Caption("● 未保存変更あり") } else { Caption("✓ クリーン") }
+            Spacer
+            IconButton("refresh", action: git_refresh_status, tone: ghost, size: small)
+          }
+          Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
+            Caption("{git_diff_summary}")
+          }
+          HStack(spacing: 4) {
+            Grow(1) { TextField(git_commit_message, "チェックポイントメモ", action: git_commit_message_changed) }
+            Button("保存", action: git_commit_checkpoint, tone: primary, size: small)
+          }
+          HStack(spacing: 4) {
+            Grow(1) { TextField(git_branch_input, "ブランチ名", action: git_branch_input_changed) }
+            Button("切替/作成", action: git_switch_branch, tone: secondary, size: small)
+          }
+          HStack(spacing: 4, align_items: center) {
+            Button("使用素材を収集 (Collect)", action: collect_project_files, tone: secondary, size: small)
+            Spacer
+          }
+          If(git_status_feedback != "") { Caption("{git_status_feedback}") }
+          If(has_git_commits) {
+            ForEach(git_commits, item, key: hash, height: 140, row_height: 36, overscan: 4) {
+              HStack(spacing: 6, align_items: center) {
+                Caption("{item.short_hash}")
+                Grow(1) { Text("{item.subject}", size: 12) }
+                Caption("{item.date}")
+                Button("復元", action: git_restore_commit, tone: ghost, size: small)
+              }
+            }
+          } else {
+            Caption("まだチェックポイントがありません。")
+          }
+        }
+      }
+    } }
+  } } }
+}

@@ -41,6 +41,7 @@ impl AfterEffectsStudio {
         &mut self,
         action_name: &str,
         action_value: Option<&ActionValue>,
+        selected_row_id: Option<&str>,
     ) -> bool {
         match (action_name, action_value) {
             ("go_settings", _) => {
@@ -222,10 +223,18 @@ impl AfterEffectsStudio {
             }
             ("setting_hardware_decode_changed", Some(ActionValue::Checked(value))) => {
                 self.hardware_decode = *value;
+                kagari_vfx::core::video_decode::set_hardware_decode_config(
+                    self.hardware_decode,
+                    &self.preferred_decoder,
+                );
                 true
             }
             ("setting_preferred_decoder_changed", Some(ActionValue::Text(value))) => {
                 self.preferred_decoder = value.clone();
+                kagari_vfx::core::video_decode::set_hardware_decode_config(
+                    self.hardware_decode,
+                    &self.preferred_decoder,
+                );
                 true
             }
             ("setting_media_color_space_changed", Some(ActionValue::Text(value))) => {
@@ -248,14 +257,37 @@ impl AfterEffectsStudio {
             }
             ("setting_color_management_changed", Some(ActionValue::Text(value))) => {
                 self.color_management = value.clone();
+                self.preview_revision = self.preview_revision.wrapping_add(1);
+                self.preview_cache.clear();
                 true
             }
             ("setting_gamma_changed", Some(ActionValue::Text(value))) => {
                 self.gamma = value.clone();
+                self.preview_revision = self.preview_revision.wrapping_add(1);
+                self.preview_cache.clear();
                 true
             }
             ("setting_hdr_changed", Some(ActionValue::Checked(value))) => {
                 self.hdr_enabled = *value;
+                self.preview_revision = self.preview_revision.wrapping_add(1);
+                self.preview_cache.clear();
+                true
+            }
+            ("setting_theme_changed", Some(ActionValue::Text(value))) => {
+                self.ui_theme = if value == "light" {
+                    "light".to_owned()
+                } else {
+                    "dark".to_owned()
+                };
+                self.request_ui_redraw();
+                true
+            }
+            ("setting_ui_scale_changed", Some(ActionValue::Text(value))) => {
+                self.ui_scale = match value.as_str() {
+                    s @ ("85" | "100" | "115" | "125") => s.to_owned(),
+                    _ => "100".to_owned(),
+                };
+                self.request_ui_redraw();
                 true
             }
             ("setting_playback_quality_changed", Some(ActionValue::Text(value))) => {
@@ -278,6 +310,8 @@ impl AfterEffectsStudio {
             }
             ("setting_volume_changed", Some(ActionValue::Number(value))) if value.is_finite() => {
                 self.playback_volume = value.clamp(0.0, 100.0);
+                self.audio_playback
+                    .set_gain((self.playback_volume / 100.0).clamp(0.0, 1.0) as f32);
                 true
             }
             ("setting_playback_cache_changed", Some(ActionValue::Checked(value))) => {
@@ -302,6 +336,127 @@ impl AfterEffectsStudio {
             }
             ("setting_shortcut_filter_changed", Some(ActionValue::Text(value))) => {
                 self.shortcut_filter = value.clone();
+                true
+            }
+            ("setting_shortcut_preset_changed", Some(ActionValue::Text(value))) => {
+                self.shortcut_preset = match value.as_str() {
+                    s @ ("default" | "after_effects" | "custom") => s.to_owned(),
+                    _ => "default".to_owned(),
+                };
+                if self.shortcut_preset != "custom" {
+                    self.custom_shortcuts.clear();
+                }
+                true
+            }
+            ("setting_shortcut_changed", Some(ActionValue::Text(value))) => {
+                if let Some(id) = selected_row_id {
+                    let trimmed = value.trim();
+                    if trimmed.is_empty() {
+                        self.custom_shortcuts.remove(id);
+                    } else {
+                        self.custom_shortcuts.insert(id.to_owned(), trimmed.to_owned());
+                    }
+                    self.shortcut_preset = "custom".to_owned();
+                }
+                true
+            }
+            ("setting_shortcuts_reset", _) => {
+                self.custom_shortcuts.clear();
+                self.shortcut_preset = "default".to_owned();
+                self.settings_feedback = "ショートカットを標準プリセットに戻しました。".to_owned();
+                true
+            }
+            ("settings_openfx_probe", _) => {
+                if let Some(key) = selected_row_id {
+                    if let Some(plugin) = self.openfx_plugins.iter_mut().find(|p| p.path == key) {
+                        match kagari_vfx::core::openfx_bridge::LoadedOfxPlugin::attach(
+                            std::path::Path::new(&plugin.binary_path),
+                            &plugin.name,
+                        ) {
+                            Ok(_loaded) => {
+                                plugin.status = "読込成功 (OfxActionLoad OK)".to_owned();
+                                self.openfx_status =
+                                    format!("{} の OpenFX 読込に成功しました。", plugin.name);
+                            }
+                            Err(err) => {
+                                plugin.status = format!("読込失敗: {err}");
+                                self.openfx_status =
+                                    format!("{} の読込に失敗しました: {err}", plugin.name);
+                            }
+                        }
+                    }
+                }
+                true
+            }
+            ("settings_openfx_add_node", _) => {
+                if let Some(key) = selected_row_id {
+                    if let Some(plugin) = self.openfx_plugins.iter().find(|p| p.path == key) {
+                        let plugin_name = plugin.name.clone();
+                        self.node_graph_insert_before_out(
+                            &format!("OFX:{plugin_name}"),
+                            kagari_vfx::core::compositor_node_graph::NodeKind::OpenFx {
+                                plugin_name: plugin_name.clone(),
+                                frame: self.current_frame as f64,
+                            },
+                        );
+                        self.openfx_status =
+                            format!("ノードグラフへ OFX:{plugin_name} を追加しました。");
+                    }
+                }
+                true
+            }
+            ("settings_aegp_self_test", _) => {
+                self.aegp_status = match super::ame_studio_prefs_runtime::run_aegp_host_self_test()
+                {
+                    Ok(msg) => msg,
+                    Err(err) => format!("AEGP セルフテスト失敗: {err}"),
+                };
+                true
+            }
+            ("settings_frei0r_probe", _) => {
+                if let Some(key) = selected_row_id {
+                    if let Some(plugin) = self.frei0r_plugins.iter_mut().find(|p| p.path == key) {
+                        match kagari_vfx::core::frei0r_bridge::Frei0rPluginInstance::attach(
+                            std::path::Path::new(&plugin.path),
+                        ) {
+                            Ok(inst) => {
+                                plugin.status = format!(
+                                    "読込成功 (v{}.{}, パラメータ {}個)",
+                                    inst.metadata.major_version,
+                                    inst.metadata.minor_version,
+                                    inst.metadata.num_params
+                                );
+                                self.frei0r_status =
+                                    format!("{} の Frei0r 読込に成功しました。", plugin.name);
+                            }
+                            Err(err) => {
+                                plugin.status = format!("読込失敗: {err}");
+                                self.frei0r_status =
+                                    format!("{} の読込に失敗しました: {err}", plugin.name);
+                            }
+                        }
+                    }
+                }
+                true
+            }
+            ("settings_frei0r_add_node", _) => {
+                if let Some(key) = selected_row_id {
+                    if let Some(plugin) = self.frei0r_plugins.iter().find(|p| p.path == key) {
+                        let plugin_name = plugin.name.clone();
+                        let binary_path = plugin.path.clone();
+                        self.node_graph_insert_before_out(
+                            &format!("F0R:{plugin_name}"),
+                            kagari_vfx::core::compositor_node_graph::NodeKind::Frei0r {
+                                plugin_name: plugin_name.clone(),
+                                binary_path,
+                                time_sec: f64::from(self.current_frame)
+                                    / f64::from(self.project_model.active_composition().fps.max(1)),
+                            },
+                        );
+                        self.frei0r_status =
+                            format!("ノードグラフへ F0R:{plugin_name} を追加しました。");
+                    }
+                }
                 true
             }
             ("setting_project_dir_changed", Some(ActionValue::Text(value))) => {
@@ -388,6 +543,13 @@ impl AfterEffectsStudio {
             }
             ("setting_audio_preview_changed", Some(ActionValue::Checked(value))) => {
                 self.audio_preview = *value;
+                if self.is_playing {
+                    if *value {
+                        self.start_audio_stream_at_current_frame();
+                    } else {
+                        self.audio_playback.stop();
+                    }
+                }
                 true
             }
             ("setting_home_changed", Some(ActionValue::Checked(value))) => {

@@ -13,8 +13,40 @@ impl AfterEffectsStudio {
             .map(|plugin| DetectedOfxPlugin {
                 name: plugin.name,
                 path: plugin.bundle_root.display().to_string(),
+                binary_path: plugin.binary_path.display().to_string(),
+                status: "検出済み (読込可能)".to_owned(),
             })
             .collect();
+        self.openfx_status = if self.openfx_plugins.is_empty() {
+            "OpenFX プラグインが見つかりませんでした。".to_owned()
+        } else {
+            format!(
+                "{} 件の OpenFX バンドルを検出しました。",
+                self.openfx_plugins.len()
+            )
+        };
+        let frei0r_paths = kagari_vfx::core::frei0r_bridge::frei0r_search_paths();
+        self.frei0r_search_paths = frei0r_paths
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.frei0r_plugins = kagari_vfx::core::frei0r_bridge::discover_all_frei0r_plugins()
+            .into_iter()
+            .map(|plugin| DetectedFrei0rPlugin {
+                name: plugin.name,
+                path: plugin.path.display().to_string(),
+                status: "検出済み (f0r_* 読込可能)".to_owned(),
+            })
+            .collect();
+        self.frei0r_status = if self.frei0r_plugins.is_empty() {
+            "Frei0r プラグインが見つかりませんでした。".to_owned()
+        } else {
+            format!(
+                "{} 件の Frei0r プラグインを検出しました。",
+                self.frei0r_plugins.len()
+            )
+        };
     }
 
     pub(crate) fn ensure_composition_project_items(&mut self) {
@@ -85,6 +117,8 @@ impl AfterEffectsStudio {
             cache_path: self.cache_path.clone(),
             cache_limit: self.cache_limit.clone(),
             accent_color: self.accent_color.clone(),
+            ui_theme: self.ui_theme.clone(),
+            ui_scale: self.ui_scale.clone(),
             ui_locale: self.ui_locale.clone(),
             auto_project_names: self.auto_project_names,
             renderer: self.renderer.clone(),
@@ -120,6 +154,8 @@ impl AfterEffectsStudio {
             backup_generations: self.backup_generations,
             asset_library_dir: self.asset_library_dir.clone(),
             shortcut_filter: self.shortcut_filter.clone(),
+            shortcut_preset: self.shortcut_preset.clone(),
+            custom_shortcuts: self.custom_shortcuts.clone(),
         }
     }
 
@@ -138,6 +174,8 @@ impl AfterEffectsStudio {
         self.cache_path = draft.cache_path;
         self.cache_limit = draft.cache_limit;
         self.accent_color = draft.accent_color;
+        self.ui_theme = draft.ui_theme;
+        self.ui_scale = draft.ui_scale;
         self.ui_locale = draft.ui_locale;
         self.auto_project_names = draft.auto_project_names;
         self.renderer = draft.renderer;
@@ -173,6 +211,10 @@ impl AfterEffectsStudio {
         self.backup_generations = draft.backup_generations;
         self.asset_library_dir = draft.asset_library_dir;
         self.shortcut_filter = draft.shortcut_filter;
+        self.shortcut_preset = draft.shortcut_preset;
+        self.custom_shortcuts = draft.custom_shortcuts;
+        self.preview_revision = self.preview_revision.wrapping_add(1);
+        self.preview_cache.clear();
         kagari_vfx::core::compute_pipeline::set_gpu_effects_enabled(self.gpu_enabled);
         self.history.set_max_history_entries(self.undo_steps);
         let cache_directory = if self.cache_path.trim().is_empty() {
@@ -204,6 +246,8 @@ impl AfterEffectsStudio {
             .to_string();
         self.cache_limit = "100".to_owned();
         self.accent_color = default_accent_color();
+        self.ui_theme = "dark".to_owned();
+        self.ui_scale = "100".to_owned();
         self.ui_locale = "ja".to_owned();
         self.auto_project_names = true;
         self.renderer = "gpu".to_owned();
@@ -239,6 +283,10 @@ impl AfterEffectsStudio {
         self.backup_generations = 10;
         self.asset_library_dir = default_asset_library_dir();
         self.shortcut_filter = "all".to_owned();
+        self.shortcut_preset = "default".to_owned();
+        self.custom_shortcuts.clear();
+        self.preview_revision = self.preview_revision.wrapping_add(1);
+        self.preview_cache.clear();
     }
 
     pub(crate) fn commit_settings(&mut self) -> Result<(), String> {
@@ -260,6 +308,8 @@ impl AfterEffectsStudio {
         self.autosave_secs = normalize_autosave_secs(self.autosave_secs);
         if parse_hex_color(&self.accent_color).is_none() {
             self.accent_color = default_accent_color();
+        self.ui_theme = "dark".to_owned();
+        self.ui_scale = "100".to_owned();
         self.ui_locale = "ja".to_owned();
         }
         self.gpu_enabled = self.renderer != "cpu";
@@ -432,6 +482,21 @@ impl AfterEffectsStudio {
             (
                 "shortcut_filter",
                 serde_json::Value::String(self.shortcut_filter.clone()),
+            ),
+            ("ui_theme", serde_json::Value::String(self.ui_theme.clone())),
+            ("ui_scale", serde_json::Value::String(self.ui_scale.clone())),
+            (
+                "shortcut_preset",
+                serde_json::Value::String(self.shortcut_preset.clone()),
+            ),
+            (
+                "custom_shortcuts",
+                serde_json::Value::Object(
+                    self.custom_shortcuts
+                        .iter()
+                        .map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone())))
+                        .collect(),
+                ),
             ),
         ]) {
             let _ = kagari_vfx::core::frame_cache::disk_cache::set_cache_directory(

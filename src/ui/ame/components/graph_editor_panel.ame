@@ -2,7 +2,7 @@ component GraphEditorPanel() {
   Card(padding: 8, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) {
     Surface(padding: 5, spacing: 0, radius: 5, border: false, background: "#14181f") {
       Wrap(item_spacing: 4, line_spacing: 4) {
-        Text("値カーブ", size: 13).weight(semibold)
+        Text("値カーブ", size: 14).weight(semibold)
       If(has_graph_channels) {
         HorizontalScrollView(360) {
           HStack(spacing: 3) {

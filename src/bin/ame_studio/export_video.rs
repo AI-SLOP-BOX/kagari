@@ -20,7 +20,7 @@ impl AfterEffectsStudio {
             return;
         }
         let mut path = expand_home_path(self.video_output_path.trim());
-        let codec_index = self.video_export_codec_idx % 4;
+        let codec_index = self.video_export_codec_idx % 5;
         if matches!(codec_index, 2 | 3) {
             if !path
                 .extension()
@@ -93,7 +93,8 @@ impl AfterEffectsStudio {
                 0 => kagari_vfx::core::ffmpeg_export::VideoCodec::H264,
                 1 => kagari_vfx::core::ffmpeg_export::VideoCodec::H265,
                 2 => kagari_vfx::core::ffmpeg_export::VideoCodec::ProRes422,
-                _ => kagari_vfx::core::ffmpeg_export::VideoCodec::ProRes4444,
+                3 => kagari_vfx::core::ffmpeg_export::VideoCodec::ProRes4444,
+                _ => kagari_vfx::core::ffmpeg_export::VideoCodec::H265TenBit,
             },
         };
         let width = config.width;
@@ -148,9 +149,42 @@ impl AfterEffectsStudio {
                 let mut config = config;
                 config.audio_wav = audio_wav
                     .map(|audio_path| audio_path.to_string_lossy().into_owned());
+                if composition.bit_depth.is_hdr()
+                    && matches!(
+                        config.codec,
+                        kagari_vfx::core::ffmpeg_export::VideoCodec::H265
+                    )
+                {
+                    config.codec = kagari_vfx::core::ffmpeg_export::VideoCodec::H265TenBit;
+                }
+                let use_16bit_pipe = composition.bit_depth.is_hdr()
+                    && matches!(
+                        config.codec,
+                        kagari_vfx::core::ffmpeg_export::VideoCodec::ProRes422
+                            | kagari_vfx::core::ffmpeg_export::VideoCodec::ProRes4444
+                            | kagari_vfx::core::ffmpeg_export::VideoCodec::H265TenBit
+                    );
                 let (progress_sender, progress_receiver) = std::sync::mpsc::channel();
                 let render_composition = composition.clone();
-                let result =
+                let result = if use_16bit_pipe {
+                    kagari_vfx::core::ffmpeg_export::start_export_rgba16_cancelable_with_expected_identity_tracked(
+                        config,
+                        progress_sender,
+                        worker_cancel.clone(),
+                        overwrite_identity,
+                        move |frame| {
+                            kagari_vfx::core::software_renderer::render_frame_to_hdr_f32(
+                                &render_composition,
+                                frame,
+                                width,
+                                height,
+                                0.0,
+                                0,
+                            )
+                            .to_rgba16le(false, 0.0)
+                        },
+                    )
+                } else {
                     kagari_vfx::core::ffmpeg_export::start_export_cancelable_with_expected_identity_tracked(
                         config,
                         progress_sender,
@@ -159,7 +193,8 @@ impl AfterEffectsStudio {
                         move |frame| {
                             render_export_pixels_gpu_or_cpu(&render_composition, frame, width, height)
                         },
-                    );
+                    )
+                };
                 let worker = match result {
                     Ok(worker) => worker,
                     Err(error) => {

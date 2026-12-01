@@ -36,7 +36,7 @@ pub(crate) fn effect_type_label(effect: &kagari_vfx::core::timeline::EffectType)
         EffectType::WhiteBalance { .. } => "ホワイトバランス",
         EffectType::ChromaticAberration { .. } => "色収差",
         EffectType::ChromaKey { .. } => "クロマキー",
-        EffectType::TurbulentDisplace { .. } => "タービュレントディスプレイス",
+        EffectType::TurbulentDisplace { .. } => "タービュレント",
         EffectType::CcLens { .. } => "CC Lens",
         EffectType::PolarCoordinates { .. } => "極座標",
         EffectType::WaveWarp { .. } => "波形ワープ",
@@ -404,9 +404,9 @@ pub(crate) fn effect_parameter_specs(
             radius,
             intensity,
         } => vec![
-            ("threshold", "しきい値", threshold.evaluate(frame), "%"),
+            ("threshold", "しきい値", threshold.evaluate(frame), ""),
             ("radius", "半径", radius.evaluate(frame), "px"),
-            ("intensity", "強度", intensity.evaluate(frame), "%"),
+            ("intensity", "強度", intensity.evaluate(frame), "×"),
         ],
         EffectType::MedianFilter { radius } => {
             vec![("radius", "半径", radius.evaluate(frame), "px")]
@@ -416,10 +416,10 @@ pub(crate) fn effect_parameter_specs(
     use kagari_vfx::core::effect_params::ParamRefRef;
     let known = specs
         .iter()
-        .map(|(id, _, _, _)| *id)
+        .map(|(id, _, _, _)| norm_param_id(id))
         .collect::<std::collections::HashSet<_>>();
     for (id, parameter) in effect.animatable_params_ref() {
-        if known.contains(id) {
+        if known.contains(&norm_param_id(id)) {
             continue;
         }
         if let ParamRefRef::Scalar(track) = parameter {
@@ -431,23 +431,28 @@ pub(crate) fn effect_parameter_specs(
     specs
 }
 
+fn norm_param_id(id: &str) -> String {
+    id.trim().to_ascii_lowercase().replace(' ', "_")
+}
+pub(crate) fn effect_param_id_matches(a: &str, b: &str) -> bool {
+    norm_param_id(a) == norm_param_id(b)
+}
+
 pub(crate) fn scalar_effect_parameters(
     effect: &kagari_vfx::core::timeline::EffectType,
 ) -> Vec<(String, String)> {
     use kagari_vfx::core::effect_params::ParamRefRef;
     let labels = effect_parameter_specs(effect, 0)
         .into_iter()
-        .map(|(id, label, _, _)| (id, label))
+        .map(|(id, label, _, _)| (norm_param_id(id), label))
         .collect::<std::collections::HashMap<_, _>>();
     effect
         .animatable_params_ref()
         .into_iter()
         .filter_map(|(id, parameter)| {
             matches!(parameter, ParamRefRef::Scalar(_)).then(|| {
-                (
-                    id.to_owned(),
-                    labels.get(id).copied().unwrap_or(id).to_owned(),
-                )
+                let label = labels.get(&norm_param_id(id)).copied().unwrap_or(id);
+                (id.to_owned(), label.to_owned())
             })
         })
         .collect()
@@ -495,7 +500,7 @@ pub(crate) fn scalar_effect_track<'a>(
         .animatable_params_ref()
         .into_iter()
         .find_map(|(id, parameter)| {
-            if Some(id) != parameter_id {
+            if !parameter_id.is_some_and(|p| effect_param_id_matches(id, p)) {
                 return None;
             }
             match parameter {
@@ -519,7 +524,7 @@ pub(crate) fn scalar_effect_track_mut<'a>(
         .animatable_params()
         .into_iter()
         .find_map(|(id, parameter)| {
-            if Some(id) != parameter_id {
+            if !parameter_id.is_some_and(|p| effect_param_id_matches(id, p)) {
                 return None;
             }
             match parameter {
@@ -543,7 +548,7 @@ pub(crate) fn effect_color_track<'a>(
         .animatable_params_ref()
         .into_iter()
         .find_map(|(id, parameter)| {
-            if Some(id) != parameter_id {
+            if !parameter_id.is_some_and(|p| effect_param_id_matches(id, p)) {
                 return None;
             }
             match parameter {
@@ -567,7 +572,7 @@ pub(crate) fn effect_color_track_mut<'a>(
         .animatable_params()
         .into_iter()
         .find_map(|(id, parameter)| {
-            if Some(id) != parameter_id {
+            if !parameter_id.is_some_and(|p| effect_param_id_matches(id, p)) {
                 return None;
             }
             match parameter {
@@ -759,6 +764,9 @@ pub(crate) fn effect_parameter_range(
         (EffectType::Glow { .. }, "intensity") => (0.0, 5.0),
         (EffectType::Glow { .. }, "radius") => (0.0, 200.0),
         (EffectType::Glow { .. }, "threshold") => (0.0, 1.0),
+        (EffectType::GlowPro { .. }, "intensity") => (0.0, 4.0),
+        (EffectType::GlowPro { .. }, "radius") => (0.0, 128.0),
+        (EffectType::GlowPro { .. }, "threshold") => (0.0, 1.0),
         (EffectType::RadialBlur { .. }, "amount") => (0.0, 1.0),
         (EffectType::Sharpen { .. }, "amount") => (0.0, 5.0),
         (_, "opacity" | "intensity" | "amount") => (0.0, 100.0),

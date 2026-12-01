@@ -56,7 +56,7 @@ fn try_render_preview_pixels_gpu(
     )
 }
 
-fn render_preview_pixels_gpu_or_cpu(
+pub(crate) fn render_preview_pixels_gpu_or_cpu(
     composition: &kagari_vfx::core::timeline::Composition,
     frame: u32,
     width: u32,
@@ -68,7 +68,9 @@ fn render_preview_pixels_gpu_or_cpu(
     if let Some(pixels) =
         try_render_preview_pixels_gpu(composition, frame, width, height, exposure_ev, lut_mode)
     {
-        return pixels;
+        if pixels.len() == (width as usize).saturating_mul(height as usize).saturating_mul(4) {
+            return pixels;
+        }
     }
     kagari_vfx::core::software_renderer::render_frame_to_pixels_preview(
         composition,
@@ -191,11 +193,12 @@ fn render_viewport_preview(job: &ViewportPreviewJob) -> Option<std::sync::Arc<Ve
     if job.cancel.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
+    prefetch_active_video_layers_parallel(&job.composition, job.key.frame);
     let expected = (job.key.width as usize)
         .saturating_mul(job.key.height as usize)
         .saturating_mul(4);
     let cancel = job.cancel.clone();
-    let rendered =
+    let mut rendered =
         kagari_vfx::core::software_renderer::with_render_cancel_flag(cancel.clone(), || {
             render_preview_pixels_gpu_or_cpu(
                 &job.composition,
@@ -206,22 +209,48 @@ fn render_viewport_preview(job: &ViewportPreviewJob) -> Option<std::sync::Arc<Ve
                 0,
             )
         });
-    (!cancel.load(std::sync::atomic::Ordering::Relaxed) && rendered.len() == expected)
-        .then(|| std::sync::Arc::new(rendered))
+    if !cancel.load(std::sync::atomic::Ordering::Relaxed) && rendered.len() == expected {
+        ame_studio_prefs_runtime::apply_display_color_management(
+            &mut rendered,
+            &job.color_management,
+            &job.gamma,
+            job.hdr_enabled,
+        );
+        Some(std::sync::Arc::new(rendered))
+    } else {
+        None
+    }
 }
 
 pub(crate) fn spawn_viewport_preview_renderer() -> (
     std::sync::mpsc::SyncSender<ViewportPreviewJob>,
     std::sync::mpsc::Receiver<ViewportPreviewResult>,
 ) {
-    let (request_tx, request_rx) = std::sync::mpsc::sync_channel::<ViewportPreviewJob>(1);
+    let (request_tx, request_rx) = std::sync::mpsc::sync_channel::<ViewportPreviewJob>(8);
     let (result_tx, result_rx) = std::sync::mpsc::channel();
-    let _ = std::thread::Builder::new()
-        .name("ame-composition-preview".to_owned())
-        .spawn(move || {
-            while let Ok(job) = request_rx.recv() {
-                let pixels = render_viewport_preview(&job);
-                if result_tx
+    let shared_rx = std::sync::Arc::new(std::sync::Mutex::new(request_rx));
+    let worker_count = viewport_preview_worker_count();
+    for worker_idx in 0..worker_count {
+        let rx = shared_rx.clone();
+        let tx = result_tx.clone();
+        let _ = std::thread::Builder::new()
+            .name(format!("ame-composition-preview-{}", worker_idx))
+            .spawn(move || loop {
+                let job = {
+                    let Ok(guard) = rx.lock() else {
+                        break;
+                    };
+                    match guard.recv() {
+                        Ok(job) => job,
+                        Err(_) => break,
+                    }
+                };
+                let pixels = if job.cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                    None
+                } else {
+                    render_viewport_preview(&job)
+                };
+                if tx
                     .send(ViewportPreviewResult {
                         key: job.key,
                         pixels,
@@ -230,8 +259,8 @@ pub(crate) fn spawn_viewport_preview_renderer() -> (
                 {
                     break;
                 }
-            }
-        });
+            });
+    }
     (request_tx, result_rx)
 }
 
@@ -496,7 +525,7 @@ impl AfterEffectsStudio {
                 Ok((key, preview)) => {
                     received_result = true;
                     self.asset_render_preview_requested.remove(&key);
-                    if self.asset_render_preview_cache.len() >= 32
+                    if self.asset_render_preview_cache.len() >= 256
                         && !self.asset_render_preview_cache.contains_key(&key)
                     {
                         if let Some(evicted) =
@@ -583,6 +612,9 @@ mod viewport_preview_worker_tests {
                 1,
             )),
             cancel,
+            color_management: "project".to_owned(),
+            gamma: "2.2".to_owned(),
+            hdr_enabled: false,
         };
 
         assert!(render_viewport_preview(&job).is_none());

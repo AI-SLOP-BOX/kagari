@@ -15,7 +15,7 @@ impl AfterEffectsStudio {
                 self.command_palette_open = false;
                 if !self.handle_editor_workspace_action(&command_id, None)
                     && !self.handle_navigation_setup_action(&command_id, None)
-                    && !self.handle_settings_action(&command_id, None)
+                    && !self.handle_settings_action(&command_id, None, None)
                     && !self.handle_engine_hub_action(&command_id)
                 {
                     self.handle_effect_action(&command_id, None, None);
@@ -29,14 +29,17 @@ impl AfterEffectsStudio {
             }
             ("tool_select", _) => {
                 self.selected_tool = "Selection";
+                self.end_viewport_text_edit();
                 true
             }
             ("tool_hand", _) => {
                 self.selected_tool = "Hand";
+                self.end_viewport_text_edit();
                 true
             }
             ("tool_zoom", _) => {
                 self.selected_tool = "Zoom";
+                self.end_viewport_text_edit();
                 true
             }
             ("tool_text", _) => {
@@ -45,14 +48,17 @@ impl AfterEffectsStudio {
             }
             ("tool_shape", _) => {
                 self.selected_tool = "Shape";
+                self.end_viewport_text_edit();
                 true
             }
             ("tool_pen", _) => {
                 self.selected_tool = "Pen";
+                self.end_viewport_text_edit();
                 true
             }
             ("tool_roto", _) => {
                 self.selected_tool = "RotoBrush";
+                self.end_viewport_text_edit();
                 true
             }
             ("roto_mode_foreground", _) => {
@@ -164,6 +170,82 @@ impl AfterEffectsStudio {
             ("workspace_camera_light", _) => {
                 self.workspace = Workspace::CameraLight;
                 self.timeline_view = TimelineView::All;
+                true
+            }
+            ("dock_toggle_swap_sides", _) => {
+                self.dock_swap_sides = !self.dock_swap_sides;
+                let _ = write_preference(
+                    "dock_swap_sides",
+                    serde_json::json!(self.dock_swap_sides),
+                );
+                self.sync_bindings_logged();
+                true
+            }
+            ("dock_toggle_timeline_top", _) => {
+                self.dock_timeline_top = !self.dock_timeline_top;
+                let _ = write_preference(
+                    "dock_timeline_top",
+                    serde_json::json!(self.dock_timeline_top),
+                );
+                self.sync_bindings_logged();
+                true
+            }
+            ("dock_reset_layout", _) => {
+                self.dock_swap_sides = false;
+                self.dock_timeline_top = false;
+                self.dock_left_panel = "project".to_owned();
+                self.dock_right_panel = "properties".to_owned();
+                let idx = self.workspace.index();
+                self.workspace_left_ratios[idx] = WORKSPACE_LEFT_DEFAULTS[idx];
+                self.workspace_center_ratios[idx] = WORKSPACE_CENTER_DEFAULTS[idx];
+                self.workspace_vertical_ratios[idx] = WORKSPACE_VERTICAL_DEFAULT;
+                let _ = write_preference("dock_swap_sides", serde_json::json!(false));
+                let _ = write_preference("dock_timeline_top", serde_json::json!(false));
+                let _ = write_preference("dock_left_panel", serde_json::json!("project"));
+                let _ = write_preference("dock_right_panel", serde_json::json!("properties"));
+                self.sync_bindings_logged();
+                true
+            }
+            ("dock_left_project", _) => {
+                self.dock_left_panel = "project".to_owned();
+                let _ = write_preference("dock_left_panel", serde_json::json!("project"));
+                self.sync_bindings_logged();
+                true
+            }
+            ("dock_left_scene", _) => {
+                self.dock_left_panel = "scene".to_owned();
+                let _ = write_preference("dock_left_panel", serde_json::json!("scene"));
+                self.sync_bindings_logged();
+                true
+            }
+            ("dock_left_assets", _) => {
+                self.dock_left_panel = "assets".to_owned();
+                let _ = write_preference("dock_left_panel", serde_json::json!("assets"));
+                self.sync_bindings_logged();
+                true
+            }
+            ("dock_right_properties", _) => {
+                self.dock_right_panel = "properties".to_owned();
+                let _ = write_preference("dock_right_panel", serde_json::json!("properties"));
+                self.sync_bindings_logged();
+                true
+            }
+            ("dock_right_effects", _) => {
+                self.dock_right_panel = "effects".to_owned();
+                let _ = write_preference("dock_right_panel", serde_json::json!("effects"));
+                self.sync_bindings_logged();
+                true
+            }
+            ("dock_right_color", _) => {
+                self.dock_right_panel = "color".to_owned();
+                let _ = write_preference("dock_right_panel", serde_json::json!("color"));
+                self.sync_bindings_logged();
+                true
+            }
+            ("dock_right_scene", _) => {
+                self.dock_right_panel = "scene".to_owned();
+                let _ = write_preference("dock_right_panel", serde_json::json!("scene"));
+                self.sync_bindings_logged();
                 true
             }
             _ => false,

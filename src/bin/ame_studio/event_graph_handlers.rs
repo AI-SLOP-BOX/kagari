@@ -54,6 +54,22 @@ impl AfterEffectsStudio {
                 self.timeline_view = TimelineView::All;
                 Ok(Some(false))
             }
+            ("timeline_filter_changed", Some(ActionValue::Text(value))) => {
+                self.timeline_view = match value.as_str() {
+                    "animation" => TimelineView::Animation,
+                    "current_keyframes" => TimelineView::CurrentKeyframes,
+                    "audio" => TimelineView::Audio,
+                    "media" => TimelineView::Media,
+                    "text" => TimelineView::Text,
+                    "shapes" => TimelineView::Shapes,
+                    "3d" => TimelineView::ThreeD,
+                    "cameras" => TimelineView::Cameras,
+                    "lights" => TimelineView::Lights,
+                    "markers" => TimelineView::Markers,
+                    _ => TimelineView::All,
+                };
+                Ok(Some(false))
+            }
             ("timeline_view_animation", _) => {
                 self.timeline_view = TimelineView::Animation;
                 Ok(Some(false))

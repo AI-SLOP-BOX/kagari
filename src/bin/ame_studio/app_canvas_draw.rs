@@ -1,6 +1,6 @@
 use super::*;
 
-fn composition_asset_preview_cache_key(
+pub(crate) fn composition_asset_preview_cache_key(
     asset_id: &str,
     preview_revision: u64,
     composition: Option<&kagari_vfx::core::timeline::Composition>,
@@ -17,7 +17,7 @@ impl AfterEffectsStudio {
         canvas_id: &str,
         scene: &mut Scene,
         bounds: CanvasBounds,
-        _context: &mut CanvasContext<'_>,
+        context: &mut CanvasContext<'_>,
         _viewport: Viewport,
         _tree: &ViewTree,
     ) {
@@ -131,11 +131,85 @@ impl AfterEffectsStudio {
             );
             return;
         }
+        if canvas_id == "kagari.vu_meter" {
+            let bg = Rect::new(x, y, x + width, y + height);
+            scene.fill(
+                Fill::NonZero,
+                Affine::IDENTITY,
+                Color::from_rgb8(12, 14, 18),
+                None,
+                &bg,
+            );
+            let (peak_l, peak_r) = self.audio_playback.live_peaks();
+            let segments = 12usize;
+            let seg_w = ((width - 6.0) / segments as f64).max(2.0);
+            let ch_h = ((height - 5.0) * 0.5).max(3.0);
+            for (ch_idx, level) in [peak_l, peak_r].into_iter().enumerate() {
+                let norm = level.clamp(0.0, 1.0);
+                let active_segs = (norm * segments as f32).round() as usize;
+                let cy = y + 2.0 + ch_idx as f64 * (ch_h + 1.5);
+                for s in 0..segments {
+                    let sx = x + 3.0 + s as f64 * seg_w;
+                    let color = if s < active_segs {
+                        if s >= 10 {
+                            Color::from_rgb8(239, 68, 68)
+                        } else if s >= 7 {
+                            Color::from_rgb8(245, 158, 11)
+                        } else {
+                            Color::from_rgb8(34, 197, 94)
+                        }
+                    } else {
+                        Color::from_rgb8(28, 32, 40)
+                    };
+                    scene.fill(
+                        Fill::NonZero,
+                        Affine::IDENTITY,
+                        color,
+                        None,
+                        &Rect::new(sx, cy, (sx + seg_w - 1.5).max(sx + 1.0), cy + ch_h),
+                    );
+                }
+            }
+            return;
+        }
+        if canvas_id == "kagari.asset_grid" {
+            self.draw_asset_grid_canvas(scene, context, &bounds, x, y, width, height);
+            return;
+        }
         if canvas_id == "kagari.timeline" {
             self.timeline_width = width;
             self.timeline_canvas_height = height;
             let layers = self.timeline_layers();
-            let max_scroll = (layers.len() as f64 * 28.0 - (height - 22.0).max(0.0)).max(0.0);
+            let composition = self.project_model.active_composition();
+            let (timeline_start, visible_frames) =
+                self.timeline_window(composition.duration_frames);
+            if self.timeline_nle_mode {
+                let lanes = pack_layers_into_nle_tracks(&layers);
+                let max_nle_scroll =
+                    ((lanes.len() as f64) * nle_track_row_height() - (height - 22.0).max(0.0))
+                        .max(0.0);
+                self.timeline_vertical_scroll = self.timeline_vertical_scroll.clamp(0.0, max_nle_scroll);
+                draw_nle_tracks_canvas(
+                    scene,
+                    context,
+                    &bounds,
+                    x,
+                    y,
+                    width,
+                    height,
+                    self.current_frame,
+                    composition.duration_frames,
+                    timeline_start,
+                    visible_frames,
+                    self.timeline_vertical_scroll,
+                    &layers,
+                    self.selected_layer_id.as_deref(),
+                );
+                return;
+            }
+            let display_rows =
+                build_timeline_display_rows(&layers, &self.expanded_timeline_layers);
+            let max_scroll = self.timeline_max_vertical_scroll(height);
             self.timeline_vertical_scroll = self.timeline_vertical_scroll.clamp(0.0, max_scroll);
             let first_visible_row = (self.timeline_vertical_scroll / 28.0).floor() as usize;
             let last_visible_row =
@@ -155,7 +229,7 @@ impl AfterEffectsStudio {
             let fps = composition.fps.max(1);
             let (timeline_start, visible_frames) =
                 self.timeline_window(composition.duration_frames);
-            draw_timeline(
+            draw_timeline_with_expanded(
                 scene,
                 x,
                 y,
@@ -172,49 +246,115 @@ impl AfterEffectsStudio {
                 self.selected_layer_marker_frame,
                 &self.waveform_cache,
                 fps,
+                self.audio_playback.live_peaks(),
+                &self.expanded_timeline_layers,
+                &self.selected_keyframe_frames,
             );
-            for (row, layer) in layers
-                .iter()
-                .enumerate()
-                .skip(first_visible_row)
-                .take(visible_end.saturating_sub(first_visible_row))
-            {
-                let camera_id =
-                    layer
-                        .scene_object
-                        .as_ref()
-                        .and_then(|scene_object| match scene_object {
-                            kagari_vfx::core::timeline::SceneObjectRef::Camera { id } => {
-                                Some(id.as_str())
-                            }
-                            _ => None,
-                        });
-                let Some(camera) = camera_id
-                    .and_then(|id| composition.cameras.iter().find(|camera| camera.id == id))
-                else {
-                    continue;
-                };
-                for keyframe in camera_keyframe_frames(camera) {
-                    let marker_x = x + width * (f64::from(keyframe) - timeline_start)
-                        / visible_frames.max(1.0);
-                    if marker_x < x || marker_x > x + width {
-                        continue;
+            let cached_frames = self.cached_preview_frames_for_current_rev();
+            draw_timeline_ram_cache_bar(
+                scene,
+                x,
+                y,
+                width,
+                composition.duration_frames,
+                timeline_start,
+                visible_frames,
+                &cached_frames,
+            );
+            if let Some((mx0, my0, mx1, my1)) = self.timeline_marquee {
+                let rect = Rect::new(
+                    mx0.min(mx1).max(x),
+                    my0.min(my1).max(y),
+                    mx0.max(mx1).min(x + width),
+                    my0.max(my1).min(y + height),
+                );
+                scene.fill(
+                    Fill::NonZero,
+                    Affine::IDENTITY,
+                    Color::from_rgba8(96, 224, 255, 36),
+                    None,
+                    &rect,
+                );
+                scene.stroke(
+                    &Stroke::new(1.2),
+                    Affine::IDENTITY,
+                    Color::from_rgba8(96, 224, 255, 220),
+                    None,
+                    &rect,
+                );
+            }
+            for drow in &display_rows {
+                match drow {
+                    TimelineDisplayRow::Property {
+                        prop,
+                        y_top,
+                        height: prop_h,
+                        ..
+                    } => {
+                        let row_y = y + 22.0 + y_top - self.timeline_vertical_scroll;
+                        if row_y + prop_h >= y + 22.0 && row_y <= y + height {
+                            let label = match prop {
+                                TimelinePropKind::Position => "Position",
+                                TimelinePropKind::Anchor => "Anchor",
+                                TimelinePropKind::Scale => "Scale",
+                                TimelinePropKind::Rotation => "Rotation",
+                                TimelinePropKind::Opacity => "Opacity",
+                            };
+                            context.draw_text(
+                                scene,
+                                &bounds,
+                                label,
+                                x + 20.0,
+                                row_y + 3.0,
+                                11.0,
+                                Color::from_rgb8(178, 192, 212),
+                                None,
+                            );
+                        }
                     }
-                    let center_y =
-                        y + 22.0 + row as f64 * 28.0 + 14.0 - self.timeline_vertical_scroll;
-                    let mut diamond = BezPath::new();
-                    diamond.move_to((marker_x, center_y - 4.0));
-                    diamond.line_to((marker_x + 4.0, center_y));
-                    diamond.line_to((marker_x, center_y + 4.0));
-                    diamond.line_to((marker_x - 4.0, center_y));
-                    diamond.close_path();
-                    scene.fill(
-                        Fill::NonZero,
-                        Affine::IDENTITY,
-                        Color::from_rgb8(255, 218, 174),
-                        None,
-                        &diamond,
-                    );
+                    TimelineDisplayRow::Layer {
+                        layer_idx,
+                        y_top,
+                        height: row_h,
+                    } => {
+                        let layer = &layers[*layer_idx];
+                        let camera_id =
+                            layer.scene_object.as_ref().and_then(|scene_object| {
+                                match scene_object {
+                                    kagari_vfx::core::timeline::SceneObjectRef::Camera { id } => {
+                                        Some(id.as_str())
+                                    }
+                                    _ => None,
+                                }
+                            });
+                        let Some(camera) = camera_id.and_then(|id| {
+                            composition.cameras.iter().find(|camera| camera.id == id)
+                        }) else {
+                            continue;
+                        };
+                        for keyframe in camera_keyframe_frames(camera) {
+                            let marker_x = x + width * (f64::from(keyframe) - timeline_start)
+                                / visible_frames.max(1.0);
+                            if marker_x < x || marker_x > x + width {
+                                continue;
+                            }
+                            let center_y =
+                                y + 22.0 + y_top + row_h * 0.5 - self.timeline_vertical_scroll;
+                            let mut diamond = BezPath::new();
+                            diamond.move_to((marker_x, center_y - 4.0));
+                            diamond.line_to((marker_x + 4.0, center_y));
+                            diamond.line_to((marker_x, center_y + 4.0));
+                            diamond.line_to((marker_x - 4.0, center_y));
+                            diamond.close_path();
+                            scene.fill(
+                                Fill::NonZero,
+                                Affine::IDENTITY,
+                                Color::from_rgb8(255, 218, 174),
+                                None,
+                                &diamond,
+                            );
+                        }
+                    }
                 }
             }
             if let Some(snap_frame) = self.timeline_snap_frame {
@@ -532,5 +672,6 @@ impl AfterEffectsStudio {
             render_scale * fit,
         ));
         self.draw_viewport(scene, x, y, width, height);
+        self.draw_viewport_inline_text_overlay(scene, context, bounds);
     }
 }

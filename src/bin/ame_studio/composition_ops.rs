@@ -305,9 +305,13 @@ impl AfterEffectsStudio {
 
     pub(crate) fn activate_composition(&mut self, index: usize) {
         let count = self.project_model.compositions.len();
-        if index >= count || index == self.project_model.active_composition_idx {
+        if index >= count
+            || (index == self.project_model.active_composition_idx
+                && !self.project_model.is_in_sub_composition())
+        {
             return;
         }
+        self.project_model.exit_to_root_composition();
         self.project_model.active_composition_idx = index;
         self.playback_range = None;
         self.collapsed_scene_layers.clear();

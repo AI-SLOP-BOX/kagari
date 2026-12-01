@@ -414,9 +414,9 @@ impl AfterEffectsStudio {
             "glow_pro" => (
                 "Glow Pro",
                 EffectType::GlowPro {
-                    threshold: Animatable::new_constant(40.0),
+                    threshold: Animatable::new_constant(0.35),
                     radius: Animatable::new_constant(24.0),
-                    intensity: Animatable::new_constant(80.0),
+                    intensity: Animatable::new_constant(1.8),
                 },
             ),
             "sobel_edges" => ("Sobel Edges", EffectType::SobelEdges { invert: false }),

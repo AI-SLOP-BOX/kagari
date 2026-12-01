@@ -5,7 +5,7 @@ component SettingsGeneralPage() {
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("{t.settings_gen_startup_section}", size: 13)
-      HStack(spacing: 12) {
+      Wrap(item_spacing: 12, line_spacing: 4) {
         Text("{t.settings_gen_startup_action}", size: 13).frame(width: 170)
         Checkbox("{t.settings_gen_show_home}", show_home_on_startup, action: setting_home_changed)
       }
@@ -14,11 +14,11 @@ component SettingsGeneralPage() {
           Checkbox("前回のプロジェクトを開く", restore_previous_state, action: setting_restore_changed)
         }
       }
-      HStack(spacing: 12) {
+      Wrap(item_spacing: 12, line_spacing: 4) {
         Text("{t.settings_gen_confirm_exit}", size: 13).frame(width: 170)
         Checkbox("{t.settings_gen_confirm_exit_chk}", confirm_exit, action: setting_confirm_exit_changed)
       }
-      HStack(spacing: 12) {
+      Wrap(item_spacing: 12, line_spacing: 4) {
         Text("{t.settings_gen_autosave}", size: 13).frame(width: 170)
         Select(autosave_interval, action: setting_autosave_interval_changed) {
           Option("0", "無効")
@@ -35,15 +35,18 @@ component SettingsGeneralPage() {
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("{t.settings_gen_ui_section}", size: 13)
-      HStack(spacing: 12) {
+      Wrap(item_spacing: 12, line_spacing: 4) {
         Text("{t.settings_gen_theme}", size: 13).frame(width: 170)
-        Caption("{t.settings_gen_theme_dark}")
+        Select(ui_theme, action: setting_theme_changed) {
+          Option("dark", "{t.settings_gen_theme_dark}")
+          Option("light", "ライト")
+        }
       }
-      HStack(spacing: 12) {
+      Wrap(item_spacing: 12, line_spacing: 4) {
         Text("{t.settings_language}", size: 13).frame(width: 170)
-        LocaleSelect()
+        MinWidth(210) { LocaleSelect() }
       }
-      HStack(spacing: 12) {
+      Wrap(item_spacing: 12, line_spacing: 4) {
         Text("{t.settings_gen_accent}", size: 13).frame(width: 170)
         ColorSwatches(selected: accent_color) {
           Swatch("#f39c29")
@@ -56,24 +59,27 @@ component SettingsGeneralPage() {
           Swatch("#06b6d4")
         }
       }
-      HStack(spacing: 12) {
+      Wrap(item_spacing: 12, line_spacing: 4) {
         Text("{t.settings_gen_scale}", size: 13).frame(width: 170)
-        HStack(spacing: 6) { Text("100%") Caption("(標準)") }
+        Select(ui_scale, action: setting_ui_scale_changed) {
+          Option("85", "85% (コンパクト)")
+          Option("100", "100% (標準)")
+          Option("115", "115% (ゆったり)")
+          Option("125", "125% (拡大)")
+        }
       }
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("{t.settings_gen_project_section}", size: 13)
-      HStack(spacing: 12) {
-        Text("{t.settings_gen_project_dir}", size: 13).frame(width: 190)
-        Grow(1) {
-          AttachedButton("参照…", action: setting_project_dir_browse) {
-            TextField(project_dir, "保存先フォルダ", action: setting_project_dir_changed)
-          }
+      VStack(spacing: 4) {
+        Text("{t.settings_gen_project_dir}", size: 13)
+        AttachedButton("参照…", action: setting_project_dir_browse) {
+          TextField(project_dir, "保存先フォルダ", action: setting_project_dir_changed)
         }
       }
-      HStack(spacing: 12) {
-        Text("{t.settings_gen_autoname}", size: 13).frame(width: 190)
+      Wrap(item_spacing: 12, line_spacing: 4) {
+        Text("{t.settings_gen_autoname}", size: 13).frame(width: 170)
         Checkbox("{t.settings_gen_autoname_chk}", auto_project_names, action: setting_auto_project_names_changed)
       }
     }

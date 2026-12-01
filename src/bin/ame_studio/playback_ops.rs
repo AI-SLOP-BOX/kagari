@@ -1,6 +1,49 @@
 use super::*;
 
 impl AfterEffectsStudio {
+    pub(crate) fn audio_mixer_channels(&self) -> Vec<kagari_vfx::core::audio_types::MixerChannel> {
+        use kagari_vfx::core::timeline::LayerType;
+        self.project_model
+            .active_composition()
+            .layers
+            .iter()
+            .map(|layer| {
+                let carries_audio = matches!(
+                    layer.layer_type,
+                    LayerType::Audio { .. }
+                        | LayerType::Video {
+                            audio_wav: Some(_),
+                            ..
+                        }
+                        | LayerType::PreComp { .. }
+                );
+                kagari_vfx::core::audio_types::MixerChannel {
+                    gain_db: 0.0,
+                    pan: 0.0,
+                    mute: layer.audio_muted,
+                    solo: carries_audio && layer.solo,
+                }
+            })
+            .collect()
+    }
+
+    pub(crate) fn start_audio_stream_at_current_frame(&self) {
+        if !self.audio_preview {
+            self.audio_playback.stop();
+            return;
+        }
+        let gain = (self.playback_volume / 100.0).clamp(0.0, 1.0) as f32;
+        self.audio_playback
+            .start(kagari_vfx::core::audio_playback::AudioTransportSpec {
+                composition: self.project_model.active_composition().clone(),
+                start_frame: self.current_frame,
+                playback_range: self.playback_range,
+                loop_playback: self.playback_loop,
+                gain,
+                mixer: self.audio_mixer_channels(),
+            });
+    }
+
     pub(crate) fn begin_playback(&mut self) {
         if !self.is_playing {
             let duration = self
@@ -26,6 +69,7 @@ impl AfterEffectsStudio {
                 );
             }
             self.playback_anchor = Some((std::time::Instant::now(), self.current_frame));
+            self.start_audio_stream_at_current_frame();
         }
         self.is_playing = true;
     }
@@ -33,6 +77,7 @@ impl AfterEffectsStudio {
     pub(crate) fn stop_playback(&mut self) {
         self.is_playing = false;
         self.playback_anchor = None;
+        self.audio_playback.stop();
     }
 
     pub(crate) fn set_playback_range_start(&mut self) {
@@ -112,6 +157,15 @@ impl AfterEffectsStudio {
             self.current_frame,
             self.project_model.active_composition().fps.max(1),
         );
+        if self.scrub_audio && self.audio_preview {
+            let gain = (self.playback_volume / 100.0).clamp(0.0, 1.0) as f32;
+            self.audio_playback.scrub_frame(
+                self.project_model.active_composition().clone(),
+                self.current_frame,
+                gain,
+                self.audio_mixer_channels(),
+            );
+        }
     }
 
     pub(crate) fn advance_playback(&mut self) {
@@ -122,7 +176,11 @@ impl AfterEffectsStudio {
         let composition = self.project_model.active_composition();
         let fps = composition.fps.max(1);
         let frame_count = composition.duration_frames.max(1);
-        let elapsed_frames = (started_at.elapsed().as_secs_f64() * f64::from(fps)).floor() as u32;
+        let elapsed_secs = self
+            .audio_playback
+            .playback_elapsed_secs()
+            .unwrap_or_else(|| started_at.elapsed().as_secs_f64());
+        let elapsed_frames = (elapsed_secs * f64::from(fps)).floor() as u32;
         let next_frame = start_frame.saturating_add(elapsed_frames);
         if self.playback_loop {
             if let Some((start, end)) = self.playback_range {
@@ -181,6 +239,10 @@ impl AfterEffectsStudio {
             }
             ("toggle_playback_loop", _) => {
                 self.playback_loop = !self.playback_loop;
+                if self.is_playing {
+                    self.playback_anchor = Some((std::time::Instant::now(), self.current_frame));
+                    self.start_audio_stream_at_current_frame();
+                }
                 true
             }
             ("set_playback_range_start", _) => {
@@ -251,6 +313,26 @@ impl AfterEffectsStudio {
                     .unwrap_or(last)
                     .min(last);
                 self.current_time = format_timecode(self.current_frame, self.project_fps);
+                true
+            }
+            ("shuttle_j", _) => {
+                self.shuttle_j();
+                true
+            }
+            ("shuttle_k", _) => {
+                self.shuttle_k();
+                true
+            }
+            ("shuttle_l", _) => {
+                self.shuttle_l();
+                true
+            }
+            ("mark_in_point", _) => {
+                self.mark_timeline_in_point();
+                true
+            }
+            ("mark_out_point", _) => {
+                self.mark_timeline_out_point();
                 true
             }
             _ => false,

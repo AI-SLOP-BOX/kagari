@@ -26,123 +26,21 @@ impl AfterEffectsStudio {
             frame_index,
         } = context;
         let composition = self.project_model.active_composition();
-        // AE-style layer bounding box and anchor point gizmo for the selected layer
-        if let (Some((map_left, map_top, scale_x, scale_y)), Some(layer_id)) =
+        // AE-style layer bounding box, corner scale handles, rotation knob, and anchor crosshair
+        if let (Some(mapping), Some(layer_id)) =
             (self.viewport_mapping, self.selected_layer_id.as_deref())
         {
             if let Some(layer) = composition.layers.iter().find(|l| l.id == layer_id) {
-                let pos = layer.transform.position.evaluate(frame_index);
-                let anchor = layer.transform.anchor_point.evaluate(frame_index);
-                let rotation = layer.transform.rotation.evaluate(frame_index) as f64;
-                let scale = layer.transform.scale.evaluate(frame_index);
-
-                let (layer_w, layer_h) = match &layer.layer_type {
-                    kagari_vfx::core::timeline::LayerType::Solid { .. } => {
-                        (f64::from(composition.width), f64::from(composition.height))
-                    }
-                    kagari_vfx::core::timeline::LayerType::Text {
-                        text, font_size, ..
-                    } => (
-                        (text.len() as f64 * (*font_size as f64 * 0.6)).max(40.0),
-                        f64::from(*font_size).max(20.0),
-                    ),
-                    kagari_vfx::core::timeline::LayerType::Shape { shape_type, .. } => {
-                        match shape_type {
-                            kagari_vfx::core::timeline::ShapeType::Rectangle {
-                                width,
-                                height,
-                                ..
-                            }
-                            | kagari_vfx::core::timeline::ShapeType::Ellipse {
-                                width,
-                                height,
-                                ..
-                            } => (
-                                f64::from(width.evaluate(frame_index)).max(1.0),
-                                f64::from(height.evaluate(frame_index)).max(1.0),
-                            ),
-                            kagari_vfx::core::timeline::ShapeType::Polygon { radius, .. } => {
-                                let d = (f64::from(radius.evaluate(frame_index)) * 2.0).max(1.0);
-                                (d, d)
-                            }
-                            kagari_vfx::core::timeline::ShapeType::Star { outer_radius, .. } => {
-                                let d =
-                                    (f64::from(outer_radius.evaluate(frame_index)) * 2.0).max(1.0);
-                                (d, d)
-                            }
-                            kagari_vfx::core::timeline::ShapeType::FreeformBezier { .. } => {
-                                (200.0, 200.0)
-                            }
-                        }
-                    }
-                    _ => (200.0, 200.0),
-                };
-
-                // Screen position of the anchor point
-                let anchor_screen_x = x + map_left + f64::from(pos[0]) * scale_x;
-                let anchor_screen_y = y + map_top + f64::from(pos[1]) * scale_y;
-
-                let rad = rotation.to_radians();
-                let cos_r = rad.cos();
-                let sin_r = rad.sin();
-                let sx = f64::from(scale[0]) / 100.0;
-                let sy = f64::from(scale[1]) / 100.0;
-
-                // 4 corners relative to anchor point
-                let corners = [
-                    (-f64::from(anchor[0]), -f64::from(anchor[1])),
-                    (layer_w - f64::from(anchor[0]), -f64::from(anchor[1])),
-                    (
-                        layer_w - f64::from(anchor[0]),
-                        layer_h - f64::from(anchor[1]),
-                    ),
-                    (-f64::from(anchor[0]), layer_h - f64::from(anchor[1])),
-                ];
-
-                let screen_corners: Vec<(f64, f64)> = corners
-                    .iter()
-                    .map(|&(lx, ly)| {
-                        let scaled_x = lx * sx;
-                        let scaled_y = ly * sy;
-                        let rot_x = scaled_x * cos_r - scaled_y * sin_r;
-                        let rot_y = scaled_x * sin_r + scaled_y * cos_r;
-                        (
-                            anchor_screen_x + rot_x * scale_x,
-                            anchor_screen_y + rot_y * scale_y,
-                        )
-                    })
-                    .collect();
-
-                // Draw bounding box outline (AE primary accent color)
-                let mut box_path = BezPath::new();
-                for (i, pt) in screen_corners.iter().enumerate() {
-                    if i == 0 {
-                        box_path.move_to(*pt);
-                    } else {
-                        box_path.line_to(*pt);
-                    }
-                }
-                box_path.close_path();
-                scene.stroke(
-                    &Stroke::new(1.2),
-                    Affine::IDENTITY,
-                    Color::from_rgb8(80, 160, 255),
-                    None,
-                    &box_path,
+                let (map_left, map_top, scale_x, scale_y) = mapping;
+                let gizmo = compute_layer_screen_gizmo(composition, layer, frame_index, mapping);
+                draw_layer_transform_gizmo(
+                    scene,
+                    x,
+                    y,
+                    &gizmo,
+                    self.viewport_rotation_drag.is_some(),
+                    self.viewport_hover_pos,
                 );
-
-                // Draw 4 corner handles
-                for pt in &screen_corners {
-                    let handle = Rect::new(pt.0 - 3.5, pt.1 - 3.5, pt.0 + 3.5, pt.1 + 3.5);
-                    scene.fill(Fill::NonZero, Affine::IDENTITY, Color::WHITE, None, &handle);
-                    scene.stroke(
-                        &Stroke::new(1.0),
-                        Affine::IDENTITY,
-                        Color::from_rgb8(30, 90, 200),
-                        None,
-                        &handle,
-                    );
-                }
 
                 // Draw interactive 4-corner gizmo for enabled CornerPin / MeshWarp effects
                 let comp_w = f64::from(composition.width.max(1));
@@ -208,39 +106,6 @@ impl AfterEffectsStudio {
                         break;
                     }
                 }
-
-                // Draw AE Anchor Point crosshair circle
-                let anchor_circle =
-                    vello::kurbo::Circle::new((anchor_screen_x, anchor_screen_y), 5.0);
-                scene.stroke(
-                    &Stroke::new(1.2),
-                    Affine::IDENTITY,
-                    Color::from_rgb8(255, 70, 70),
-                    None,
-                    &anchor_circle,
-                );
-                let cross_h = Line::new(
-                    (anchor_screen_x - 7.0, anchor_screen_y),
-                    (anchor_screen_x + 7.0, anchor_screen_y),
-                );
-                let cross_v = Line::new(
-                    (anchor_screen_x, anchor_screen_y - 7.0),
-                    (anchor_screen_x, anchor_screen_y + 7.0),
-                );
-                scene.stroke(
-                    &Stroke::new(1.2),
-                    Affine::IDENTITY,
-                    Color::from_rgb8(255, 70, 70),
-                    None,
-                    &cross_h,
-                );
-                scene.stroke(
-                    &Stroke::new(1.2),
-                    Affine::IDENTITY,
-                    Color::from_rgb8(255, 70, 70),
-                    None,
-                    &cross_v,
-                );
             }
         }
         if let (Some((map_left, map_top, scale_x, scale_y)), Some(layer_id), Some(mask_id)) = (
@@ -391,8 +256,11 @@ impl AfterEffectsStudio {
             }
         }
 
-        // Live Pen Drawing Guide (interactive rubber-band stroke while dragging pen)
-        if let (Some((map_left, map_top, scale_x, scale_y)), Some(start), Some(current)) = (
+        // Live Pen Drawing Guide (multi-point cubic Bezier or 2-point preview)
+        self.draw_selected_bezier_shape_handles(scene, x, y);
+        if !self.viewport_pen_nodes.is_empty() {
+            self.draw_pen_bezier_overlay(scene, x, y);
+        } else if let (Some((map_left, map_top, scale_x, scale_y)), Some(start), Some(current)) = (
             self.viewport_mapping,
             self.viewport_pen_start,
             self.viewport_pen_current,
@@ -754,6 +622,31 @@ impl AfterEffectsStudio {
                     );
                 }
             }
+        }
+        if self.viewport_split_wipe_enabled {
+            let split_x = x + width * self.viewport_split_wipe_pos.clamp(0.05, 0.95);
+            scene.stroke(
+                &Stroke::new(2.0),
+                Affine::IDENTITY,
+                Color::from_rgb8(96, 224, 255),
+                None,
+                &Line::new((split_x, y), (split_x, y + height)),
+            );
+            let knob = Circle::new((split_x, y + height * 0.5), 9.0);
+            scene.fill(
+                Fill::NonZero,
+                Affine::IDENTITY,
+                Color::from_rgb8(18, 22, 30),
+                None,
+                &knob,
+            );
+            scene.stroke(
+                &Stroke::new(2.0),
+                Affine::IDENTITY,
+                Color::from_rgb8(96, 224, 255),
+                None,
+                &knob,
+            );
         }
     }
 }

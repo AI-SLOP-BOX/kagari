@@ -204,28 +204,80 @@ impl AfterEffectsStudio {
             if target == current {
                 return;
             }
+            let step = i64::from(target) - i64::from(current);
+            let multi_kfs = if self.selected_keyframe_frames.len() > 1
+                && self
+                    .selected_keyframe_frames
+                    .contains(&(drag.layer_id.clone(), current))
+            {
+                self.selected_keyframe_frames
+                    .iter()
+                    .cloned()
+                    .collect::<Vec<_>>()
+            } else {
+                Vec::new()
+            };
+            let mut changed = false;
+            let mut updated_kfs = std::collections::BTreeSet::new();
             let composition = self.project_model.active_composition_mut();
-            let camera_id = composition
-                .layers
-                .iter()
-                .find(|layer| layer.id == drag.layer_id && !layer.locked)
-                .and_then(|layer| match layer.scene_object.as_ref() {
-                    Some(kagari_vfx::core::timeline::SceneObjectRef::Camera { id }) => {
-                        Some(id.clone())
+            if !multi_kfs.is_empty() {
+                for (kf_layer_id, kf_frame) in multi_kfs {
+                    let new_frame = (i64::from(kf_frame) + step)
+                        .clamp(0, i64::from(duration.saturating_sub(1)))
+                        as u32;
+                    let camera_id = composition
+                        .layers
+                        .iter()
+                        .find(|l| l.id == kf_layer_id && !l.locked)
+                        .and_then(|l| match l.scene_object.as_ref() {
+                            Some(kagari_vfx::core::timeline::SceneObjectRef::Camera { id }) => {
+                                Some(id.clone())
+                            }
+                            _ => None,
+                        });
+                    let (layers, cameras) = (&mut composition.layers, &mut composition.cameras);
+                    let mut item_changed = layers
+                        .iter_mut()
+                        .find(|l| l.id == kf_layer_id && !l.locked)
+                        .is_some_and(|l| move_layer_keyframes_at_frame(l, kf_frame, new_frame));
+                    if let Some(camera_id) = camera_id {
+                        if let Some(camera) = cameras.iter_mut().find(|c| c.id == camera_id) {
+                            item_changed |= move_camera_keyframes_at_frame(camera, kf_frame, new_frame);
+                        }
                     }
-                    _ => None,
-                });
-            let (layers, cameras) = (&mut composition.layers, &mut composition.cameras);
-            let mut changed = layers
-                .iter_mut()
-                .find(|layer| layer.id == drag.layer_id && !layer.locked)
-                .is_some_and(|layer| move_layer_keyframes_at_frame(layer, current, target));
-            if let Some(camera_id) = camera_id {
-                if let Some(camera) = cameras.iter_mut().find(|camera| camera.id == camera_id) {
-                    changed |= move_camera_keyframes_at_frame(camera, current, target);
+                    if item_changed {
+                        changed = true;
+                        updated_kfs.insert((kf_layer_id, new_frame));
+                    } else {
+                        updated_kfs.insert((kf_layer_id, kf_frame));
+                    }
+                }
+            } else {
+                let camera_id = composition
+                    .layers
+                    .iter()
+                    .find(|layer| layer.id == drag.layer_id && !layer.locked)
+                    .and_then(|layer| match layer.scene_object.as_ref() {
+                        Some(kagari_vfx::core::timeline::SceneObjectRef::Camera { id }) => {
+                            Some(id.clone())
+                        }
+                        _ => None,
+                    });
+                let (layers, cameras) = (&mut composition.layers, &mut composition.cameras);
+                changed = layers
+                    .iter_mut()
+                    .find(|layer| layer.id == drag.layer_id && !layer.locked)
+                    .is_some_and(|layer| move_layer_keyframes_at_frame(layer, current, target));
+                if let Some(camera_id) = camera_id {
+                    if let Some(camera) = cameras.iter_mut().find(|camera| camera.id == camera_id) {
+                        changed |= move_camera_keyframes_at_frame(camera, current, target);
+                    }
                 }
             }
             if changed {
+                if !updated_kfs.is_empty() {
+                    self.selected_keyframe_frames = updated_kfs;
+                }
                 if let Some(active_drag) = self.timeline_clip_drag.as_mut() {
                     active_drag.keyframe_current = Some(target);
                 }
@@ -348,7 +400,7 @@ impl AfterEffectsStudio {
             .position(|layer| layer.id == drag.layer_id && !layer.locked);
         let scene_object =
             layer_index.and_then(|index| composition.layers[index].scene_object.clone());
-        let changed = layer_index
+        let mut changed = layer_index
             .map(|index| {
                 let layer = &mut composition.layers[index];
                 if matches!(drag.mode, TimelineClipDragMode::Move) {
@@ -362,6 +414,50 @@ impl AfterEffectsStudio {
                 }
             })
             .unwrap_or(false);
+        if !drag.companions.is_empty() {
+            let delta_in = i64::from(next_in) - i64::from(drag.initial_in);
+            let delta_out = i64::from(next_out) - i64::from(drag.initial_out);
+            for (comp_id, orig_in, orig_out) in &drag.companions {
+                let Some(layer) = composition
+                    .layers
+                    .iter_mut()
+                    .find(|l| l.id == *comp_id && !l.locked)
+                else {
+                    continue;
+                };
+                match drag.mode {
+                    TimelineClipDragMode::Move => {
+                        let len = orig_out.saturating_sub(*orig_in).max(1);
+                        let c_in = (i64::from(*orig_in) + delta_in)
+                            .clamp(0, i64::from(duration.saturating_sub(len)))
+                            as u32;
+                        let c_out = c_in.saturating_add(len).min(duration);
+                        if layer.move_timeline_range(c_in, c_out) {
+                            changed = true;
+                        }
+                    }
+                    TimelineClipDragMode::TrimStart => {
+                        let c_in = (i64::from(*orig_in) + delta_in)
+                            .clamp(0, i64::from(orig_out.saturating_sub(1)))
+                            as u32;
+                        if layer.in_frame != c_in {
+                            layer.in_frame = c_in;
+                            changed = true;
+                        }
+                    }
+                    TimelineClipDragMode::TrimEnd => {
+                        let c_out = (i64::from(*orig_out) + delta_out)
+                            .clamp(i64::from(orig_in.saturating_add(1)), i64::from(duration))
+                            as u32;
+                        if layer.out_frame != c_out {
+                            layer.out_frame = c_out;
+                            changed = true;
+                        }
+                    }
+                    TimelineClipDragMode::Keyframe => {}
+                }
+            }
+        }
         if changed && matches!(drag.mode, TimelineClipDragMode::Move) {
             if let Some(scene_object) = scene_object {
                 let shift = i64::from(next_in) - i64::from(drag.initial_in);
@@ -403,6 +499,69 @@ impl AfterEffectsStudio {
             self.mark_project_changed();
             self.sync_bindings_logged();
         }
+    }
+
+    pub(crate) fn apply_timeline_marquee_selection(
+        &mut self,
+        mx0: f64,
+        my0: f64,
+        mx1: f64,
+        my1: f64,
+    ) {
+        if self.timeline_width <= 0.0 {
+            return;
+        }
+        let min_x = mx0.min(mx1);
+        let max_x = mx0.max(mx1);
+        let min_y = my0.min(my1);
+        let max_y = my0.max(my1);
+        let composition = self.project_model.active_composition();
+        let duration = composition.duration_frames.max(1);
+        let (timeline_start, visible_frames) = self.timeline_window(duration);
+        let layers = self.timeline_layers();
+        let display_rows = build_timeline_display_rows(&layers, &self.expanded_timeline_layers);
+
+        let mut hit_kfs = Vec::new();
+        let mut hit_layers = Vec::new();
+        for drow in &display_rows {
+            if let TimelineDisplayRow::Layer {
+                layer_idx, y_top, ..
+            } = drow
+            {
+                let layer = &layers[*layer_idx];
+                let row_top = 22.0 + y_top - self.timeline_vertical_scroll;
+                let row_bottom = row_top + 28.0;
+                if row_bottom < min_y || row_top > max_y {
+                    continue;
+                }
+                let clip_start =
+                    self.timeline_width * (f64::from(layer.in_frame) - timeline_start) / visible_frames;
+                let clip_end =
+                    self.timeline_width * (f64::from(layer.out_frame) - timeline_start) / visible_frames;
+                if clip_end >= min_x && clip_start <= max_x {
+                    hit_layers.push(layer.id.clone());
+                }
+                let row_center_y = row_top + 14.0;
+                if row_center_y >= min_y && row_center_y <= max_y {
+                    for kf in layer_keyframe_frames_for_composition(composition, layer) {
+                        let kx = self.timeline_width * (f64::from(kf) - timeline_start) / visible_frames;
+                        if kx >= min_x && kx <= max_x {
+                            hit_kfs.push((layer.id.clone(), kf));
+                        }
+                    }
+                }
+            }
+        }
+        if !hit_kfs.is_empty() {
+            for k in hit_kfs {
+                self.selected_keyframe_frames.insert(k);
+            }
+        } else if !hit_layers.is_empty() {
+            self.selected_layer_id = hit_layers.first().cloned();
+            self.align_selected_layer_ids = hit_layers.into_iter().collect();
+            self.sync_selected_layer_controls();
+        }
+        self.sync_bindings_logged();
     }
 }
 

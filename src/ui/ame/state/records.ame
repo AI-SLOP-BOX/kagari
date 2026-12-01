@@ -145,6 +145,18 @@
   record DetectedOfxPlugin {
     name: String;
     path: String;
+    status: String;
+  }
+  record DetectedFrei0rPlugin {
+    name: String;
+    path: String;
+    status: String;
+  }
+  record ShortcutItem {
+    id: String;
+    category: String;
+    label: String;
+    keys: String;
   }
   record TrackerItem {
     id: String;
@@ -156,4 +168,10 @@
     id: String;
     name: String;
     selected: Bool;
+  }
+  record GitCommitItem {
+    hash: String;
+    short_hash: String;
+    subject: String;
+    date: String;
   }

@@ -1,6 +1,39 @@
 use super::*;
 
 impl AfterEffectsStudio {
+    fn toggle_layer_flag_bulk(
+        &mut self,
+        id: &str,
+        get: fn(&kagari_vfx::core::timeline::Layer) -> bool,
+        set: fn(&mut kagari_vfx::core::timeline::Layer, bool),
+    ) {
+        let multi =
+            self.align_selected_layer_ids.len() > 1 && self.align_selected_layer_ids.contains(id);
+        let selected = self.align_selected_layer_ids.clone();
+        let layers = &mut self.project_model.active_composition_mut().layers;
+        let changed = if multi {
+            if let Some(target) = layers.iter().find(|l| l.id == id).map(|l| !get(l)) {
+                for l in layers.iter_mut() {
+                    if selected.contains(&l.id) {
+                        set(l, target);
+                    }
+                }
+                true
+            } else {
+                false
+            }
+        } else if let Some(l) = layers.iter_mut().find(|l| l.id == id) {
+            let next = !get(l);
+            set(l, next);
+            true
+        } else {
+            false
+        };
+        if changed {
+            self.mark_project_changed();
+        }
+    }
+
     pub(crate) fn handle_scene_layer_action(
         &mut self,
         action_name: &str,
@@ -18,18 +51,8 @@ impl AfterEffectsStudio {
                     _ => selected_row_id,
                 };
                 if let Some(id) = id_opt {
-                    let changed = self
-                        .project_model
-                        .active_composition_mut()
-                        .layers
-                        .iter_mut()
-                        .find(|layer| layer.id == id)
-                        .map(|layer| layer.visible = !layer.visible)
-                        .is_some();
-                    if changed {
-                        self.mark_project_changed();
-                    }
-                };
+                    self.toggle_layer_flag_bulk(&id, |l| l.visible, |l, v| l.visible = v);
+                }
                 true
             }
             ("toggle_audio_mute", ref val) => {
@@ -38,18 +61,8 @@ impl AfterEffectsStudio {
                     _ => selected_row_id,
                 };
                 if let Some(id) = id_opt {
-                    let changed = self
-                        .project_model
-                        .active_composition_mut()
-                        .layers
-                        .iter_mut()
-                        .find(|layer| layer.id == id)
-                        .map(|layer| layer.audio_muted = !layer.audio_muted)
-                        .is_some();
-                    if changed {
-                        self.mark_project_changed();
-                    }
-                };
+                    self.toggle_layer_flag_bulk(&id, |l| l.audio_muted, |l, v| l.audio_muted = v);
+                }
                 true
             }
             ("toggle_layer_lock", ref val) => {
@@ -58,18 +71,8 @@ impl AfterEffectsStudio {
                     _ => selected_row_id,
                 };
                 if let Some(id) = id_opt {
-                    let changed = self
-                        .project_model
-                        .active_composition_mut()
-                        .layers
-                        .iter_mut()
-                        .find(|layer| layer.id == id)
-                        .map(|layer| layer.locked = !layer.locked)
-                        .is_some();
-                    if changed {
-                        self.mark_project_changed();
-                    }
-                };
+                    self.toggle_layer_flag_bulk(&id, |l| l.locked, |l, v| l.locked = v);
+                }
                 true
             }
             ("toggle_layer_solo", ref val) => {
@@ -78,18 +81,8 @@ impl AfterEffectsStudio {
                     _ => selected_row_id,
                 };
                 if let Some(id) = id_opt {
-                    let changed = self
-                        .project_model
-                        .active_composition_mut()
-                        .layers
-                        .iter_mut()
-                        .find(|layer| layer.id == id)
-                        .map(|layer| layer.solo = !layer.solo)
-                        .is_some();
-                    if changed {
-                        self.mark_project_changed();
-                    }
-                };
+                    self.toggle_layer_flag_bulk(&id, |l| l.solo, |l, v| l.solo = v);
+                }
                 true
             }
             ("toggle_layer_motion_blur", _) => {

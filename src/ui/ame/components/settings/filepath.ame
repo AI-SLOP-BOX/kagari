@@ -4,7 +4,8 @@ component SettingsFilepathPage() {
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("プロジェクト", size: 13)
-      SettingsRow("プロジェクトの保存先", label_width: 170) {
+      VStack(spacing: 4) {
+        Caption("プロジェクトの保存先")
         AttachedButton("参照…", action: setting_project_dir_browse) {
           TextField(project_dir, "プロジェクトフォルダ", action: setting_project_dir_changed)
         }
@@ -16,17 +17,20 @@ component SettingsFilepathPage() {
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("キャッシュ・一時ファイル", size: 13)
-      SettingsRow("メディアキャッシュ", label_width: 170) {
+      VStack(spacing: 4) {
+        Caption("メディアキャッシュ")
         AttachedButton("参照…", action: setting_cache_path_browse) {
           TextField(cache_path, "メディアキャッシュ", action: setting_cache_path_changed)
         }
       }
-      SettingsRow("プレビューキャッシュ", label_width: 170) {
+      VStack(spacing: 4) {
+        Caption("プレビューキャッシュ")
         AttachedButton("参照…", action: setting_preview_cache_browse) {
           TextField(preview_cache_dir, "プレビューキャッシュ", action: setting_preview_cache_changed)
         }
       }
-      SettingsRow("一時ファイル", label_width: 170) {
+      VStack(spacing: 4) {
+        Caption("一時ファイル")
         AttachedButton("参照…", action: setting_temp_dir_browse) {
           TextField(temp_dir, "一時ファイル", action: setting_temp_dir_changed)
         }
@@ -35,7 +39,8 @@ component SettingsFilepathPage() {
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("自動保存・バックアップ", size: 13)
-      SettingsRow("自動保存の保存先", label_width: 170) {
+      VStack(spacing: 4) {
+        Caption("自動保存の保存先")
         AttachedButton("参照…", action: setting_autosave_dir_browse) {
           TextField(autosave_dir, "自動保存", action: setting_autosave_dir_changed)
         }
@@ -52,19 +57,21 @@ component SettingsFilepathPage() {
           Option("1800", "30分")
         }
       }
-      SettingsRow("バックアップの保存先", label_width: 170) {
+      VStack(spacing: 4) {
+        Caption("バックアップの保存先")
         AttachedButton("参照…", action: setting_backup_dir_browse) {
           TextField(backup_dir, "バックアップ", action: setting_backup_dir_changed)
         }
       }
       SettingsRow("バックアップの世代数", label_width: 170) {
-        HStack(spacing: 6) { DragValue(backup_generations, min: 1.0, max: 100.0, action: setting_backup_generations_changed) Caption("世代") }
+        HStack(spacing: 6, align_items: center) { DragValue(backup_generations, min: 1.0, max: 100.0, action: setting_backup_generations_changed) Caption("世代") }
       }
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("アセットライブラリ", size: 13)
-      SettingsRow("ユーザーアセットの保存先", label_width: 190) {
+      VStack(spacing: 4) {
+        Caption("ユーザーアセットの保存先")
         AttachedButton("参照…", action: setting_asset_library_browse) {
           TextField(asset_library_dir, "アセットライブラリ", action: setting_asset_library_changed)
         }

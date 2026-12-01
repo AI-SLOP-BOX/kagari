@@ -51,6 +51,9 @@ fn color_workspace_scopes_color_wheels_and_effect_sliders_e2e() {
                 tilt: None,
                 coalesced_samples: Vec::new(),
                 space_pressed: false,
+                delta_x: 0.0,
+                delta_y: 0.0,
+                locked: false,
             };
             assert_eq!(
                 App::state_json(&app, "color_scope_mode"),

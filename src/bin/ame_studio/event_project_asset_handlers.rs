@@ -81,6 +81,15 @@ impl AfterEffectsStudio {
                 self.project_assets_sort_by_type = true;
                 true
             }
+            ("project_assets_sort_changed", Some(ActionValue::Text(value))) => {
+                self.project_assets_sort_by_type = value == "type";
+                true
+            }
+            ("toggle_project_asset_view_mode", _) => {
+                self.project_asset_grid_mode = !self.project_asset_grid_mode;
+                self.asset_grid_scroll = 0.0;
+                true
+            }
             ("new_asset_folder_name_changed", Some(ActionValue::Text(value))) => {
                 self.new_asset_folder_name = value.chars().take(80).collect();
                 true

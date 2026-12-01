@@ -215,6 +215,14 @@ impl AfterEffectsStudio {
     }
 
     pub(crate) fn handle_viewport_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
+        match event.phase {
+            CanvasPointerPhase::Cancelled => {
+                self.viewport_hover_pos = None;
+            }
+            CanvasPointerPhase::Down | CanvasPointerPhase::Moved | CanvasPointerPhase::Up => {
+                self.viewport_hover_pos = Some([event.x, event.y]);
+            }
+        }
         let Some((left, top, scale_x, scale_y)) = self.viewport_mapping else {
             return false;
         };
@@ -427,41 +435,17 @@ impl AfterEffectsStudio {
                     return true;
                 }
             }
+            if self.try_begin_bezier_handle_drag([event.x, event.y], (left, top, scale_x, scale_y))
+            {
+                return true;
+            }
             if let Some(layer_id) = self.selected_layer_id.clone() {
-                let corner_hit = {
-                    let comp = self.project_model.active_composition();
-                    comp.layers
-                        .iter()
-                        .find(|l| l.id == layer_id && !l.locked && l.visible && l.is_active(self.current_frame))
-                        .and_then(|layer| {
-                            let pos = layer.transform.position.evaluate(self.current_frame);
-                            let anchor = layer.transform.anchor_point.evaluate(self.current_frame);
-                            let rot = f64::from(layer.transform.rotation.evaluate(self.current_frame)).to_radians();
-                            let scale = layer.transform.scale.evaluate(self.current_frame);
-                            let size = layer.bounding_size();
-                            let lw = f64::from(size[0]);
-                            let lh = f64::from(size[1]);
-                            let (sin_r, cos_r) = rot.sin_cos();
-                            let sx = f64::from(scale[0]) / 100.0;
-                            let sy = f64::from(scale[1]) / 100.0;
-                            let corners = [
-                                (-f64::from(anchor[0]), -f64::from(anchor[1])),
-                                (lw - f64::from(anchor[0]), -f64::from(anchor[1])),
-                                (lw - f64::from(anchor[0]), lh - f64::from(anchor[1])),
-                                (-f64::from(anchor[0]), lh - f64::from(anchor[1])),
-                            ];
-                            let hit = corners.iter().any(|&(lx, ly)| {
-                                let rx = (lx * sx) * cos_r - (ly * sy) * sin_r;
-                                let ry = (lx * sx) * sin_r + (ly * sy) * cos_r;
-                                let cx = left + (f64::from(pos[0]) + rx) * scale_x;
-                                let cy = top + (f64::from(pos[1]) + ry) * scale_y;
-                                (event.x - cx).hypot(event.y - cy) <= 12.0
-                            });
-                            hit.then_some((pos, scale))
-                        })
-                };
-                if let Some((pos, scale)) = corner_hit {
-                    self.viewport_scale_drag = Some((layer_id, pos, scale, point));
+                if self.try_begin_layer_gizmo_drag(
+                    &layer_id,
+                    [event.x, event.y],
+                    point,
+                    (left, top, scale_x, scale_y),
+                ) {
                     return true;
                 }
             }
@@ -494,7 +478,14 @@ impl AfterEffectsStudio {
                     return true;
                 }
                 "Text" => {
-                    self.add_text_at(point);
+                    if let Some((text_id, char_idx)) = self.hit_unlocked_text_layer(point) {
+                        self.selected_layer_id = Some(text_id);
+                        self.begin_viewport_text_edit_at(Some(char_idx));
+                        self.sync_selected_layer_controls();
+                        self.sync_bindings_logged();
+                    } else {
+                        self.add_text_at(point);
+                    }
                     return true;
                 }
                 "Shape" => {
@@ -502,8 +493,12 @@ impl AfterEffectsStudio {
                     return true;
                 }
                 "Pen" => {
-                    self.viewport_pen_start = Some(point);
-                    return true;
+                    return self.handle_pen_pointer_down(
+                        point,
+                        event.click_count,
+                        scale_x,
+                        scale_y,
+                    );
                 }
                 "RotoBrush" if !event.space_pressed => {
                     self.begin_roto_stroke_from_event(
@@ -603,8 +598,23 @@ impl AfterEffectsStudio {
                 };
                 if let Some((_, id, position, locked)) = selected {
                     self.selected_layer_id = Some(id.clone());
-                    self.viewport_drag = (!locked).then_some((id, position, point));
+                    if event.click_count >= 2 && !locked {
+                        if let Some((hit_id, char_idx)) =
+                            self.hit_unlocked_text_layer(point).filter(|(hid, _)| hid == &id)
+                        {
+                            self.selected_layer_id = Some(hit_id);
+                            self.viewport_drag = None;
+                            self.begin_viewport_text_edit_at(Some(char_idx));
+                        } else {
+                            self.end_viewport_text_edit();
+                            self.viewport_drag = Some((id, position, point));
+                        }
+                    } else {
+                        self.end_viewport_text_edit();
+                        self.viewport_drag = (!locked).then_some((id, position, point));
+                    }
                 } else {
+                    self.end_viewport_text_edit();
                     self.selected_layer_id = None;
                     self.viewport_drag = None;
                 }
@@ -617,52 +627,17 @@ impl AfterEffectsStudio {
                     self.extend_roto_stroke_from_event(point, event.pressure, &roto_samples);
                     return true;
                 }
-                if let Some(drag) = self.camera_nav_drag.clone() {
-                    let dx = (event.x - drag.start_screen_point[0]) as f32;
-                    let dy = (event.y - drag.start_screen_point[1]) as f32;
-                    let comp = self.project_model.active_composition_mut();
-                    let cam = comp.resolve_camera_mut();
-                    match drag.mode {
-                        CameraNavMode::Orbit => {
-                            // Rotate yaw (Y axis) and pitch (X axis)
-                            let new_rot = [
-                                (drag.start_rot[0] + dy * 0.4).clamp(-89.0, 89.0),
-                                drag.start_rot[1] + dx * 0.4,
-                                drag.start_rot[2],
-                            ];
-                            cam.transform
-                                .rotation
-                                .set_value_at_frame(self.current_frame, new_rot);
-                        }
-                        CameraNavMode::Pan => {
-                            // Pan camera along local screen X and Y
-                            let new_pos = [
-                                drag.start_pos[0] - dx * 1.5,
-                                drag.start_pos[1] - dy * 1.5,
-                                drag.start_pos[2],
-                            ];
-                            cam.transform
-                                .position
-                                .set_value_at_frame(self.current_frame, new_pos);
-                        }
-                        CameraNavMode::Dolly => {
-                            // Dolly camera along depth (Z axis)
-                            let new_pos = [
-                                drag.start_pos[0],
-                                drag.start_pos[1],
-                                drag.start_pos[2] + dy * 3.0,
-                            ];
-                            cam.transform
-                                .position
-                                .set_value_at_frame(self.current_frame, new_pos);
-                        }
-                    }
-                    self.mark_project_changed();
-                    self.sync_bindings_logged();
+                if self.update_camera_nav_drag(&event) {
+                    return true;
+                }
+                if self.update_bezier_handle_drag(point) {
                     return true;
                 }
                 if self.mask_vertex_drag.is_some() {
                     self.update_mask_vertex(point);
+                    return true;
+                }
+                if self.update_layer_rotation_drag(point, event.modifiers.shift) {
                     return true;
                 }
                 if let Some((ref layer_id, pos, start_scale, start_point)) =
@@ -742,8 +717,8 @@ impl AfterEffectsStudio {
                         self.sync_bindings_logged();
                     }
                 }
-                if self.viewport_pen_start.is_some() {
-                    self.viewport_pen_current = Some(point);
+                if self.handle_pen_pointer_moved(point, scale_x, scale_y) {
+                    return true;
                 }
                 true
             }
@@ -761,21 +736,19 @@ impl AfterEffectsStudio {
                 }
                 self.viewport_drag = None;
                 self.viewport_scale_drag = None;
+                self.viewport_rotation_drag = None;
                 self.light_gizmo_drag = None;
                 self.camera_nav_drag = None;
                 self.mask_vertex_drag = None;
+                self.bezier_shape_vertex_drag = None;
                 self.viewport_pan_drag = None;
                 self.finish_history_interaction("キャンバス上で編集");
                 match event.phase {
                     CanvasPointerPhase::Up => {
-                        let _ = self.viewport_pen_current.take();
-                        if let Some(start) = self.viewport_pen_start.take() {
-                            self.add_pen_line(start, point);
-                        }
+                        let _ = self.handle_pen_pointer_up(point, scale_x, scale_y);
                     }
                     CanvasPointerPhase::Cancelled => {
-                        self.viewport_pen_start = None;
-                        self.viewport_pen_current = None;
+                        self.clear_viewport_pen();
                     }
                     _ => {}
                 }

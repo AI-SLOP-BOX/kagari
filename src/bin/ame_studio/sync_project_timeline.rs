@@ -180,6 +180,25 @@ impl AfterEffectsStudio {
             "has_multiple_compositions",
             Value::Bool(self.project_model.compositions.len() > 1),
         )?;
+        self.ui.set_binding(
+            "in_sub_composition",
+            Value::Bool(self.project_model.is_in_sub_composition()),
+        )?;
+        self.ui.set_binding(
+            "composition_breadcrumb",
+            Value::String(self.project_model.active_composition_breadcrumb()),
+        )?;
+        let selected_is_precomp = self.selected_layer_id.as_deref().is_some_and(|id| {
+            active_composition.layers.iter().any(|l| {
+                l.id == id
+                    && matches!(
+                        l.layer_type,
+                        kagari_vfx::core::timeline::LayerType::PreComp { .. }
+                    )
+            })
+        });
+        self.ui
+            .set_binding("selected_is_precomp", Value::Bool(selected_is_precomp))?;
         let composition_items = self
             .project_model
             .compositions
@@ -259,6 +278,39 @@ impl AfterEffectsStudio {
             "timeline_zoom_label",
             Value::String(format!("{:.0}%", self.timeline_zoom * 100.0)),
         )?;
+        self.ui.set_binding(
+            "timeline_nle_mode",
+            Value::Bool(self.timeline_nle_mode),
+        )?;
+        self.ui.set_binding(
+            "timeline_height_expanded",
+            Value::Bool(self.timeline_height_expanded),
+        )?;
+        self.ui.set_binding(
+            "clean_feed_enabled",
+            Value::Bool(self.clean_feed_enabled),
+        )?;
+        self.ui.set_binding(
+            "has_layer_attribute_clipboard",
+            Value::Bool(self.layer_attribute_clipboard.is_some()),
+        )?;
+        self.ui.set_binding(
+            "viewport_split_wipe_enabled",
+            Value::Bool(self.viewport_split_wipe_enabled),
+        )?;
+        let shuttle_text = if self.shuttle_speed > 0.0 {
+            format!("{:.0}x >>", self.shuttle_speed)
+        } else if self.shuttle_speed < 0.0 {
+            format!("<< {:.0}x", self.shuttle_speed.abs())
+        } else {
+            String::new()
+        };
+        self.ui
+            .set_binding("shuttle_label", Value::String(shuttle_text))?;
+        self.ui.set_binding(
+            "export_lufs_normalize",
+            Value::Bool(self.export_lufs_normalize),
+        )?;
         let total_frames = active_composition.duration_frames.max(1) as f64;
         let visible_frames = (total_frames / self.timeline_zoom).clamp(1.0, total_frames);
         let timeline_start = self
@@ -312,18 +364,19 @@ impl AfterEffectsStudio {
         self.ui.set_binding(
             "video_export_codec",
             Value::String(
-                match self.video_export_codec_idx % 4 {
+                match self.video_export_codec_idx % 5 {
                     0 => "H.264 · MP4",
                     1 => "H.265 · MP4",
                     2 => "ProRes 422 · MOV",
-                    _ => "ProRes 4444 · MOV",
+                    3 => "ProRes 4444 · MOV",
+                    _ => "H.265 10-bit · MP4",
                 }
                 .to_owned(),
             ),
         )?;
         self.ui.set_binding(
             "video_export_quality_supported",
-            Value::Bool(self.video_export_codec_idx % 4 < 2),
+            Value::Bool(matches!(self.video_export_codec_idx % 5, 0 | 1 | 4)),
         )?;
         self.ui.set_binding(
             "video_overwrite_pending",

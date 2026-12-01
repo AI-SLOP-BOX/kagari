@@ -227,6 +227,25 @@ impl AfterEffectsStudio {
                 if let Some(id) = selected_row_id.as_deref() { self.move_layer_by_id(id, 1); }
             }
             ("duplicate_selected_layer", _) => self.duplicate_selected_layer(),
+            ("precompose_selected_layers", _) => self.precompose_selected_layers(),
+            ("open_selected_precomp", _) => self.open_selected_precomp(),
+            ("exit_sub_composition", _) => self.exit_sub_composition(),
+            ("git_init_repo", _) => self.git_init_repo(),
+            ("git_refresh_status", _) => self.refresh_git_status(),
+            ("git_commit_message_changed", Some(ActionValue::Text(value))) => {
+                self.git_commit_message = value;
+            }
+            ("git_commit_checkpoint", _) => self.git_commit_checkpoint(),
+            ("git_branch_input_changed", Some(ActionValue::Text(value))) => {
+                self.git_branch_input = value;
+            }
+            ("git_switch_branch", _) => self.git_switch_branch(),
+            ("git_restore_commit", _) => {
+                if let Some(rev) = selected_row_id.as_deref() {
+                    self.git_restore_commit(rev);
+                }
+            }
+            ("collect_project_files", _) => self.collect_project_files_action(),
             ("emitter_rate_changed", Some(ActionValue::Text(value))) => {
                 self.update_selected_emitter("rate", &value)
             }

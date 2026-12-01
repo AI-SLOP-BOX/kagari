@@ -20,6 +20,293 @@ impl AfterEffectsStudio {
                 self.fit_timeline();
                 true
             }
+            ("toggle_timeline_nle_mode", _) => {
+                self.timeline_nle_mode = !self.timeline_nle_mode;
+                self.timeline_vertical_scroll = 0.0;
+                true
+            }
+            ("toggle_timeline_height", _) => {
+                self.timeline_height_expanded = !self.timeline_height_expanded;
+                true
+            }
+            ("ripple_trim_start", _) => self.ripple_trim_start_to_playhead(),
+            ("ripple_trim_end", _) => self.ripple_trim_end_to_playhead(),
+            ("ripple_delete_layer", _) => self.ripple_delete_selected_layer(),
+            ("copy_layer_attributes", _) => self.copy_selected_layer_attributes(),
+            ("paste_layer_attributes", _) => self.paste_selected_layer_attributes(),
+            ("add_power_window", _) => {
+                if let Some(selected_id) = self.selected_layer_id.clone() {
+                    let comp = self.project_model.active_composition_mut();
+                    let cx = (comp.width as f32) * 0.5;
+                    let cy = (comp.height as f32) * 0.5;
+                    if let Some(layer) = comp.layers.iter_mut().find(|l| l.id == selected_id) {
+                        kagari_vfx::core::pro_color_attrs::add_power_window_mask(
+                            layer,
+                            kagari_vfx::core::pro_color_attrs::PowerWindowShape::Ellipse,
+                            cx,
+                            cy,
+                            cx * 0.35,
+                            cy * 0.35,
+                            36.0,
+                            false,
+                        );
+                        self.mark_project_changed();
+                    }
+                }
+                true
+            }
+            ("toggle_clean_feed", _) => {
+                self.clean_feed_enabled = !self.clean_feed_enabled;
+                true
+            }
+            ("auto_silence_cut_selected", _) => {
+                if let Some(selected_id) = self.selected_layer_id.clone() {
+                    let comp = self.project_model.active_composition();
+                    let fps = comp.fps.max(1);
+                    let audio_path = comp
+                        .layers
+                        .iter()
+                        .find(|l| l.id == selected_id)
+                        .and_then(|l| match &l.layer_type {
+                            kagari_vfx::core::timeline::LayerType::Audio { path, .. } => {
+                                Some(path.clone())
+                            }
+                            kagari_vfx::core::timeline::LayerType::Video { audio_wav, .. } => {
+                                audio_wav.clone()
+                            }
+                            _ => None,
+                        });
+                    if let Some(path) = audio_path {
+                        if let Ok(buf) = kagari_vfx::core::audio_engine::AudioBuffer::load_audio(
+                            std::path::Path::new(&path),
+                        ) {
+                            let spans =
+                                kagari_vfx::core::pro_audio_edit::detect_silence_intervals(
+                                    &buf.samples,
+                                    buf.sample_rate,
+                                    buf.channels as usize,
+                                    -38.0,
+                                    0.4,
+                                    fps,
+                                );
+                            if !spans.is_empty() {
+                                let comp_mut = self.project_model.active_composition_mut();
+                                kagari_vfx::core::pro_audio_edit::apply_silence_cut_to_layer(
+                                    comp_mut,
+                                    &selected_id,
+                                    &spans,
+                                );
+                                self.mark_project_changed();
+                            }
+                        }
+                    }
+                }
+                true
+            }
+            ("multicam_sync_selected", _) => {
+                let comp = self.project_model.active_composition();
+                let fps = comp.fps.max(1);
+                let mut candidates: Vec<(String, String)> = Vec::new();
+                for l in &comp.layers {
+                    if let kagari_vfx::core::timeline::LayerType::Video {
+                        audio_wav: Some(wav),
+                        ..
+                    } = &l.layer_type
+                    {
+                        candidates.push((l.id.clone(), wav.clone()));
+                    }
+                }
+                if candidates.len() >= 2 {
+                    if let Ok(ref_buf) = kagari_vfx::core::audio_engine::AudioBuffer::load_audio(
+                        std::path::Path::new(&candidates[0].1),
+                    ) {
+                        let mut offsets = Vec::new();
+                        for (id, wav) in candidates.iter().skip(1) {
+                            if let Ok(tgt_buf) =
+                                kagari_vfx::core::audio_engine::AudioBuffer::load_audio(
+                                    std::path::Path::new(wav),
+                                )
+                            {
+                                let lag = kagari_vfx::core::multicam::estimate_audio_offset_frames(
+                                    &ref_buf.samples,
+                                    &tgt_buf.samples,
+                                    ref_buf.sample_rate,
+                                    ref_buf.channels as usize,
+                                    fps,
+                                    10.0,
+                                );
+                                offsets.push((id.clone(), lag));
+                            }
+                        }
+                        if !offsets.is_empty() {
+                            let comp_mut = self.project_model.active_composition_mut();
+                            for (id, lag) in offsets {
+                                kagari_vfx::core::multicam::apply_multicam_sync_offset(
+                                    comp_mut, &id, lag,
+                                );
+                            }
+                            self.mark_project_changed();
+                        }
+                    }
+                }
+                true
+            }
+            ("batch_export_presets_run", _) => {
+                let comp = self.project_model.active_composition();
+                let out_dir = std::path::PathBuf::from(&self.project_dir);
+                let jobs = kagari_vfx::core::batch_export_presets::build_batch_export_jobs(
+                    comp,
+                    &out_dir,
+                    &[
+                        kagari_vfx::core::batch_export_presets::BatchExportPreset::WebMp416x9,
+                        kagari_vfx::core::batch_export_presets::BatchExportPreset::MasterProRes422,
+                        kagari_vfx::core::batch_export_presets::BatchExportPreset::ShortsVertical9x16,
+                    ],
+                );
+                self.save_status = format!("バッチ出力プリセット {} 件を準備しました", jobs.len());
+                true
+            }
+            ("beat_markers_from_audio", _) => {
+                if let Some(selected_id) = self.selected_layer_id.clone() {
+                    let comp = self.project_model.active_composition();
+                    let fps = comp.fps.max(1);
+                    let audio_path = comp
+                        .layers
+                        .iter()
+                        .find(|l| l.id == selected_id)
+                        .and_then(|l| match &l.layer_type {
+                            kagari_vfx::core::timeline::LayerType::Audio { path, .. } => {
+                                Some(path.clone())
+                            }
+                            kagari_vfx::core::timeline::LayerType::Video { audio_wav, .. } => {
+                                audio_wav.clone()
+                            }
+                            _ => None,
+                        });
+                    if let Some(path) = audio_path {
+                        if let Ok(buf) = kagari_vfx::core::audio_engine::AudioBuffer::load_audio(
+                            std::path::Path::new(&path),
+                        ) {
+                            let beats = kagari_vfx::core::pr_showcase::detect_audio_beat_frames(
+                                &buf.samples,
+                                buf.sample_rate,
+                                buf.channels as usize,
+                                fps,
+                                1.6,
+                                (fps / 3).max(4),
+                            );
+                            if !beats.is_empty() {
+                                let comp_mut = self.project_model.active_composition_mut();
+                                let added = kagari_vfx::core::pr_showcase::add_beat_markers_to_composition(
+                                    comp_mut, &beats,
+                                );
+                                self.save_status = format!("ビートマーカー {} 件を追加", added);
+                                self.mark_project_changed();
+                            }
+                        }
+                    }
+                }
+                true
+            }
+            ("apply_ui_showcase_zoom", _) => {
+                if let Some(selected_id) = self.selected_layer_id.clone() {
+                    let start = self.current_frame;
+                    let fps = self.project_fps.max(1);
+                    let end = start.saturating_add(fps * 2);
+                    let comp_mut = self.project_model.active_composition_mut();
+                    let cx = (comp_mut.width as f32) * 0.5;
+                    let cy = (comp_mut.height as f32) * 0.5;
+                    if kagari_vfx::core::pr_showcase::apply_ui_showcase_zoom(
+                        comp_mut,
+                        &selected_id,
+                        start,
+                        end,
+                        cx,
+                        cy,
+                        165.0,
+                        (fps / 2).max(6),
+                    ) {
+                        self.mark_project_changed();
+                    }
+                }
+                true
+            }
+            ("add_kinetic_title", _) => {
+                let start = self.current_frame;
+                let fps = self.project_fps.max(1);
+                let comp_mut = self.project_model.active_composition_mut();
+                let id = kagari_vfx::core::pr_showcase::create_kinetic_title_layer(
+                    comp_mut,
+                    "Built for Speed.",
+                    kagari_vfx::core::pr_showcase::KineticTypographyPreset::MaskRevealUp,
+                    start,
+                    fps * 3,
+                );
+                self.selected_layer_id = Some(id);
+                self.mark_project_changed();
+                true
+            }
+            ("toggle_viewport_split_wipe", _) => {
+                self.viewport_split_wipe_enabled = !self.viewport_split_wipe_enabled;
+                true
+            }
+            ("apply_look_teal_orange", _)
+            | ("apply_look_film_halation", _)
+            | ("apply_look_cyberpunk", _) => {
+                if let Some(selected_id) = self.selected_layer_id.clone() {
+                    let preset = match action_name {
+                        "apply_look_teal_orange" => {
+                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::TealAndOrange
+                        }
+                        "apply_look_film_halation" => {
+                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::FilmHalation35mm
+                        }
+                        _ => kagari_vfx::core::cinematic_looks::CinematicLookPreset::CyberpunkNeon,
+                    };
+                    let comp_mut = self.project_model.active_composition_mut();
+                    if let Some(layer) = comp_mut.layers.iter_mut().find(|l| l.id == selected_id) {
+                        kagari_vfx::core::cinematic_looks::apply_cinematic_look_to_layer(
+                            layer, preset,
+                        );
+                        self.mark_project_changed();
+                    }
+                }
+                true
+            }
+            ("export_lufs_normalize_changed", Some(ActionValue::Checked(val))) => {
+                self.export_lufs_normalize = val;
+                true
+            }
+            ("export_preset_youtube_4k", _) => {
+                self.video_export_codec_idx = 0;
+                self.video_export_quality = 92;
+                self.export_lufs_normalize = true;
+                self.save_status = "YouTube 4K (-14 LUFS) プリセットを適用".to_owned();
+                true
+            }
+            ("export_preset_master_prores", _) => {
+                self.video_export_codec_idx = 3;
+                self.export_lufs_normalize = true;
+                self.save_status = "ProRes 422 完パケ (-24 LKFS) プリセットを適用".to_owned();
+                true
+            }
+            ("export_preset_shorts_9x16", _) => {
+                self.video_export_codec_idx = 0;
+                self.video_export_quality = 90;
+                self.export_lufs_normalize = true;
+                self.save_status = "縦型 Shorts 9:16 (-14 LUFS) プリセットを適用".to_owned();
+                true
+            }
+            ("smart_reframe_9x16", _) => {
+                let comp_mut = self.project_model.active_composition_mut();
+                let kfs = kagari_vfx::core::smart_reframe::apply_smart_reframe_to_composition(
+                    comp_mut,
+                    kagari_vfx::core::smart_reframe::ReframeTargetAspect::Vertical9x16,
+                );
+                self.save_status = format!("スマート 9:16 リフレーム完了 ({} キーフレーム)", kfs);
+                self.mark_project_changed();
+                true
+            }
             ("timeline_pan_left", _) => {
                 self.pan_timeline(-1.0);
                 true
@@ -48,6 +335,38 @@ impl AfterEffectsStudio {
                     self.selected_marker_frame = Some(self.current_frame);
                     self.mark_project_changed();
                 };
+                true
+            }
+            ("prev_timeline_marker", _) => {
+                let comp = self.project_model.active_composition();
+                let max_frame = comp.duration_frames.saturating_sub(1);
+                if let Some(prev) = comp
+                    .markers
+                    .iter()
+                    .map(|m| m.frame)
+                    .filter(|&f| f < self.current_frame)
+                    .max()
+                {
+                    self.selected_marker_frame = Some(prev);
+                    self.current_frame = prev.min(max_frame);
+                    self.current_time = format_timecode(self.current_frame, self.project_fps);
+                }
+                true
+            }
+            ("next_timeline_marker", _) => {
+                let comp = self.project_model.active_composition();
+                let max_frame = comp.duration_frames.saturating_sub(1);
+                if let Some(next) = comp
+                    .markers
+                    .iter()
+                    .map(|m| m.frame)
+                    .filter(|&f| f > self.current_frame)
+                    .min()
+                {
+                    self.selected_marker_frame = Some(next);
+                    self.current_frame = next.min(max_frame);
+                    self.current_time = format_timecode(self.current_frame, self.project_fps);
+                }
                 true
             }
             ("go_timeline_marker", _) => {

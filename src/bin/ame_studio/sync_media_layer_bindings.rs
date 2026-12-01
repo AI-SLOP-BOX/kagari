@@ -276,6 +276,10 @@ impl AfterEffectsStudio {
             "selected_light_shadow_darkness",
             Value::Float(f64::from(shadow_darkness)),
         )?;
+        let round_ui_f64 = |v: f64| -> f64 {
+            let r = (v * 100.0).round() / 100.0;
+            if r == 0.0 { 0.0 } else { r }
+        };
         for (name, value) in [
             ("position_3d_x", transform_3d.map(|values| values.0[0])),
             ("position_3d_y", transform_3d.map(|values| values.0[1])),
@@ -284,16 +288,16 @@ impl AfterEffectsStudio {
             ("rotation_3d_y", transform_3d.map(|values| values.1[1])),
             ("rotation_3d_z", transform_3d.map(|values| values.1[2])),
         ] {
-            self.ui
-                .set_binding(name, Value::Float(value.map(f64::from).unwrap_or(0.0)))?;
+            let clean = round_ui_f64(value.map(f64::from).unwrap_or(0.0));
+            self.ui.set_binding(name, Value::Float(clean))?;
         }
         for (name, value) in [
             ("scale_3d_x", transform_3d.map(|values| values.2[0])),
             ("scale_3d_y", transform_3d.map(|values| values.2[1])),
             ("scale_3d_z", transform_3d.map(|values| values.2[2])),
         ] {
-            self.ui
-                .set_binding(name, Value::Float(value.map(f64::from).unwrap_or(100.0)))?;
+            let clean = round_ui_f64(value.map(f64::from).unwrap_or(100.0));
+            self.ui.set_binding(name, Value::Float(clean))?;
         }
         let material = selected_layer
             .filter(|layer| layer.is_3d)

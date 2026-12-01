@@ -115,6 +115,7 @@ impl AfterEffectsStudio {
                 Value::Record(std::collections::BTreeMap::from([
                     ("name".to_owned(), Value::String(plugin.name.clone())),
                     ("path".to_owned(), Value::String(plugin.path.clone())),
+                    ("status".to_owned(), Value::String(plugin.status.clone())),
                 ]))
             })
             .collect();
@@ -128,6 +129,37 @@ impl AfterEffectsStudio {
             "openfx_search_paths",
             Value::String(self.openfx_search_paths.clone()),
         )?;
+        self.ui.set_binding(
+            "openfx_status",
+            Value::String(self.openfx_status.clone()),
+        )?;
+        let frei0r_plugins = self
+            .frei0r_plugins
+            .iter()
+            .map(|plugin| {
+                Value::Record(std::collections::BTreeMap::from([
+                    ("name".to_owned(), Value::String(plugin.name.clone())),
+                    ("path".to_owned(), Value::String(plugin.path.clone())),
+                    ("status".to_owned(), Value::String(plugin.status.clone())),
+                ]))
+            })
+            .collect();
+        self.ui
+            .set_binding("frei0r_plugins", Value::List(frei0r_plugins))?;
+        self.ui.set_binding(
+            "has_frei0r_plugins",
+            Value::Bool(!self.frei0r_plugins.is_empty()),
+        )?;
+        self.ui.set_binding(
+            "frei0r_search_paths",
+            Value::String(self.frei0r_search_paths.clone()),
+        )?;
+        self.ui.set_binding(
+            "frei0r_status",
+            Value::String(self.frei0r_status.clone()),
+        )?;
+        self.ui
+            .set_binding("aegp_status", Value::String(self.aegp_status.clone()))?;
         self.ui.set_binding(
             "show_home_on_startup",
             Value::Bool(self.show_home_on_startup),
@@ -162,6 +194,10 @@ impl AfterEffectsStudio {
             .set_binding("cache_limit", Value::String(self.cache_limit.clone()))?;
         self.ui
             .set_binding("accent_color", Value::String(self.accent_color.clone()))?;
+        self.ui
+            .set_binding("ui_theme", Value::String(self.ui_theme.clone()))?;
+        self.ui
+            .set_binding("ui_scale", Value::String(self.ui_scale.clone()))?;
         self.ui
             .set_binding("ui_locale", Value::String(self.ui_locale.clone()))?;
         self.ui
@@ -260,6 +296,36 @@ impl AfterEffectsStudio {
             "shortcut_filter",
             Value::String(self.shortcut_filter.clone()),
         )?;
+        self.ui.set_binding(
+            "shortcut_preset",
+            Value::String(self.shortcut_preset.clone()),
+        )?;
+        let shortcut_items: Vec<Value> = super::ame_studio_prefs_runtime::SHORTCUT_DEFS
+            .iter()
+            .filter(|def| self.shortcut_filter == "all" || self.shortcut_filter == def.category)
+            .map(|def| {
+                let keys = super::ame_studio_prefs_runtime::resolve_shortcut_keys(
+                    def,
+                    &self.shortcut_preset,
+                    &self.custom_shortcuts,
+                );
+                Value::Record(std::collections::BTreeMap::from([
+                    ("id".to_owned(), Value::String(def.id.to_owned())),
+                    (
+                        "category".to_owned(),
+                        Value::String(def.category_label.to_owned()),
+                    ),
+                    ("label".to_owned(), Value::String(def.label.to_owned())),
+                    ("keys".to_owned(), Value::String(keys)),
+                ]))
+            })
+            .collect();
+        self.ui.set_binding(
+            "has_shortcut_items",
+            Value::Bool(!shortcut_items.is_empty()),
+        )?;
+        self.ui
+            .set_binding("shortcut_items", Value::List(shortcut_items))?;
         self.ui
             .set_binding("output_path", Value::String(self.output_path.clone()))?;
         self.ui.set_binding(
@@ -371,6 +437,38 @@ impl AfterEffectsStudio {
             "workspace_vertical_ratio",
             Value::Float(self.workspace_vertical_ratios[self.workspace.index()]),
         )?;
+        self.ui
+            .set_binding("dock_swap_sides", Value::Bool(self.dock_swap_sides))?;
+        self.ui
+            .set_binding("dock_timeline_top", Value::Bool(self.dock_timeline_top))?;
+        self.ui.set_binding(
+            "dock_left_is_project",
+            Value::Bool(self.dock_left_panel == "project"),
+        )?;
+        self.ui.set_binding(
+            "dock_left_is_scene",
+            Value::Bool(self.dock_left_panel == "scene"),
+        )?;
+        self.ui.set_binding(
+            "dock_left_is_assets",
+            Value::Bool(self.dock_left_panel == "assets"),
+        )?;
+        self.ui.set_binding(
+            "dock_right_is_properties",
+            Value::Bool(self.dock_right_panel == "properties"),
+        )?;
+        self.ui.set_binding(
+            "dock_right_is_effects",
+            Value::Bool(self.dock_right_panel == "effects"),
+        )?;
+        self.ui.set_binding(
+            "dock_right_is_color",
+            Value::Bool(self.dock_right_panel == "color"),
+        )?;
+        self.ui.set_binding(
+            "dock_right_is_scene",
+            Value::Bool(self.dock_right_panel == "scene"),
+        )?;
         self.ui.set_binding(
             "viewport_channel_mode",
             Value::String(self.viewport_channel_mode.clone()),
@@ -442,6 +540,23 @@ impl AfterEffectsStudio {
             self.ui
                 .set_binding(name, Value::Bool(self.timeline_view == view))?;
         }
+        let timeline_filter_mode = match self.timeline_view {
+            TimelineView::Animation => "animation",
+            TimelineView::CurrentKeyframes => "current_keyframes",
+            TimelineView::Audio => "audio",
+            TimelineView::Media => "media",
+            TimelineView::Text => "text",
+            TimelineView::Shapes => "shapes",
+            TimelineView::ThreeD => "3d",
+            TimelineView::Cameras => "cameras",
+            TimelineView::Lights => "lights",
+            TimelineView::Markers => "markers",
+            TimelineView::All | TimelineView::Graph | TimelineView::Flowchart => "all",
+        };
+        self.ui.set_binding(
+            "timeline_filter_mode",
+            Value::String(timeline_filter_mode.to_owned()),
+        )?;
         for (name, section) in [
             ("properties_section_transform", PropertiesSection::Transform),
             ("properties_section_content", PropertiesSection::Content),

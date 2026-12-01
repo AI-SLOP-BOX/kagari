@@ -76,6 +76,21 @@ impl AfterEffectsStudio {
             "project_assets_sort_by_type",
             Value::Bool(self.project_assets_sort_by_type),
         )?;
+        self.ui.set_binding(
+            "project_asset_grid_mode",
+            Value::Bool(self.project_asset_grid_mode),
+        )?;
+        self.ui.set_binding(
+            "project_assets_sort_mode",
+            Value::String(
+                if self.project_assets_sort_by_type {
+                    "type"
+                } else {
+                    "name"
+                }
+                .to_owned(),
+            ),
+        )?;
         let selected_project_asset_name = self
             .selected_project_asset_id
             .as_deref()

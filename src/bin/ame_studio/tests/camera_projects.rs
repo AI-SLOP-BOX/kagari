@@ -31,6 +31,9 @@ fn viewport_light_gizmo_drag_updates_light_position() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
 
     // Project initial position to find expected 2D screen coordinate

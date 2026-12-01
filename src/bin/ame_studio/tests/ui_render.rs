@@ -200,6 +200,7 @@ fn draw_canvas_handles_viewport_and_timeline_with_full_render_commands() {
         None,
         &std::collections::HashMap::new(),
         composition.fps,
+        (0.0, 0.0),
     );
     assert!(!timeline_scene.encoding().is_empty());
 
@@ -265,6 +266,9 @@ fn flowchart_pin_wiring_connects_parent_layer() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
 
     // Simulate Mouse Down on Layer 0's parent output pin (top pin)
@@ -381,6 +385,9 @@ fn viewport_pen_tool_draws_live_guide_and_creates_shape() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
 
     let initial_layer_count = app.project_model.active_composition().layers.len();

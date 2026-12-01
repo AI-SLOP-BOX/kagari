@@ -19,6 +19,8 @@ mod tests {
     mod camera_projects;
     #[path = "color_grading.rs"]
     mod color_grading;
+    #[path = "gizmos_and_text.rs"]
+    mod gizmos_and_text;
     #[path = "graph_navigation_tracker.rs"]
     mod graph_navigation_tracker;
     #[path = "playback_actions.rs"]
@@ -31,4 +33,6 @@ mod tests {
     mod ui_render;
     #[path = "ui_render_e2e.rs"]
     mod ui_render_e2e;
+    #[path = "vertical_and_multi_drag.rs"]
+    mod vertical_and_multi_drag;
 }

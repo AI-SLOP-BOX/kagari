@@ -3,23 +3,31 @@ component AnimationPanel() {
     Wrap(item_spacing: 4, line_spacing: 4) {
       Text("モーション", size: 14)
       If(selected_layer && !selected_layer_locked) {
-        Caption("現在フレームにキーを追加")
-        If(selected_is_3d) {
-          Button("3D位置", action: keyframe_position_3d, tone: ghost, size: small)
-          Button("3D回転", action: keyframe_rotation_3d, tone: ghost, size: small)
-          Button("3D倍率", action: keyframe_scale_3d, tone: ghost, size: small)
-        } else {
-          Button("位置", action: keyframe_position_2d, tone: ghost, size: small)
-          Button("回転", action: keyframe_rotation_2d, tone: ghost, size: small)
-          Button("倍率", action: keyframe_scale_2d, tone: ghost, size: small)
+        Wrap(item_spacing: 4, line_spacing: 4) {
+          Caption("現在フレームにキーを追加")
+          If(selected_is_3d) {
+            HStack(spacing: 4) {
+              Button("3D位置", action: keyframe_position_3d, tone: ghost, size: small)
+              Button("3D回転", action: keyframe_rotation_3d, tone: ghost, size: small)
+              Button("3D倍率", action: keyframe_scale_3d, tone: ghost, size: small)
+            }
+          } else {
+            HStack(spacing: 4) {
+              Button("位置", action: keyframe_position_2d, tone: ghost, size: small)
+              Button("回転", action: keyframe_rotation_2d, tone: ghost, size: small)
+              Button("倍率", action: keyframe_scale_2d, tone: ghost, size: small)
+            }
+          }
+          Button("不透明度", action: keyframe_opacity, tone: ghost, size: small)
+          If(selected_is_camera) {
+            HStack(spacing: 4) {
+              Button("画角", action: keyframe_camera_fov, tone: ghost, size: small)
+              Button("焦点距離", action: keyframe_camera_focus, tone: ghost, size: small)
+              Button("絞り", action: keyframe_camera_aperture, tone: ghost, size: small)
+            }
+          }
+          If(selected_is_light) { Button("ライト強度", action: keyframe_light_intensity, tone: ghost, size: small) }
         }
-        Button("不透明度", action: keyframe_opacity, tone: ghost, size: small)
-        If(selected_is_camera) {
-          Button("画角", action: keyframe_camera_fov, tone: ghost, size: small)
-          Button("焦点距離", action: keyframe_camera_focus, tone: ghost, size: small)
-          Button("絞り", action: keyframe_camera_aperture, tone: ghost, size: small)
-        }
-        If(selected_is_light) { Button("ライト強度", action: keyframe_light_intensity, tone: ghost, size: small) }
       } else {
         If(selected_layer_locked) { Caption("レイヤーがロックされています") } else {
         Caption("シーンからレイヤーを選択してください")
@@ -28,7 +36,7 @@ component AnimationPanel() {
     }
     If(selected_layer && !selected_layer_locked) {
       VStack(spacing: 5) {
-        HStack(spacing: 5) {
+        HStack(spacing: 5, align_items: center) {
           Caption("アニメーションプリセット")
           Spacer
           MaxWidth(180) { TextField(animation_preset_search, "プリセットを検索", action: animation_preset_search_changed) }

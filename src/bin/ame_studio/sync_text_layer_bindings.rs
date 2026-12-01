@@ -221,6 +221,15 @@ impl AfterEffectsStudio {
                 )
             })),
         )?;
+        self.ui.set_binding(
+            "selected_text_vertical",
+            Value::Bool(selected_layer.is_some_and(|layer| {
+                matches!(
+                    &layer.layer_type,
+                    kagari_vfx::core::timeline::LayerType::Text { vertical, .. } if *vertical
+                )
+            })),
+        )?;
         for (name, alignment) in [
             ("text_align_left", 0),
             ("text_align_center", 1),

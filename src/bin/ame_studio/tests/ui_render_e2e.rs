@@ -377,6 +377,44 @@ fn supported_locales_are_loaded_from_json_catalogs() {
 }
 
 #[test]
+fn editor_dock_tabs_and_timeline_empty_state_switch_between_ja_and_en() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let has_text = |root: &ame_ui::view::ViewNode, target: &str| {
+                !find_view_nodes(root, &|node| match &node.kind {
+                    ame_ui::view::ViewKind::Text(text)
+                    | ame_ui::view::ViewKind::TextSized { text, .. }
+                    | ame_ui::view::ViewKind::TextWeighted { text, .. } => text == target,
+                    ame_ui::view::ViewKind::Button { label, .. } => label == target,
+                    _ => false,
+                })
+                .is_empty()
+            };
+            let mut app = AfterEffectsStudio::new().unwrap();
+            invoke(&mut app, "switch_locale_ja", None);
+            invoke(&mut app, "back_to_editor", None);
+            let ja_tree = app.shared_view_tree().unwrap();
+            assert!(has_text(&ja_tree.root, "構成"));
+            assert!(has_text(&ja_tree.root, "属性"));
+            assert!(has_text(&ja_tree.root, "効果"));
+            assert!(has_text(&ja_tree.root, "カラー"));
+
+            invoke(&mut app, "switch_locale_en", None);
+            let en_tree = app.shared_view_tree().unwrap();
+            assert!(has_text(&en_tree.root, "Project"));
+            assert!(has_text(&en_tree.root, "Props"));
+            assert!(has_text(&en_tree.root, "FX"));
+            assert!(has_text(&en_tree.root, "Color"));
+
+            invoke(&mut app, "switch_locale_ja", None);
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
 fn canvas_accessibility_items_expose_composition_and_playhead() {
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)

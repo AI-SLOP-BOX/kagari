@@ -35,6 +35,9 @@ fn roto_brush_pointer_strokes_are_persisted_and_undoable() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
     app.on_canvas_pointer_event(
         "kagari.viewport",
@@ -117,6 +120,9 @@ fn roto_brush_persists_interpolated_stylus_pressure_and_coalesced_samples() {
         tilt: Some([0.05, -0.1]),
         coalesced_samples,
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
 
     app.on_canvas_pointer_event(
@@ -230,6 +236,9 @@ fn roto_brush_discards_live_stroke_when_composition_resizes() {
         tilt: None,
         coalesced_samples: Vec::new(),
         space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
     };
 
     app.on_canvas_pointer_event(

@@ -527,7 +527,7 @@ impl AfterEffectsStudio {
     }
 
     pub(crate) fn cycle_video_export_codec(&mut self) {
-        self.set_video_export_codec_index((self.video_export_codec_idx + 1) % 4);
+        self.set_video_export_codec_index((self.video_export_codec_idx + 1) % 5);
     }
 
     pub(crate) fn set_video_export_codec(&mut self, label: &str) {
@@ -536,6 +536,7 @@ impl AfterEffectsStudio {
             "H.265 · MP4" => 1,
             "ProRes 422 · MOV" => 2,
             "ProRes 4444 · MOV" => 3,
+            "H.265 10-bit · MP4" => 4,
             _ => return,
         };
         self.set_video_export_codec_index(idx);
@@ -545,9 +546,9 @@ impl AfterEffectsStudio {
         if self.export_in_progress() {
             return;
         }
-        self.video_export_codec_idx = idx % 4;
+        self.video_export_codec_idx = idx % 5;
         let mut path = expand_home_path(self.video_output_path.trim());
-        path.set_extension(if self.video_export_codec_idx >= 2 {
+        path.set_extension(if matches!(self.video_export_codec_idx, 2 | 3) {
             "mov"
         } else {
             "mp4"

@@ -2,6 +2,14 @@ use super::*;
 
 impl AfterEffectsStudio {
     pub(crate) fn handle_timeline_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
+        match event.phase {
+            CanvasPointerPhase::Cancelled => {
+                self.timeline_hover_pos = None;
+            }
+            CanvasPointerPhase::Down | CanvasPointerPhase::Moved | CanvasPointerPhase::Up => {
+                self.timeline_hover_pos = Some([event.x, event.y]);
+            }
+        }
         if self.timeline_width <= 0.0 {
             return false;
         }
@@ -11,6 +19,7 @@ impl AfterEffectsStudio {
                 self.timeline_clip_drag = None;
                 self.timeline_work_area_drag = None;
                 self.timeline_snap_frame = None;
+                self.timeline_prop_drag = None;
                 if event.y <= 12.0 {
                     if let Some((start_frame, end_frame)) = self.playback_range {
                         let duration = self
@@ -39,12 +48,82 @@ impl AfterEffectsStudio {
                         }
                     }
                 }
-                // Select from the same row geometry used by the layer labels.
-                let track_index = ((event.y - 22.0 + self.timeline_vertical_scroll) / 28.0).floor();
-                if track_index >= 0.0 {
+                // Select from the same row geometry used by the timeline display rows.
+                let content_y = event.y - 22.0 + self.timeline_vertical_scroll;
+                let layers_snapshot = self.timeline_layers();
+                if self.timeline_nle_mode && content_y >= 0.0 {
+                    let duration = self
+                        .project_model
+                        .active_composition()
+                        .duration_frames
+                        .max(1);
+                    let (timeline_start, visible_frames) = self.timeline_window(duration);
+                    let frame_at_x =
+                        timeline_start + (event.x / self.timeline_width.max(1.0)) * visible_frames;
+                    let lanes = pack_layers_into_nle_tracks(&layers_snapshot);
+                    if let Some(layer_idx) =
+                        hit_test_nle_track_clip(&layers_snapshot, &lanes, content_y, frame_at_x)
+                    {
+                        if let Some(layer) = layers_snapshot.get(layer_idx) {
+                            self.selected_layer_id = Some(layer.id.clone());
+                            self.sync_selected_layer_controls();
+                            self.sync_bindings_logged();
+                            return true;
+                        }
+                    }
+                }
+                let display_rows =
+                    build_timeline_display_rows(&layers_snapshot, &self.expanded_timeline_layers);
+                let matched_row = if content_y >= 0.0 {
+                    display_rows.into_iter().find(|row| {
+                        let (y_top, h) = match row {
+                            TimelineDisplayRow::Layer { y_top, height, .. }
+                            | TimelineDisplayRow::Property { y_top, height, .. } => (*y_top, *height),
+                        };
+                        content_y >= y_top && content_y < y_top + h
+                    })
+                } else {
+                    None
+                };
+                if let Some(TimelineDisplayRow::Property {
+                    layer_id,
+                    prop,
+                    keyframes,
+                    ..
+                }) = matched_row
+                {
+                    let duration = self
+                        .project_model
+                        .active_composition()
+                        .duration_frames
+                        .max(1);
+                    let (timeline_start, visible_frames) = self.timeline_window(duration);
+                    self.selected_layer_id = Some(layer_id.clone());
+                    if let Some(kf) = keyframes.into_iter().find(|kf| {
+                        let kx =
+                            self.timeline_width * (f64::from(*kf) - timeline_start) / visible_frames;
+                        (event.x - kx).abs() <= 7.0
+                    }) {
+                        self.timeline_scrubbing = false;
+                        self.current_frame = kf.min(duration.saturating_sub(1));
+                        self.current_time =
+                            format_timecode(self.current_frame, self.project_fps);
+                        self.timeline_prop_drag = Some((layer_id, prop, kf));
+                        self.sync_selected_layer_controls();
+                        self.sync_bindings_logged();
+                        return true;
+                    }
+                    if event.x <= 20.0 {
+                        self.toggle_property_keyframe_at_current(&layer_id, prop);
+                        self.timeline_scrubbing = false;
+                        return true;
+                    }
+                } else if let Some(TimelineDisplayRow::Layer { layer_idx, y_top, .. }) =
+                    matched_row
+                {
                     let layer_data =
-                        self.timeline_layers()
-                            .get(track_index as usize)
+                        layers_snapshot
+                            .get(layer_idx)
                             .map(|layer| {
                                 (
                                     layer.id.clone(),
@@ -73,7 +152,44 @@ impl AfterEffectsStudio {
                     if let Some((layer_id, in_frame, out_frame, locked, keyframes, marker_frames)) =
                         layer_data
                     {
+                        if event.modifiers.shift {
+                            if let Some(prev) = self.selected_layer_id.clone() {
+                                if prev != layer_id {
+                                    self.align_selected_layer_ids.insert(prev);
+                                }
+                            }
+                            if !self.align_selected_layer_ids.remove(&layer_id) {
+                                self.align_selected_layer_ids.insert(layer_id.clone());
+                            }
+                        } else if !self.align_selected_layer_ids.contains(&layer_id) {
+                            self.align_selected_layer_ids.clear();
+                        }
                         self.selected_layer_id = Some(layer_id.clone());
+                        if event.x <= 16.0 {
+                            self.toggle_timeline_layer_expanded(&layer_id);
+                            self.timeline_scrubbing = false;
+                            self.sync_selected_layer_controls();
+                            self.sync_bindings_logged();
+                            return true;
+                        }
+                        if event.click_count >= 2 && !event.modifiers.shift {
+                            let is_precomp = self
+                                .project_model
+                                .active_composition()
+                                .layers
+                                .iter()
+                                .any(|l| {
+                                    l.id == layer_id
+                                        && matches!(
+                                            l.layer_type,
+                                            kagari_vfx::core::timeline::LayerType::PreComp { .. }
+                                        )
+                                });
+                            if is_precomp {
+                                self.open_selected_precomp();
+                                return true;
+                            }
+                        }
                         self.sync_selected_layer_controls();
                         let duration = self
                             .project_model
@@ -87,7 +203,7 @@ impl AfterEffectsStudio {
                         let clip_end = self.timeline_width
                             * (f64::from(out_frame) - timeline_start)
                             / visible_frames;
-                        let row_top = 22.0 + track_index * 28.0 - self.timeline_vertical_scroll;
+                        let row_top = 22.0 + y_top - self.timeline_vertical_scroll;
                         let clicked_layer_marker =
                             if event.y >= row_top + 1.0 && event.y <= row_top + 12.0 {
                                 marker_frames.into_iter().find(|marker_frame| {
@@ -109,7 +225,7 @@ impl AfterEffectsStudio {
                             self.sync_bindings_logged();
                             return true;
                         }
-                        let row_center_y = 22.0 + track_index * 28.0 + 14.0;
+                        let row_center_y = row_top + 14.0;
                         let clicked_keyframe = if (event.y - row_center_y).abs() <= 9.0 {
                             keyframes.into_iter().find(|keyframe| {
                                 let keyframe_x = self.timeline_width
@@ -121,6 +237,19 @@ impl AfterEffectsStudio {
                             None
                         };
                         if let Some(keyframe) = clicked_keyframe {
+                            if event.modifiers.shift {
+                                let key = (layer_id.clone(), keyframe);
+                                if !self.selected_keyframe_frames.remove(&key) {
+                                    self.selected_keyframe_frames.insert(key);
+                                }
+                            } else if !self
+                                .selected_keyframe_frames
+                                .contains(&(layer_id.clone(), keyframe))
+                            {
+                                self.selected_keyframe_frames.clear();
+                                self.selected_keyframe_frames
+                                    .insert((layer_id.clone(), keyframe));
+                            }
                             self.timeline_scrubbing = false;
                             self.current_frame = keyframe.min(duration.saturating_sub(1));
                             self.current_time =
@@ -133,6 +262,7 @@ impl AfterEffectsStudio {
                                     initial_out: out_frame,
                                     keyframe_source: Some(keyframe),
                                     keyframe_current: Some(keyframe),
+                                    companions: Vec::new(),
                                     mode: TimelineClipDragMode::Keyframe,
                                 });
                             }
@@ -149,6 +279,23 @@ impl AfterEffectsStudio {
                             } else {
                                 TimelineClipDragMode::Move
                             };
+                            let companions = if self.align_selected_layer_ids.len() > 1
+                                && self.align_selected_layer_ids.contains(&layer_id)
+                            {
+                                self.project_model
+                                    .active_composition()
+                                    .layers
+                                    .iter()
+                                    .filter(|l| {
+                                        l.id != layer_id
+                                            && !l.locked
+                                            && self.align_selected_layer_ids.contains(&l.id)
+                                    })
+                                    .map(|l| (l.id.clone(), l.in_frame, l.out_frame))
+                                    .collect()
+                            } else {
+                                Vec::new()
+                            };
                             self.timeline_clip_drag = Some(TimelineClipDrag {
                                 layer_id,
                                 start_x: event.x,
@@ -156,6 +303,7 @@ impl AfterEffectsStudio {
                                 initial_out: out_frame,
                                 keyframe_source: None,
                                 keyframe_current: None,
+                                companions,
                                 mode,
                             });
                             self.timeline_scrubbing = false;
@@ -164,7 +312,13 @@ impl AfterEffectsStudio {
                         }
                     }
                 }
+                if event.y > 22.0 && event.modifiers.shift {
+                    self.timeline_marquee = Some((event.x, event.y, event.x, event.y));
+                    self.timeline_scrubbing = false;
+                    return true;
+                }
                 self.timeline_scrubbing = true;
+                let prior_frame = self.current_frame;
                 let duration = self
                     .project_model
                     .active_composition()
@@ -175,8 +329,42 @@ impl AfterEffectsStudio {
                 self.current_frame = ((timeline_start + fraction * visible_frames).round() as u32)
                     .min(duration.saturating_sub(1));
                 self.current_time = format_timecode(self.current_frame, self.project_fps);
+                if self.current_frame != prior_frame && self.scrub_audio && self.audio_preview {
+                    let gain = (self.playback_volume / 100.0).clamp(0.0, 1.0) as f32;
+                    self.audio_playback.scrub_frame(
+                        self.project_model.active_composition().clone(),
+                        self.current_frame,
+                        gain,
+                        self.audio_mixer_channels(),
+                    );
+                }
                 self.sync_selected_layer_controls();
                 self.sync_bindings_logged();
+                true
+            }
+            CanvasPointerPhase::Moved if self.timeline_marquee.is_some() => {
+                if let Some((sx, sy, _, _)) = self.timeline_marquee {
+                    self.timeline_marquee = Some((sx, sy, event.x, event.y));
+                }
+                true
+            }
+            CanvasPointerPhase::Moved if self.timeline_prop_drag.is_some() => {
+                if let Some((layer_id, prop, from_frame)) = self.timeline_prop_drag.clone() {
+                    let duration = self
+                        .project_model
+                        .active_composition()
+                        .duration_frames
+                        .max(1);
+                    let (timeline_start, visible_frames) = self.timeline_window(duration);
+                    let fraction = (event.x / self.timeline_width).clamp(0.0, 1.0);
+                    let target_frame = ((timeline_start + fraction * visible_frames).round() as u32)
+                        .min(duration.saturating_sub(1));
+                    if self.move_property_keyframe(&layer_id, prop, from_frame, target_frame) {
+                        self.timeline_prop_drag = Some((layer_id, prop, target_frame));
+                        self.current_frame = target_frame;
+                        self.current_time = format_timecode(target_frame, self.project_fps);
+                    }
+                }
                 true
             }
             CanvasPointerPhase::Moved if self.timeline_work_area_drag.is_some() => {
@@ -189,6 +377,7 @@ impl AfterEffectsStudio {
             }
             CanvasPointerPhase::Moved if self.timeline_scrubbing => {
                 self.stop_playback();
+                let prior_frame = self.current_frame;
                 let duration = self
                     .project_model
                     .active_composition()
@@ -199,24 +388,39 @@ impl AfterEffectsStudio {
                 self.current_frame = ((timeline_start + fraction * visible_frames).round() as u32)
                     .min(duration.saturating_sub(1));
                 self.current_time = format_timecode(self.current_frame, self.project_fps);
+                if self.current_frame != prior_frame && self.scrub_audio && self.audio_preview {
+                    let gain = (self.playback_volume / 100.0).clamp(0.0, 1.0) as f32;
+                    self.audio_playback.scrub_frame(
+                        self.project_model.active_composition().clone(),
+                        self.current_frame,
+                        gain,
+                        self.audio_mixer_channels(),
+                    );
+                }
                 self.sync_selected_layer_controls();
                 self.sync_bindings_logged();
                 true
             }
             CanvasPointerPhase::Moved => false,
             CanvasPointerPhase::Up => {
+                if let Some((mx0, my0, mx1, my1)) = self.timeline_marquee.take() {
+                    self.apply_timeline_marquee_selection(mx0, my0, mx1, my1);
+                }
                 self.timeline_scrubbing = false;
                 self.timeline_clip_drag = None;
                 self.timeline_work_area_drag = None;
                 self.timeline_snap_frame = None;
+                self.timeline_prop_drag = None;
                 self.finish_history_interaction("タイムラインで編集");
                 true
             }
             CanvasPointerPhase::Cancelled => {
+                self.timeline_marquee = None;
                 self.timeline_scrubbing = false;
                 self.timeline_clip_drag = None;
                 self.timeline_work_area_drag = None;
                 self.timeline_snap_frame = None;
+                self.timeline_prop_drag = None;
                 self.finish_history_interaction("タイムラインで編集");
                 false
             }
