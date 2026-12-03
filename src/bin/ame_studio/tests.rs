@@ -17,10 +17,14 @@ mod tests {
     mod ameui_reload;
     #[path = "camera_projects.rs"]
     mod camera_projects;
+    #[path = "canvas_navigation.rs"]
+    mod canvas_navigation;
     #[path = "color_grading.rs"]
     mod color_grading;
     #[path = "gizmos_and_text.rs"]
     mod gizmos_and_text;
+    #[path = "graph_and_mask_tools.rs"]
+    mod graph_and_mask_tools;
     #[path = "graph_navigation_tracker.rs"]
     mod graph_navigation_tracker;
     #[path = "playback_actions.rs"]

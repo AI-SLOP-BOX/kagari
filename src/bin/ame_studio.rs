@@ -148,6 +148,15 @@ pub struct AfterEffectsStudio {
     node_graph_bounds: Option<(f64, f64, f64, f64)>,
     node_graph_positions: std::collections::HashMap<u64, (f64, f64)>,
     node_graph_drag_node: Option<(u64, f64, f64)>,
+    node_graph_pan_drag: Option<([f64; 2], [f64; 2])>,
+    graph_pan_drag: Option<(f64, f64)>,
+    graph_scrubbing: bool,
+    timeline_pan_drag: Option<(f64, f64, f64, f64)>,
+    flowchart_pan_drag: Option<([f64; 2], [f64; 2])>,
+    flowchart_pan: [f64; 2],
+    flowchart_zoom: f64,
+    node_graph_pan: [f64; 2],
+    node_graph_zoom: f64,
     node_graph_drag_wire: Option<(u64, (f64, f64), (f64, f64))>,
     node_graph_live_preview: bool,
     engine_hub_expanded: bool,
@@ -234,6 +243,7 @@ pub struct AfterEffectsStudio {
     viewport_split_wipe_enabled: bool,
     viewport_split_wipe_pos: f64,
     export_lufs_normalize: bool,
+    export_auto_ducking: bool,
     preview_cache_dir: String,
     temp_dir: String,
     autosave_dir: String,
@@ -284,6 +294,15 @@ pub struct AfterEffectsStudio {
     viewport_wipe_enabled: bool,
     viewport_wipe_split: f64,
     viewport_wipe_dragging: bool,
+    motion_sketch_armed: bool,
+    motion_sketch_recording: bool,
+    motion_sketch_samples: Vec<(u32, [f32; 2])>,
+    puppet_pin_drag: Option<usize>,
+    graph_smoother_tolerance: f64,
+    graph_wiggle_freq: f64,
+    graph_wiggle_amp: f64,
+    mask_auto_trace_threshold: f64,
+    mask_caf_mode: String,
     viewport_scale_drag: Option<(String, [f32; 2], [f32; 2], [f64; 2])>,
     viewport_rotation_drag: Option<ViewportRotationDrag>,
     viewport_hover_pos: Option<[f64; 2]>,
@@ -469,6 +488,10 @@ mod ame_studio_text_ops;
 
 #[path = "ame_studio/mask_ops.rs"]
 mod ame_studio_mask_ops;
+#[path = "ame_studio/motion_sketch_ops.rs"]
+mod ame_studio_motion_sketch_ops;
+#[path = "ame_studio/puppet_ops.rs"]
+mod ame_studio_puppet_ops;
 
 #[path = "ame_studio/layer_ops.rs"]
 mod ame_studio_layer_ops;
@@ -608,6 +631,9 @@ pub(crate) use ame_studio_timeline_graph_channels::*;
 #[path = "ame_studio/timeline_graph_interpolation.rs"]
 mod ame_studio_timeline_graph_interpolation;
 pub(crate) use ame_studio_timeline_graph_interpolation::*;
+#[path = "ame_studio/timeline_graph_tools.rs"]
+mod ame_studio_timeline_graph_tools;
+pub(crate) use ame_studio_timeline_graph_tools::*;
 #[path = "ame_studio/timeline_graph_keyframes.rs"]
 mod ame_studio_timeline_graph_keyframes;
 pub(crate) use ame_studio_timeline_graph_keyframes::*;

@@ -648,5 +648,38 @@ impl AfterEffectsStudio {
                 &knob,
             );
         }
+        self.draw_motion_sketch_overlay(scene);
+        self.draw_puppet_pin_overlays(scene);
+    }
+
+    pub(crate) fn handle_viewport_wipe_pointer(
+        &mut self,
+        phase: CanvasPointerPhase,
+        event_x: f64,
+        point: [f64; 2],
+        left: f64,
+        scale_x: f64,
+        alt_pressed: bool,
+    ) -> bool {
+        if !self.viewport_wipe_enabled {
+            return false;
+        }
+        let comp_w = f64::from(self.project_model.active_composition().width.max(1));
+        let split_screen_x = left + comp_w * self.viewport_wipe_split.clamp(0.05, 0.95) * scale_x;
+        match phase {
+            CanvasPointerPhase::Down if !alt_pressed && (event_x - split_screen_x).abs() <= 14.0 => {
+                self.viewport_wipe_dragging = true;
+                true
+            }
+            CanvasPointerPhase::Moved if self.viewport_wipe_dragging => {
+                self.viewport_wipe_split = (point[0] / comp_w).clamp(0.05, 0.95);
+                true
+            }
+            CanvasPointerPhase::Up if self.viewport_wipe_dragging => {
+                self.viewport_wipe_dragging = false;
+                true
+            }
+            _ => false,
+        }
     }
 }

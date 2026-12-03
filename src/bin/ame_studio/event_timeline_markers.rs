@@ -277,6 +277,10 @@ impl AfterEffectsStudio {
                 self.export_lufs_normalize = val;
                 true
             }
+            ("export_auto_ducking_changed", Some(ActionValue::Checked(val))) => {
+                self.export_auto_ducking = val;
+                true
+            }
             ("export_preset_youtube_4k", _) => {
                 self.video_export_codec_idx = 0;
                 self.video_export_quality = 92;
@@ -297,13 +301,18 @@ impl AfterEffectsStudio {
                 self.save_status = "縦型 Shorts 9:16 (-14 LUFS) プリセットを適用".to_owned();
                 true
             }
-            ("smart_reframe_9x16", _) => {
+            ("smart_reframe_9x16", _) | ("smart_reframe_1x1", _) | ("smart_reframe_4x5", _) => {
+                use kagari_vfx::core::smart_reframe::{
+                    apply_smart_reframe_to_composition, ReframeTargetAspect,
+                };
+                let (aspect, label) = match action_name {
+                    "smart_reframe_1x1" => (ReframeTargetAspect::Square1x1, "1:1"),
+                    "smart_reframe_4x5" => (ReframeTargetAspect::Portrait4x5, "4:5"),
+                    _ => (ReframeTargetAspect::Vertical9x16, "9:16"),
+                };
                 let comp_mut = self.project_model.active_composition_mut();
-                let kfs = kagari_vfx::core::smart_reframe::apply_smart_reframe_to_composition(
-                    comp_mut,
-                    kagari_vfx::core::smart_reframe::ReframeTargetAspect::Vertical9x16,
-                );
-                self.save_status = format!("スマート 9:16 リフレーム完了 ({} キーフレーム)", kfs);
+                let kfs = apply_smart_reframe_to_composition(comp_mut, aspect);
+                self.save_status = format!("スマート {label} リフレーム完了 ({kfs} キーフレーム)");
                 self.mark_project_changed();
                 true
             }

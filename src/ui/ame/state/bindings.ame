@@ -78,6 +78,7 @@
   bind timeline_view_markers: Bool = false;
   bind timeline_snap_enabled: Bool = true;
   bind timeline_view_graph: Bool = false;
+  bind motion_sketch_armed: Bool = false;
   bind timeline_view_flowchart: Bool = false;
   bind graph_channel_label: String = "位置 X";
   bind graph_effect_channel: Bool = false;
@@ -86,6 +87,11 @@
   bind has_graph_channels: Bool = false;
   bind graph_has_keyframes: Bool = false;
   bind graph_interpolation_label: String = "キー未選択";
+  bind graph_smoother_tolerance: Float = 2.0;
+  bind graph_wiggle_freq: Float = 2.5;
+  bind graph_wiggle_amp: Float = 18.0;
+  bind mask_auto_trace_threshold: Float = 0.5;
+  bind mask_caf_mode: String = "オブジェクト";
   bind selected_tool: String = "Selection";
   bind selected_tool_select: Bool = true;
   bind selected_tool_hand: Bool = false;
@@ -338,6 +344,7 @@
   bind viewport_split_wipe_enabled: Bool = false;
   bind shuttle_label: String = "";
   bind export_lufs_normalize: Bool = true;
+  bind export_auto_ducking: Bool = false;
   bind audio_tracks: List<AudioTrack> = [];
   bind has_audio_tracks: Bool = false;
   bind timeline_markers: List<TimelineMarkerItem> = [];

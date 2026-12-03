@@ -20,6 +20,14 @@ pub(super) struct QcBatchReport {
     pub(super) to_frame: u32,
     pub(super) analyzed_frames: usize,
     pub(super) warning_frames: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) audio_lufs: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) audio_true_peak_dbtp: Option<f32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) audio_warnings: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) missing_assets: Vec<String>,
     pub(super) frames: Vec<QcReport>,
 }
 
@@ -32,9 +40,26 @@ pub(super) struct QcArgs {
     pub(super) json: bool,
     pub(super) output: Option<String>,
     pub(super) fail_on_warnings: bool,
+    pub(super) target_lufs: Option<f32>,
+    pub(super) loudness_tolerance: f32,
+    pub(super) gpu: bool,
 }
 
 pub(super) fn cmd_qc(args: QcArgs) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(not(feature = "cli-gpu"))]
+    if args.gpu {
+        return Err(
+            "--gpu requires the optional cli-gpu feature; rebuild with --features cli-gpu".into(),
+        );
+    }
+    if let Some(target_lufs) = args.target_lufs {
+        if !target_lufs.is_finite() || !(-60.0..=-1.0).contains(&target_lufs) {
+            return Err("--target-lufs must be a finite value between -60.0 and -1.0 LUFS".into());
+        }
+    }
+    if !args.loudness_tolerance.is_finite() || !(0.1..=24.0).contains(&args.loudness_tolerance) {
+        return Err("--loudness-tolerance must be a finite value between 0.1 and 24.0 LU".into());
+    }
     if let Some(path) = args.output.as_deref() {
         super::frame::ensure_output_does_not_replace_source(&args.project_path, path)?;
     }
@@ -64,7 +89,26 @@ pub(super) fn cmd_qc(args: QcArgs) -> Result<(), Box<dyn std::error::Error>> {
         return Err("QC range exceeds the 1,000,000 frame safety limit".into());
     }
     let mut reports = Vec::with_capacity(frame_count);
+    #[cfg(feature = "cli-gpu")]
+    let mut gpu_renderer = if args.gpu {
+        eprintln!("Using headless WGPU renderer for QC analysis");
+        Some(kagari_vfx::core::headless_gpu::HeadlessGpuRenderer::new()?)
+    } else {
+        None
+    };
     for current in from..=to {
+        #[cfg(feature = "cli-gpu")]
+        let pixels = if let Some(gpu) = gpu_renderer.as_mut() {
+            if !kagari_vfx::core::render_capability::software_preview_required(comp, current) {
+                gpu.render_rgba8(comp, current, 0.0, 0)
+                    .unwrap_or_else(|_| render_frame_to_pixels(comp, current, comp.width, comp.height, 0.0, 0))
+            } else {
+                render_frame_to_pixels(comp, current, comp.width, comp.height, 0.0, 0)
+            }
+        } else {
+            render_frame_to_pixels(comp, current, comp.width, comp.height, 0.0, 0)
+        };
+        #[cfg(not(feature = "cli-gpu"))]
         let pixels = render_frame_to_pixels(comp, current, comp.width, comp.height, 0.0, 0);
         reports.push(build_qc_report(comp, current, &pixels)?);
         if frame_count > 1 && (reports.len() % 10 == 0 || current == to) {
@@ -78,6 +122,9 @@ pub(super) fn cmd_qc(args: QcArgs) -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .filter(|report| !report.warnings.is_empty())
         .count();
+    let (audio_lufs, audio_true_peak_dbtp, audio_warnings) =
+        analyze_composition_audio_qc(comp, from, to, args.target_lufs, args.loudness_tolerance);
+    let missing_assets = collect_missing_composition_assets(comp);
     let batch = QcBatchReport {
         schema_version: 1,
         composition: comp.name.clone(),
@@ -85,6 +132,10 @@ pub(super) fn cmd_qc(args: QcArgs) -> Result<(), Box<dyn std::error::Error>> {
         to_frame: to,
         analyzed_frames: reports.len(),
         warning_frames,
+        audio_lufs,
+        audio_true_peak_dbtp,
+        audio_warnings: audio_warnings.clone(),
+        missing_assets: missing_assets.clone(),
         frames: reports,
     };
     let rendered = if args.json {
@@ -98,10 +149,135 @@ pub(super) fn cmd_qc(args: QcArgs) -> Result<(), Box<dyn std::error::Error>> {
     } else {
         println!("{rendered}");
     }
-    if args.fail_on_warnings && warning_frames > 0 {
-        return Err(format!("QC found warnings in {warning_frames} frame(s)").into());
+    if args.fail_on_warnings
+        && (warning_frames > 0 || !audio_warnings.is_empty() || !missing_assets.is_empty())
+    {
+        return Err(format!(
+            "QC found warnings ({warning_frames} frame(s), {} audio warning(s), {} missing asset(s))",
+            audio_warnings.len(),
+            missing_assets.len()
+        )
+        .into());
     }
     Ok(())
+}
+
+pub(super) fn collect_missing_composition_assets(comp: &Composition) -> Vec<String> {
+    use kagari_vfx::core::timeline::{EffectType, LayerType};
+    use std::path::Path;
+
+    let mut missing = Vec::new();
+    for layer in &comp.layers {
+        match &layer.layer_type {
+            LayerType::Image { path } | LayerType::Audio { path, .. } if !path.is_empty() => {
+                if !Path::new(path).exists() {
+                    missing.push(format!("{}: {path}", layer.name));
+                }
+            }
+            LayerType::Video {
+                frames_dir,
+                audio_wav,
+                ..
+            } => {
+                if !frames_dir.is_empty() && !Path::new(frames_dir).exists() {
+                    missing.push(format!("{}: {frames_dir}", layer.name));
+                }
+                if let Some(wav) = audio_wav {
+                    if !wav.is_empty() && !Path::new(wav).exists() {
+                        missing.push(format!("{} (audio): {wav}", layer.name));
+                    }
+                }
+            }
+            _ => {}
+        }
+        for effect in &layer.effects {
+            if let EffectType::ColorGradeLUT { lut_path, .. } = &effect.effect_type {
+                if !lut_path.is_empty() {
+                    if !Path::new(lut_path).exists() {
+                        missing.push(format!("{} (LUT): {lut_path}", layer.name));
+                    } else if let Err(err) =
+                        kagari_vfx::core::ocio_color::Lut3D::load_lut_file(lut_path)
+                    {
+                        missing.push(format!("{} (invalid LUT): {lut_path} ({err})", layer.name));
+                    }
+                }
+            }
+        }
+    }
+    missing
+}
+
+pub(super) fn analyze_composition_audio_qc(
+    comp: &Composition,
+    from: u32,
+    to: u32,
+    target_lufs: Option<f32>,
+    loudness_tolerance: f32,
+) -> (Option<f32>, Option<f32>, Vec<String>) {
+    use kagari_vfx::core::audio_engine::{
+        MasterDspParams, composition_contains_audio_sources, mix_audio_for_frame,
+    };
+    use kagari_vfx::core::pro_loudness::measure_integrated_lufs;
+
+    if !composition_contains_audio_sources(comp) {
+        return (None, None, Vec::new());
+    }
+    const SAMPLE_RATE: u32 = 48_000;
+    let samples_per_frame = (SAMPLE_RATE as usize / comp.fps.max(1) as usize).max(1);
+    let dsp = MasterDspParams::bypass();
+    let mut all_samples = Vec::new();
+    let mut channels = 2usize;
+
+    for current in from..=to {
+        let (buf, _) = mix_audio_for_frame(comp, current, SAMPLE_RATE, samples_per_frame, &dsp);
+        if buf.len() == samples_per_frame {
+            channels = 1;
+        }
+        all_samples.extend_from_slice(&buf);
+    }
+
+    if all_samples.is_empty() {
+        return (None, None, Vec::new());
+    }
+    let lufs = measure_integrated_lufs(&all_samples, SAMPLE_RATE, channels);
+    let peak = all_samples
+        .iter()
+        .copied()
+        .map(f32::abs)
+        .fold(0.0f32, f32::max);
+    let true_peak_dbtp = if peak > 1e-6 {
+        20.0 * peak.log10()
+    } else {
+        -120.0
+    };
+    let mut warnings = Vec::new();
+    if true_peak_dbtp > -1.0 {
+        warnings.push(format!(
+            "Audio true peak exceeds -1.0 dBTP ({true_peak_dbtp:.2} dBTP)"
+        ));
+    }
+    if lufs.is_finite() {
+        if let Some(target) = target_lufs {
+            if (lufs - target).abs() > loudness_tolerance {
+                warnings.push(format!(
+                    "Audio loudness {lufs:.1} LUFS deviates from target {target:.1} +/- {loudness_tolerance:.1} LUFS"
+                ));
+            }
+        } else if lufs > -9.0 {
+            warnings.push(format!(
+                "Audio loudness is too hot ({lufs:.1} LUFS > -9.0 LUFS)"
+            ));
+        } else if lufs < -30.0 {
+            warnings.push(format!(
+                "Audio loudness is very quiet ({lufs:.1} LUFS < -30.0 LUFS)"
+            ));
+        }
+    }
+    (
+        lufs.is_finite().then_some(lufs),
+        Some(true_peak_dbtp),
+        warnings,
+    )
 }
 
 pub(super) fn build_qc_report(
@@ -166,7 +342,10 @@ fn format_qc_report(report: &QcReport) -> String {
 }
 
 fn format_qc_batch_report(batch: &QcBatchReport) -> String {
-    let status = if batch.warning_frames == 0 {
+    let status = if batch.warning_frames == 0
+        && batch.audio_warnings.is_empty()
+        && batch.missing_assets.is_empty()
+    {
         "PASS"
     } else {
         "WARN"
@@ -179,6 +358,16 @@ fn format_qc_batch_report(batch: &QcBatchReport) -> String {
         batch.analyzed_frames,
         batch.warning_frames
     )];
+    if let (Some(lufs), Some(peak)) = (batch.audio_lufs, batch.audio_true_peak_dbtp) {
+        lines.push(format!("Audio: {lufs:.1} LUFS, True Peak {peak:.2} dBTP"));
+    }
+    lines.extend(batch.audio_warnings.iter().map(|w| format!("⚠ {w}")));
+    lines.extend(
+        batch
+            .missing_assets
+            .iter()
+            .map(|asset| format!("⚠ Missing asset: {asset}")),
+    );
     for report in &batch.frames {
         lines.push(String::new());
         lines.push(format_qc_report(report));

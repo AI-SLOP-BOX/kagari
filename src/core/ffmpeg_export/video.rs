@@ -3,7 +3,26 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::Sender;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+
+fn ffmpeg_encoders_output() -> &'static str {
+    static ENCODERS: OnceLock<String> = OnceLock::new();
+    ENCODERS
+        .get_or_init(|| {
+            ffmpeg_command()
+                .args(["-hide_banner", "-encoders"])
+                .output()
+                .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+                .unwrap_or_default()
+        })
+        .as_str()
+}
+
+fn ffmpeg_has_encoder(encoder_name: &str) -> bool {
+    ffmpeg_encoders_output()
+        .lines()
+        .any(|line| line.split_whitespace().nth(1) == Some(encoder_name))
+}
 
 use rayon::prelude::*;
 
@@ -175,10 +194,17 @@ where
 
             match &config.codec {
                 VideoCodec::H264 => {
-                    let crf = 51u8 - ((u16::from(config.quality) * 39 + 50) / 100) as u8;
-                    cmd.args(["-c:v", "libx264", "-preset", "fast", "-crf"])
-                        .arg(crf.to_string())
-                        .args(["-pix_fmt", "yuv420p"]);
+                    if !ffmpeg_has_encoder("libx264") && ffmpeg_has_encoder("libopenh264") {
+                        let bitrate_kbps = 1_000u32 + u32::from(config.quality) * 150;
+                        cmd.args(["-c:v", "libopenh264", "-b:v"])
+                            .arg(format!("{bitrate_kbps}k"))
+                            .args(["-pix_fmt", "yuv420p"]);
+                    } else {
+                        let crf = 51u8 - ((u16::from(config.quality) * 39 + 50) / 100) as u8;
+                        cmd.args(["-c:v", "libx264", "-preset", "fast", "-crf"])
+                            .arg(crf.to_string())
+                            .args(["-pix_fmt", "yuv420p"]);
+                    }
                 }
                 VideoCodec::ProRes422 => {
                     cmd.args([

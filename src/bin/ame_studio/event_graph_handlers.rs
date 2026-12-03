@@ -521,6 +521,92 @@ impl AfterEffectsStudio {
                 };
                 Ok(Some(false))
             }
+            ("graph_smoother_tolerance_changed", Some(ActionValue::Number(value))) => {
+                if value.is_finite() {
+                    self.graph_smoother_tolerance = value.clamp(0.05, 20.0);
+                }
+                Ok(Some(false))
+            }
+            ("graph_wiggle_freq_changed", Some(ActionValue::Number(value))) => {
+                if value.is_finite() {
+                    self.graph_wiggle_freq = value.clamp(0.1, 20.0);
+                }
+                Ok(Some(false))
+            }
+            ("graph_wiggle_amp_changed", Some(ActionValue::Number(value))) => {
+                if value.is_finite() {
+                    self.graph_wiggle_amp = value.clamp(0.5, 200.0);
+                }
+                Ok(Some(false))
+            }
+            ("graph_smooth_keyframes", _) => {
+                if let Some(layer_id) = self.selected_layer_id.as_deref() {
+                    let tol = self.graph_smoother_tolerance as f32;
+                    if let Some((layer, camera, light)) =
+                        graph_targets_mut(self.project_model.active_composition_mut(), layer_id)
+                    {
+                        if smooth_graph_channel(
+                            layer,
+                            camera,
+                            light,
+                            self.selected_mask_id.as_deref(),
+                            self.selected_effect_id.as_deref(),
+                            self.graph_effect_parameter_id.as_deref(),
+                            self.graph_channel,
+                            Some(tol),
+                        )
+                        .is_some()
+                        {
+                            self.mark_project_changed();
+                        }
+                    }
+                    self.timeline_view = TimelineView::Graph;
+                }
+                Ok(Some(false))
+            }
+            ("graph_wiggle_keyframes", _) => {
+                if let Some(layer_id) = self.selected_layer_id.as_deref() {
+                    let (end_frame, fps) = {
+                        let comp = self.project_model.active_composition();
+                        (
+                            comp.duration_frames.saturating_sub(1).max(1),
+                            comp.fps.max(1),
+                        )
+                    };
+                    let seed = self.current_frame.wrapping_add(1337);
+                    let freq = self.graph_wiggle_freq as f32;
+                    let amp = self.graph_wiggle_amp as f32;
+                    if let Some((layer, camera, light)) =
+                        graph_targets_mut(self.project_model.active_composition_mut(), layer_id)
+                    {
+                        if wiggle_graph_channel(
+                            layer,
+                            camera,
+                            light,
+                            self.selected_mask_id.as_deref(),
+                            self.selected_effect_id.as_deref(),
+                            self.graph_effect_parameter_id.as_deref(),
+                            self.graph_channel,
+                            0,
+                            end_frame,
+                            fps,
+                            seed,
+                            Some(freq),
+                            Some(amp),
+                        )
+                        .is_some()
+                        {
+                            self.mark_project_changed();
+                        }
+                    }
+                    self.timeline_view = TimelineView::Graph;
+                }
+                Ok(Some(false))
+            }
+            ("toggle_motion_sketch", _) => {
+                self.toggle_motion_sketch();
+                Ok(Some(false))
+            }
             _ => Ok(None),
         }
     }

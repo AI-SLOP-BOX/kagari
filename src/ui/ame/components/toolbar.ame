@@ -10,6 +10,7 @@ component ToolBar() {
             If(selected_tool == "Shape") { IconButton("shape", action: tool_shape, tone: primary, size: small) } else { IconButton("shape", action: tool_shape, tone: ghost, size: small) }
             If(selected_tool == "Pen") { IconButton("edit", action: tool_pen, tone: primary, size: small) } else { IconButton("edit", action: tool_pen, tone: ghost, size: small) }
             If(selected_tool_roto) { IconButton("brush", action: tool_roto, tone: primary, size: small) } else { IconButton("brush", action: tool_roto, tone: ghost, size: small) }
+            If(selected_tool == "Puppet") { Button("ピン", action: tool_puppet, tone: primary, size: small) } else { Button("ピン", action: tool_puppet, tone: ghost, size: small) }
             IconButton("undo", action: undo_project, tone: ghost, size: small, disabled: !can_undo)
             IconButton("redo", action: redo_project, tone: ghost, size: small, disabled: !can_redo)
             IconButton("effect", action: add_adjustment_layer, tone: ghost, size: small)
@@ -34,6 +35,7 @@ component ToolBar() {
                 If(selected_tool == "Shape") { IconButton("shape", action: tool_shape, tone: primary, size: small).tooltip("シェイプツール (G)") } else { IconButton("shape", action: tool_shape, tone: ghost, size: small).tooltip("シェイプツール (G)") }
                 If(selected_tool == "Pen") { IconButton("edit", action: tool_pen, tone: primary, size: small).tooltip("ペンツール (P)") } else { IconButton("edit", action: tool_pen, tone: ghost, size: small).tooltip("ペンツール (P)") }
                 If(selected_tool_roto) { IconButton("brush", action: tool_roto, tone: primary, size: small).tooltip("ロトブラシ") } else { IconButton("brush", action: tool_roto, tone: ghost, size: small).tooltip("ロトブラシ") }
+                If(selected_tool == "Puppet") { Button("ピン", action: tool_puppet, tone: primary, size: small).tooltip("パペットピンツール") } else { Button("ピン", action: tool_puppet, tone: ghost, size: small).tooltip("パペットピンツール") }
               }
             }
             Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 16)

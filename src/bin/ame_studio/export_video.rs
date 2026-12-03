@@ -104,20 +104,54 @@ impl AfterEffectsStudio {
         let worker_terminal_event = terminal_event.clone();
         let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let worker_cancel = cancel.clone();
+        let lufs_normalize = self.export_lufs_normalize;
+        let auto_ducking = self.export_auto_ducking;
         let spawn_result = std::thread::Builder::new()
             .name("kagari-video-export".to_owned())
             .spawn(move || {
                 let audio_wav = if has_audio {
                     let master_dsp = kagari_vfx::core::audio_engine::MasterDspParams::default();
-                    match kagari_vfx::core::audio_engine::mix_composition_to_wav_cancelable(
-                        &composition,
-                        0,
-                        config.total_frames,
-                        48_000,
-                        None,
-                        &master_dsp,
-                        &worker_cancel,
-                    ) {
+                    let loudness = lufs_normalize.then_some(
+                        kagari_vfx::core::audio_engine::LoudnessNormalization {
+                            target_lufs: -14.0,
+                            max_true_peak_dbtp: -1.0,
+                        },
+                    );
+                    let ducking = if auto_ducking {
+                        find_auto_ducking_sidechain_layer(&composition).map(|sidechain_layer| {
+                            kagari_vfx::core::audio_engine::AutoDuckingConfig {
+                                sidechain_layer,
+                                ..Default::default()
+                            }
+                        })
+                    } else {
+                        None
+                    };
+                    let mix_result = if loudness.is_some() || ducking.is_some() {
+                        kagari_vfx::core::audio_engine::mix_composition_to_wav_with_options(
+                            &composition,
+                            0,
+                            config.total_frames,
+                            48_000,
+                            None,
+                            &master_dsp,
+                            loudness,
+                            ducking.as_ref(),
+                            Some(&worker_cancel),
+                        )
+                        .map(|opt| opt.map(|res| res.path))
+                    } else {
+                        kagari_vfx::core::audio_engine::mix_composition_to_wav_cancelable(
+                            &composition,
+                            0,
+                            config.total_frames,
+                            48_000,
+                            None,
+                            &master_dsp,
+                            &worker_cancel,
+                        )
+                    };
+                    match mix_result {
                         Ok(audio) => audio,
                         Err(error) => {
                             let message = if worker_cancel.load(std::sync::atomic::Ordering::SeqCst)
@@ -173,13 +207,11 @@ impl AfterEffectsStudio {
                         worker_cancel.clone(),
                         overwrite_identity,
                         move |frame| {
-                            kagari_vfx::core::software_renderer::render_frame_to_hdr_f32(
+                            render_export_hdr_f32_gpu_or_cpu(
                                 &render_composition,
                                 frame,
                                 width,
                                 height,
-                                0.0,
-                                0,
                             )
                             .to_rgba16le(false, 0.0)
                         },
@@ -363,5 +395,114 @@ impl AfterEffectsStudio {
             }
         }
         reaped
+    }
+}
+
+pub(crate) fn find_auto_ducking_sidechain_layer(
+    composition: &kagari_vfx::core::timeline::Composition,
+) -> Option<String> {
+    use kagari_vfx::core::timeline::LayerType;
+
+    let audio_layers: Vec<&kagari_vfx::core::timeline::Layer> = composition
+        .layers
+        .iter()
+        .filter(|layer| {
+            layer.visible
+                && !layer.audio_muted
+                && matches!(
+                    &layer.layer_type,
+                    LayerType::Audio { .. }
+                        | LayerType::Video {
+                            audio_wav: Some(_),
+                            ..
+                        }
+                )
+        })
+        .collect();
+    if audio_layers.len() < 2 {
+        return None;
+    }
+    let is_voice = |name: &str| {
+        let lower = name.to_ascii_lowercase();
+        lower.contains("dialogue")
+            || lower.contains("voice")
+            || lower.contains("narration")
+            || lower.contains("vocal")
+            || name.contains("ナレーション")
+            || name.contains("セリフ")
+    };
+    if let Some(layer) = audio_layers.iter().find(|layer| is_voice(&layer.name)) {
+        return Some(layer.id.clone());
+    }
+    audio_layers
+        .iter()
+        .find(|layer| {
+            let lower = layer.name.to_ascii_lowercase();
+            !lower.contains("bgm") && !lower.contains("music")
+        })
+        .map(|layer| layer.id.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::find_auto_ducking_sidechain_layer;
+    use kagari_vfx::core::property::Animatable;
+    use kagari_vfx::core::timeline::{Composition, Layer, LayerType};
+
+    #[test]
+    fn find_auto_ducking_sidechain_layer_prefers_dialogue_over_bgm() {
+        let mut comp = Composition::new("c".into(), "Duck".into(), 64, 64, 30, 30);
+        comp.layers.push(Layer::new(
+            "bgm".into(),
+            "BGM Track".into(),
+            LayerType::Audio {
+                path: "bgm.wav".into(),
+                volume: Animatable::new_constant(0.0),
+            },
+            30,
+        ));
+        assert_eq!(find_auto_ducking_sidechain_layer(&comp), None);
+
+        comp.layers.push(Layer::new(
+            "dlg".into(),
+            "Main Dialogue".into(),
+            LayerType::Audio {
+                path: "dlg.wav".into(),
+                volume: Animatable::new_constant(0.0),
+            },
+            30,
+        ));
+        assert_eq!(
+            find_auto_ducking_sidechain_layer(&comp).as_deref(),
+            Some("dlg")
+        );
+    }
+
+    #[test]
+    fn studio_collect_project_into_dir_bundles_project_and_updates_status() {
+        let dir = std::env::temp_dir().join(format!("kagari_studio_collect_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut app = crate::AfterEffectsStudio::new().unwrap();
+        let report = app.collect_project_into_dir(&dir).unwrap();
+        assert!(report.project_file.is_file());
+        assert!(app.render_status.contains("プロジェクトを収集しました"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn studio_export_hdr_f32_gpu_or_cpu_produces_non_empty_buffer() {
+        let mut comp = Composition::new("hdr".into(), "HDR".into(), 16, 16, 30, 5);
+        comp.layers.push(Layer::new(
+            "s".into(),
+            "Solid".into(),
+            LayerType::Solid {
+                color: [0.5, 0.25, 0.1, 1.0],
+            },
+            5,
+        ));
+        let buf = super::render_export_hdr_f32_gpu_or_cpu(&comp, 0, 16, 16);
+        assert_eq!(buf.width, 16);
+        assert_eq!(buf.height, 16);
+        assert_eq!(buf.data.len(), 16 * 16 * 4);
     }
 }

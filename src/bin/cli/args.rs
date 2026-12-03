@@ -44,6 +44,41 @@ pub(super) enum Commands {
         project: String,
     },
 
+    /// Collect project JSON and all referenced media/LUT assets into a portable directory
+    Collect {
+        /// Path to source project JSON file
+        #[arg(short, long)]
+        project: String,
+        /// Destination directory for the portable bundle
+        #[arg(short, long)]
+        output: String,
+        /// Output project filename inside destination directory
+        #[arg(long, default_value = "project.json")]
+        name: String,
+        /// Emit machine-readable JSON
+        #[arg(long)]
+        json: bool,
+        /// Return a failing exit status if any referenced asset is missing on disk
+        #[arg(long)]
+        fail_on_missing: bool,
+    },
+
+    /// Analyze an audio file and bake an "Audio Amplitude" control layer with Slider keyframes
+    AudioToKeyframes {
+        /// Path to target project JSON file (updated atomically in-place)
+        #[arg(short, long)]
+        project: String,
+        /// Composition name or index (default: active composition)
+        #[arg(short, long)]
+        comp: Option<String>,
+        /// Path to audio file (.wav, .mp3, .aac, .flac, etc.)
+        #[arg(short, long)]
+        audio: String,
+        /// Emit machine-readable JSON
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Show unified audio, tempo, and cross-domain binding information
     ProductionInfo {
         /// Path to a unified production JSON file

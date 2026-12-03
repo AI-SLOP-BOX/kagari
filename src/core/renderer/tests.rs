@@ -341,3 +341,32 @@ fn gpu_renders_adjustment_layer_with_cpu_parity() {
         );
     }
 }
+
+#[cfg(feature = "cli-gpu")]
+#[test]
+fn gpu_hdr_f32_readback_preserves_overbright_highlights() {
+    let Ok(mut gpu) = crate::core::headless_gpu::HeadlessGpuRenderer::new() else {
+        return;
+    };
+    let mut comp = Composition::new("hdr-f32".into(), "HDR F32".into(), 16, 16, 30, 5);
+    comp.background_color = [0.0, 0.0, 0.0, 1.0];
+    comp.layers.push(Layer::new(
+        "solid".into(),
+        "HDR Solid".into(),
+        LayerType::Solid {
+            color: [0.8, 0.8, 0.8, 1.0],
+        },
+        5,
+    ));
+
+    // +2.0 EV multiplies layer linear intensity by 4.0, exceeding SDR 1.0.
+    let f32_rgba = gpu
+        .render_rgba_f32(&comp, 0, 2.0, 0)
+        .expect("GPU HDR f32 readback should succeed");
+    assert_eq!(f32_rgba.len(), 16 * 16 * 4);
+    assert!(
+        f32_rgba[0] > 1.0 && f32_rgba[0].is_finite(),
+        "expected >1.0 HDR highlight in f32 readback, got {}",
+        f32_rgba[0]
+    );
+}

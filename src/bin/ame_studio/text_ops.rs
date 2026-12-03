@@ -575,4 +575,37 @@ impl AfterEffectsStudio {
             self.mark_project_changed();
         }
     }
+
+    pub(crate) fn create_shapes_from_selected_text(&mut self) -> bool {
+        let Some(layer_id) = self.selected_layer_id.clone() else {
+            return false;
+        };
+        let comp = self.project_model.active_composition_mut();
+        let Some(text_idx) = comp
+            .layers
+            .iter()
+            .position(|layer| layer.id == layer_id && !layer.locked)
+        else {
+            return false;
+        };
+        let Some(mut shape_layer) = kagari_vfx::core::text_to_shapes::convert_text_to_shapes(
+            &comp.layers[text_idx],
+            comp.width,
+            comp.height,
+        ) else {
+            return false;
+        };
+        let mut suffix = 1usize;
+        let base_id = shape_layer.id.clone();
+        while comp.layers.iter().any(|l| l.id == shape_layer.id) {
+            shape_layer.id = format!("{base_id}_{suffix}");
+            suffix += 1;
+        }
+        let new_id = shape_layer.id.clone();
+        comp.layers[text_idx].visible = false;
+        comp.add_layer(shape_layer);
+        self.selected_layer_id = Some(new_id);
+        self.mark_project_changed();
+        true
+    }
 }

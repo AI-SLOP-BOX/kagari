@@ -144,4 +144,195 @@ impl AfterEffectsStudio {
         self.selected_mask_id = Some(id);
         self.mark_project_changed();
     }
+
+    pub(crate) fn auto_trace_selected_layer_mask(&mut self) -> bool {
+        use kagari_vfx::core::auto_trace::{auto_trace_to_layer_mask, AutoTraceChannel};
+
+        let Some(layer_id) = self.selected_layer_id.clone() else {
+            return false;
+        };
+        let (width, height, pixels) = {
+            let comp = self.project_model.active_composition();
+            let Some(layer_idx) = comp
+                .layers
+                .iter()
+                .position(|layer| layer.id == layer_id && !layer.locked)
+            else {
+                return false;
+            };
+            let pixels = kagari_vfx::core::software_renderer::render_frame_to_pixels_filtered(
+                comp,
+                self.current_frame,
+                comp.width,
+                comp.height,
+                0.0,
+                0,
+                Some(layer_idx),
+            );
+            (comp.width, comp.height, pixels)
+        };
+        let Some(layer) = self
+            .project_model
+            .active_composition_mut()
+            .layers
+            .iter_mut()
+            .find(|layer| layer.id == layer_id && !layer.locked)
+        else {
+            return false;
+        };
+        let threshold = (self.mask_auto_trace_threshold as f32).clamp(0.05, 0.95);
+        let traced = auto_trace_to_layer_mask(
+            layer,
+            &pixels,
+            width,
+            height,
+            threshold,
+            2.0,
+            AutoTraceChannel::Alpha,
+        ) || auto_trace_to_layer_mask(
+            layer,
+            &pixels,
+            width,
+            height,
+            threshold,
+            2.0,
+            AutoTraceChannel::Luminance,
+        );
+        if traced {
+            if let Some(mask) = layer.masks.last() {
+                self.selected_mask_id = Some(mask.id.clone());
+            }
+            self.mark_project_changed();
+            true
+        } else {
+            false
+        }
+    }
+
+    pub(crate) fn content_aware_fill_selected_layer(&mut self) -> bool {
+        use kagari_vfx::core::content_aware_fill::{
+            generate_content_aware_fill, ContentAwareFillOptions,
+        };
+        use kagari_vfx::core::mask::point_in_polygon;
+        use kagari_vfx::core::timeline::{Layer, LayerType};
+
+        let Some(layer_id) = self.selected_layer_id.clone() else {
+            return false;
+        };
+        let frame = self.current_frame;
+        let (width, height, duration, layer_name, hole_mask, mut pixels) = {
+            let comp = self.project_model.active_composition_mut();
+            let Some(layer_idx) = comp
+                .layers
+                .iter()
+                .position(|l| l.id == layer_id && !l.locked && !l.masks.is_empty())
+            else {
+                return false;
+            };
+            let width = comp.width.max(1);
+            let height = comp.height.max(1);
+            let duration = comp.duration_frames.max(1);
+            let layer_name = comp.layers[layer_idx].name.clone();
+
+            let mut hole_mask = vec![0u8; (width as usize) * (height as usize)];
+            let polygons: Vec<Vec<[f32; 2]>> = comp.layers[layer_idx]
+                .masks
+                .iter()
+                .filter(|m| m.enabled)
+                .map(|m| m.path.vertices.evaluate(frame))
+                .filter(|v| v.len() >= 3)
+                .collect();
+            if polygons.is_empty() {
+                return false;
+            }
+            for y in 0..height {
+                for x in 0..width {
+                    let px = x as f32 + 0.5;
+                    let py = y as f32 + 0.5;
+                    if polygons.iter().any(|poly| point_in_polygon(px, py, poly)) {
+                        hole_mask[(y * width + x) as usize] = 255;
+                    }
+                }
+            }
+
+            let saved_enabled: Vec<bool> =
+                comp.layers[layer_idx].masks.iter().map(|m| m.enabled).collect();
+            for m in &mut comp.layers[layer_idx].masks {
+                m.enabled = false;
+            }
+            let pixels = kagari_vfx::core::software_renderer::render_frame_to_pixels_filtered(
+                comp,
+                frame,
+                width,
+                height,
+                0.0,
+                0,
+                Some(layer_idx),
+            );
+            for (m, was_enabled) in comp.layers[layer_idx].masks.iter_mut().zip(saved_enabled) {
+                m.enabled = was_enabled;
+            }
+            (width, height, duration, layer_name, hole_mask, pixels)
+        };
+
+        let caf_mode = match self.mask_caf_mode.as_str() {
+            "表面" => kagari_vfx::core::content_aware_fill::ContentAwareFillMode::Surface,
+            "エッジブレンド" => {
+                kagari_vfx::core::content_aware_fill::ContentAwareFillMode::EdgeBlend
+            }
+            _ => kagari_vfx::core::content_aware_fill::ContentAwareFillMode::Object,
+        };
+        generate_content_aware_fill(
+            &mut pixels,
+            &hole_mask,
+            width,
+            height,
+            &ContentAwareFillOptions {
+                mode: caf_mode,
+                ..ContentAwareFillOptions::default()
+            },
+        );
+        for (idx, &mask_alpha) in hole_mask.iter().enumerate() {
+            pixels[idx * 4 + 3] = mask_alpha;
+        }
+
+        let base_dir = self
+            .active_project_path
+            .as_deref()
+            .map(std::path::Path::new)
+            .and_then(|p| p.parent())
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_else(std::env::temp_dir);
+        let fill_path = base_dir.join(format!("kagari_caf_fill_{layer_id}_{frame}.png"));
+        let Some(img) = image::RgbaImage::from_raw(width, height, pixels) else {
+            return false;
+        };
+        if img.save(&fill_path).is_err() {
+            return false;
+        }
+        let fill_path_str = fill_path.to_string_lossy().into_owned();
+        let comp = self.project_model.active_composition_mut();
+        let mut idx = comp.layers.len() + 1;
+        let fill_id = loop {
+            let candidate = format!("caf_fill_{idx}");
+            if comp.layers.iter().all(|l| l.id != candidate) {
+                break candidate;
+            }
+            idx += 1;
+        };
+        let mut fill_layer = Layer::new(
+            fill_id.clone(),
+            format!("CAF 塗りつぶし ({layer_name})"),
+            LayerType::Image {
+                path: fill_path_str,
+            },
+            duration,
+        );
+        fill_layer.transform.position =
+            kagari_vfx::core::timeline::Animatable::new_constant([width as f32 * 0.5, height as f32 * 0.5]);
+        comp.add_layer(fill_layer);
+        self.selected_layer_id = Some(fill_id);
+        self.mark_project_changed();
+        true
+    }
 }

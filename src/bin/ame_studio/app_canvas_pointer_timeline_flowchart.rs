@@ -23,6 +23,16 @@ impl AfterEffectsStudio {
                 self.timeline_work_area_drag = None;
                 self.timeline_snap_frame = None;
                 self.timeline_prop_drag = None;
+                self.timeline_pan_drag = None;
+                if event.button == Some(ame_ui::event::PointerButton::Middle) || event.space_pressed {
+                    self.timeline_pan_drag = Some((
+                        self.timeline_start_frame,
+                        self.timeline_vertical_scroll,
+                        event.x,
+                        event.y,
+                    ));
+                    return true;
+                }
                 if event.y <= 12.0 {
                     if let Some((start_frame, end_frame)) = self.playback_range {
                         let duration = self
@@ -351,6 +361,32 @@ impl AfterEffectsStudio {
                 }
                 true
             }
+            CanvasPointerPhase::Moved if self.timeline_pan_drag.is_some() => {
+                if let Some((start_frame, start_vscroll, start_x, start_y)) =
+                    self.timeline_pan_drag
+                {
+                    let duration = self
+                        .project_model
+                        .active_composition()
+                        .duration_frames
+                        .max(1);
+                    let total = f64::from(duration);
+                    let (_, visible_frames) = self.timeline_window(duration);
+                    let max_start = (total - visible_frames).max(0.0);
+                    self.timeline_start_frame = (start_frame
+                        - (event.x - start_x) * visible_frames / self.timeline_width.max(1.0))
+                    .clamp(0.0, max_start);
+                    let visible_layers = self.timeline_layers().len();
+                    let max_scroll = (visible_layers as f64 * 28.0
+                        - (self.timeline_canvas_height - 22.0).max(0.0))
+                    .max(0.0);
+                    self.timeline_vertical_scroll =
+                        (start_vscroll - (event.y - start_y)).clamp(0.0, max_scroll);
+                    self.sync_bindings_logged();
+                    return true;
+                }
+                false
+            }
             CanvasPointerPhase::Moved if self.timeline_prop_drag.is_some() => {
                 if let Some((layer_id, prop, from_frame)) = self.timeline_prop_drag.clone() {
                     let duration = self
@@ -414,6 +450,7 @@ impl AfterEffectsStudio {
                 self.timeline_work_area_drag = None;
                 self.timeline_snap_frame = None;
                 self.timeline_prop_drag = None;
+                self.timeline_pan_drag = None;
                 self.finish_history_interaction("タイムラインで編集");
                 true
             }
@@ -424,6 +461,7 @@ impl AfterEffectsStudio {
                 self.timeline_work_area_drag = None;
                 self.timeline_snap_frame = None;
                 self.timeline_prop_drag = None;
+                self.timeline_pan_drag = None;
                 self.finish_history_interaction("タイムラインで編集");
                 false
             }
@@ -436,20 +474,26 @@ impl AfterEffectsStudio {
         let composition = self.project_model.active_composition();
         let graph =
             kagari_vfx::core::flow_graph_model::FlowGraphModel::build_structure(composition);
-        let node_w = 150.0;
-        let node_h = 38.0;
-        let col_spacing = 180.0;
-        let row_spacing = 52.0;
-        let origin_x = 24.0;
-        let origin_y = 20.0;
+        let zoom = self.flowchart_zoom.clamp(0.5, 2.5);
+        let node_w = 150.0 * zoom;
+        let node_h = 38.0 * zoom;
+        let col_spacing = 180.0 * zoom;
+        let row_spacing = 52.0 * zoom;
+        let origin_x = 24.0 + self.flowchart_pan[0];
+        let origin_y = 20.0 + self.flowchart_pan[1];
         let positions = graph.positions_f64(origin_x, origin_y, col_spacing, row_spacing);
 
         match event.phase {
             CanvasPointerPhase::Down => {
+                self.flowchart_pan_drag = None;
+                if event.button == Some(ame_ui::event::PointerButton::Middle) || event.space_pressed {
+                    self.flowchart_pan_drag = Some((self.flowchart_pan, [event.x, event.y]));
+                    return true;
+                }
                 // Check if clicked near output pin (top: Parent, bottom: Matte)
                 for (idx, (nx, ny)) in positions.iter().enumerate() {
-                    let parent_pin_center = (nx + node_w, ny + 12.0);
-                    let matte_pin_center = (nx + node_w, ny + node_h - 12.0);
+                    let parent_pin_center = (nx + node_w, ny + 12.0 * zoom);
+                    let matte_pin_center = (nx + node_w, ny + node_h - 12.0 * zoom);
 
                     let p_dist_sq = (event.x - parent_pin_center.0).powi(2)
                         + (event.y - parent_pin_center.1).powi(2);
@@ -497,14 +541,24 @@ impl AfterEffectsStudio {
                         }
                     }
                 }
+                self.flowchart_pan_drag = Some((self.flowchart_pan, [event.x, event.y]));
+                return true;
             }
             CanvasPointerPhase::Moved => {
+                if let Some((start_pan, start_pt)) = self.flowchart_pan_drag {
+                    self.flowchart_pan = [
+                        start_pan[0] + (event.x - start_pt[0]),
+                        start_pan[1] + (event.y - start_pt[1]),
+                    ];
+                    return true;
+                }
                 if let Some(ref mut drag) = self.flowchart_wire_drag {
                     drag.current_pos = (event.x, event.y);
                     return true;
                 }
             }
             CanvasPointerPhase::Up => {
+                self.flowchart_pan_drag = None;
                 if let Some(drag) = self.flowchart_wire_drag.take() {
                     // Check if dropped onto an input pin of another node (or inside the node)
                     for (idx, (nx, ny)) in positions.iter().enumerate() {
@@ -548,6 +602,7 @@ impl AfterEffectsStudio {
             }
             CanvasPointerPhase::Cancelled => {
                 self.flowchart_wire_drag = None;
+                self.flowchart_pan_drag = None;
             }
             // Enter/Leave do not alter wire-drag state.
             CanvasPointerPhase::Enter | CanvasPointerPhase::Leave => {}

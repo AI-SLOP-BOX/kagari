@@ -177,7 +177,27 @@ impl App for AfterEffectsStudio {
         if canvas_id == "kagari.asset_grid" {
             return self.handle_asset_grid_scroll(event);
         }
-        if canvas_id != "kagari.timeline" {
+        if canvas_id == "kagari.node_graph" {
+            if event.modifiers.is_primary() || event.modifiers.alt {
+                let zoom_factor = (1.0 - event.delta_y / 320.0).clamp(0.5, 2.0);
+                self.node_graph_zoom = (self.node_graph_zoom * zoom_factor).clamp(0.5, 2.5);
+            } else {
+                self.node_graph_pan[0] += event.delta_x;
+                self.node_graph_pan[1] += event.delta_y;
+            }
+            return true;
+        }
+        if canvas_id == "kagari.flowchart" {
+            if event.modifiers.is_primary() || event.modifiers.alt {
+                let zoom_factor = (1.0 - event.delta_y / 320.0).clamp(0.5, 2.0);
+                self.flowchart_zoom = (self.flowchart_zoom * zoom_factor).clamp(0.5, 2.5);
+            } else {
+                self.flowchart_pan[0] += event.delta_x;
+                self.flowchart_pan[1] += event.delta_y;
+            }
+            return true;
+        }
+        if canvas_id != "kagari.timeline" && canvas_id != "kagari.graph" {
             return false;
         }
 
@@ -201,7 +221,7 @@ impl App for AfterEffectsStudio {
         } else {
             let horizontal_delta = if event.delta_x != 0.0 {
                 event.delta_x
-            } else if event.modifiers.shift {
+            } else if event.modifiers.shift || canvas_id == "kagari.graph" {
                 event.delta_y
             } else {
                 0.0
@@ -210,7 +230,7 @@ impl App for AfterEffectsStudio {
                 self.timeline_start_frame = (old_start - horizontal_delta * old_span / width)
                     .clamp(0.0, (total - old_span).max(0.0));
             }
-            if !event.modifiers.shift && event.delta_y != 0.0 {
+            if canvas_id == "kagari.timeline" && !event.modifiers.shift && event.delta_y != 0.0 {
                 let visible_layers = self.timeline_layers().len();
                 let max_scroll = (visible_layers as f64 * 28.0
                     - (self.timeline_canvas_height - 22.0).max(0.0))
@@ -247,7 +267,7 @@ impl App for AfterEffectsStudio {
                 }
                 _ => false,
             },
-            "kagari.timeline" => {
+            "kagari.timeline" | "kagari.graph" => {
                 let duration = self
                     .project_model
                     .active_composition()
@@ -279,6 +299,36 @@ impl App for AfterEffectsStudio {
                     _ => false,
                 }
             }
+            "kagari.node_graph" => match event.gesture {
+                CanvasGestureKind::Pinch { delta, .. } if delta.is_finite() => {
+                    self.node_graph_zoom =
+                        (self.node_graph_zoom * (1.0 + delta).clamp(0.5, 2.0)).clamp(0.5, 2.5);
+                    true
+                }
+                CanvasGestureKind::Pan {
+                    delta_x, delta_y, ..
+                } if delta_x.is_finite() && delta_y.is_finite() => {
+                    self.node_graph_pan[0] += delta_x;
+                    self.node_graph_pan[1] += delta_y;
+                    true
+                }
+                _ => false,
+            },
+            "kagari.flowchart" => match event.gesture {
+                CanvasGestureKind::Pinch { delta, .. } if delta.is_finite() => {
+                    self.flowchart_zoom =
+                        (self.flowchart_zoom * (1.0 + delta).clamp(0.5, 2.0)).clamp(0.5, 2.5);
+                    true
+                }
+                CanvasGestureKind::Pan {
+                    delta_x, delta_y, ..
+                } if delta_x.is_finite() && delta_y.is_finite() => {
+                    self.flowchart_pan[0] += delta_x;
+                    self.flowchart_pan[1] += delta_y;
+                    true
+                }
+                _ => false,
+            },
             _ => false,
         }
     }
@@ -288,6 +338,9 @@ impl App for AfterEffectsStudio {
         match canvas_id {
             "kagari.viewport" => Some(self.hovered_viewport_cursor(x, y)),
             "kagari.timeline" => {
+                if self.timeline_pan_drag.is_some() {
+                    return Some(CursorIcon::Grabbing);
+                }
                 if self.timeline_work_area_drag.is_some() || self.timeline_clip_drag.is_some() {
                     return Some(CursorIcon::EwResize);
                 }
@@ -335,13 +388,22 @@ impl App for AfterEffectsStudio {
                 None
             }
             "kagari.graph" | "kagari.color_wheels" => {
-                if self.graph_key_drag.is_some() {
+                if self.graph_key_drag.is_some() || self.graph_pan_drag.is_some() {
                     Some(CursorIcon::Grabbing)
                 } else {
                     Some(CursorIcon::Crosshair)
                 }
             }
-            "kagari.node_graph" | "kagari.flowchart" => Some(CursorIcon::Grab),
+            "kagari.node_graph" => Some(if self.node_graph_pan_drag.is_some() {
+                CursorIcon::Grabbing
+            } else {
+                CursorIcon::Grab
+            }),
+            "kagari.flowchart" => Some(if self.flowchart_pan_drag.is_some() {
+                CursorIcon::Grabbing
+            } else {
+                CursorIcon::Grab
+            }),
             _ => None,
         }
     }
@@ -615,6 +677,7 @@ impl App for AfterEffectsStudio {
                             "q" => Some("tool_shape"),
                             "g" => Some("tool_pen"),
                             "r" => Some("tool_roto"),
+                            "p" => Some("tool_puppet"),
                             "delete" | "backspace" | "named(delete)" | "named(backspace)"
                                 if self.viewport_pen_nodes.is_empty() =>
                             {

@@ -706,6 +706,10 @@ impl AfterEffectsStudio {
 
         match event.phase {
             CanvasPointerPhase::Down => {
+                if event.button == Some(ame_ui::event::PointerButton::Middle) || event.space_pressed {
+                    self.node_graph_pan_drag = Some((self.node_graph_pan, [px, py]));
+                    return true;
+                }
                 for &(id, rect) in &rects {
                     let cy = (rect.y0 + rect.y1) * 0.5;
                     let dx = px - rect.x1;
@@ -733,9 +737,14 @@ impl AfterEffectsStudio {
                         return true;
                     }
                 }
-                false
+                self.node_graph_pan_drag = Some((self.node_graph_pan, [px, py]));
+                true
             }
             CanvasPointerPhase::Moved => {
+                if let Some((start_pan, start_pt)) = self.node_graph_pan_drag {
+                    self.node_graph_pan = [start_pan[0] + (px - start_pt[0]), start_pan[1] + (py - start_pt[1])];
+                    return true;
+                }
                 if let Some((from_id, start, _)) = self.node_graph_drag_wire {
                     self.node_graph_drag_wire = Some((from_id, start, (px, py)));
                     return true;
@@ -775,20 +784,16 @@ impl AfterEffectsStudio {
                         }
                     }
                     self.node_graph_status = "結線をキャンセルしました".to_owned();
-                    let _ = self.sync_bindings();
-                    return true;
+                    let _ = self.sync_bindings(); return true;
                 }
-                if self.node_graph_drag_node.take().is_some() {
-                    return true;
-                }
-                false
+                self.node_graph_drag_node.take().is_some() || self.node_graph_pan_drag.take().is_some()
             }
             CanvasPointerPhase::Cancelled => {
                 self.node_graph_drag_wire = None;
                 self.node_graph_drag_node = None;
+                self.node_graph_pan_drag = None;
                 false
             }
-            // Enter/Leave only report hover transitions; never start or end a graph drag.
             CanvasPointerPhase::Enter | CanvasPointerPhase::Leave => false,
         }
     }

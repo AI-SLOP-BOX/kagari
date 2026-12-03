@@ -2051,3 +2051,64 @@ fn gpu_1080p_multi_effect_preview_renders_without_cpu_fallback() {
         assert_eq!(pixels.len(), (W * H * 4) as usize);
     }
 }
+
+#[test]
+fn gpu_color_grade_lut_loads_aces_clf_and_matches_software_renderer() {
+    let Some((device, queue)) = request_gpu() else {
+        eprintln!("skipping CLF LUT GPU test: no adapter available");
+        return;
+    };
+
+    let clf_path = std::env::temp_dir().join("kagari_gpu_aces_clf_test.clf");
+    std::fs::write(
+        &clf_path,
+        "<ProcessList id=\"clf_parity\" name=\"HalfRed\">\n\
+           <Matrix inBitDepth=\"32f\" outBitDepth=\"32f\">\n\
+             <Array dim=\"3 3\">0.5 0 0 0 1 0 0 0 1</Array>\n\
+           </Matrix>\n\
+         </ProcessList>\n",
+    )
+    .expect("write test .clf LUT");
+
+    const W: u32 = 32;
+    const H: u32 = 32;
+    let mut comp = Composition::new("gpu_clf".to_owned(), "GPU CLF".to_owned(), W, H, 30, 5);
+    comp.background_color = [0.0, 0.0, 0.0, 1.0];
+
+    let mut layer = Layer::new(
+        "solid".to_owned(),
+        "Solid".to_owned(),
+        LayerType::Solid {
+            color: [1.0, 0.5, 0.25, 1.0],
+        },
+        5,
+    );
+    layer.effects = vec![Effect {
+        id: "clf".to_owned(),
+        name: "CLF LUT".to_owned(),
+        effect_type: EffectType::ColorGradeLUT {
+            lut_path: clf_path.to_string_lossy().into_owned(),
+            intensity: constant(100.0),
+        },
+        enabled: true,
+    }];
+    comp.layers.push(layer);
+
+    let cpu = render_frame_to_pixels(&comp, 0, W, H, 0.0, 0);
+    let mut renderer = WgpuRenderer::new(device, queue);
+    let gpu = renderer
+        .render_frame_to_rgba8_gpu(&comp, 0, W, H, 0.0, 0)
+        .expect("GPU CLF LUT render should succeed");
+    let _ = std::fs::remove_file(&clf_path);
+
+    // Expect red halved (~128), green ~128, blue ~64, matching CPU
+    assert!((gpu[0] as f32 - 128.0).abs() <= 4.0, "got R={}", gpu[0]);
+    for i in 0..(W * H * 4) as usize {
+        assert!(
+            (gpu[i] as i32 - cpu[i] as i32).abs() <= 2,
+            "CLF GPU/CPU mismatch at byte {i}: gpu={} cpu={}",
+            gpu[i],
+            cpu[i]
+        );
+    }
+}

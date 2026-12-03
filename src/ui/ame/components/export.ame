@@ -31,13 +31,15 @@ component ExportCards() {
         If(render_running) { If(video_export_audio_enabled) { Caption("音声あり") } else { Caption("音声なし") } } else { Checkbox("音声を含める", video_export_audio_enabled, action: video_export_audio_changed) }
       }
       ProgressBar(render_progress)
-      HStack(spacing: 8, align_items: center) {
+      Wrap(item_spacing: 8, line_spacing: 6) {
         Checkbox("LUFS 自動正規化 (-14 LUFS / -1 dBTP)", export_lufs_normalize, action: export_lufs_normalize_changed)
-        Spacer
+        Checkbox("BGM 自動ダッキング", export_auto_ducking, action: export_auto_ducking_changed)
         Button("YouTube 4K", action: export_preset_youtube_4k, tone: secondary, size: small)
         Button("ProRes 完パケ", action: export_preset_master_prores, tone: secondary, size: small)
         Button("縦型 9:16", action: export_preset_shorts_9x16, tone: secondary, size: small)
         Button("スマート9:16変換", action: smart_reframe_9x16, tone: secondary, size: small)
+        Button("スマート1:1変換", action: smart_reframe_1x1, tone: secondary, size: small)
+        Button("スマート4:5変換", action: smart_reframe_4x5, tone: secondary, size: small)
         Button("一括バッチ", action: batch_export_presets_run, tone: secondary, size: small)
       }
       HStack(spacing: 8, align_items: center) { Caption("{render_status}") Spacer If(render_running) { Button("キャンセル", action: render_stop, tone: destructive) } else { If(video_overwrite_pending) { HStack(spacing: 8) { Button("上書きして書き出す", action: render_overwrite, tone: destructive) Button("戻る", action: render_cancel_overwrite, tone: ghost) } } else { HStack(spacing: 8) { Button("QC検査", action: export_run_qc, tone: secondary) Button("{t.export_start_btn}", action: render_start, tone: primary) } } } }
@@ -51,6 +53,7 @@ component ExportCards() {
           Button("Kagariテンプレート…", action: export_mogrt, tone: secondary, size: small)
           Button("Lottie を保存…", action: export_lottie, tone: secondary, size: small)
           Button("OTIO を保存…", action: export_otio, tone: secondary, size: small)
+          Button("プロジェクトを収集…", action: export_collect_project, tone: secondary, size: small)
           Button("GIF を書き出す", action: export_gif, tone: secondary, size: small)
           Button("PNG 連番…", action: export_png_sequence, tone: secondary, size: small)
           Button("EXR 連番 (32bit HDR)…", action: export_exr_sequence, tone: secondary, size: small)

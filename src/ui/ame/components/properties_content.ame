@@ -101,6 +101,7 @@ component TextProperties() {
       MinWidth(72) { Caption("縦書き") }
       If(selected_text_vertical) { Button("有効", action: toggle_text_vertical, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("無効", action: toggle_text_vertical, tone: ghost, size: small, disabled: selected_layer_locked) }
     }
+    Button("テキストからシェイプを作成", action: create_shapes_from_text, tone: primary, size: small, disabled: selected_layer_locked)
   } }
 }
 

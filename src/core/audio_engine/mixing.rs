@@ -6,6 +6,9 @@ mod export;
 mod source_timing;
 pub use export::mix_composition_to_wav;
 pub use export::mix_composition_to_wav_cancelable;
+pub use export::mix_composition_to_wav_normalized;
+pub use export::mix_composition_to_wav_with_options;
+pub use export::{AutoDuckingConfig, LoudnessNormalization, WavExportResult};
 use source_timing::{audio_source_timing, video_audio_source_timing};
 
 /// Read an audio frame at a fractional time using linear interpolation.

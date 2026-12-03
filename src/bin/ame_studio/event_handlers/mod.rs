@@ -324,6 +324,7 @@ impl AfterEffectsStudio {
             ("export_lottie", _) => self.export_lottie(),
             ("export_subtitles", _) => self.export_subtitles(),
             ("export_otio", _) => self.export_otio(),
+            ("export_collect_project", _) => self.export_collect_project(),
             ("export_gif", _) => self.export_gif(),
             ("export_png_sequence", _) => self.export_png_sequence(),
             ("export_exr_sequence", _) => self.export_exr_sequence(),

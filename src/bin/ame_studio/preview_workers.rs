@@ -1,17 +1,9 @@
 use super::*;
 
 #[cfg(feature = "wgpu")]
-fn try_render_preview_pixels_gpu(
-    composition: &kagari_vfx::core::timeline::Composition,
-    frame: u32,
-    width: u32,
-    height: u32,
-    exposure_ev: f32,
-    lut_mode: u32,
-) -> Option<Vec<u8>> {
-    if kagari_vfx::core::render_capability::software_preview_required(composition, frame) {
-        return None;
-    }
+fn with_shared_gpu_renderer<T>(
+    f: impl FnOnce(&mut kagari_vfx::core::renderer::WgpuRenderer) -> Option<T>,
+) -> Option<T> {
     // Keep the shared WgpuRenderer in a static OnceLock instead of thread_local!
     // so worker thread teardown never drops wgpu::Device after wgpu_core's own
     // LockTrace TLS key has already been destroyed.
@@ -46,14 +38,44 @@ fn try_render_preview_pixels_gpu(
             std::sync::Arc::new(queue),
         ))
     });
-    renderer_opt.as_mut()?.render_frame_to_rgba8_gpu(
-        composition,
-        frame,
+    f(renderer_opt.as_mut()?)
+}
+
+#[cfg(feature = "wgpu")]
+fn try_render_preview_pixels_gpu(
+    composition: &kagari_vfx::core::timeline::Composition,
+    frame: u32,
+    width: u32,
+    height: u32,
+    exposure_ev: f32,
+    lut_mode: u32,
+) -> Option<Vec<u8>> {
+    if kagari_vfx::core::render_capability::software_preview_required(composition, frame) {
+        return None;
+    }
+    with_shared_gpu_renderer(|renderer| {
+        renderer.render_frame_to_rgba8_gpu(composition, frame, width, height, exposure_ev, lut_mode)
+    })
+}
+
+#[cfg(feature = "wgpu")]
+fn try_render_export_hdr_f32_gpu(
+    composition: &kagari_vfx::core::timeline::Composition,
+    frame: u32,
+    width: u32,
+    height: u32,
+) -> Option<kagari_vfx::core::color_science::HdrF32Buffer> {
+    if kagari_vfx::core::render_capability::software_preview_required(composition, frame) {
+        return None;
+    }
+    let data = with_shared_gpu_renderer(|renderer| {
+        renderer.render_frame_to_rgba_f32_gpu(composition, frame, width, height, 0.0, 0)
+    })?;
+    Some(kagari_vfx::core::color_science::HdrF32Buffer {
         width,
         height,
-        exposure_ev,
-        lut_mode,
-    )
+        data,
+    })
 }
 
 pub(crate) fn render_preview_pixels_gpu_or_cpu(
@@ -95,6 +117,26 @@ pub(super) fn render_export_pixels_gpu_or_cpu(
         return pixels;
     }
     kagari_vfx::core::software_renderer::render_frame_to_pixels(
+        composition,
+        frame,
+        width,
+        height,
+        0.0,
+        0,
+    )
+}
+
+pub(super) fn render_export_hdr_f32_gpu_or_cpu(
+    composition: &kagari_vfx::core::timeline::Composition,
+    frame: u32,
+    width: u32,
+    height: u32,
+) -> kagari_vfx::core::color_science::HdrF32Buffer {
+    #[cfg(feature = "wgpu")]
+    if let Some(buf) = try_render_export_hdr_f32_gpu(composition, frame, width, height) {
+        return buf;
+    }
+    kagari_vfx::core::software_renderer::render_frame_to_hdr_f32(
         composition,
         frame,
         width,

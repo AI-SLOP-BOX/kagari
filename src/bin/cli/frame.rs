@@ -7,6 +7,7 @@ pub(super) fn cmd_frame(
     width: Option<u32>,
     height: Option<u32>,
     gpu: bool,
+    scopes: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     ensure_output_does_not_replace_source(project_path, output)?;
 
@@ -60,28 +61,46 @@ pub(super) fn cmd_frame(
         frame, comp.name, w, h
     );
 
-    if output.to_lowercase().ends_with(".exr") {
-        let f32_pixels = kagari_vfx::core::software_renderer::render_frame_to_pixels_f32(
-            &comp, frame, w, h, 0.0, 0,
-        );
-        let mut flat = Vec::with_capacity(f32_pixels.len() * 4);
-        for px in f32_pixels {
-            flat.extend_from_slice(&px);
+    #[cfg(feature = "cli-gpu")]
+    let mut gpu_renderer = if gpu {
+        if kagari_vfx::core::render_capability::software_preview_required(&comp, frame) {
+            eprintln!("Composition uses effects or features unsupported by GPU; falling back to software renderer");
+            None
+        } else {
+            eprintln!("Using the experimental WGPU preview renderer");
+            Some(kagari_vfx::core::headless_gpu::HeadlessGpuRenderer::new()?)
         }
+    } else {
+        None
+    };
+
+    #[cfg(feature = "cli-gpu")]
+    let render_f32_flat = |gpu_opt: &mut Option<
+        &mut kagari_vfx::core::headless_gpu::HeadlessGpuRenderer,
+    >|
+     -> Result<Vec<f32>, Box<dyn std::error::Error>> {
+        if let Some(renderer) = gpu_opt.as_deref_mut() {
+            return Ok(renderer.render_rgba_f32(&comp, frame, 0.0, 0)?);
+        }
+        Ok(software_f32_flat(&comp, frame, w, h))
+    };
+    #[cfg(not(feature = "cli-gpu"))]
+    let render_f32_flat = |_: &mut Option<()>| -> Result<Vec<f32>, Box<dyn std::error::Error>> {
+        Ok(software_f32_flat(&comp, frame, w, h))
+    };
+
+    if output.to_lowercase().ends_with(".exr") {
+        #[cfg(feature = "cli-gpu")]
+        let flat = render_f32_flat(&mut gpu_renderer.as_mut())?;
+        #[cfg(not(feature = "cli-gpu"))]
+        let flat = render_f32_flat(&mut None)?;
         let image = kagari_vfx::core::exr_writer::ExrImage::rgba_f32(w, h, &flat)?;
         kagari_vfx::core::exr_writer::write_exr_file(output, &image)
             .map_err(|e| format!("EXR write error: {e}"))?;
     } else {
         #[cfg(feature = "cli-gpu")]
-        let pixels = if gpu {
-            if kagari_vfx::core::render_capability::software_preview_required(&comp, frame) {
-                eprintln!("Composition uses effects or features unsupported by GPU; falling back to software renderer");
-                render_frame_to_pixels(&comp, frame, w, h, 0.0, 0)
-            } else {
-                eprintln!("Using the experimental WGPU preview renderer");
-                kagari_vfx::core::headless_gpu::HeadlessGpuRenderer::new()?
-                    .render_rgba8(&comp, frame, 0.0, 0)?
-            }
+        let pixels = if let Some(renderer) = gpu_renderer.as_mut() {
+            renderer.render_rgba8(&comp, frame, 0.0, 0)?
         } else {
             render_frame_to_pixels(&comp, frame, w, h, 0.0, 0)
         };
@@ -91,7 +110,57 @@ pub(super) fn cmd_frame(
     }
 
     eprintln!("Saved: {}", output);
+    if scopes {
+        #[cfg(feature = "cli-gpu")]
+        let flat = render_f32_flat(&mut gpu_renderer.as_mut())?;
+        #[cfg(not(feature = "cli-gpu"))]
+        let flat = render_f32_flat(&mut None)?;
+        let mut hdr_over_white = 0usize;
+        let mut peak_luma = 0.0f32;
+        for px in flat.chunks_exact(4) {
+            if px[0] > 1.0 || px[1] > 1.0 || px[2] > 1.0 {
+                hdr_over_white += 1;
+            }
+            let luma = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
+            peak_luma = peak_luma.max(luma);
+        }
+        let picked = kagari_vfx::core::color_scopes::pick_hdr_color_region(
+            &flat,
+            w,
+            h,
+            w / 2,
+            h / 2,
+            16,
+        );
+        let waveform = kagari_vfx::core::color_scopes::compute_waveform_monitor(&flat, w, h, 16, 8);
+        let waveform_peak = waveform.into_iter().max().unwrap_or(0);
+        let hdr_fraction = hdr_over_white as f32 / (flat.len() / 4).max(1) as f32;
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "frame": frame,
+                "width": w,
+                "height": h,
+                "peak_luma_709": peak_luma,
+                "hdr_over_white_fraction": hdr_fraction,
+                "waveform_peak_density": waveform_peak,
+                "center_linear_rgba": picked.map(|p| p.linear_rgba),
+                "center_luma_709": picked.map(|p| p.luma_709),
+                "center_stops_over_midgray": picked.map(|p| p.stops_over_midgray),
+            }))?
+        );
+    }
     Ok(())
+}
+
+fn software_f32_flat(comp: &Composition, frame: u32, w: u32, h: u32) -> Vec<f32> {
+    let f32_pixels =
+        kagari_vfx::core::software_renderer::render_frame_to_pixels_f32(comp, frame, w, h, 0.0, 0);
+    let mut flat = Vec::with_capacity(f32_pixels.len() * 4);
+    for px in f32_pixels {
+        flat.extend_from_slice(&px);
+    }
+    flat
 }
 
 pub(super) fn cmd_lottie(

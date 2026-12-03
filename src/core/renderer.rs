@@ -505,7 +505,7 @@ impl WgpuRenderer {
     }
 
     /// Render `comp` at `frame` on the GPU and read back an RGBA8 buffer.
-    pub fn render_frame_to_rgba8_gpu(
+    fn readback_snapshot_rgba16f_rows<F>(
         &mut self,
         comp: &Composition,
         frame: u32,
@@ -513,7 +513,11 @@ impl WgpuRenderer {
         height: u32,
         exposure_ev: f32,
         lut_mode: u32,
-    ) -> Option<Vec<u8>> {
+        mut on_row: F,
+    ) -> Option<()>
+    where
+        F: FnMut(usize, &[u8]),
+    {
         self.set_preview_max_width(Some(width.max(1)));
         let _ = self.render_snapshot_frame(comp, frame, exposure_ev, lut_mode);
         let tex = self.snapshot_texture.as_ref()?;
@@ -575,21 +579,73 @@ impl WgpuRenderer {
         rx.recv().ok()?.ok()?;
 
         let mapped = slice.get_mapped_range();
-        let mut rgba8 = vec![0u8; (w * h * 4) as usize];
         for row in 0..h as usize {
             let src_row = &mapped[row * padded_bytes_per_row as usize
                 ..row * padded_bytes_per_row as usize + unpadded_bytes_per_row as usize];
-            let dst_row = &mut rgba8[row * (w as usize * 4)..(row + 1) * (w as usize * 4)];
-            decode_rgba16f_row_to_rgba8(
-                src_row,
-                dst_row,
-                comp.working_color_space,
-                comp.blend_linear,
-            );
+            on_row(row, src_row);
         }
         drop(mapped);
         readback.unmap();
+        Some(())
+    }
+
+    pub fn render_frame_to_rgba8_gpu(
+        &mut self,
+        comp: &Composition,
+        frame: u32,
+        width: u32,
+        height: u32,
+        exposure_ev: f32,
+        lut_mode: u32,
+    ) -> Option<Vec<u8>> {
+        let mut rgba8 = vec![0u8; (width * height * 4) as usize];
+        let color_space = comp.working_color_space;
+        let blend_linear = comp.blend_linear;
+        self.readback_snapshot_rgba16f_rows(
+            comp,
+            frame,
+            width,
+            height,
+            exposure_ev,
+            lut_mode,
+            |row, src_row| {
+                let dst_row = &mut rgba8[row * (width as usize * 4)..(row + 1) * (width as usize * 4)];
+                decode_rgba16f_row_to_rgba8(src_row, dst_row, color_space, blend_linear);
+            },
+        )?;
         Some(rgba8)
+    }
+
+    /// Renders a frame on the GPU and reads back the `Rgba16Float` snapshot as `f32` RGBA.
+    pub fn render_frame_to_rgba_f32_gpu(
+        &mut self,
+        comp: &Composition,
+        frame: u32,
+        width: u32,
+        height: u32,
+        exposure_ev: f32,
+        lut_mode: u32,
+    ) -> Option<Vec<f32>> {
+        let mut rgba = vec![0.0f32; (width * height * 4) as usize];
+        self.readback_snapshot_rgba16f_rows(
+            comp,
+            frame,
+            width,
+            height,
+            exposure_ev,
+            lut_mode,
+            |row, src_row| {
+                let dst_row =
+                    &mut rgba[row * (width as usize * 4)..(row + 1) * (width as usize * 4)];
+                for (px_src, px_dst) in src_row.chunks_exact(8).zip(dst_row.chunks_exact_mut(4)) {
+                    px_dst[0] = f16::from_le_bytes([px_src[0], px_src[1]]).to_f32();
+                    px_dst[1] = f16::from_le_bytes([px_src[2], px_src[3]]).to_f32();
+                    px_dst[2] = f16::from_le_bytes([px_src[4], px_src[5]]).to_f32();
+                    px_dst[3] = f16::from_le_bytes([px_src[6], px_src[7]]).to_f32();
+                }
+            },
+        )?;
+        Some(rgba)
     }
 }
 

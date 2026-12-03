@@ -16,6 +16,26 @@ impl AfterEffectsStudio {
                 self.add_mask_shape(true);
                 true
             }
+            ("auto_trace_mask", _) => {
+                self.auto_trace_selected_layer_mask();
+                true
+            }
+            ("content_aware_fill_mask", _) => {
+                self.content_aware_fill_selected_layer();
+                true
+            }
+            ("mask_auto_trace_threshold_changed", Some(ActionValue::Number(value))) => {
+                if value.is_finite() {
+                    self.mask_auto_trace_threshold = value.clamp(0.05, 0.95);
+                }
+                true
+            }
+            ("select_mask_caf_mode", Some(ActionValue::Text(mode))) => {
+                if matches!(mode.as_str(), "オブジェクト" | "表面" | "エッジブレンド") {
+                    self.mask_caf_mode = mode;
+                }
+                true
+            }
             ("select_mask", _) => {
                 if let Some(id) = selected_row_id {
                     self.selected_mask_id = Some(id);

@@ -61,6 +61,11 @@ impl AfterEffectsStudio {
                 self.end_viewport_text_edit();
                 true
             }
+            ("tool_puppet", _) => {
+                self.selected_tool = "Puppet";
+                self.end_viewport_text_edit();
+                true
+            }
             ("roto_mode_foreground", _) => {
                 self.roto_foreground = true;
                 self.roto_status = "前景ストロークを選択".to_owned();

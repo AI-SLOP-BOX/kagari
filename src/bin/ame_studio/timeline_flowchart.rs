@@ -18,6 +18,32 @@ pub(crate) fn draw_flowchart(
     selected_layer_id: Option<&str>,
     drag_wire: Option<FlowchartDragWireView>,
 ) {
+    draw_flowchart_with_view(
+        scene,
+        x,
+        y,
+        width,
+        height,
+        comp,
+        selected_layer_id,
+        drag_wire,
+        [0.0, 0.0],
+        1.0,
+    );
+}
+
+pub(crate) fn draw_flowchart_with_view(
+    scene: &mut Scene,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    comp: &kagari_vfx::core::timeline::Composition,
+    selected_layer_id: Option<&str>,
+    drag_wire: Option<FlowchartDragWireView>,
+    pan: [f64; 2],
+    zoom: f64,
+) {
     let bounds = Rect::new(x, y, x + width, y + height);
     // Obsidian dot-grid canvas background with crisp 1px border
     scene.fill(
@@ -59,13 +85,14 @@ pub(crate) fn draw_flowchart(
     }
 
     let graph = kagari_vfx::core::flow_graph_model::FlowGraphModel::build_structure(comp);
-    let node_w = 150.0;
-    let node_h = 38.0;
-    let col_spacing = 180.0;
-    let row_spacing = 52.0;
+    let zoom = zoom.clamp(0.5, 2.5);
+    let node_w = 150.0 * zoom;
+    let node_h = 38.0 * zoom;
+    let col_spacing = 180.0 * zoom;
+    let row_spacing = 52.0 * zoom;
 
-    let origin_x = x + 24.0;
-    let origin_y = y + 20.0;
+    let origin_x = x + 24.0 + pan[0];
+    let origin_y = y + 20.0 + pan[1];
     let positions = graph.positions_f64(origin_x, origin_y, col_spacing, row_spacing);
 
     // 1. Draw Connecting Wires with bezier curves

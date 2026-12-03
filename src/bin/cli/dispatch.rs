@@ -15,11 +15,20 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
             exposure,
             lut,
             lut_file,
+            ocio_config,
+            ocio_display,
+            ocio_view,
+            normalize_lufs,
+            true_peak,
+            duck_sidechain,
+            duck_threshold_db,
+            duck_reduction_db,
             color_space,
             step,
             threads,
             skip_existing,
             mfr,
+            gpu,
             log_format,
             bindings,
             overrides,
@@ -38,11 +47,20 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
                 exposure,
                 lut,
                 lut_file,
+                ocio_config,
+                ocio_display,
+                ocio_view,
+                normalize_lufs,
+                true_peak_dbtp: true_peak,
+                duck_sidechain,
+                duck_threshold_db,
+                duck_reduction_db,
                 color_space,
                 step,
                 threads,
                 skip_existing,
                 mfr,
+                gpu,
                 log_format,
                 bindings,
                 overrides,
@@ -72,6 +90,23 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
         }
         Commands::Info { project } => {
             cmd_info(&project)?;
+        }
+        Commands::Collect {
+            project,
+            output,
+            name,
+            json,
+            fail_on_missing,
+        } => {
+            project::cmd_collect(&project, &output, &name, json, fail_on_missing)?;
+        }
+        Commands::AudioToKeyframes {
+            project,
+            comp,
+            audio,
+            json,
+        } => {
+            project::cmd_audio_to_keyframes(&project, comp.as_deref(), &audio, json)?;
         }
         Commands::ProductionInfo { project, json } => {
             cmd_production_info(&project, json)?;
@@ -123,6 +158,9 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
             json,
             output,
             fail_on_warnings,
+            target_lufs,
+            loudness_tolerance,
+            gpu,
         }) => {
             cmd_qc(QcArgs {
                 project_path: project,
@@ -133,6 +171,9 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
                 json,
                 output,
                 fail_on_warnings,
+                target_lufs,
+                loudness_tolerance,
+                gpu,
             })?;
         }
         Commands::Script { project, file } => {
@@ -182,8 +223,9 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
             width,
             height,
             gpu,
+            scopes,
         }) => {
-            cmd_frame(&project, frame, &output, width, height, gpu)?;
+            cmd_frame(&project, frame, &output, width, height, gpu, scopes)?;
         }
         Commands::Render(RenderCommands::Lottie { project, output }) => {
             cmd_lottie(&project, &output)?;

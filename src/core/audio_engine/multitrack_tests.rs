@@ -236,3 +236,164 @@ fn video_audio_follows_positive_playback_speed() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn mix_composition_to_wav_normalized_hits_target_lufs_and_peak_ceiling() {
+    let dir = std::env::temp_dir().join(format!("kagari_mix_norm_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let wav = dir.join("quiet_sine.wav");
+    let sr = 48_000usize;
+    let samples: Vec<f32> = (0..sr)
+        .map(|i| 0.02 * (2.0 * std::f32::consts::PI * 440.0 * (i as f32) / (sr as f32)).sin())
+        .collect();
+    write_wav(&wav, &samples, sr as u32);
+
+    let mut comp = Composition::new("c".into(), "Normalized".into(), 64, 64, 30, 30);
+    comp.layers.push(Layer::new(
+        "audio".into(),
+        "Audio".into(),
+        LayerType::Audio {
+            path: wav.to_string_lossy().into_owned(),
+            volume: Animatable::new_constant(0.0),
+        },
+        30,
+    ));
+
+    let norm = crate::core::audio_engine::LoudnessNormalization {
+        target_lufs: -14.0,
+        max_true_peak_dbtp: -1.0,
+    };
+    let exported = crate::core::audio_engine::mix_composition_to_wav_normalized(
+        &comp,
+        0,
+        30,
+        48_000,
+        None,
+        &MasterDspParams::bypass(),
+        norm,
+        None,
+    )
+    .expect("normalized mix should succeed")
+    .expect("normalized mix must produce a WAV");
+
+    let in_lufs = exported.input_lufs.expect("input LUFS recorded");
+    let gain_db = exported.applied_gain_db.expect("applied gain recorded");
+    assert!(in_lufs < -20.0, "expected quiet input, got {in_lufs}");
+    assert!(gain_db > 5.0, "expected positive makeup gain, got {gain_db}");
+
+    let out_audio = AudioBuffer::load_wav(&exported.path).expect("normalized WAV readable");
+    let out_lufs = crate::core::pro_loudness::measure_integrated_lufs(
+        &out_audio.samples,
+        out_audio.sample_rate,
+        usize::from(out_audio.channels),
+    );
+    assert!(
+        (out_lufs - (-14.0)).abs() < 0.6,
+        "expected output near -14.0 LUFS, got {out_lufs}"
+    );
+    let max_peak = out_audio
+        .samples
+        .iter()
+        .fold(0.0f32, |acc, &s| acc.max(s.abs()));
+    let ceiling = 10.0f32.powf(-1.0 / 20.0);
+    assert!(
+        max_peak <= ceiling + 0.01,
+        "peak {max_peak} exceeded ceiling {ceiling}"
+    );
+
+    let _ = std::fs::remove_file(&exported.path);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn mix_composition_to_wav_with_options_ducks_bgm_under_sidechain() {
+    let dir = std::env::temp_dir().join(format!("kagari_mix_duck_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let dialogue_wav = dir.join("dialogue.wav");
+    let bgm_wav = dir.join("bgm.wav");
+    let sr = 48_000usize;
+    let dialogue_samples: Vec<f32> = (0..sr)
+        .map(|i| {
+            if i < sr / 2 {
+                0.5 * (2.0 * std::f32::consts::PI * 440.0 * (i as f32) / (sr as f32)).sin()
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let bgm_samples: Vec<f32> = (0..sr)
+        .map(|i| 0.4 * (2.0 * std::f32::consts::PI * 220.0 * (i as f32) / (sr as f32)).sin())
+        .collect();
+    write_wav(&dialogue_wav, &dialogue_samples, sr as u32);
+    write_wav(&bgm_wav, &bgm_samples, sr as u32);
+
+    let mut comp = Composition::new("c".into(), "Ducking".into(), 64, 64, 30, 30);
+    comp.layers.push(Layer::new(
+        "dlg".into(),
+        "Dialogue".into(),
+        LayerType::Audio {
+            path: dialogue_wav.to_string_lossy().into_owned(),
+            volume: Animatable::new_constant(0.0),
+        },
+        30,
+    ));
+    comp.layers.push(Layer::new(
+        "bgm".into(),
+        "BGM".into(),
+        LayerType::Audio {
+            path: bgm_wav.to_string_lossy().into_owned(),
+            volume: Animatable::new_constant(0.0),
+        },
+        30,
+    ));
+
+    let raw_path =
+        mix_composition_to_wav(&comp, 0, 30, 48_000, None, &MasterDspParams::bypass())
+            .expect("raw mix should succeed")
+            .expect("raw mix must produce a WAV");
+    let duck = crate::core::audio_engine::AutoDuckingConfig {
+        sidechain_layer: "Dialogue".to_string(),
+        threshold_db: -24.0,
+        reduction_db: 12.0,
+        attack_ms: 5.0,
+        release_ms: 20.0,
+    };
+    let ducked = crate::core::audio_engine::mix_composition_to_wav_with_options(
+        &comp,
+        0,
+        30,
+        48_000,
+        None,
+        &MasterDspParams::bypass(),
+        None,
+        Some(&duck),
+        None,
+    )
+    .expect("ducked mix should succeed")
+    .expect("ducked mix must produce a WAV");
+
+    let raw_audio = AudioBuffer::load_wav(&raw_path).expect("raw WAV readable");
+    let ducked_audio = AudioBuffer::load_wav(&ducked.path).expect("ducked WAV readable");
+    let rms = |slice: &[f32]| -> f32 {
+        (slice.iter().map(|&s| s * s).sum::<f32>() / slice.len().max(1) as f32).sqrt()
+    };
+
+    // Stereo samples: 48_000 * 2 = 96_000. First half steady state: 8_000..40_000; tail: 64_000..96_000.
+    let raw_first = rms(&raw_audio.samples[8_000..40_000]);
+    let ducked_first = rms(&ducked_audio.samples[8_000..40_000]);
+    let raw_tail = rms(&raw_audio.samples[64_000..96_000]);
+    let ducked_tail = rms(&ducked_audio.samples[64_000..96_000]);
+
+    assert!(
+        ducked_first < raw_first * 0.9,
+        "expected ducked first half ({ducked_first}) < raw ({raw_first})"
+    );
+    assert!(
+        (ducked_tail - raw_tail).abs() < 0.02,
+        "expected released tail ({ducked_tail}) to recover near raw ({raw_tail})"
+    );
+
+    let _ = std::fs::remove_file(&raw_path);
+    let _ = std::fs::remove_file(&ducked.path);
+    let _ = std::fs::remove_dir_all(&dir);
+}

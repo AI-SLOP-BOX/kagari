@@ -276,14 +276,7 @@ impl AfterEffectsStudio {
                     return;
                 }
                 let hdr = match render_sequence_frame(&worker_cancel, || {
-                    kagari_vfx::core::software_renderer::render_frame_to_hdr_f32(
-                        &composition,
-                        frame,
-                        width,
-                        height,
-                        0.0,
-                        0,
-                    )
+                    render_export_hdr_f32_gpu_or_cpu(&composition, frame, width, height)
                 }) {
                     Ok(hdr) => hdr,
                     Err(()) => {

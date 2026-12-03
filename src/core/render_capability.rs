@@ -17,6 +17,7 @@ pub fn software_preview_reason(_comp: &Composition, _frame: u32) -> Option<&'sta
 
 /// Returns true when `layer` requires per-layer texture rasterization before GPU compositing
 /// (e.g., particles, 3D models, layer styles, puppet pins, or multi-pass effect chains).
+#[cfg_attr(not(feature = "wgpu"), allow(dead_code))]
 pub(crate) fn layer_needs_raster_fallback(
     comp: &Composition,
     layer: &crate::core::timeline::Layer,
@@ -25,6 +26,7 @@ pub(crate) fn layer_needs_raster_fallback(
     layer_raster_fallback_reason(comp, layer, frame).is_some()
 }
 
+#[cfg_attr(not(feature = "wgpu"), allow(dead_code))]
 pub(crate) fn layer_gpu_motion_blur_params(
     comp: &Composition,
     layer: &crate::core::timeline::Layer,
@@ -48,6 +50,7 @@ pub(crate) fn layer_gpu_motion_blur_params(
     Some(([vel_x * shutter * fps_scale, vel_y * shutter * fps_scale], samples, phase_offset))
 }
 
+#[cfg_attr(not(feature = "wgpu"), allow(dead_code))]
 pub(crate) fn layer_needs_gpu_multipass_effects(layer: &crate::core::timeline::Layer) -> bool {
     if !layer.effects_enabled {
         return false;
@@ -99,6 +102,7 @@ pub(crate) fn layer_needs_gpu_multipass_effects(layer: &crate::core::timeline::L
     needs_multipass
 }
 
+#[cfg_attr(not(feature = "wgpu"), allow(dead_code))]
 fn layer_raster_fallback_reason(
     _comp: &Composition,
     layer: &crate::core::timeline::Layer,

@@ -1,5 +1,118 @@
 use super::*;
 
+struct CliFrameRenderer {
+    #[cfg(feature = "cli-gpu")]
+    gpu: Option<std::sync::Mutex<kagari_vfx::core::headless_gpu::HeadlessGpuRenderer>>,
+}
+
+impl CliFrameRenderer {
+    fn new(use_gpu: bool) -> Result<Self, Box<dyn std::error::Error>> {
+        #[cfg(feature = "cli-gpu")]
+        let gpu = if use_gpu {
+            eprintln!("  Using headless WGPU renderer for 8-bit frame export");
+            Some(std::sync::Mutex::new(
+                kagari_vfx::core::headless_gpu::HeadlessGpuRenderer::new()?,
+            ))
+        } else {
+            None
+        };
+        #[cfg(not(feature = "cli-gpu"))]
+        let _ = use_gpu;
+        Ok(Self {
+            #[cfg(feature = "cli-gpu")]
+            gpu,
+        })
+    }
+
+    fn render_rgba8(
+        &self,
+        comp: &Composition,
+        frame: u32,
+        w: u32,
+        h: u32,
+        exposure: f32,
+        lut: u32,
+    ) -> Vec<u8> {
+        #[cfg(feature = "cli-gpu")]
+        if let Some(gpu_mutex) = &self.gpu {
+            if w == comp.width
+                && h == comp.height
+                && !kagari_vfx::core::render_capability::software_preview_required(comp, frame)
+            {
+                if let Ok(mut guard) = gpu_mutex.lock() {
+                    if let Ok(pixels) = guard.render_rgba8(comp, frame, exposure, lut) {
+                        return pixels;
+                    }
+                }
+            }
+        }
+        render_frame_to_pixels(comp, frame, w, h, exposure, lut)
+    }
+
+    fn render_rgba_f32_flat(
+        &self,
+        comp: &Composition,
+        frame: u32,
+        w: u32,
+        h: u32,
+        exposure: f32,
+        lut: u32,
+    ) -> Vec<f32> {
+        #[cfg(feature = "cli-gpu")]
+        if let Some(gpu_mutex) = &self.gpu {
+            if w == comp.width
+                && h == comp.height
+                && !kagari_vfx::core::render_capability::software_preview_required(comp, frame)
+            {
+                if let Ok(mut guard) = gpu_mutex.lock() {
+                    if let Ok(pixels) = guard.render_rgba_f32(comp, frame, exposure, lut) {
+                        return pixels;
+                    }
+                }
+            }
+        }
+        let f32_pixels = kagari_vfx::core::software_renderer::render_frame_to_pixels_f32(
+            comp, frame, w, h, exposure, lut,
+        );
+        let mut flat = Vec::with_capacity(f32_pixels.len() * 4);
+        for px in f32_pixels {
+            flat.extend_from_slice(&px);
+        }
+        flat
+    }
+
+    fn render_hdr_f32(
+        &self,
+        comp: &Composition,
+        frame: u32,
+        w: u32,
+        h: u32,
+        exposure: f32,
+        lut: u32,
+    ) -> kagari_vfx::core::color_science::HdrF32Buffer {
+        #[cfg(feature = "cli-gpu")]
+        if let Some(gpu_mutex) = &self.gpu {
+            if w == comp.width
+                && h == comp.height
+                && !kagari_vfx::core::render_capability::software_preview_required(comp, frame)
+            {
+                if let Ok(mut guard) = gpu_mutex.lock() {
+                    if let Ok(data) = guard.render_rgba_f32(comp, frame, exposure, lut) {
+                        return kagari_vfx::core::color_science::HdrF32Buffer {
+                            width: w,
+                            height: h,
+                            data,
+                        };
+                    }
+                }
+            }
+        }
+        kagari_vfx::core::software_renderer::render_frame_to_hdr_f32(
+            comp, frame, w, h, exposure, lut,
+        )
+    }
+}
+
 pub(super) fn cli_video_codec_for_output(
     output_path: &str,
     is_hdr: bool,
@@ -28,6 +141,7 @@ pub(super) fn render_to_png_sequence_with_bindings(
     spec: &RenderSpec,
 ) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(spec.output)?;
+    let frame_renderer = CliFrameRenderer::new(spec.gpu)?;
     let total = spec.frames.len();
     for (idx, &frame) in spec.frames.iter().enumerate() {
         let path = format!("{}/frame_{:05}.png", spec.output, frame);
@@ -53,7 +167,7 @@ pub(super) fn render_to_png_sequence_with_bindings(
         let comp = document
             .composition_for_frame_with_sources(composition_index, frame, spec.bindings)
             .ok_or("composition index out of range")?;
-        let pixels = render_frame_to_pixels(&comp, frame, spec.w, spec.h, spec.exposure, spec.lut);
+        let pixels = frame_renderer.render_rgba8(&comp, frame, spec.w, spec.h, spec.exposure, spec.lut);
         write_png(&path, &pixels, spec.w, spec.h)?;
         let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
         let progress = idx + 1;
@@ -82,6 +196,7 @@ pub(super) fn render_to_exr_sequence(
     spec: &RenderSpec,
 ) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(spec.output)?;
+    let frame_renderer = CliFrameRenderer::new(spec.gpu)?;
     let total = spec.frames.len();
     for (idx, &frame) in spec.frames.iter().enumerate() {
         let path = format!("{}/frame_{:05}.exr", spec.output, frame);
@@ -104,7 +219,7 @@ pub(super) fn render_to_exr_sequence(
             continue;
         }
         let t0 = std::time::Instant::now();
-        let f32_pixels = kagari_vfx::core::software_renderer::render_frame_to_pixels_f32(
+        let flat = frame_renderer.render_rgba_f32_flat(
             comp,
             frame,
             spec.w,
@@ -112,10 +227,6 @@ pub(super) fn render_to_exr_sequence(
             spec.exposure,
             spec.lut,
         );
-        let mut flat = Vec::with_capacity(f32_pixels.len() * 4);
-        for px in f32_pixels {
-            flat.extend_from_slice(&px);
-        }
         let image = kagari_vfx::core::exr_writer::ExrImage::rgba_f32(spec.w, spec.h, &flat)?;
         kagari_vfx::core::exr_writer::write_exr_file(&path, &image)
             .map_err(|e| format!("EXR write error: {e}"))?;
@@ -147,6 +258,7 @@ pub(super) fn render_to_png_sequence(
     spec: &RenderSpec,
 ) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(spec.output)?;
+    let frame_renderer = CliFrameRenderer::new(spec.gpu)?;
     let total = spec.frames.len();
     for (idx, &frame) in spec.frames.iter().enumerate() {
         let path = format!("{}/frame_{:05}.png", spec.output, frame);
@@ -169,7 +281,7 @@ pub(super) fn render_to_png_sequence(
             continue;
         }
         let t0 = std::time::Instant::now();
-        let pixels = render_frame_to_pixels(comp, frame, spec.w, spec.h, spec.exposure, spec.lut);
+        let pixels = frame_renderer.render_rgba8(comp, frame, spec.w, spec.h, spec.exposure, spec.lut);
         write_png(&path, &pixels, spec.w, spec.h)?;
 
         let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
@@ -236,23 +348,71 @@ pub(super) fn render_to_mp4(
     // Composite all audio layers (video audio + dedicated audio layers) into master WAV
     let audio_wav = {
         let master_dsp = kagari_vfx::core::audio_engine::MasterDspParams::default();
-        match kagari_vfx::core::audio_engine::mix_composition_to_wav(
-            comp,
-            spec.from,
-            spec.to + 1,
-            48_000,
-            None,
-            &master_dsp,
-        ) {
-            Ok(Some(path)) => {
-                eprintln!("  Mixed master audio track: {:?}", path);
-                Some(path.to_string_lossy().into_owned())
+        let loudness = spec.normalize_lufs.map(|target_lufs| {
+            kagari_vfx::core::audio_engine::LoudnessNormalization {
+                target_lufs,
+                max_true_peak_dbtp: spec.true_peak_dbtp,
             }
-            Ok(None) => None,
-            Err(e) => {
-                return Err(
-                    format!("Audio mix failed; refusing to export a silent video: {e}").into(),
-                );
+        });
+        let ducking = spec.duck_sidechain.as_ref().map(|sidechain_layer| {
+            kagari_vfx::core::audio_engine::AutoDuckingConfig {
+                sidechain_layer: sidechain_layer.clone(),
+                threshold_db: spec.duck_threshold_db,
+                reduction_db: spec.duck_reduction_db,
+                ..Default::default()
+            }
+        });
+        if loudness.is_some() || ducking.is_some() {
+            match kagari_vfx::core::audio_engine::mix_composition_to_wav_with_options(
+                comp,
+                spec.from,
+                spec.to + 1,
+                48_000,
+                None,
+                &master_dsp,
+                loudness,
+                ducking.as_ref(),
+                None,
+            ) {
+                Ok(Some(res)) => {
+                    if let (Some(target_lufs), Some(in_lufs), Some(gain_db)) =
+                        (spec.normalize_lufs, res.input_lufs, res.applied_gain_db)
+                    {
+                        eprintln!(
+                            "  Mixed & normalized master audio track: {:?} (input {:.2} LUFS -> {:.2} LUFS, gain {:+.2} dB, peak <= {:.2} dBTP)",
+                            res.path, in_lufs, target_lufs, gain_db, spec.true_peak_dbtp
+                        );
+                    } else {
+                        eprintln!("  Mixed master audio track (auto-ducking enabled): {:?}", res.path);
+                    }
+                    Some(res.path.to_string_lossy().into_owned())
+                }
+                Ok(None) => None,
+                Err(e) => {
+                    return Err(
+                        format!("Audio mix failed; refusing to export a silent video: {e}").into(),
+                    );
+                }
+            }
+        } else {
+            match kagari_vfx::core::audio_engine::mix_composition_to_wav(
+                comp,
+                spec.from,
+                spec.to + 1,
+                48_000,
+                None,
+                &master_dsp,
+            ) {
+                Ok(Some(path)) => {
+                    eprintln!("  Mixed master audio track: {:?}", path);
+                    Some(path.to_string_lossy().into_owned())
+                }
+                Ok(None) => None,
+                Err(e) => {
+                    return Err(
+                        format!("Audio mix failed; refusing to export a silent video: {e}").into(),
+                    );
+                }
             }
         }
     };
@@ -283,6 +443,7 @@ pub(super) fn render_to_mp4(
     let comp_clone = comp.clone();
     let production_clone = production.cloned();
     let binding_values = spec.bindings.clone();
+    let frame_renderer = CliFrameRenderer::new(spec.gpu)?;
     let worker_result = if use_16bit_pipe {
         kagari_vfx::core::ffmpeg_export::start_export_rgba16_cancelable_with_expected_identity_tracked(
             config,
@@ -298,15 +459,16 @@ pub(super) fn render_to_mp4(
                         &binding_values,
                     )
                 });
-                kagari_vfx::core::software_renderer::render_frame_to_hdr_f32(
-                    frame_comp.as_ref().unwrap_or(&comp_clone),
-                    actual_frame,
-                    w,
-                    h,
-                    exposure,
-                    lut,
-                )
-                .to_rgba16le(false, 0.0)
+                frame_renderer
+                    .render_hdr_f32(
+                        frame_comp.as_ref().unwrap_or(&comp_clone),
+                        actual_frame,
+                        w,
+                        h,
+                        exposure,
+                        lut,
+                    )
+                    .to_rgba16le(false, 0.0)
             },
         )
         .map(|_| ())
@@ -320,7 +482,7 @@ pub(super) fn render_to_mp4(
                     &binding_values,
                 )
             });
-            render_frame_to_pixels(
+            frame_renderer.render_rgba8(
                 frame_comp.as_ref().unwrap_or(&comp_clone),
                 actual_frame,
                 w,
@@ -393,6 +555,7 @@ pub(super) fn render_to_gif(
     let comp_clone = comp.clone();
     let production_clone = production.cloned();
     let binding_values = spec.bindings.clone();
+    let frame_renderer = CliFrameRenderer::new(spec.gpu)?;
     let worker_result = start_gif_export(config, tx, cancel_flag, move |frame_idx| {
         let actual_frame = from + frame_idx;
         let frame_comp = production_clone.as_ref().and_then(|document| {
@@ -402,7 +565,7 @@ pub(super) fn render_to_gif(
                 &binding_values,
             )
         });
-        render_frame_to_pixels(
+        frame_renderer.render_rgba8(
             frame_comp.as_ref().unwrap_or(&comp_clone),
             actual_frame,
             w,

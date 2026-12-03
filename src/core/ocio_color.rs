@@ -2,6 +2,10 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+#[path = "ocio_color/config_parser.rs"]
+mod config_parser;
+pub use config_parser::LoadedOcioConfig;
+
 const MAX_OCIO_CONFIG_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_OCIO_LUT_CANDIDATES: usize = 4096;
 
@@ -119,71 +123,6 @@ impl OcioColorEngine {
     }
 }
 
-/// The subset of an OCIO v1/v2 config that Kagari can execute without a
-/// native OCIO dependency: a FileTransform that points at a 3D .cube LUT.
-#[derive(Debug, Clone)]
-pub struct LoadedOcioConfig {
-    pub path: PathBuf,
-    pub lut_path: PathBuf,
-    pub lut: Lut3D,
-}
-
-impl LoadedOcioConfig {
-    pub fn load(path: &Path) -> Result<Self, String> {
-        let config = read_bounded_text_file(path, MAX_OCIO_CONFIG_BYTES)
-            .map_err(|error| format!("could not read config.ocio: {error}"))?;
-        if !config.contains("ocio_profile_version")
-            && !config.contains("colorspaces:")
-            && !config.contains("ColorSpace")
-        {
-            return Err("file does not look like an OCIO config".into());
-        }
-
-        let mut candidates = Vec::new();
-        for line in config.lines() {
-            let Some(src) = line.split_once("src:").map(|(_, value)| value) else {
-                continue;
-            };
-            let value = src
-                .trim()
-                .trim_matches(|ch: char| matches!(ch, '"' | '\'' | ',' | '}' | ']'))
-                .split_whitespace()
-                .next()
-                .unwrap_or_default();
-            if value.is_empty() || !value.to_ascii_lowercase().ends_with(".cube") {
-                continue;
-            }
-            let lut_path = Path::new(value);
-            candidates.push(if lut_path.is_absolute() {
-                lut_path.to_path_buf()
-            } else {
-                path.parent()
-                    .unwrap_or_else(|| Path::new("."))
-                    .join(lut_path)
-            });
-            if candidates.len() >= MAX_OCIO_LUT_CANDIDATES {
-                break;
-            }
-        }
-
-        for lut_path in candidates {
-            let contents = match read_bounded_text_file(&lut_path, MAX_OCIO_CONFIG_BYTES) {
-                Ok(contents) => contents,
-                Err(_) => continue,
-            };
-            if let Ok(lut) = Lut3D::parse_cube(&contents) {
-                return Ok(Self {
-                    path: path.to_path_buf(),
-                    lut_path,
-                    lut,
-                });
-            }
-        }
-
-        Err("config.ocio has no readable FileTransform .cube LUT".into())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,12 +157,30 @@ pub struct Lut3D {
 }
 
 impl Lut3D {
+    /// Parse either an Adobe `.cube` LUT or an ACES `.clf` (`<ProcessList>`) XML LUT.
+    pub fn parse_lut(text: &str, path: Option<&Path>) -> Result<Self, String> {
+        let is_clf_ext = path
+            .and_then(|p| p.extension())
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("clf"));
+        if is_clf_ext || text.contains("<ProcessList") {
+            let doc = crate::core::clf_lut::parse_clf(text)?;
+            return crate::core::clf_lut::clf_to_lut3d(&doc);
+        }
+        Self::parse_cube(text)
+    }
+
+    /// Load either a `.cube` or `.clf` LUT file from disk.
+    pub fn load_lut_file(path: impl AsRef<Path>) -> Result<Self, String> {
+        Self::load_cube_file(path)
+    }
+
     pub fn load_cube_file(path: impl AsRef<Path>) -> Result<Self, String> {
         let path = path.as_ref();
         let metadata = std::fs::metadata(path)
             .map_err(|error| format!("could not access LUT file: {error}"))?;
         if metadata.len() > MAX_OCIO_CONFIG_BYTES {
-            return Err(".cube LUT exceeds the 64 MiB size limit".into());
+            return Err("LUT file exceeds the 64 MiB size limit".into());
         }
         let mut text = String::new();
         std::fs::File::open(path)
@@ -232,9 +189,9 @@ impl Lut3D {
             .read_to_string(&mut text)
             .map_err(|error| format!("could not read LUT file: {error}"))?;
         if text.len() as u64 > MAX_OCIO_CONFIG_BYTES {
-            return Err(".cube LUT exceeds the 64 MiB size limit".into());
+            return Err("LUT file exceeds the 64 MiB size limit".into());
         }
-        Self::parse_cube(&text)
+        Self::parse_lut(&text, Some(path))
     }
 
     /// Tetrahedral interpolation: highest-quality trilinear alternative,
@@ -701,6 +658,32 @@ DOMAIN_MAX 1 1 1
         let loaded = LoadedOcioConfig::load(&config_path).expect("load config");
         assert_eq!(loaded.lut.size, 2);
         assert_eq!(loaded.lut_path, cube_path);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn test_load_clf_file_via_cached_loader_and_ocio_config() {
+        let root = std::env::temp_dir().join(format!("kagari-clf-test-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("create test directory");
+        let clf_path = root.join("grade.clf");
+        let config_path = root.join("config.ocio");
+        let clf = "<ProcessList id=\"grade\" name=\"RedGain\">\n\
+            <Matrix inBitDepth=\"32f\" outBitDepth=\"32f\">\n\
+              <Array dim=\"3 3\">0.5 0 0 0 1 0 0 0 1</Array>\n\
+            </Matrix>\n\
+          </ProcessList>\n";
+        let config = "ocio_profile_version: 2\ncolorspaces:\n  - !<ColorSpace>\n    name: Display\n    from_reference: !<FileTransform> {src: grade.clf}\n";
+        std::fs::write(&clf_path, clf).expect("write test CLF");
+        std::fs::write(&config_path, config).expect("write test config");
+
+        let (cached_lut, _) = load_cube_file_cached(&clf_path).expect("cached CLF load");
+        let (r, g, b) = cached_lut.apply(1.0, 0.5, 0.25);
+        assert!((r - 0.5).abs() < 0.02);
+        assert!((g - 0.5).abs() < 0.02);
+        assert!((b - 0.25).abs() < 0.02);
+
+        let loaded = LoadedOcioConfig::load(&config_path).expect("load OCIO with CLF");
+        assert_eq!(loaded.lut_path, clf_path);
         let _ = std::fs::remove_dir_all(root);
     }
 }

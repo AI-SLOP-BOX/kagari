@@ -540,6 +540,22 @@ impl AfterEffectsStudio {
             self.ui
                 .set_binding(name, Value::Bool(self.timeline_view == view))?;
         }
+        self.ui
+            .set_binding("motion_sketch_armed", Value::Bool(self.motion_sketch_armed))?;
+        self.ui.set_binding(
+            "graph_smoother_tolerance",
+            Value::Float(self.graph_smoother_tolerance),
+        )?;
+        self.ui
+            .set_binding("graph_wiggle_freq", Value::Float(self.graph_wiggle_freq))?;
+        self.ui
+            .set_binding("graph_wiggle_amp", Value::Float(self.graph_wiggle_amp))?;
+        self.ui.set_binding(
+            "mask_auto_trace_threshold",
+            Value::Float(self.mask_auto_trace_threshold),
+        )?;
+        self.ui
+            .set_binding("mask_caf_mode", Value::String(self.mask_caf_mode.clone()))?;
         let timeline_filter_mode = match self.timeline_view {
             TimelineView::Animation => "animation",
             TimelineView::CurrentKeyframes => "current_keyframes",

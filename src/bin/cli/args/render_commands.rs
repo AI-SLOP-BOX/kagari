@@ -48,9 +48,41 @@ pub(crate) enum RenderCommands {
         #[arg(long, default_value = "0")]
         lut: u32,
 
-        /// Path to custom .cube 3D LUT file for cinematic color grading (sets lut mode to 3)
+        /// Path to custom .cube or .clf (ACES Common LUT Format) 3D LUT file for cinematic color grading (sets lut mode to 3)
         #[arg(long)]
         lut_file: Option<String>,
+
+        /// Path to an OpenColorIO config.ocio file whose FileTransform (.cube/.clf) LUT is applied (sets lut mode to 3)
+        #[arg(long)]
+        ocio_config: Option<String>,
+
+        /// Optional OCIO Display name used with --ocio-config (e.g. ACES)
+        #[arg(long)]
+        ocio_display: Option<String>,
+
+        /// Optional OCIO View name used with --ocio-config (e.g. Rec.709, sRGB)
+        #[arg(long)]
+        ocio_view: Option<String>,
+
+        /// Normalize exported video audio loudness to target integrated LUFS (e.g. -14.0 for web/YouTube, -23.0 for EBU R128 broadcast)
+        #[arg(long)]
+        normalize_lufs: Option<f32>,
+
+        /// True-peak ceiling in dBTP used with --normalize-lufs (e.g. -1.0)
+        #[arg(long, default_value = "-1.0")]
+        true_peak: f32,
+
+        /// Sidechain layer ID or name (e.g. "Dialogue") that automatically ducks all other audio layers during export
+        #[arg(long)]
+        duck_sidechain: Option<String>,
+
+        /// Sidechain trigger threshold in dBFS for --duck-sidechain (e.g. -24.0)
+        #[arg(long, default_value = "-24.0")]
+        duck_threshold_db: f32,
+
+        /// Gain reduction in dB applied to background audio when --duck-sidechain is active (e.g. 10.0)
+        #[arg(long, default_value = "10.0")]
+        duck_reduction_db: f32,
 
         /// Override working color space: rec709, display_p3, rec2020, linear, acescg
         #[arg(long)]
@@ -71,6 +103,10 @@ pub(crate) enum RenderCommands {
         /// Enable Multi-Frame Rendering (MFR) across CPU cores
         #[arg(long, default_value = "true")]
         mfr: bool,
+
+        /// Render 8-bit frames with the experimental headless WGPU renderer (requires --features cli-gpu)
+        #[arg(long)]
+        gpu: bool,
 
         /// Progress log format: standard (interactive terminal) or json (for render farm controllers/Deadline)
         #[arg(long, default_value = "standard")]
@@ -137,6 +173,15 @@ pub(crate) enum RenderCommands {
         /// Return a failing exit status when any QC warning is found
         #[arg(long)]
         fail_on_warnings: bool,
+        /// Optional target integrated loudness in LUFS (e.g. -14.0 for web, -23.0 for EBU R128)
+        #[arg(long)]
+        target_lufs: Option<f32>,
+        /// Allowed loudness deviation in LU from --target-lufs
+        #[arg(long, default_value = "2.0")]
+        loudness_tolerance: f32,
+        /// Render analyzed frames with the experimental headless WGPU renderer (requires --features cli-gpu)
+        #[arg(long)]
+        gpu: bool,
     },
 
     /// Render a single frame to PNG (convenience shorthand)
@@ -164,6 +209,10 @@ pub(crate) enum RenderCommands {
         /// Render with the experimental WGPU preview renderer
         #[arg(long)]
         gpu: bool,
+
+        /// Emit HDR color scopes & center-region telemetry JSON to stdout
+        #[arg(long)]
+        scopes: bool,
     },
 
     /// Export the project to Lottie / Bodymovin JSON (transforms + keyframes; effects not included)

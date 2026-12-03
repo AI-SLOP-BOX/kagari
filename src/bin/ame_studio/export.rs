@@ -631,6 +631,43 @@ impl AfterEffectsStudio {
         }
     }
 
+    pub(crate) fn collect_project_into_dir(
+        &mut self,
+        dest_dir: &std::path::Path,
+    ) -> Result<kagari_vfx::core::project_collect::CollectFilesReport, String> {
+        let filename = format!(
+            "{}.json",
+            self.project_name
+                .trim()
+                .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_")
+        );
+        let report = kagari_vfx::core::project_collect::collect_project_files(
+            &self.project_model,
+            self.project_file_path.as_deref(),
+            dest_dir,
+            &filename,
+        )?;
+        self.render_status = format!(
+            "プロジェクトを収集しました: {} (素材 {} 件コピー, 欠損 {} 件)",
+            report.project_file.display(),
+            report.copied_assets,
+            report.missing_assets
+        );
+        Ok(report)
+    }
+
+    pub(crate) fn export_collect_project(&mut self) {
+        let Some(folder) = rfd::FileDialog::new()
+            .set_title("プロジェクト収集先のフォルダを選択")
+            .pick_folder()
+        else {
+            return;
+        };
+        if let Err(error) = self.collect_project_into_dir(&folder) {
+            self.render_status = format!("プロジェクトを収集できませんでした: {error}");
+        }
+    }
+
     pub(crate) fn export_gif(&mut self) {
         if self.export_in_progress() {
             return;

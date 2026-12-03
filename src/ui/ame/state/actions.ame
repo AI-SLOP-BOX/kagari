@@ -11,6 +11,7 @@
   action tool_shape;
   action tool_pen;
   action tool_roto;
+  action tool_puppet;
   action roto_mode_foreground;
   action roto_mode_background;
   action roto_brush_radius_changed;
@@ -88,6 +89,12 @@
   action graph_set_sine;
   action graph_set_linear;
   action graph_set_hold;
+  action graph_smooth_keyframes;
+  action graph_wiggle_keyframes;
+  action graph_smoother_tolerance_changed;
+  action graph_wiggle_freq_changed;
+  action graph_wiggle_amp_changed;
+  action toggle_motion_sketch;
   action timeline_tab;
   action timeline_zoom_in;
   action timeline_zoom_out;
@@ -374,6 +381,10 @@
   action clear_track_matte_source;
   action add_rect_mask;
   action add_ellipse_mask;
+  action auto_trace_mask;
+  action content_aware_fill_mask;
+  action mask_auto_trace_threshold_changed;
+  action select_mask_caf_mode;
   action select_mask;
   action toggle_mask_enabled;
   action cycle_mask_mode;
@@ -512,6 +523,7 @@
   action import_subtitles;
   action toggle_text_on_path;
   action toggle_text_vertical;
+  action create_shapes_from_text;
   action go_settings;
   action docs_project_basics;
   action docs_editor_workflow;
@@ -649,6 +661,7 @@
   action export_lottie;
   action export_subtitles;
   action export_otio;
+  action export_collect_project;
   action export_gif;
   action export_png_sequence;
   action export_exr_sequence;

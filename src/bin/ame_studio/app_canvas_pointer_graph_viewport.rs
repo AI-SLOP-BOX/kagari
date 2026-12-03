@@ -15,6 +15,12 @@ impl AfterEffectsStudio {
         match event.phase {
             CanvasPointerPhase::Down => {
                 self.timeline_snap_frame = None;
+                self.graph_scrubbing = false;
+                self.graph_pan_drag = None;
+                if event.button == Some(ame_ui::event::PointerButton::Middle) || event.space_pressed {
+                    self.graph_pan_drag = Some((self.timeline_start_frame, event.x));
+                    return true;
+                }
                 let Some(layer_id) = self.selected_layer_id.as_deref() else {
                     return true;
                 };
@@ -130,6 +136,7 @@ impl AfterEffectsStudio {
                         as u32)
                         .min(duration.saturating_sub(1));
                     self.current_time = format_timecode(self.current_frame, self.project_fps);
+                    self.graph_scrubbing = true;
                 }
                 self.sync_selected_layer_controls();
                 self.sync_bindings_logged();
@@ -204,9 +211,27 @@ impl AfterEffectsStudio {
                 }
                 true
             }
+            CanvasPointerPhase::Moved if self.graph_pan_drag.is_some() => {
+                let Some((start_frame, start_x)) = self.graph_pan_drag else { return false; };
+                let plot_w = (plot_right - plot_left).max(1.0);
+                let max_start = (f64::from(duration) - visible_frames).max(0.0);
+                self.timeline_start_frame = (start_frame - (event.x - start_x) * visible_frames / plot_w).clamp(0.0, max_start);
+                self.sync_bindings_logged();
+                true
+            }
+            CanvasPointerPhase::Moved if self.graph_scrubbing => {
+                let fraction = ((event.x - plot_left) / (plot_right - plot_left)).clamp(0.0, 1.0);
+                self.current_frame = ((timeline_start + fraction * visible_frames).round() as u32).min(duration.saturating_sub(1));
+                self.current_time = format_timecode(self.current_frame, self.project_fps);
+                self.sync_selected_layer_controls();
+                self.sync_bindings_logged();
+                true
+            }
             CanvasPointerPhase::Moved => false,
             CanvasPointerPhase::Up | CanvasPointerPhase::Cancelled => {
                 self.graph_key_drag = None;
+                self.graph_pan_drag = None;
+                self.graph_scrubbing = false;
                 self.timeline_snap_frame = None;
                 self.finish_history_interaction("グラフキーを移動");
                 true
@@ -245,27 +270,18 @@ impl AfterEffectsStudio {
             })
             .collect::<Vec<_>>();
 
-        // Interactive A/B wipe split drag when wipe comparison is active
-        if self.viewport_wipe_enabled {
-            let comp_w = f64::from(self.project_model.active_composition().width.max(1));
-            let split_screen_x = left + comp_w * self.viewport_wipe_split.clamp(0.05, 0.95) * scale_x;
-            match event.phase {
-                CanvasPointerPhase::Down if !event.modifiers.alt => {
-                    if (event.x - split_screen_x).abs() <= 14.0 {
-                        self.viewport_wipe_dragging = true;
-                        return true;
-                    }
-                }
-                CanvasPointerPhase::Moved if self.viewport_wipe_dragging => {
-                    self.viewport_wipe_split = (point[0] / comp_w).clamp(0.05, 0.95);
-                    return true;
-                }
-                CanvasPointerPhase::Up if self.viewport_wipe_dragging => {
-                    self.viewport_wipe_dragging = false;
-                    return true;
-                }
-                _ => {}
-            }
+        if self.handle_motion_sketch_pointer(event.phase, point)
+            || self.handle_puppet_pointer(&event, point, scale_x)
+            || self.handle_viewport_wipe_pointer(
+                event.phase,
+                event.x,
+                point,
+                left,
+                scale_x,
+                event.modifiers.alt,
+            )
+        {
+            return true;
         }
 
         // Interactive 4-corner drag gizmo for CornerPin / MeshWarp on the selected layer
@@ -395,6 +411,13 @@ impl AfterEffectsStudio {
                 start_rot: cam_rot,
                 start_screen_point: [event.x, event.y],
             });
+            return true;
+        }
+
+        if event.phase == CanvasPointerPhase::Down
+            && (event.button == Some(ame_ui::event::PointerButton::Middle) || event.space_pressed)
+        {
+            self.viewport_pan_drag = Some((self.viewport_pan, [event.x, event.y]));
             return true;
         }
 

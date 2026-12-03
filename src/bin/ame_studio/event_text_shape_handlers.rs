@@ -75,6 +75,10 @@ impl AfterEffectsStudio {
                 });
                 true
             }
+            ("create_shapes_from_text", _) => {
+                self.create_shapes_from_selected_text();
+                true
+            }
             ("toggle_text_faux_italic", _) => {
                 self.update_selected_text_formatting(|formatting| {
                     formatting.faux_italic = !formatting.faux_italic;

@@ -546,6 +546,15 @@ impl AfterEffectsStudio {
             viewport_wipe_enabled: false,
             viewport_wipe_split: 0.5,
             viewport_wipe_dragging: false,
+            motion_sketch_armed: false,
+            motion_sketch_recording: false,
+            motion_sketch_samples: Vec::new(),
+            puppet_pin_drag: None,
+            graph_smoother_tolerance: 2.0,
+            graph_wiggle_freq: 2.5,
+            graph_wiggle_amp: 18.0,
+            mask_auto_trace_threshold: 0.5,
+            mask_caf_mode: "オブジェクト".to_owned(),
             viewport_scale_drag: None,
             viewport_rotation_drag: None,
             viewport_hover_pos: None,
@@ -618,6 +627,15 @@ impl AfterEffectsStudio {
             node_graph_bounds: None,
             node_graph_positions: std::collections::HashMap::new(),
             node_graph_drag_node: None,
+            node_graph_pan_drag: None,
+            graph_pan_drag: None,
+            graph_scrubbing: false,
+            timeline_pan_drag: None,
+            flowchart_pan_drag: None,
+            flowchart_pan: [0.0, 0.0],
+            flowchart_zoom: 1.0,
+            node_graph_pan: [0.0, 0.0],
+            node_graph_zoom: 1.0,
             node_graph_drag_wire: None,
             node_graph_live_preview: false,
             engine_hub_expanded: false,
@@ -670,6 +688,7 @@ impl AfterEffectsStudio {
             viewport_split_wipe_enabled: false,
             viewport_split_wipe_pos: 0.5,
             export_lufs_normalize: true,
+            export_auto_ducking: false,
             selected_project_asset_id: None,
             selected_layer: true,
             selected_layer_id: None,
@@ -758,10 +777,7 @@ impl AfterEffectsStudio {
                 .map(|item| item.path.clone())
                 .collect::<Vec<_>>();
             for path in recent_paths {
-                let name = path
-                    .file_stem()
-                    .and_then(|name| name.to_str())
-                    .unwrap_or("Project");
+                let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or("Project");
                 if app.load_project_file(&path, name).is_ok() {
                     app.screen = Screen::Editor;
                     break;
@@ -769,10 +785,7 @@ impl AfterEffectsStudio {
             }
         }
         kagari_vfx::core::compute_pipeline::set_gpu_effects_enabled(app.gpu_enabled);
-        kagari_vfx::core::video_decode::set_hardware_decode_config(
-            app.hardware_decode,
-            &app.preferred_decoder,
-        );
+        kagari_vfx::core::video_decode::set_hardware_decode_config(app.hardware_decode, &app.preferred_decoder);
         app.sync_bindings()?;
         app.sync_recent_projects_bindings()?;
         if std::env::var_os("KAGARI_OPEN_DEMO").is_some() {

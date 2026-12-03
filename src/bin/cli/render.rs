@@ -136,7 +136,13 @@ struct RenderSpec<'a> {
     exposure: f32,
     lut: u32,
     skip_existing: bool,
+    gpu: bool,
     log_json: bool,
+    normalize_lufs: Option<f32>,
+    true_peak_dbtp: f32,
+    duck_sidechain: Option<String>,
+    duck_threshold_db: f32,
+    duck_reduction_db: f32,
     bindings: &'a std::collections::HashMap<String, f64>,
 }
 
@@ -153,11 +159,20 @@ pub(super) struct RenderArgs {
     pub(super) exposure: f32,
     pub(super) lut: u32,
     pub(super) lut_file: Option<String>,
+    pub(super) ocio_config: Option<String>,
+    pub(super) ocio_display: Option<String>,
+    pub(super) ocio_view: Option<String>,
+    pub(super) normalize_lufs: Option<f32>,
+    pub(super) true_peak_dbtp: f32,
+    pub(super) duck_sidechain: Option<String>,
+    pub(super) duck_threshold_db: f32,
+    pub(super) duck_reduction_db: f32,
     pub(super) color_space: Option<String>,
     pub(super) step: u32,
     pub(super) threads: usize,
     pub(super) skip_existing: bool,
     pub(super) mfr: bool,
+    pub(super) gpu: bool,
     pub(super) log_format: String,
     pub(super) bindings: Vec<(String, f64)>,
     pub(super) overrides: Vec<(String, String)>,
@@ -604,16 +619,64 @@ pub(super) fn cmd_render(args: RenderArgs) -> Result<(), Box<dyn std::error::Err
         .into());
     }
     let mut lut_mode = args.lut;
+    if args.lut_file.is_some() && args.ocio_config.is_some() {
+        return Err("Specify either --lut-file or --ocio-config, not both".into());
+    }
     if let Some(lut_path) = &args.lut_file {
         let lut = kagari_vfx::core::ocio_color::Lut3D::load_cube_file(lut_path)
             .map_err(|e| format!("Failed to load 3D LUT file '{lut_path}': {e}"))?;
         kagari_vfx::core::ocio_color::set_active_lut(Some(std::sync::Arc::new(lut)));
         lut_mode = 3;
-        eprintln!("Loaded custom 3D LUT (.cube) from: {}", lut_path);
+        eprintln!("Loaded custom 3D LUT (.cube/.clf) from: {}", lut_path);
+    } else if let Some(ocio_path) = &args.ocio_config {
+        let cfg = kagari_vfx::core::ocio_color::LoadedOcioConfig::load_display_view(
+            std::path::Path::new(ocio_path),
+            args.ocio_display.as_deref(),
+            args.ocio_view.as_deref(),
+        )
+        .map_err(|e| format!("Failed to load OCIO config '{ocio_path}': {e}"))?;
+        eprintln!(
+            "Loaded OCIO config '{}' (display={:?}, view={:?}, LUT={:?})",
+            ocio_path, cfg.display, cfg.view, cfg.lut_path
+        );
+        kagari_vfx::core::ocio_color::set_active_lut(Some(std::sync::Arc::new(cfg.lut)));
+        lut_mode = 3;
+    } else if args.ocio_display.is_some() || args.ocio_view.is_some() {
+        return Err("--ocio-display and --ocio-view require --ocio-config".into());
     }
 
     if !args.exposure.is_finite() || lut_mode > 3 {
         return Err("Exposure must be finite and LUT mode must be 0, 1, 2, or 3".into());
+    }
+    if args.gpu {
+        #[cfg(not(feature = "cli-gpu"))]
+        return Err(
+            "--gpu requires the optional cli-gpu feature; rebuild with --features cli-gpu".into(),
+        );
+        #[cfg(feature = "cli-gpu")]
+        if width != comp.width || height != comp.height {
+            return Err("--gpu currently renders at the composition's native resolution".into());
+        }
+    }
+    if let Some(target_lufs) = args.normalize_lufs {
+        if !target_lufs.is_finite() || !(-60.0..=-1.0).contains(&target_lufs) {
+            return Err("--normalize-lufs must be a finite value between -60.0 and -1.0 LUFS".into());
+        }
+        if !args.true_peak_dbtp.is_finite() || !(-12.0..=0.0).contains(&args.true_peak_dbtp) {
+            return Err("--true-peak must be a finite value between -12.0 and 0.0 dBTP".into());
+        }
+    }
+    if args.duck_sidechain.is_some() {
+        if !args.duck_threshold_db.is_finite() || !(-80.0..=0.0).contains(&args.duck_threshold_db) {
+            return Err(
+                "--duck-threshold-db must be a finite value between -80.0 and 0.0 dBFS".into(),
+            );
+        }
+        if !args.duck_reduction_db.is_finite() || !(0.0..=48.0).contains(&args.duck_reduction_db) {
+            return Err(
+                "--duck-reduction-db must be a finite value between 0.0 and 48.0 dB".into(),
+            );
+        }
     }
     let spec = RenderSpec {
         output: &args.output,
@@ -626,7 +689,13 @@ pub(super) fn cmd_render(args: RenderArgs) -> Result<(), Box<dyn std::error::Err
         exposure: args.exposure,
         lut: lut_mode,
         skip_existing: args.skip_existing,
+        gpu: args.gpu,
         log_json,
+        normalize_lufs: args.normalize_lufs,
+        true_peak_dbtp: args.true_peak_dbtp,
+        duck_sidechain: args.duck_sidechain.clone(),
+        duck_threshold_db: args.duck_threshold_db,
+        duck_reduction_db: args.duck_reduction_db,
         bindings: &binding_values,
     };
     let format = args.format;

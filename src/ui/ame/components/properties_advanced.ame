@@ -8,6 +8,20 @@ component MaskProperties() {
       Button("矩形", action: add_rect_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       Button("楕円", action: add_ellipse_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
     }
+    Wrap(item_spacing: 5, line_spacing: 4) {
+      Button("オートトレース", action: auto_trace_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      If(selected_layer_locked) { Caption("{mask_auto_trace_threshold}") } else { DragValue(mask_auto_trace_threshold, min: 0.05, max: 0.95, action: mask_auto_trace_threshold_changed) }
+      Button("CAF塗りつぶし", action: content_aware_fill_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked || !has_layer_masks)
+      If(selected_layer_locked) {
+        Caption("{mask_caf_mode}")
+      } else {
+        Select(mask_caf_mode, action: select_mask_caf_mode) {
+          Option("オブジェクト", "オブジェクト")
+          Option("表面", "表面")
+          Option("エッジブレンド", "エッジブレンド")
+        }
+      }
+    }
     If(has_layer_masks) {
       ForEach(layer_masks, mask, key: id, height: 150, row_height: 54, overscan: 4) {
         HStack(spacing: 4, align_items: center) {

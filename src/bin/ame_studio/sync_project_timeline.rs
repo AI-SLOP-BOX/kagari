@@ -311,6 +311,10 @@ impl AfterEffectsStudio {
             "export_lufs_normalize",
             Value::Bool(self.export_lufs_normalize),
         )?;
+        self.ui.set_binding(
+            "export_auto_ducking",
+            Value::Bool(self.export_auto_ducking),
+        )?;
         let total_frames = active_composition.duration_frames.max(1) as f64;
         let visible_frames = (total_frames / self.timeline_zoom).clamp(1.0, total_frames);
         let timeline_start = self

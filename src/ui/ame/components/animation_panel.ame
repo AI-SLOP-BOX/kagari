@@ -59,6 +59,7 @@ component AnimationPanel() {
         Button("前のキー", action: previous_keyframe, tone: ghost, size: small)
         Button("次のキー", action: next_keyframe, tone: ghost, size: small)
         Button("全キーをイージーイーズ", action: ease_selected_layer, tone: ghost, size: small)
+        If(motion_sketch_armed) { Button("モーションスケッチ録画中", action: toggle_motion_sketch, tone: primary, size: small) } else { Button("モーションスケッチ", action: toggle_motion_sketch, tone: ghost, size: small) }
         If(timeline_view_graph) { Button("グラフ表示中", action: timeline_view_graph, tone: primary, size: small) } else { Button("グラフエディターを開く", action: timeline_view_graph, tone: ghost, size: small) }
         Caption("キーを選択してタイミングと補間を調整")
       }

@@ -27,4 +27,7 @@
   action export_preset_master_prores;
   action export_preset_shorts_9x16;
   action export_lufs_normalize_changed;
+  action export_auto_ducking_changed;
   action smart_reframe_9x16;
+  action smart_reframe_1x1;
+  action smart_reframe_4x5;

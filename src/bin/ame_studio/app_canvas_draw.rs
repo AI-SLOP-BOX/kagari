@@ -119,7 +119,7 @@ impl AfterEffectsStudio {
                     current: d.current_pos,
                     is_matte: d.kind == FlowchartWireKind::Matte,
                 });
-            draw_flowchart(
+            draw_flowchart_with_view(
                 scene,
                 x,
                 y,
@@ -128,6 +128,8 @@ impl AfterEffectsStudio {
                 composition,
                 self.selected_layer_id.as_deref(),
                 drag_wire,
+                self.flowchart_pan,
+                self.flowchart_zoom,
             );
             return;
         }
