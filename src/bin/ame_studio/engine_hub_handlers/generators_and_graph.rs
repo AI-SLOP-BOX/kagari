@@ -492,15 +492,12 @@ impl AfterEffectsStudio {
             ids
         });
         let count = order.len().max(1) as f64;
-        let node_w = 104.0f64.min((width - 24.0) / count - 16.0).max(56.0);
-        let node_h = 44.0f64.min(height - 24.0).max(28.0);
-        let gap = if order.len() > 1 {
-            ((width - 24.0 - node_w * count) / (count - 1.0)).clamp(12.0, 48.0)
-        } else {
-            0.0
-        };
-        let start_x = x + 12.0;
-        let cy = y + (height - node_h) * 0.5;
+        let zoom = self.node_graph_zoom.clamp(0.5, 2.5);
+        let node_w = 104.0f64.min((width - 24.0) / count - 16.0).max(56.0) * zoom;
+        let node_h = 44.0f64.min(height - 24.0).max(28.0) * zoom;
+        let gap = if order.len() > 1 { ((width - 24.0 - node_w * count) / (count - 1.0)).clamp(12.0, 48.0 * zoom) } else { 0.0 };
+        let start_x = x + 12.0 + self.node_graph_pan[0];
+        let cy = y + (height - node_h) * 0.5 + self.node_graph_pan[1];
         order
             .into_iter()
             .enumerate()
@@ -508,12 +505,7 @@ impl AfterEffectsStudio {
                 let (nx, ny) = self
                     .node_graph_positions
                     .get(&id)
-                    .map(|&(rx, ry)| {
-                        (
-                            (x + rx).clamp(x + 6.0, x + width - node_w - 6.0),
-                            (y + ry).clamp(y + 6.0, y + height - node_h - 6.0),
-                        )
-                    })
+                    .map(|&(rx, ry)| (x + self.node_graph_pan[0] + rx * zoom, y + self.node_graph_pan[1] + ry * zoom))
                     .unwrap_or_else(|| (start_x + i as f64 * (node_w + gap), cy));
                 (id, Rect::new(nx, ny, nx + node_w, ny + node_h))
             })
@@ -749,8 +741,11 @@ impl AfterEffectsStudio {
                     return true;
                 }
                 if let Some((drag_id, off_x, off_y)) = self.node_graph_drag_node {
-                    self.node_graph_positions
-                        .insert(drag_id, (px - off_x - x, py - off_y - y));
+                    let zoom = self.node_graph_zoom.clamp(0.5, 2.5);
+                    self.node_graph_positions.insert(
+                        drag_id,
+                        ((px - off_x - x - self.node_graph_pan[0]) / zoom, (py - off_y - y - self.node_graph_pan[1]) / zoom),
+                    );
                     return true;
                 }
                 false
@@ -793,6 +788,8 @@ impl AfterEffectsStudio {
                 self.node_graph_drag_node = None;
                 false
             }
+            // Enter/Leave only report hover transitions; never start or end a graph drag.
+            CanvasPointerPhase::Enter | CanvasPointerPhase::Leave => false,
         }
     }
 }

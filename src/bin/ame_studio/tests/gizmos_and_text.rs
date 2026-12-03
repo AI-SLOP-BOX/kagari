@@ -765,10 +765,42 @@ fn canvas_accessibility_items_and_dock_rearrangement_work() {
     ));
     let hovered_items = app.canvas_accessibility_items("kagari.viewport");
     assert!(
-        hovered_items
-            .iter()
-            .any(|item| item.label.contains("Rotation") && item.hovered),
-        "hovering rotation handle should mark Rotation accessibility item as hovered"
+        hovered_items.iter().any(|item| {
+            item.label.contains("Rotation")
+                && item.tooltip.as_deref().is_some_and(|tip| tip.starts_with("Rotation "))
+        }),
+        "hovering rotation handle should keep a tooltip-bearing Rotation accessibility item"
+    );
+    assert_eq!(
+        app.viewport_hover_pos,
+        Some([gizmo.rotation_handle.0, gizmo.rotation_handle.1]),
+        "hover position should follow the rotation handle after a Moved event"
+    );
+    assert!(!app.on_canvas_pointer_event(
+        "kagari.viewport",
+        mouse_event(
+            CanvasPointerPhase::Leave,
+            gizmo.rotation_handle.0,
+            gizmo.rotation_handle.1,
+            0,
+            KeyModifiers::default(),
+        ),
+    ));
+    assert_eq!(app.viewport_hover_pos, None, "Leave should clear hover");
+    assert!(!app.on_canvas_pointer_event(
+        "kagari.viewport",
+        mouse_event(
+            CanvasPointerPhase::Enter,
+            gizmo.rotation_handle.0,
+            gizmo.rotation_handle.1,
+            0,
+            KeyModifiers::default(),
+        ),
+    ));
+    assert_eq!(
+        app.viewport_hover_pos,
+        Some([gizmo.rotation_handle.0, gizmo.rotation_handle.1]),
+        "Enter should restore hover without starting a drag"
     );
 
     app.selected_layer_id = None;

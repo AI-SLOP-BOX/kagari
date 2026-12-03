@@ -524,7 +524,6 @@ pub(crate) fn build_viewport_accessibility_items(
         selected: None,
         tooltip: Some(format!("{} ({}x{})", comp.name, comp.width, comp.height)),
         action: None,
-        hovered: false,
     });
     let frame = studio.current_frame;
     for (idx, layer) in comp.layers.iter().take(64).enumerate() {
@@ -561,7 +560,6 @@ pub(crate) fn build_viewport_accessibility_items(
                 layer.name, layer.in_frame, layer.out_frame
             )),
             action: Some(format!("select_layer_id:{}", layer.id)),
-            hovered: false,
         });
 
         if is_selected && layer.visible && layer.is_active(frame) {
@@ -578,7 +576,6 @@ pub(crate) fn build_viewport_accessibility_items(
                     selected: Some(true),
                     tooltip: Some(format!("Anchor ({:.1}, {:.1})", gizmo.pos[0], gizmo.pos[1])),
                     action: Some("tool_select".to_owned()),
-                    hovered: false,
                 });
                 items.push(CanvasAccessibilityItem {
                     label: format!("{} Rotation", layer.name),
@@ -591,7 +588,6 @@ pub(crate) fn build_viewport_accessibility_items(
                     selected: Some(studio.viewport_rotation_drag.is_some()),
                     tooltip: Some(format!("Rotation {:.1}°", gizmo.rotation)),
                     action: Some("tool_select".to_owned()),
-                    hovered: false,
                 });
                 for (ci, &(cx, cy)) in gizmo.corners.iter().enumerate() {
                     items.push(CanvasAccessibilityItem {
@@ -608,7 +604,6 @@ pub(crate) fn build_viewport_accessibility_items(
                             gizmo.scale[0], gizmo.scale[1]
                         )),
                         action: Some("tool_select".to_owned()),
-                        hovered: false,
                     });
                 }
                 let (map_left, map_top, scale_x, scale_y) = mapping;
@@ -641,22 +636,11 @@ pub(crate) fn build_viewport_accessibility_items(
                                     vy
                                 )),
                                 action: Some("tool_pen".to_owned()),
-                                hovered: false,
                             });
                         }
                     }
                 }
             }
-        }
-    }
-    if let Some([hx, hy]) = studio.viewport_hover_pos {
-        for item in &mut items {
-            let hx = hx as f32;
-            let hy = hy as f32;
-            item.hovered = hx >= item.x
-                && hx <= item.x + item.width
-                && hy >= item.y
-                && hy <= item.y + item.height;
         }
     }
     items
@@ -684,7 +668,6 @@ pub(crate) fn build_timeline_accessibility_items(
         selected: None,
         tooltip: Some(format!("Frame {}", studio.current_frame)),
         action: None,
-        hovered: false,
     });
     for (idx, layer) in comp.layers.iter().take(64).enumerate() {
         let bar_x = (tl_w * (f64::from(layer.in_frame) - timeline_start) / visible_frames) as f32;
@@ -704,18 +687,7 @@ pub(crate) fn build_timeline_accessibility_items(
                 layer.name, layer.in_frame, layer.out_frame
             )),
             action: Some(format!("select_layer_id:{}", layer.id)),
-            hovered: false,
         });
-    }
-    if let Some([hx, hy]) = studio.timeline_hover_pos {
-        let hx = hx as f32;
-        let hy = hy as f32;
-        for item in &mut items {
-            item.hovered = hx >= item.x
-                && hx <= item.x + item.width
-                && hy >= item.y
-                && hy <= item.y + item.height;
-        }
     }
     items
 }

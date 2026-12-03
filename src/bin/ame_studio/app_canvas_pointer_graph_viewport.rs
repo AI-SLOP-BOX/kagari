@@ -211,15 +211,19 @@ impl AfterEffectsStudio {
                 self.finish_history_interaction("グラフキーを移動");
                 true
             }
+            CanvasPointerPhase::Enter | CanvasPointerPhase::Leave => false,
         }
     }
 
     pub(crate) fn handle_viewport_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
         match event.phase {
-            CanvasPointerPhase::Cancelled => {
+            CanvasPointerPhase::Cancelled | CanvasPointerPhase::Leave => {
                 self.viewport_hover_pos = None;
             }
-            CanvasPointerPhase::Down | CanvasPointerPhase::Moved | CanvasPointerPhase::Up => {
+            CanvasPointerPhase::Down
+            | CanvasPointerPhase::Moved
+            | CanvasPointerPhase::Up
+            | CanvasPointerPhase::Enter => {
                 self.viewport_hover_pos = Some([event.x, event.y]);
             }
         }
@@ -721,6 +725,10 @@ impl AfterEffectsStudio {
                     return true;
                 }
                 true
+            }
+            CanvasPointerPhase::Enter | CanvasPointerPhase::Leave => {
+                // Hover transitions must not disturb an in-progress viewport drag.
+                false
             }
             CanvasPointerPhase::Up | CanvasPointerPhase::Cancelled => {
                 if self.roto_live_stroke.is_some() {

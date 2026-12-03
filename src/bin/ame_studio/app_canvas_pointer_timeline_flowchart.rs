@@ -3,10 +3,13 @@ use super::*;
 impl AfterEffectsStudio {
     pub(crate) fn handle_timeline_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
         match event.phase {
-            CanvasPointerPhase::Cancelled => {
+            CanvasPointerPhase::Cancelled | CanvasPointerPhase::Leave => {
                 self.timeline_hover_pos = None;
             }
-            CanvasPointerPhase::Down | CanvasPointerPhase::Moved | CanvasPointerPhase::Up => {
+            CanvasPointerPhase::Down
+            | CanvasPointerPhase::Moved
+            | CanvasPointerPhase::Up
+            | CanvasPointerPhase::Enter => {
                 self.timeline_hover_pos = Some([event.x, event.y]);
             }
         }
@@ -424,6 +427,8 @@ impl AfterEffectsStudio {
                 self.finish_history_interaction("タイムラインで編集");
                 false
             }
+            // Enter/Leave only update hover tracking above; they never start or end a drag.
+            CanvasPointerPhase::Enter | CanvasPointerPhase::Leave => false,
         }
     }
 
@@ -544,6 +549,8 @@ impl AfterEffectsStudio {
             CanvasPointerPhase::Cancelled => {
                 self.flowchart_wire_drag = None;
             }
+            // Enter/Leave do not alter wire-drag state.
+            CanvasPointerPhase::Enter | CanvasPointerPhase::Leave => {}
         }
         true
     }
