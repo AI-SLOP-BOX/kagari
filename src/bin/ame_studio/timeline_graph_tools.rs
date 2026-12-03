@@ -1,0 +1,388 @@
+#![allow(clippy::too_many_arguments)]
+use super::*;
+use kagari_vfx::core::keyframe::{BezierControlPoint, InterpolationType, Keyframe};
+use kagari_vfx::core::property::Animatable;
+use kagari_vfx::core::the_smoother::{simplify_rdp_scalar, simplify_rdp_vec2};
+use kagari_vfx::core::the_wiggler::{
+    generate_wiggle_scalar_additive, generate_wiggle_vec2_additive, WiggleDimension,
+    WiggleNoiseType,
+};
+
+enum GraphTrackMut<'a> {
+    Scalar(&'a mut Animatable<f32>),
+    Vec2(&'a mut Animatable<[f32; 2]>),
+    Vec3(&'a mut Animatable<[f32; 3]>, usize),
+    Color(&'a mut Animatable<[f32; 4]>, usize),
+}
+
+fn resolve_graph_track_mut<'a>(
+    layer: &'a mut kagari_vfx::core::timeline::Layer,
+    camera: Option<&'a mut kagari_vfx::core::timeline::Camera3D>,
+    light: Option<&'a mut kagari_vfx::core::timeline::Light3D>,
+    mask_id: Option<&str>,
+    effect_id: Option<&str>,
+    effect_parameter_id: Option<&str>,
+    channel: GraphChannel,
+) -> Option<GraphTrackMut<'a>> {
+    match channel {
+        GraphChannel::PositionX | GraphChannel::PositionY => {
+            Some(GraphTrackMut::Vec2(&mut layer.transform.position))
+        }
+        GraphChannel::AnchorX | GraphChannel::AnchorY => {
+            Some(GraphTrackMut::Vec2(&mut layer.transform.anchor_point))
+        }
+        GraphChannel::ScaleX | GraphChannel::ScaleY => {
+            Some(GraphTrackMut::Vec2(&mut layer.transform.scale))
+        }
+        GraphChannel::Rotation => Some(GraphTrackMut::Scalar(&mut layer.transform.rotation)),
+        GraphChannel::Opacity => Some(GraphTrackMut::Scalar(&mut layer.transform.opacity)),
+        GraphChannel::Position3DX => Some(GraphTrackMut::Vec3(&mut layer.transform_3d.position, 0)),
+        GraphChannel::Position3DY => Some(GraphTrackMut::Vec3(&mut layer.transform_3d.position, 1)),
+        GraphChannel::Position3DZ => Some(GraphTrackMut::Vec3(&mut layer.transform_3d.position, 2)),
+        GraphChannel::Rotation3DX => Some(GraphTrackMut::Vec3(&mut layer.transform_3d.rotation, 0)),
+        GraphChannel::Rotation3DY => Some(GraphTrackMut::Vec3(&mut layer.transform_3d.rotation, 1)),
+        GraphChannel::Rotation3DZ => Some(GraphTrackMut::Vec3(&mut layer.transform_3d.rotation, 2)),
+        GraphChannel::Scale3DX => Some(GraphTrackMut::Vec3(&mut layer.transform_3d.scale, 0)),
+        GraphChannel::Scale3DY => Some(GraphTrackMut::Vec3(&mut layer.transform_3d.scale, 1)),
+        GraphChannel::Scale3DZ => Some(GraphTrackMut::Vec3(&mut layer.transform_3d.scale, 2)),
+        GraphChannel::AudioVolume => match &mut layer.layer_type {
+            kagari_vfx::core::timeline::LayerType::Audio { volume, .. } => {
+                Some(GraphTrackMut::Scalar(volume))
+            }
+            kagari_vfx::core::timeline::LayerType::Video {
+                audio_wav: Some(_),
+                audio_volume,
+                ..
+            } => Some(GraphTrackMut::Scalar(audio_volume)),
+            _ => None,
+        },
+        GraphChannel::TimeRemap => layer.time_remap.as_mut().map(GraphTrackMut::Scalar),
+        GraphChannel::CameraFov => camera
+            .and_then(|c| c.fov_animation.as_mut())
+            .map(GraphTrackMut::Scalar),
+        GraphChannel::CameraFocus => camera
+            .and_then(|c| c.focus_distance_animation.as_mut())
+            .map(GraphTrackMut::Scalar),
+        GraphChannel::CameraAperture => camera
+            .and_then(|c| c.aperture_animation.as_mut())
+            .map(GraphTrackMut::Scalar),
+        GraphChannel::CameraDofBlur => camera
+            .and_then(|c| c.dof_max_blur_animation.as_mut())
+            .map(GraphTrackMut::Scalar),
+        GraphChannel::CameraDofEnabled => camera
+            .and_then(|c| c.dof_enabled_animation.as_mut())
+            .map(GraphTrackMut::Scalar),
+        GraphChannel::LightIntensity => light
+            .and_then(|l| l.intensity_animation.as_mut())
+            .map(GraphTrackMut::Scalar),
+        GraphChannel::MaskFeather => mask_id
+            .and_then(|id| layer.masks.iter_mut().find(|m| m.id == id))
+            .map(|m| GraphTrackMut::Scalar(&mut m.feather)),
+        GraphChannel::MaskOpacity => mask_id
+            .and_then(|id| layer.masks.iter_mut().find(|m| m.id == id))
+            .map(|m| GraphTrackMut::Scalar(&mut m.opacity)),
+        GraphChannel::MaskExpansion => mask_id
+            .and_then(|id| layer.masks.iter_mut().find(|m| m.id == id))
+            .map(|m| GraphTrackMut::Scalar(&mut m.expansion)),
+        GraphChannel::ShapeWidth
+        | GraphChannel::ShapeHeight
+        | GraphChannel::ShapeCornerRadius
+        | GraphChannel::ShapePoints
+        | GraphChannel::ShapeInnerRadius
+        | GraphChannel::ShapeOuterRadius
+        | GraphChannel::ShapeSides
+        | GraphChannel::ShapeRadius => {
+            shape_parameter_track_mut(layer, channel).map(GraphTrackMut::Scalar)
+        }
+        GraphChannel::EffectParameter => {
+            scalar_effect_track_mut(layer, effect_id, effect_parameter_id)
+                .map(GraphTrackMut::Scalar)
+        }
+        GraphChannel::EffectColorRed => {
+            effect_color_track_mut(layer, effect_id, effect_parameter_id)
+                .map(|t| GraphTrackMut::Color(t, 0))
+        }
+        GraphChannel::EffectColorGreen => {
+            effect_color_track_mut(layer, effect_id, effect_parameter_id)
+                .map(|t| GraphTrackMut::Color(t, 1))
+        }
+        GraphChannel::EffectColorBlue => {
+            effect_color_track_mut(layer, effect_id, effect_parameter_id)
+                .map(|t| GraphTrackMut::Color(t, 2))
+        }
+        GraphChannel::EffectColorAlpha => {
+            effect_color_track_mut(layer, effect_id, effect_parameter_id)
+                .map(|t| GraphTrackMut::Color(t, 3))
+        }
+    }
+}
+
+fn channel_smoother_tolerance(channel: GraphChannel) -> f32 {
+    match channel {
+        GraphChannel::PositionX
+        | GraphChannel::PositionY
+        | GraphChannel::AnchorX
+        | GraphChannel::AnchorY
+        | GraphChannel::Position3DX
+        | GraphChannel::Position3DY
+        | GraphChannel::Position3DZ => 2.0,
+        GraphChannel::TimeRemap => 0.05,
+        GraphChannel::EffectColorRed
+        | GraphChannel::EffectColorGreen
+        | GraphChannel::EffectColorBlue
+        | GraphChannel::EffectColorAlpha => 0.02,
+        _ => 0.5,
+    }
+}
+
+fn channel_wiggle_params(channel: GraphChannel) -> (f32, f32) {
+    match channel {
+        GraphChannel::PositionX
+        | GraphChannel::PositionY
+        | GraphChannel::AnchorX
+        | GraphChannel::AnchorY
+        | GraphChannel::Position3DX
+        | GraphChannel::Position3DY
+        | GraphChannel::Position3DZ => (2.5, 18.0),
+        GraphChannel::ScaleX
+        | GraphChannel::ScaleY
+        | GraphChannel::Scale3DX
+        | GraphChannel::Scale3DY
+        | GraphChannel::Scale3DZ => (2.0, 8.0),
+        GraphChannel::Rotation
+        | GraphChannel::Rotation3DX
+        | GraphChannel::Rotation3DY
+        | GraphChannel::Rotation3DZ => (2.0, 12.0),
+        GraphChannel::Opacity | GraphChannel::MaskOpacity => (3.0, 15.0),
+        GraphChannel::TimeRemap => (2.0, 0.25),
+        GraphChannel::EffectColorRed
+        | GraphChannel::EffectColorGreen
+        | GraphChannel::EffectColorBlue
+        | GraphChannel::EffectColorAlpha => (2.5, 0.25),
+        _ => (2.5, 10.0),
+    }
+}
+
+fn smooth_bezier_interp() -> InterpolationType {
+    InterpolationType::Bezier {
+        outgoing: BezierControlPoint {
+            influence: 0.333,
+            speed: 0.0,
+        },
+        incoming: BezierControlPoint {
+            influence: 0.333,
+            speed: 0.0,
+        },
+        custom_bezier: Some([0.333, 0.0, 0.333, 1.0]),
+    }
+}
+
+/// Apply The Smoother (spatio-temporal RDP simplification) to the active graph channel.
+pub(crate) fn smooth_graph_channel(
+    layer: &mut kagari_vfx::core::timeline::Layer,
+    camera: Option<&mut kagari_vfx::core::timeline::Camera3D>,
+    light: Option<&mut kagari_vfx::core::timeline::Light3D>,
+    mask_id: Option<&str>,
+    effect_id: Option<&str>,
+    effect_parameter_id: Option<&str>,
+    channel: GraphChannel,
+    tolerance_override: Option<f32>,
+) -> Option<(usize, usize)> {
+    let tolerance = tolerance_override
+        .filter(|v| v.is_finite() && *v >= 0.01)
+        .unwrap_or_else(|| channel_smoother_tolerance(channel));
+    let track = resolve_graph_track_mut(
+        layer,
+        camera,
+        light,
+        mask_id,
+        effect_id,
+        effect_parameter_id,
+        channel,
+    )?;
+    match track {
+        GraphTrackMut::Scalar(anim) => {
+            let kfs = anim.keyframes()?;
+            if kfs.len() <= 2 {
+                return None;
+            }
+            let before = kfs.len();
+            let simplified = simplify_rdp_scalar(kfs, tolerance);
+            let after = simplified.len();
+            *anim = Animatable::new_animated(simplified);
+            Some((before, after))
+        }
+        GraphTrackMut::Vec2(anim) => {
+            let kfs = anim.keyframes()?;
+            if kfs.len() <= 2 {
+                return None;
+            }
+            let before = kfs.len();
+            let simplified = simplify_rdp_vec2(kfs, tolerance);
+            let after = simplified.len();
+            *anim = Animatable::new_animated(simplified);
+            Some((before, after))
+        }
+        GraphTrackMut::Vec3(anim, axis) => {
+            let kfs = anim.keyframes()?;
+            if kfs.len() <= 2 {
+                return None;
+            }
+            let before = kfs.len();
+            let scalar_kfs: Vec<Keyframe<f32>> = kfs
+                .iter()
+                .map(|k| Keyframe::new(k.frame, k.value[axis], k.interpolation.clone()))
+                .collect();
+            let kept = simplify_rdp_scalar(&scalar_kfs, tolerance);
+            let kept_frames: std::collections::HashSet<u32> =
+                kept.iter().map(|k| k.frame).collect();
+            let interp = smooth_bezier_interp();
+            let simplified: Vec<Keyframe<[f32; 3]>> = kfs
+                .iter()
+                .filter(|k| kept_frames.contains(&k.frame))
+                .map(|k| Keyframe::new(k.frame, k.value, interp.clone()))
+                .collect();
+            let after = simplified.len();
+            *anim = Animatable::new_animated(simplified);
+            Some((before, after))
+        }
+        GraphTrackMut::Color(anim, axis) => {
+            let kfs = anim.keyframes()?;
+            if kfs.len() <= 2 {
+                return None;
+            }
+            let before = kfs.len();
+            let scalar_kfs: Vec<Keyframe<f32>> = kfs
+                .iter()
+                .map(|k| Keyframe::new(k.frame, k.value[axis], k.interpolation.clone()))
+                .collect();
+            let kept = simplify_rdp_scalar(&scalar_kfs, tolerance);
+            let kept_frames: std::collections::HashSet<u32> =
+                kept.iter().map(|k| k.frame).collect();
+            let interp = smooth_bezier_interp();
+            let simplified: Vec<Keyframe<[f32; 4]>> = kfs
+                .iter()
+                .filter(|k| kept_frames.contains(&k.frame))
+                .map(|k| Keyframe::new(k.frame, k.value, interp.clone()))
+                .collect();
+            let after = simplified.len();
+            *anim = Animatable::new_animated(simplified);
+            Some((before, after))
+        }
+    }
+}
+
+/// Apply The Wiggler (additive Perlin noise keyframes) to the active graph channel.
+pub(crate) fn wiggle_graph_channel(
+    layer: &mut kagari_vfx::core::timeline::Layer,
+    camera: Option<&mut kagari_vfx::core::timeline::Camera3D>,
+    light: Option<&mut kagari_vfx::core::timeline::Light3D>,
+    mask_id: Option<&str>,
+    effect_id: Option<&str>,
+    effect_parameter_id: Option<&str>,
+    channel: GraphChannel,
+    start_frame: u32,
+    end_frame: u32,
+    fps: u32,
+    seed: u32,
+    frequency_override: Option<f32>,
+    magnitude_override: Option<f32>,
+) -> Option<usize> {
+    let (default_freq, default_mag) = channel_wiggle_params(channel);
+    let frequency = frequency_override
+        .filter(|v| v.is_finite() && *v > 0.05)
+        .unwrap_or(default_freq);
+    let magnitude = magnitude_override
+        .filter(|v| v.is_finite() && *v >= 0.0)
+        .unwrap_or(default_mag);
+    let end_frame = end_frame.max(start_frame + 1);
+    let fps = fps.max(1);
+    let track = resolve_graph_track_mut(
+        layer,
+        camera,
+        light,
+        mask_id,
+        effect_id,
+        effect_parameter_id,
+        channel,
+    )?;
+    match track {
+        GraphTrackMut::Scalar(anim) => {
+            let wiggled = generate_wiggle_scalar_additive(
+                |f| anim.evaluate(f),
+                start_frame,
+                end_frame,
+                fps,
+                frequency,
+                magnitude,
+                WiggleNoiseType::Smooth,
+                seed,
+            );
+            let count = wiggled.len();
+            *anim = Animatable::new_animated(wiggled);
+            Some(count)
+        }
+        GraphTrackMut::Vec2(anim) => {
+            let wiggled = generate_wiggle_vec2_additive(
+                |f| anim.evaluate(f),
+                start_frame,
+                end_frame,
+                fps,
+                frequency,
+                magnitude,
+                WiggleNoiseType::Smooth,
+                WiggleDimension::AllIndependent,
+                seed,
+            );
+            let count = wiggled.len();
+            *anim = Animatable::new_animated(wiggled);
+            Some(count)
+        }
+        GraphTrackMut::Vec3(anim, axis) => {
+            let wiggled_axis = generate_wiggle_scalar_additive(
+                |f| anim.evaluate(f)[axis],
+                start_frame,
+                end_frame,
+                fps,
+                frequency,
+                magnitude,
+                WiggleNoiseType::Smooth,
+                seed,
+            );
+            let combined: Vec<Keyframe<[f32; 3]>> = wiggled_axis
+                .into_iter()
+                .map(|k| {
+                    let mut v = anim.evaluate(k.frame);
+                    v[axis] = k.value;
+                    Keyframe::new(k.frame, v, k.interpolation)
+                })
+                .collect();
+            let count = combined.len();
+            *anim = Animatable::new_animated(combined);
+            Some(count)
+        }
+        GraphTrackMut::Color(anim, axis) => {
+            let wiggled_axis = generate_wiggle_scalar_additive(
+                |f| anim.evaluate(f)[axis],
+                start_frame,
+                end_frame,
+                fps,
+                frequency,
+                magnitude,
+                WiggleNoiseType::Smooth,
+                seed,
+            );
+            let combined: Vec<Keyframe<[f32; 4]>> = wiggled_axis
+                .into_iter()
+                .map(|k| {
+                    let mut v = anim.evaluate(k.frame);
+                    v[axis] = k.value.clamp(0.0, 1.0);
+                    Keyframe::new(k.frame, v, k.interpolation)
+                })
+                .collect();
+            let count = combined.len();
+            *anim = Animatable::new_animated(combined);
+            Some(count)
+        }
+    }
+}

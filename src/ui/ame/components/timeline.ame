@@ -1,0 +1,303 @@
+component TimelineRows() {
+  HStack(spacing: 3) {
+    If(compact) {
+      MinWidth(210) { VStack(spacing: 2) {
+        Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#141820") {
+          HStack(spacing: 2) {
+            Caption("レイヤー").frame(width: 120)
+            Spacer
+            Caption("スイッチ")
+          }
+        }.frame(height: 22)
+        ForEach(timeline_layers, layer, key: id, height: 220, row_height: 28, overscan: 6) {
+          HStack(spacing: 2, align_items: center) {
+            MaxWidth(120) { If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small) } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small) } }
+            If(layer.visible) { IconButton("eye", action: toggle_layer_visibility, tone: ghost, size: small) } else { IconButton("eye_off", action: toggle_layer_visibility, tone: ghost, size: small) }
+            If(layer.locked) { IconButton("lock", action: toggle_layer_lock, tone: ghost, size: small) } else { IconButton("unlock", action: toggle_layer_lock, tone: ghost, size: small) }
+          }.frame(height: 28)
+        }
+      } }
+    } else {
+      MinWidth(285) { VStack(spacing: 2) {
+      Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#141820") {
+        HStack(spacing: 3, align_items: center) {
+          Caption("レイヤー").frame(width: 112)
+          Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 12)
+          Caption("モード").frame(width: 44)
+          Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 12)
+          Caption("マット").frame(width: 38)
+          Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 12)
+          Spacer
+          Caption("スイッチ")
+        }
+      }.frame(height: 22)
+      If(has_timeline_layers) {
+        ForEach(timeline_layers, layer, key: id, height: 176, row_height: 56, overscan: 8) {
+          HStack(spacing: 2, align_items: center) {
+            Caption("{layer.indent}")
+            If(layer.has_children) { If(layer.collapsed) { IconButton("chevron_right", action: toggle_scene_group, tone: ghost, size: small) } else { IconButton("chevron_down", action: toggle_scene_group, tone: ghost, size: small) } } else { Icon("tree_branch", 12) }
+            If(layer.kind == "動画" || layer.kind == "画像") { Icon("film", 12) } else { If(layer.kind == "音声") { Icon("music", 12) } else { If(layer.kind == "カメラ") { Icon("camera", 12) } else { If(layer.kind == "ライト") { Icon("light", 12) } else { If(layer.kind == "テキスト") { Icon("edit", 12) } else { If(layer.kind == "シェイプ" || layer.kind == "平面") { Icon("grid", 12) } else { If(layer.kind == "調整レイヤー") { Icon("effect", 12) } else { Icon("particle", 12) } } } } } } }
+            MaxWidth(100) { If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small) } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small) } }
+            Surface(padding: 1, spacing: 0, radius: 4, border: false, background: "#181d26") {
+              Button("{layer.blend_mode}", action: cycle_layer_blend_mode, tone: ghost, size: small)
+            }
+            Surface(padding: 1, spacing: 0, radius: 4, border: false, background: "#181d26") {
+              Button("{layer.track_matte}", action: cycle_layer_track_matte, tone: ghost, size: small)
+            }
+            Spacer
+            If(layer.visible) { IconButton("eye", action: toggle_layer_visibility, tone: ghost, size: small) } else { IconButton("eye_off", action: toggle_layer_visibility, tone: primary, size: small) }
+            If(layer.locked) { IconButton("lock", action: toggle_layer_lock, tone: primary, size: small) } else { IconButton("unlock", action: toggle_layer_lock, tone: ghost, size: small) }
+            If(layer.solo) { Button("S", action: toggle_layer_solo, tone: primary, size: small) } else { Button("S", action: toggle_layer_solo, tone: ghost, size: small) }
+            If(layer.has_audio) { If(layer.audio_muted) { Button("M", action: toggle_audio_mute, tone: primary, size: small) } else { Button("M", action: toggle_audio_mute, tone: ghost, size: small) } }
+          }.frame(height: 30).context_menu() {
+            Item("レイヤー複製 (Ctrl+D)", action: duplicate_selected_layer)
+            Item("再生位置で分割 (Ctrl+Shift+D)", action: split_selected_layer_at_playhead)
+            Item("プリコンポ (Ctrl+Shift+C)", action: precompose_selected_layers)
+            Item("プリコンポを開く", action: open_selected_precomp)
+            Item("イン点を再生位置へ ([)", action: set_selected_layer_in_to_playhead)
+            Item("アウト点を再生位置へ (])", action: set_selected_layer_out_to_playhead)
+            Item("レイヤー削除 (Delete)", action: request_remove_selected_layer)
+          }
+        }
+      } else {
+        If(ui_locale != "") {
+          HStack(spacing: 0) {
+            Grow(1) {
+              Surface(padding: 12, spacing: 6, radius: 6, border: true, background: "#12161e") {
+                HStack(spacing: 10, align_items: center) {
+                  Caption("{t.timeline_empty}")
+                  Spacer
+                  Button("{t.timeline_add_text}", action: add_text_layer, tone: secondary, size: small)
+                }
+              }
+            }
+          }
+        }
+      }
+    } }
+    }
+    Grow(1) { MinWidth(115) {
+      If(timeline_height_expanded) {
+        Canvas("kagari.timeline").frame(height: 380)
+      } else {
+        Canvas("kagari.timeline").frame(height: 220)
+      }
+    } }
+  }
+}
+
+component TimelineTransport() {
+  Wrap(item_spacing: 2, line_spacing: 2) {
+    IconButton("rewind", action: play_rewind, tone: ghost, size: small)
+    IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small)
+    If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small) } else { IconButton("play", action: play_toggle, tone: ghost, size: small) }
+    IconButton("step_next", action: step_frame_forward, tone: ghost, size: small)
+    If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small) } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small) }
+    IconButton("fast_forward", action: play_forward, tone: ghost, size: small)
+  }
+}
+
+component CompactTimelineControls() {
+  Wrap(item_spacing: 2, line_spacing: 2) {
+    IconButton("rewind", action: play_rewind, tone: ghost, size: small)
+    IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small)
+    If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small) } else { IconButton("play", action: play_toggle, tone: ghost, size: small) }
+    IconButton("step_next", action: step_frame_forward, tone: ghost, size: small)
+    If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small) } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small) }
+    IconButton("fast_forward", action: play_forward, tone: ghost, size: small)
+    MinWidth(112) { TextField(current_time, "00:00:02:12", action: time_changed) }
+    Button("キー", action: add_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+    Button("イーズ (F9)", action: ease_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+    KeyframeNavigation()
+    Caption("{fps_label}")
+  }
+}
+
+component KeyframeNavigation() {
+  HStack(spacing: 2, align_items: center) {
+    IconButton("step_prev", action: previous_keyframe, tone: ghost, size: small)
+    IconButton("step_next", action: next_keyframe, tone: ghost, size: small)
+  }
+}
+
+component TimelineRuler() {
+  Surface(padding: 2, spacing: 0, radius: 3, border: false, background: "#131519") {
+    HStack(spacing: 3, align_items: center) {
+      If(compact) {
+        Caption("目盛").frame(width: 210)
+      } else {
+        Caption("タイムライン目盛").frame(width: 285)
+      }
+      Grow(1) {
+        HStack(spacing: 0) {
+          Caption("{timeline_time_0}")
+          Spacer
+          Caption("{timeline_time_1}")
+          Spacer
+          Caption("{timeline_time_2}")
+          Spacer
+          Caption("{timeline_time_3}")
+          Spacer
+          Caption("{timeline_time_4}")
+          Spacer
+          Caption("{timeline_time_5}")
+        }
+      }
+    }
+  }
+}
+
+component TimelinePanel() {
+    Card(padding: 6, spacing: 4, hover_strength: 0.0, hover_elevation: 0.0) {
+      VStack(spacing: 4) {
+          If(wide) {
+            VStack(spacing: 4) {
+              HStack(spacing: 6, align_items: center) {
+                If(is_audio_workspace) { MinWidth(132) { Text("{t.panel_audio_timeline}", size: 14).weight(bold) } } else { MinWidth(96) { Text("{t.panel_timeline}", size: 14).weight(bold) } }
+                Select(timeline_filter_mode, action: timeline_filter_changed) {
+                  Option("all", "すべて")
+                  Option("animation", "アニメーション")
+                  Option("current_keyframes", "現在位置のキー")
+                  Option("audio", "音声")
+                  Option("media", "メディア")
+                  Option("text", "文字")
+                  Option("shapes", "図形")
+                  Option("3d", "3D")
+                  Option("cameras", "カメラ")
+                  Option("lights", "ライト")
+                  Option("markers", "マーカー")
+                }
+                If(timeline_view_graph) { Button("グラフ", action: timeline_view_graph, tone: primary, size: small) } else { Button("グラフ", action: timeline_view_graph, tone: secondary, size: small) }
+                If(timeline_view_flowchart) { Button("ノード", action: timeline_view_flowchart, tone: primary, size: small) } else { Button("ノード", action: timeline_view_flowchart, tone: secondary, size: small) }
+                Spacer
+                MaxWidth(104) { TextField(current_time, "00:00:02:12", action: time_changed) }
+                Caption("{fps_label}")
+              }
+              If(!timeline_view_flowchart) {
+                Wrap(item_spacing: 3, line_spacing: 2) {
+                  IconButton("diamond", action: add_keyframe, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("キーフレームを追加")
+                  Button("F9", action: ease_selected_layer, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("イーズ (F9)")
+                  KeyframeNavigation()
+                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
+                  Button("分割", action: split_selected_layer_at_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("現在位置でレイヤーを分割")
+                  IconButton("folder_open", action: precompose_selected_layers, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("プリコンポーズ")
+                  If(selected_is_precomp) { Button("開く", action: open_selected_precomp, tone: primary, size: small) }
+                  Button("[", action: layer_in_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("イン点を現在位置へ")
+                  Button("]", action: layer_out_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("アウト点を現在位置へ")
+                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
+                  If(hide_shy_layers) { IconButton("eye_off", action: toggle_shy_visibility, tone: primary, size: small).tooltip("シャイレイヤー表示切替") } else { IconButton("eye_off", action: toggle_shy_visibility, tone: secondary, size: small).tooltip("シャイレイヤー表示切替") }
+                  If(timeline_nle_mode) { Button("NLE", action: toggle_timeline_nle_mode, tone: primary, size: small).tooltip("NLE モード切替") } else { Button("NLE", action: toggle_timeline_nle_mode, tone: secondary, size: small).tooltip("NLE モード切替") }
+                  If(timeline_height_expanded) { IconButton("maximize", action: toggle_timeline_height, tone: primary, size: small).tooltip("タイムライン高さを標準に戻す") } else { IconButton("maximize", action: toggle_timeline_height, tone: secondary, size: small).tooltip("タイムラインを拡大") }
+                  If(timeline_snap_enabled) { IconButton("magnet", action: toggle_timeline_snap, tone: primary, size: small).tooltip("スナップ") } else { IconButton("magnet", action: toggle_timeline_snap, tone: ghost, size: small).tooltip("スナップ") }
+                  IconButton("minus", action: timeline_zoom_out, tone: ghost, size: small).tooltip("縮小")
+                  Caption("{timeline_zoom_label}")
+                  IconButton("add", action: timeline_zoom_in, tone: ghost, size: small).tooltip("拡大")
+                  Button("全体", action: timeline_zoom_fit, tone: secondary, size: small).tooltip("全体表示")
+                }
+              }
+            }
+          } else {
+            HStack(spacing: 5) {
+              If(is_audio_workspace) { Text("オーディオ", size: 13) } else { Text("タイムライン", size: 13) }
+              Grow(1) { HorizontalScrollView(140) { HStack(spacing: 2) {
+                If(timeline_view_all) { Button("全", action: timeline_view_all, tone: primary, size: small) } else { Button("全", action: timeline_view_all, tone: ghost, size: small) }
+                If(timeline_view_animation) { Button("動", action: timeline_view_animation, tone: primary, size: small) } else { Button("動", action: timeline_view_animation, tone: ghost, size: small) }
+                If(timeline_view_current_keyframes) { Button("現キー", action: timeline_view_current_keyframes, tone: primary, size: small) } else { Button("現キー", action: timeline_view_current_keyframes, tone: ghost, size: small) }
+                If(timeline_view_audio) { Button("音", action: timeline_view_audio, tone: primary, size: small) } else { Button("音", action: timeline_view_audio, tone: ghost, size: small) }
+                If(timeline_view_media) { Button("映", action: timeline_view_media, tone: primary, size: small) } else { Button("映", action: timeline_view_media, tone: ghost, size: small) }
+                If(timeline_view_text) { Button("文", action: timeline_view_text, tone: primary, size: small) } else { Button("文", action: timeline_view_text, tone: ghost, size: small) }
+                If(timeline_view_shapes) { Button("図", action: timeline_view_shapes, tone: primary, size: small) } else { Button("図", action: timeline_view_shapes, tone: ghost, size: small) }
+                If(timeline_view_3d) { Button("3D", action: timeline_view_3d, tone: primary, size: small) } else { Button("3D", action: timeline_view_3d, tone: ghost, size: small) }
+                If(timeline_view_cameras) { Button("C", action: timeline_view_cameras, tone: primary, size: small) } else { Button("C", action: timeline_view_cameras, tone: ghost, size: small) }
+                If(timeline_view_lights) { Button("L", action: timeline_view_lights, tone: primary, size: small) } else { Button("L", action: timeline_view_lights, tone: ghost, size: small) }
+                If(timeline_view_graph) { Button("曲", action: timeline_view_graph, tone: primary, size: small) } else { Button("曲", action: timeline_view_graph, tone: ghost, size: small) }
+                If(timeline_view_flowchart) { Button("節", action: timeline_view_flowchart, tone: primary, size: small) } else { Button("節", action: timeline_view_flowchart, tone: ghost, size: small) }
+              } } }
+              If(hide_shy_layers) { Button("SH", action: toggle_shy_visibility, tone: primary, size: small) } else { Button("SH", action: toggle_shy_visibility, tone: ghost, size: small) }
+              Spacer
+            }
+            If(!timeline_view_flowchart) {
+              CompactTimelineControls()
+              Wrap(item_spacing: 3, line_spacing: 3) {
+                IconButton("minus", action: timeline_zoom_out, tone: ghost, size: small)
+                Caption("{timeline_zoom_label}")
+                IconButton("add", action: timeline_zoom_in, tone: ghost, size: small)
+                Button("全体", action: timeline_zoom_fit, tone: ghost, size: small)
+                Button("分割", action: split_selected_layer_at_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+                Button("イン", action: layer_in_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+                Button("アウト", action: layer_out_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+                IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+                IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+                If(timeline_view_markers) { Button("マーカー", action: timeline_view_markers, tone: primary, size: small) } else { Button("マーカー", action: timeline_view_markers, tone: ghost, size: small) }
+                If(timeline_snap_enabled) { IconButton("magnet", action: toggle_timeline_snap, tone: primary, size: small) } else { IconButton("magnet", action: toggle_timeline_snap, tone: ghost, size: small) }
+              }
+              HStack(spacing: 3, align_items: center) {
+                Caption("範囲")
+                Caption("開始")
+                MaxWidth(48) { TextField(work_area_start_frame, "0", action: work_area_start_frame_changed) }
+                Button("現在位置", action: set_playback_range_start, tone: ghost, size: small)
+                Caption("終了")
+                MaxWidth(48) { TextField(work_area_end_frame, "0", action: work_area_end_frame_changed) }
+                Button("現在位置", action: set_playback_range_end, tone: ghost, size: small)
+                Button("解除", action: clear_playback_range, tone: ghost, size: small)
+                Spacer
+              }
+            }
+          }
+          If(timeline_view_current_keyframes) { Caption("{current_time} にキーフレームがあるレイヤー") }
+          If(timeline_view_graph) {
+            GraphEditorPanel()
+          } else {
+            If(timeline_view_flowchart) {
+              FlowchartPanel()
+            } else {
+              If(wide) { TimelineRuler() }
+              TimelineRows()
+              TimelineMarkers()
+              If(timeline_view_markers) { LayerMarkerTrackList() }
+              If(wide) {
+                Accordion("再生範囲・レイヤー順") {
+                  Wrap(item_spacing: 4, line_spacing: 4) {
+                    Caption("再生範囲 開始f")
+                    MaxWidth(54) { TextField(work_area_start_frame, "0", action: work_area_start_frame_changed) }
+                    Button("現在", action: set_playback_range_start, tone: secondary, size: small)
+                    Caption("終了f")
+                    MaxWidth(54) { TextField(work_area_end_frame, "0", action: work_area_end_frame_changed) }
+                    Button("現在", action: set_playback_range_end, tone: secondary, size: small)
+                    If(work_area_label != "") { Caption("{work_area_label}") }
+                    Button("解除", action: clear_playback_range, tone: secondary, size: small)
+                    IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+                    IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+                    Button("先頭", action: move_layer_to_start, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    Button("末尾", action: move_layer_to_end, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    IconButton("arrow_left", action: timeline_pan_left, tone: ghost, size: small)
+                    IconButton("arrow_right", action: timeline_pan_right, tone: ghost, size: small)
+                    Button("Q 前トリム", action: ripple_trim_start, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    Button("W 後トリム", action: ripple_trim_end, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    Button("リップル削除", action: ripple_delete_layer, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    Button("属性コピー", action: copy_layer_attributes, tone: secondary, size: small, disabled: !selected_layer)
+                    Button("属性貼付", action: paste_layer_attributes, tone: secondary, size: small, disabled: !selected_layer || !has_layer_attribute_clipboard)
+                    Button("PowerWindow", action: add_power_window, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    Button("無音カット", action: auto_silence_cut_selected, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    Button("マルチカム同期", action: multicam_sync_selected, tone: secondary, size: small)
+                    Button("バッチ出力", action: batch_export_presets_run, tone: secondary, size: small)
+                    Button("スマート9:16", action: smart_reframe_9x16, tone: secondary, size: small)
+                    Button("ビート検出", action: beat_markers_from_audio, tone: secondary, size: small, disabled: !selected_layer)
+                    Button("UIズーム演出", action: apply_ui_showcase_zoom, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    Button("キネティック文字", action: add_kinetic_title, tone: secondary, size: small)
+                    Button("Teal&Orange", action: apply_look_teal_orange, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    Button("35mmハレーション", action: apply_look_film_halation, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    Button("ネオン", action: apply_look_cyberpunk, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked)
+                    If(clean_feed_enabled) { Button("クリーン出力", action: toggle_clean_feed, tone: primary, size: small) } else { Button("クリーン出力", action: toggle_clean_feed, tone: secondary, size: small) }
+                  }
+                }
+              }
+            }
+          }
+        }
+        .context_menu() {
+          Item("コマンドパレット", action: toggle_command_palette)
+          Item("再生範囲を解除", action: clear_playback_range)
+        }
+      }
+  }

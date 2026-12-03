@@ -1,0 +1,47 @@
+component StatusBar() {
+    VStack(spacing: 0) {
+      Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#222732") { Spacer }.frame(height: 1)
+      Surface(padding: 5, spacing: 0, radius: 0, border: false, background: "#101216") {
+        If(wide) {
+          HStack(spacing: 10, align_items: center) {
+            HStack(spacing: 6, align_items: center) {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><circle cx='4' cy='4' r='3.5' fill='#38bdf8'/></svg>", 8, 8)
+              Text("Kagari Studio", size: 12).weight(semibold)
+            }
+            Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#162436") {
+              Caption("{preview_badge}")
+            }
+            Caption("{status_resolution}")
+            Caption("·")
+            Caption("{status_frame}")
+            If(shuttle_label != "") {
+              Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#2a1f12") {
+                Caption("{shuttle_label}")
+              }
+            }
+            If(preview_fallback_reason != "") {
+              Caption("({preview_fallback_reason})")
+            }
+            Spacer
+            Canvas("kagari.vu_meter").frame(width: 88, height: 14)
+            Caption("{save_status}")
+          }
+        } else {
+          If(compact) {
+            HStack(spacing: 8) { Text("Kagari", size: 12).weight(semibold) Caption("{preview_badge}") Spacer Caption("{save_status}") }
+          } else {
+            HStack(spacing: 8) {
+              Text("Kagari", size: 12).weight(semibold)
+              Caption("{status_resolution}")
+              Caption("·")
+              Caption("{status_frame}")
+              Caption("·")
+              Caption("{preview_badge}")
+              Spacer
+              Caption("{save_status}")
+            }
+          }
+        }
+      }
+    }
+  }

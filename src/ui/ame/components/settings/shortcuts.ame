@@ -1,0 +1,61 @@
+component SettingsShortcutsPage() {
+  VStack(spacing: 12) {
+    VStack(spacing: 4) { Title("ショートカット") Caption("キーボードショートカットのプリセット選択とキー割り当てを編集します。") }
+
+    Card(padding: 12, spacing: 8, hover_strength: 0.0, hover_elevation: 0.0) {
+      HStack(spacing: 8, align_items: center) {
+        Text("プリセット", size: 13)
+        Spacer
+        Button("初期キーに戻す", action: setting_shortcuts_reset, tone: secondary, size: small)
+      }
+      SettingsRow("キーマップ", label_width: 120) {
+        Select(shortcut_preset, action: setting_shortcut_preset_changed) {
+          Option("default", "標準 (Kagari デフォルト)")
+          Option("after_effects", "After Effects 互換")
+          Option("custom", "カスタム")
+        }
+      }
+      Caption("Ctrl+S / Space / J / F9 などの形式でキーを入力すると即時反映され、「OK」で保存されます。")
+    }
+
+    Card(padding: 12, spacing: 8, hover_strength: 0.0, hover_elevation: 0.0) {
+      HStack(spacing: 8, align_items: center) {
+        Text("コマンド", size: 13)
+        Spacer
+        Select(shortcut_filter, action: setting_shortcut_filter_changed) {
+          Option("all", "すべて")
+          Option("file", "ファイル")
+          Option("edit", "編集")
+          Option("playback", "再生")
+          Option("timeline", "タイムライン")
+          Option("view", "表示")
+          Option("tools", "ツール")
+        }
+      }
+
+      If(has_shortcut_items) {
+        VStack(spacing: 4) {
+          ForEach(shortcut_items, item, key: id) {
+            Padding(horizontal: 4, vertical: 3) {
+              HStack(spacing: 8, align_items: center) {
+                Grow(1) {
+                  VStack(spacing: 1) {
+                    Text("{item.label}", size: 13)
+                    Caption("{item.category}")
+                  }
+                }
+                MinWidth(120) {
+                  MaxWidth(156) {
+                    TextField(item.keys, "Ctrl+...", action: setting_shortcut_changed)
+                  }
+                }
+              }
+            }
+          }
+        }
+      } else {
+        Caption("表示できるショートカットがありません。")
+      }
+    }
+  }
+}

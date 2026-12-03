@@ -42,6 +42,7 @@ fn seed_project_json() -> String {
         compositions: vec![comp],
         active_composition_idx: 0,
         assets: Vec::new(),
+        active_subcomp_path: Vec::new(),
     })
     .unwrap()
 }
@@ -372,6 +373,7 @@ fn roundtrip_project_json_preserves_render() {
         active_composition_idx: 0,
         assets: Vec::new(),
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
 
     let before = render_frame_to_pixels(&project.compositions[0], 0, 48, 48, 0.0, 0);
