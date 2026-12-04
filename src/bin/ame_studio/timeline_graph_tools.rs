@@ -15,6 +15,27 @@ enum GraphTrackMut<'a> {
     Color(&'a mut Animatable<[f32; 4]>, usize),
 }
 
+/// Keep a frame if any component of a multi-component channel moves there.
+/// Simplifying only the selected axis deletes animation on other axes.
+fn simplify_kept_frames<const N: usize>(
+    keyframes: &[Keyframe<[f32; N]>],
+    tolerance: f32,
+) -> std::collections::HashSet<u32> {
+    let mut kept = std::collections::HashSet::new();
+    for axis in 0..N {
+        let scalar: Vec<Keyframe<f32>> = keyframes
+            .iter()
+            .map(|k| Keyframe::new(k.frame, k.value[axis], k.interpolation.clone()))
+            .collect();
+        kept.extend(
+            simplify_rdp_scalar(&scalar, tolerance)
+                .iter()
+                .map(|k| k.frame),
+        );
+    }
+    kept
+}
+
 fn resolve_graph_track_mut<'a>(
     layer: &'a mut kagari_vfx::core::timeline::Layer,
     camera: Option<&'a mut kagari_vfx::core::timeline::Camera3D>,
@@ -223,19 +244,13 @@ pub(crate) fn smooth_graph_channel(
             *anim = Animatable::new_animated(simplified);
             Some((before, after))
         }
-        GraphTrackMut::Vec3(anim, axis) => {
+        GraphTrackMut::Vec3(anim, _axis) => {
             let kfs = anim.keyframes()?;
             if kfs.len() <= 2 {
                 return None;
             }
             let before = kfs.len();
-            let scalar_kfs: Vec<Keyframe<f32>> = kfs
-                .iter()
-                .map(|k| Keyframe::new(k.frame, k.value[axis], k.interpolation.clone()))
-                .collect();
-            let kept = simplify_rdp_scalar(&scalar_kfs, tolerance);
-            let kept_frames: std::collections::HashSet<u32> =
-                kept.iter().map(|k| k.frame).collect();
+            let kept_frames = simplify_kept_frames(kfs, tolerance);
             let interp = smooth_bezier_interp();
             let simplified: Vec<Keyframe<[f32; 3]>> = kfs
                 .iter()
@@ -246,19 +261,13 @@ pub(crate) fn smooth_graph_channel(
             *anim = Animatable::new_animated(simplified);
             Some((before, after))
         }
-        GraphTrackMut::Color(anim, axis) => {
+        GraphTrackMut::Color(anim, _axis) => {
             let kfs = anim.keyframes()?;
             if kfs.len() <= 2 {
                 return None;
             }
             let before = kfs.len();
-            let scalar_kfs: Vec<Keyframe<f32>> = kfs
-                .iter()
-                .map(|k| Keyframe::new(k.frame, k.value[axis], k.interpolation.clone()))
-                .collect();
-            let kept = simplify_rdp_scalar(&scalar_kfs, tolerance);
-            let kept_frames: std::collections::HashSet<u32> =
-                kept.iter().map(|k| k.frame).collect();
+            let kept_frames = simplify_kept_frames(kfs, tolerance);
             let interp = smooth_bezier_interp();
             let simplified: Vec<Keyframe<[f32; 4]>> = kfs
                 .iter()
@@ -295,7 +304,7 @@ pub(crate) fn wiggle_graph_channel(
     let magnitude = magnitude_override
         .filter(|v| v.is_finite() && *v >= 0.0)
         .unwrap_or(default_mag);
-    let end_frame = end_frame.max(start_frame + 1);
+    let end_frame = end_frame.max(start_frame.saturating_add(1));
     let fps = fps.max(1);
     let track = resolve_graph_track_mut(
         layer,

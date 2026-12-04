@@ -658,12 +658,14 @@ pub(super) fn cmd_render(args: RenderArgs) -> Result<(), Box<dyn std::error::Err
             return Err("--gpu currently renders at the composition's native resolution".into());
         }
     }
-    if let Some(target_lufs) = args.normalize_lufs {
-        if !target_lufs.is_finite() || !(-60.0..=-1.0).contains(&target_lufs) {
-            return Err("--normalize-lufs must be a finite value between -60.0 and -1.0 LUFS".into());
-        }
         if !args.true_peak_dbtp.is_finite() || !(-12.0..=0.0).contains(&args.true_peak_dbtp) {
             return Err("--true-peak must be a finite value between -12.0 and 0.0 dBTP".into());
+        }
+    if let Some(target_lufs) = args.normalize_lufs {
+        if !target_lufs.is_finite() || !(-60.0..=-1.0).contains(&target_lufs) {
+            return Err(
+                "--normalize-lufs must be a finite value between -60.0 and -1.0 LUFS".into(),
+            );
         }
     }
     if args.duck_sidechain.is_some() {

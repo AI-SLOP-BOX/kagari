@@ -163,27 +163,20 @@ fn precompose_selected_layers_and_ctrl_shift_d_and_m_shortcuts() {
     // Ctrl+Shift+D splits selected layer at playhead
     app.selected_layer_id = Some("p1".to_owned());
     app.current_frame = 50;
-    app.on_event(&AmeEvent::Key {
-        key: "d".to_owned(),
-        pressed: true,
-        repeat: false,
-        modifiers: KeyModifiers {
+    app.on_shortcut(
+        "d",
+        KeyModifiers {
             control: true,
             shift: true,
             ..Default::default()
         },
-    });
+    );
     assert_eq!(app.project_model.active_composition().layers.len(), 3);
     assert_eq!(app.project_model.active_composition().layers[0].out_frame, 49);
     assert_eq!(app.project_model.active_composition().layers[1].in_frame, 50);
 
     // M key adds a timeline marker at current_frame
-    app.on_event(&AmeEvent::Key {
-        key: "m".to_owned(),
-        pressed: true,
-        repeat: false,
-        modifiers: KeyModifiers::default(),
-    });
+    app.on_shortcut("m", KeyModifiers::default());
     assert!(app
         .project_model
         .active_composition()
@@ -455,12 +448,7 @@ fn multi_copy_paste_trim_and_multi_keyframe_retime() {
     // Delete key deletes only the selected keyframe (45) without deleting the layer
     app.selected_keyframe_frames.clear();
     app.selected_keyframe_frames.insert(("k1".to_owned(), 45));
-    app.on_event(&AmeEvent::Key {
-        key: "Delete".to_owned(),
-        pressed: true,
-        repeat: false,
-        modifiers: KeyModifiers::default(),
-    });
+    app.on_shortcut("Delete", KeyModifiers::default());
     assert_eq!(app.project_model.active_composition().layers.len(), 4);
     let rem: Vec<u32> = app.project_model.active_composition().layers[0]
         .transform
@@ -571,15 +559,13 @@ fn ctrl_a_escape_and_bulk_visibility_lock_toggles() {
     ));
 
     // Ctrl+A selects all layers
-    app.on_event(&AmeEvent::Key {
-        key: "a".to_owned(),
-        pressed: true,
-        repeat: false,
-        modifiers: KeyModifiers {
+    app.on_shortcut(
+        "a",
+        KeyModifiers {
             control: true,
             ..Default::default()
         },
-    });
+    );
     assert_eq!(app.align_selected_layer_ids.len(), 2);
 
     // Bulk toggle visibility & lock on b1 affects both b1 and b2
@@ -608,12 +594,7 @@ fn ctrl_a_escape_and_bulk_visibility_lock_toggles() {
         .all(|l| l.locked));
 
     // Escape clears multi-selection
-    app.on_event(&AmeEvent::Key {
-        key: "Escape".to_owned(),
-        pressed: true,
-        repeat: false,
-        modifiers: KeyModifiers::default(),
-    });
+    app.on_shortcut("Escape", KeyModifiers::default());
     assert!(app.align_selected_layer_ids.is_empty());
 }
 

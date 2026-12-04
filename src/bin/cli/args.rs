@@ -160,7 +160,6 @@ pub(super) enum Commands {
         json: bool,
     },
 
-    /// Render a single frame to PNG (for testing)
     /// Run an automation script (Rhai) against a project
     Script {
         /// Path to project JSON file (created/overwritten by save_project)

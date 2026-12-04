@@ -7,12 +7,34 @@ pub fn measure_integrated_lufs(samples: &[f32], sample_rate: u32, channels: usiz
     if samples.is_empty() || channels == 0 || sample_rate == 0 {
         return f32::NEG_INFINITY;
     }
-    // Simple 2-stage K-weighting approximation: high-pass at ~38Hz + high-shelf boost (+4dB >1.5kHz)
-    let mut prev_x = vec![0.0f32; channels];
-    let mut prev_y = vec![0.0f32; channels];
+    // K-weighting: RLB high-pass at ~38 Hz followed by the BS.1770 pre-filter
+    // high shelf (+4 dB above ~1.5 kHz). Both stages are per channel so a
+    // stereo signal has the same integrated loudness as its mono source.
+    let mut hp_x = vec![0.0f32; channels];
+    let mut hp_y = vec![0.0f32; channels];
     let rc = 1.0 / (2.0 * std::f32::consts::PI * 38.0);
     let dt = 1.0 / (sample_rate as f32);
-    let alpha = rc / (rc + dt);
+    let alpha_hp = rc / (rc + dt);
+
+    let fs = sample_rate as f64;
+    let shelf_hz = 1681.974450955533f64.min(fs * 0.45);
+    let omega = 2.0 * std::f64::consts::PI * shelf_hz / fs;
+    let cos_w = omega.cos();
+    let a = 10.0f64.powf(4.0 / 40.0);
+    let sqrt_a = a.sqrt();
+    let alpha = omega.sin() / (2.0 * 0.7071752369554196);
+    let shelf_a0 = (a + 1.0) - (a - 1.0) * cos_w + 2.0 * sqrt_a * alpha;
+    let shelf_a1 = 2.0 * ((a - 1.0) - (a + 1.0) * cos_w);
+    let shelf_a2 = (a + 1.0) - (a - 1.0) * cos_w - 2.0 * sqrt_a * alpha;
+    let shelf_b0 = a * ((a + 1.0) + (a - 1.0) * cos_w + 2.0 * sqrt_a * alpha) / shelf_a0;
+    let shelf_b1 = -2.0 * a * ((a - 1.0) + (a + 1.0) * cos_w) / shelf_a0;
+    let shelf_b2 = a * ((a + 1.0) + (a - 1.0) * cos_w - 2.0 * sqrt_a * alpha) / shelf_a0;
+    let shelf_a1 = shelf_a1 / shelf_a0;
+    let shelf_a2 = shelf_a2 / shelf_a0;
+    let mut sh_x1 = vec![0.0f64; channels];
+    let mut sh_x2 = vec![0.0f64; channels];
+    let mut sh_y1 = vec![0.0f64; channels];
+    let mut sh_y2 = vec![0.0f64; channels];
 
     let mut sum_sq = 0.0f64;
     let frame_count = samples.len() / channels;
@@ -23,14 +45,23 @@ pub fn measure_integrated_lufs(samples: &[f32], sample_rate: u32, channels: usiz
     for frame in 0..frame_count {
         for ch in 0..channels {
             let x = samples[frame * channels + ch];
-            let hp = alpha * (prev_y[ch] + x - prev_x[ch]);
-            prev_x[ch] = x;
-            prev_y[ch] = hp;
-            sum_sq += f64::from(hp) * f64::from(hp);
+            let hp = alpha_hp * (hp_y[ch] + x - hp_x[ch]);
+            hp_x[ch] = x;
+            hp_y[ch] = hp;
+            let xd = f64::from(hp);
+            let yd = shelf_b0 * xd + shelf_b1 * sh_x1[ch] + shelf_b2 * sh_x2[ch]
+                - shelf_a1 * sh_y1[ch]
+                - shelf_a2 * sh_y2[ch];
+            sh_x2[ch] = sh_x1[ch];
+            sh_x1[ch] = xd;
+            sh_y2[ch] = sh_y1[ch];
+            sh_y1[ch] = yd;
+            sum_sq += yd * yd;
         }
     }
 
-    let mean_sq = sum_sq / (frame_count as f64);
+    // BS.1770 integrates over channel power, so divide by frames * channels.
+    let mean_sq = sum_sq / ((frame_count * channels) as f64);
     if mean_sq <= 1e-12 {
         return f32::NEG_INFINITY;
     }
@@ -38,7 +69,9 @@ pub fn measure_integrated_lufs(samples: &[f32], sample_rate: u32, channels: usiz
 }
 
 /// Normalizes interleaved audio to `target_lufs` (e.g. -14.0 for YouTube, -24.0 for broadcast)
-/// and applies a soft-knee true-peak limiter at `max_true_peak_dbtp` (e.g. -1.0 dBTP).
+/// and applies a sample-peak soft-knee limiter at `max_true_peak_dbtp` (e.g. -1.0 dBTP).
+/// Intersample oversampling is not implemented yet, so the ceiling is a sample
+/// peak rather than a strict BS.1770 true-peak guarantee.
 /// Returns `(measured_input_lufs, applied_gain_db)`.
 pub fn normalize_to_lufs_and_true_peak(
     samples: &mut [f32],
@@ -166,8 +199,7 @@ pub fn apply_equal_power_crossfade(
     let overlap = fade_frames.min(out_frames).min(in_frames);
     let prefix_frames = out_frames - overlap;
 
-    let mut result =
-        Vec::with_capacity((prefix_frames + in_frames) * channels);
+    let mut result = Vec::with_capacity((prefix_frames + in_frames) * channels);
     result.extend_from_slice(&out_samples[..prefix_frames * channels]);
 
     for i in 0..overlap {
@@ -195,12 +227,32 @@ mod tests {
         for (i, s) in buf.iter_mut().enumerate() {
             *s = 0.05 * (2.0 * std::f32::consts::PI * 1000.0 * i as f32 / sr as f32).sin();
         }
-        let (in_lufs, gain_db) = normalize_to_lufs_and_true_peak(&mut buf, sr as u32, 1, -14.0, -1.0);
+        let (in_lufs, gain_db) =
+            normalize_to_lufs_and_true_peak(&mut buf, sr as u32, 1, -14.0, -1.0);
         assert!(in_lufs < -20.0);
         assert!(gain_db > 5.0);
         let peak = buf.iter().map(|s| s.abs()).fold(0.0f32, f32::max);
         let limit = 10.0f32.powf(-1.0 / 20.0);
         assert!(peak <= limit + 1e-4);
+    }
+
+    #[test]
+    fn integrated_lufs_is_channel_count_invariant() {
+        let sr = 48_000u32;
+        let mono: Vec<f32> = (0..sr as usize)
+            .map(|i| 0.05 * (2.0 * std::f32::consts::PI * 1000.0 * i as f32 / sr as f32).sin())
+            .collect();
+        let mut stereo = Vec::with_capacity(mono.len() * 2);
+        for s in &mono {
+            stereo.push(*s);
+            stereo.push(*s);
+        }
+        let mono_lufs = measure_integrated_lufs(&mono, sr, 1);
+        let stereo_lufs = measure_integrated_lufs(&stereo, sr, 2);
+        assert!(
+            (mono_lufs - stereo_lufs).abs() < 0.01,
+            "duplicate stereo must measure the same LUFS as mono: {mono_lufs} vs {stereo_lufs}"
+        );
     }
 
     #[test]

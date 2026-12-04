@@ -1,7 +1,7 @@
 //! Collect Project Files packager for portable handoff & Git self-contained repos.
 
 use crate::core::project_migration::save_project_atomic_from;
-use crate::core::timeline::{EffectType, LayerType, Project, ProjectItemType};
+use crate::core::timeline::{Composition, EffectType, LayerType, Project, ProjectItemType};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -76,6 +76,106 @@ fn copy_into_footage(
     None
 }
 
+/// Copies a directory tree (typically a pre-extracted frame cache) into `dest`.
+fn copy_dir_tree(src: &Path, dest: &Path) -> usize {
+    let Ok(entries) = std::fs::read_dir(src) else { return 0; };
+    let mut copied = 0usize;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        if path.is_dir() {
+            let child = dest.join(&name);
+            if std::fs::create_dir_all(&child).is_ok() {
+                copied += copy_dir_tree(&path, &child);
+            }
+        } else if path.is_file() && std::fs::copy(&path, dest.join(&name)).is_ok() {
+            copied += 1;
+        }
+    }
+    copied
+}
+
+fn collect_composition(
+    composition: &mut Composition,
+    source_base_dir: Option<&Path>,
+    footage_dir: &Path,
+    copied_map: &mut HashMap<String, String>,
+    copied_assets: &mut usize,
+    missing_assets: &mut usize,
+    depth: usize,
+) {
+    if depth > 32 {
+        *missing_assets += 1;
+        return;
+    }
+    for layer in &mut composition.layers {
+        match &mut layer.layer_type {
+            LayerType::Image { path }
+            | LayerType::Audio { path, .. }
+            | LayerType::Model3D { path, .. } => {
+                if let Some(rel) = copy_into_footage(
+                    path, source_base_dir, footage_dir, copied_map, copied_assets, missing_assets,
+                ) {
+                    *path = rel;
+                }
+            }
+            LayerType::Video { source, frames_dir, audio_wav, .. } => {
+                if let Some(rel) = copy_into_footage(
+                    source, source_base_dir, footage_dir, copied_map, copied_assets, missing_assets,
+                ) {
+                    *source = rel;
+                }
+                if let Some(wav) = audio_wav {
+                    if let Some(rel) = copy_into_footage(
+                        wav, source_base_dir, footage_dir, copied_map, copied_assets, missing_assets,
+                    ) {
+                        *wav = rel;
+                    }
+                }
+                // The renderer samples frames_dir, not source; carry the cache.
+                let trimmed = frames_dir.trim();
+                if !trimmed.is_empty() {
+                    let raw = Path::new(trimmed);
+                    let resolved = if raw.is_relative() {
+                        source_base_dir.map(|base| base.join(raw)).unwrap_or_else(|| raw.to_path_buf())
+                    } else {
+                        raw.to_path_buf()
+                    };
+                    if resolved.is_dir() {
+                        let name = resolved.file_name().and_then(|n| n.to_str())
+                            .unwrap_or("frames").to_owned();
+                        let mut dest_name = name.clone();
+                        let mut counter = 1usize;
+                        while footage_dir.join(&dest_name).exists() {
+                            dest_name = format!("{name}_{counter}");
+                            counter += 1;
+                        }
+                        let dest = footage_dir.join(&dest_name);
+                        if std::fs::create_dir_all(&dest).is_ok() {
+                            *copied_assets += copy_dir_tree(&resolved, &dest);
+                            *frames_dir = format!("footage/{dest_name}");
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        for effect in &mut layer.effects {
+            if let EffectType::ColorGradeLUT { lut_path, .. } = &mut effect.effect_type {
+                if let Some(rel) = copy_into_footage(
+                    lut_path, source_base_dir, footage_dir, copied_map, copied_assets, missing_assets,
+                ) {
+                    *lut_path = rel;
+                }
+            }
+        }
+    }
+    for child in &mut composition.sub_compositions {
+        collect_composition(child, source_base_dir, footage_dir, copied_map,
+            copied_assets, missing_assets, depth + 1);
+    }
+}
+
 pub fn collect_project_files(
     project: &Project,
     source_project_path: Option<&Path>,
@@ -113,65 +213,10 @@ pub fn collect_project_files(
     }
 
     for comp in &mut collected.compositions {
-        for layer in &mut comp.layers {
-            match &mut layer.layer_type {
-                LayerType::Image { path }
-                | LayerType::Audio { path, .. }
-                | LayerType::Model3D { path, .. } => {
-                    if let Some(rel) = copy_into_footage(
-                        path,
-                        source_base_dir,
-                        &footage_dir,
-                        &mut copied_map,
-                        &mut copied_assets,
-                        &mut missing_assets,
-                    ) {
-                        *path = rel;
-                    }
-                }
-                LayerType::Video {
-                    source, audio_wav, ..
-                } => {
-                    if let Some(rel) = copy_into_footage(
-                        source,
-                        source_base_dir,
-                        &footage_dir,
-                        &mut copied_map,
-                        &mut copied_assets,
-                        &mut missing_assets,
-                    ) {
-                        *source = rel;
-                    }
-                    if let Some(wav) = audio_wav {
-                        if let Some(rel) = copy_into_footage(
-                            wav,
-                            source_base_dir,
-                            &footage_dir,
-                            &mut copied_map,
-                            &mut copied_assets,
-                            &mut missing_assets,
-                        ) {
-                            *wav = rel;
-                        }
-                    }
-                }
-                _ => {}
-            }
-            for effect in &mut layer.effects {
-                if let EffectType::ColorGradeLUT { lut_path, .. } = &mut effect.effect_type {
-                    if let Some(rel) = copy_into_footage(
-                        lut_path,
-                        source_base_dir,
-                        &footage_dir,
-                        &mut copied_map,
-                        &mut copied_assets,
-                        &mut missing_assets,
-                    ) {
-                        *lut_path = rel;
-                    }
-                }
-            }
-        }
+        collect_composition(
+            comp, source_base_dir, &footage_dir, &mut copied_map,
+            &mut copied_assets, &mut missing_assets, 0,
+        );
     }
 
     let safe_name = Path::new(project_filename.trim())
@@ -265,6 +310,11 @@ mod tests {
         std::fs::write(&lut_file, b"<ProcessList/>").unwrap();
         std::fs::write(&audio_file, b"WAV").unwrap();
         std::fs::write(&video_file, b"MP4").unwrap();
+        let frames_src = src_dir.join("frames");
+        std::fs::create_dir_all(&frames_src).unwrap();
+        std::fs::write(frames_src.join("frame_00000.webp"), b"WEBP").unwrap();
+        let precomp_image = src_dir.join("precomp.png");
+        std::fs::write(&precomp_image, b"PNG").unwrap();
 
         let proj_path = src_dir.join("project.json");
         let mut proj = Project::default();
@@ -291,13 +341,28 @@ mod tests {
             enabled: true,
         });
         proj.active_composition_mut().layers.push(layer);
+        let mut precomp = Composition::new(
+            "precomp1".to_owned(),
+            "PreComp 1".to_owned(),
+            proj.active_composition().width,
+            proj.active_composition().height,
+            proj.active_composition().fps.max(1),
+            10,
+        );
+        precomp.layers.push(Layer::new(
+            "pc1".to_owned(), "Precomp image".to_owned(),
+            LayerType::Image { path: precomp_image.to_string_lossy().into_owned() }, 10,
+        ));
+        proj.active_composition_mut().sub_compositions.push(precomp);
 
         let report = collect_project_files(&proj, Some(&proj_path), &dest_dir, "bundle.json").unwrap();
-        assert!(report.copied_assets >= 3);
+        assert!(report.copied_assets >= 5);
         assert_eq!(report.missing_assets, 0);
         assert!(dest_dir.join("footage/clip.mp4").exists());
         assert!(dest_dir.join("footage/grade.clf").exists());
         assert!(dest_dir.join("footage/voice.wav").exists());
+        assert!(dest_dir.join("footage/frames/frame_00000.webp").exists());
+        assert!(dest_dir.join("footage/precomp.png").exists());
 
         let saved = crate::core::project_migration::load_project_migrated(
             &std::fs::read_to_string(&report.project_file).unwrap(),
@@ -310,13 +375,19 @@ mod tests {
             .find(|l| l.id == "v1")
             .unwrap();
         if let LayerType::Video {
-            source, audio_wav, ..
+            source, frames_dir, audio_wav, ..
         } = &l.layer_type
         {
             assert_eq!(source, "footage/clip.mp4");
+            assert_eq!(frames_dir, "footage/frames");
             assert_eq!(audio_wav.as_deref(), Some("footage/voice.wav"));
         } else {
             panic!("expected Video layer");
+        }
+        let precomp = &saved.active_composition().sub_compositions[0];
+        match &precomp.layers[0].layer_type {
+            LayerType::Image { path } => assert_eq!(path, "footage/precomp.png"),
+            other => panic!("unexpected precomp layer: {other:?}"),
         }
         if let EffectType::ColorGradeLUT { lut_path, .. } = &l.effects[0].effect_type {
             assert_eq!(lut_path, "footage/grade.clf");

@@ -114,7 +114,10 @@ pub(super) fn render_export_pixels_gpu_or_cpu(
     if let Some(pixels) =
         try_render_preview_pixels_gpu(composition, frame, width, height, 0.0, 0)
     {
-        return pixels;
+        let expected = (width as usize).saturating_mul(height as usize).saturating_mul(4);
+        if pixels.len() == expected {
+            return pixels;
+        }
     }
     kagari_vfx::core::software_renderer::render_frame_to_pixels(
         composition,
@@ -134,7 +137,10 @@ pub(super) fn render_export_hdr_f32_gpu_or_cpu(
 ) -> kagari_vfx::core::color_science::HdrF32Buffer {
     #[cfg(feature = "wgpu")]
     if let Some(buf) = try_render_export_hdr_f32_gpu(composition, frame, width, height) {
-        return buf;
+        let expected = (width as usize).saturating_mul(height as usize).saturating_mul(4);
+        if buf.width == width && buf.height == height && buf.data.len() == expected {
+            return buf;
+        }
     }
     kagari_vfx::core::software_renderer::render_frame_to_hdr_f32(
         composition,

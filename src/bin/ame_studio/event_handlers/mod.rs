@@ -2,7 +2,6 @@ use super::*;
 
 mod secondary_actions;
 
-
 impl AfterEffectsStudio {
     pub(crate) fn create_project_with_settings(
         &mut self,
@@ -28,8 +27,7 @@ impl AfterEffectsStudio {
             name.trim().to_owned()
         };
         self.project_model = kagari_vfx::core::timeline::Project::empty_for_new_project();
-        self.history =
-            kagari_vfx::core::history::ProjectHistory::new(self.project_model.clone());
+        self.history = kagari_vfx::core::history::ProjectHistory::new(self.project_model.clone());
         self.history.set_max_history_entries(self.undo_steps);
         self.history_interaction_snapshot = None;
         self.reset_project_asset_browser();
@@ -97,6 +95,9 @@ impl AfterEffectsStudio {
             selected_row_id.clone(),
         )?;
         if graph_action == Some(true) {
+            // A rejected graph selection still changes view state in some
+            // branches; keep bindings in sync before leaving the dispatcher.
+            self.sync_bindings()?;
             return Ok(());
         }
         match (action.name.as_str(), action_val.clone()) {

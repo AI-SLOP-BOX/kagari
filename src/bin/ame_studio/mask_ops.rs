@@ -292,7 +292,16 @@ impl AfterEffectsStudio {
                 ..ContentAwareFillOptions::default()
             },
         );
+        let expected_pixels = (width as usize)
+            .saturating_mul(height as usize)
+            .saturating_mul(4);
+        if pixels.len() < expected_pixels {
+            return false;
+        }
         for (idx, &mask_alpha) in hole_mask.iter().enumerate() {
+            if idx * 4 + 3 >= pixels.len() {
+                break;
+            }
             pixels[idx * 4 + 3] = mask_alpha;
         }
 

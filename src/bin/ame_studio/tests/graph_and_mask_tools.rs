@@ -331,12 +331,7 @@ fn smoother_wiggler_and_mask_parameter_controls_update_state() {
 fn puppet_shortcut_p_selects_puppet_tool() {
     let mut app = AfterEffectsStudio::new().expect("studio should initialize");
     app.screen = Screen::Editor;
-    app.on_event(&AmeEvent::Key {
-        key: "p".to_owned(),
-        pressed: true,
-        repeat: false,
-        modifiers: ame_ui::event::KeyModifiers::default(),
-    });
+    app.on_shortcut("p", ame_ui::event::KeyModifiers::default());
     assert_eq!(app.selected_tool, "Puppet");
 }
 

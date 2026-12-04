@@ -388,12 +388,7 @@ fn ae_editor_shortcuts_switch_tools_and_step_frames() {
     app.current_frame = 10;
 
     let send_key = |studio: &mut AfterEffectsStudio, key: &str| {
-        studio.on_event(&AmeEvent::Key {
-            key: key.to_owned(),
-            pressed: true,
-            repeat: false,
-            modifiers: ame_ui::event::KeyModifiers::default(),
-        });
+        studio.on_shortcut(key, ame_ui::event::KeyModifiers::default());
     };
 
     for (key, expected_tool) in [

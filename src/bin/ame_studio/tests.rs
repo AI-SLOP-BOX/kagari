@@ -17,6 +17,8 @@ mod tests {
     mod ameui_reload;
     #[path = "camera_projects.rs"]
     mod camera_projects;
+    #[path = "canvas_a11y_and_dock.rs"]
+    mod canvas_a11y_and_dock;
     #[path = "canvas_navigation.rs"]
     mod canvas_navigation;
     #[path = "color_grading.rs"]
@@ -27,6 +29,8 @@ mod tests {
     mod graph_and_mask_tools;
     #[path = "graph_navigation_tracker.rs"]
     mod graph_navigation_tracker;
+    #[path = "ime_repro.rs"]
+    mod ime_repro;
     #[path = "playback_actions.rs"]
     mod playback_actions;
     #[path = "preview_cache.rs"]

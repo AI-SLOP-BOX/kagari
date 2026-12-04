@@ -100,8 +100,9 @@ pub(super) fn cmd_qc(args: QcArgs) -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(feature = "cli-gpu")]
         let pixels = if let Some(gpu) = gpu_renderer.as_mut() {
             if !kagari_vfx::core::render_capability::software_preview_required(comp, current) {
-                gpu.render_rgba8(comp, current, 0.0, 0)
-                    .unwrap_or_else(|_| render_frame_to_pixels(comp, current, comp.width, comp.height, 0.0, 0))
+                gpu.render_rgba8(comp, current, 0.0, 0).unwrap_or_else(|_| {
+                    render_frame_to_pixels(comp, current, comp.width, comp.height, 0.0, 0)
+                })
             } else {
                 render_frame_to_pixels(comp, current, comp.width, comp.height, 0.0, 0)
             }
@@ -166,7 +167,11 @@ pub(super) fn collect_missing_composition_assets(comp: &Composition) -> Vec<Stri
     use kagari_vfx::core::timeline::{EffectType, LayerType};
     use std::path::Path;
 
-    let mut missing = Vec::new();
+    fn collect(comp: &Composition, missing: &mut Vec<String>, depth: usize) {
+        if depth > 32 {
+            missing.push(format!("{}: precomp nesting too deep", comp.name));
+            return;
+        }
     for layer in &comp.layers {
         match &layer.layer_type {
             LayerType::Image { path } | LayerType::Audio { path, .. } if !path.is_empty() => {
@@ -198,12 +203,20 @@ pub(super) fn collect_missing_composition_assets(comp: &Composition) -> Vec<Stri
                     } else if let Err(err) =
                         kagari_vfx::core::ocio_color::Lut3D::load_lut_file(lut_path)
                     {
-                        missing.push(format!("{} (invalid LUT): {lut_path} ({err})", layer.name));
+                            missing
+                                .push(format!("{} (invalid LUT): {lut_path} ({err})", layer.name));
                     }
                 }
             }
         }
     }
+        for child in &comp.sub_compositions {
+            collect(child, missing, depth + 1);
+        }
+    }
+
+    let mut missing = Vec::new();
+    collect(comp, &mut missing, 0);
     missing
 }
 
@@ -215,7 +228,7 @@ pub(super) fn analyze_composition_audio_qc(
     loudness_tolerance: f32,
 ) -> (Option<f32>, Option<f32>, Vec<String>) {
     use kagari_vfx::core::audio_engine::{
-        MasterDspParams, composition_contains_audio_sources, mix_audio_for_frame,
+        composition_contains_audio_sources, mix_audio_for_frame, MasterDspParams,
     };
     use kagari_vfx::core::pro_loudness::measure_integrated_lufs;
 
@@ -226,13 +239,11 @@ pub(super) fn analyze_composition_audio_qc(
     let samples_per_frame = (SAMPLE_RATE as usize / comp.fps.max(1) as usize).max(1);
     let dsp = MasterDspParams::bypass();
     let mut all_samples = Vec::new();
-    let mut channels = 2usize;
+    // The composition mixer always emits interleaved stereo frames.
+    let channels = 2usize;
 
     for current in from..=to {
         let (buf, _) = mix_audio_for_frame(comp, current, SAMPLE_RATE, samples_per_frame, &dsp);
-        if buf.len() == samples_per_frame {
-            channels = 1;
-        }
         all_samples.extend_from_slice(&buf);
     }
 
