@@ -34,7 +34,7 @@ fn new_sequence_ownership(
         Ok(ownership) => Some(ownership),
         Err(error) => {
             let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(
-                format!("連番のロールバック記録を準備できません: {error}"),
+                crate::ame_studio_rust_i18n::trf("連番のロールバック記録を準備できません: {}", &[&error.to_string()]),
             ));
             None
         }
@@ -49,8 +49,8 @@ fn record_sequence_output(
     ownership.record(identity).map_err(|error| {
         let cleanup_error = ownership.cleanup();
         cleanup_error.map_or_else(
-            || format!("{} のロールバック記録に失敗しました: {error}。作成済みフレームを削除しました。", path.display()),
-            |cleanup_error| format!("{} のロールバック記録に失敗しました: {error}。部分ファイルを削除できませんでした: {cleanup_error}", path.display()),
+            || crate::ame_studio_rust_i18n::trf("{} のロールバック記録に失敗しました: {}。作成済みフレームを削除しました。", &[&path.display().to_string(), &error.to_string()]),
+            |cleanup_error| crate::ame_studio_rust_i18n::trf("{} のロールバック記録に失敗しました: {}。部分ファイルを削除できませんでした: {}", &[&path.display().to_string(), &error.to_string(), &cleanup_error.to_string()]),
         )
     })
 }
@@ -80,15 +80,12 @@ impl AfterEffectsStudio {
         let frame_count = composition.duration_frames.max(1);
         match find_existing_sequence_frame(&directory, &prefix, "png") {
             Ok(Some(path)) => {
-                self.render_status = format!(
-                    "{} が既にあります。連番内の既存ファイルを上書きしないため中止しました。",
-                    path.display()
-                );
+                self.render_status = crate::ame_studio_rust_i18n::trf("{} が既にあります。連番内の既存ファイルを上書きしないため中止しました。", &[&path.display().to_string()]);
                 return;
             }
             Ok(None) => {}
             Err(error) => {
-                self.render_status = format!("保存先を確認できませんでした: {error}");
+                self.render_status = crate::ame_studio_rust_i18n::trf("保存先を確認できませんでした: {}", &[&error.to_string()]);
                 return;
             }
         }
@@ -97,8 +94,7 @@ impl AfterEffectsStudio {
             .and_then(|pixels| pixels.checked_mul(4));
         if frame_bytes.is_none_or(|bytes| bytes > 256 * 1024 * 1024) {
             self.render_status =
-                "1フレームが256 MiBを超えるため書き出せません。コンポジションの解像度を下げてください。"
-                    .to_owned();
+                crate::ame_studio_rust_i18n::tr("1フレームが256 MiBを超えるため書き出せません。コンポジションの解像度を下げてください。");
             return;
         }
         let (progress, receiver) = std::sync::mpsc::sync_channel(4);
@@ -121,8 +117,8 @@ impl AfterEffectsStudio {
                     let cleanup_error = created_files.cleanup();
                     let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(
                         cleanup_error.map_or_else(
-                            || "書き出しをキャンセルしました。作成済みフレームを削除しました。".to_owned(),
-                            |error| format!("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {error}"),
+                            || crate::ame_studio_rust_i18n::tr("書き出しをキャンセルしました。作成済みフレームを削除しました。"),
+                            |error| crate::ame_studio_rust_i18n::trf("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {}", &[&error.to_string()]),
                         ),
                     ));
                     return;
@@ -134,8 +130,8 @@ impl AfterEffectsStudio {
                     Err(()) => {
                         let cleanup_error = created_files.cleanup();
                         let message = cleanup_error.map_or_else(
-                            || format!("フレーム {} のレンダーが失敗しました。作成済みフレームを削除しました。", frame + 1),
-                            |error| format!("フレーム {} のレンダーが失敗しました。部分ファイルを削除できませんでした: {error}", frame + 1),
+                            || crate::ame_studio_rust_i18n::trf("フレーム {} のレンダーが失敗しました。作成済みフレームを削除しました。", &[&(frame + 1).to_string()]),
+                            |error| crate::ame_studio_rust_i18n::trf("フレーム {} のレンダーが失敗しました。部分ファイルを削除できませんでした: {}", &[&(frame + 1).to_string(), &error.to_string()]),
                         );
                         let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(message));
                         return;
@@ -144,8 +140,8 @@ impl AfterEffectsStudio {
                 if worker_cancel.load(std::sync::atomic::Ordering::SeqCst) {
                     let cleanup_error = created_files.cleanup();
                     let message = cleanup_error.map_or_else(
-                        || "書き出しをキャンセルしました。作成済みフレームを削除しました。".to_owned(),
-                        |error| format!("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {error}"),
+                        || crate::ame_studio_rust_i18n::tr("書き出しをキャンセルしました。作成済みフレームを削除しました。"),
+                        |error| crate::ame_studio_rust_i18n::trf("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {}", &[&error.to_string()]),
                     );
                     let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(message));
                     return;
@@ -168,8 +164,8 @@ impl AfterEffectsStudio {
                         let cleanup_error = created_files.cleanup();
                         let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(
                             cleanup_error.map_or_else(
-                                || format!("{} を書き出せませんでした: {error}。作成済みフレームを削除しました。", path.display()),
-                                |cleanup_error| format!("{} を書き出せませんでした: {error}。部分ファイルを削除できませんでした: {cleanup_error}", path.display()),
+                                || crate::ame_studio_rust_i18n::trf("{} を書き出せませんでした: {}。作成済みフレームを削除しました。", &[&path.display().to_string(), &error.to_string()]),
+                                |cleanup_error| crate::ame_studio_rust_i18n::trf("{} を書き出せませんでした: {}。部分ファイルを削除できませんでした: {}", &[&path.display().to_string(), &error.to_string(), &cleanup_error.to_string()]),
                             ),
                         ));
                         return;
@@ -179,8 +175,8 @@ impl AfterEffectsStudio {
                     let cleanup_error = created_files.cleanup();
                     let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(
                         cleanup_error.map_or_else(
-                            || "書き出しをキャンセルしました。作成済みフレームを削除しました。".to_owned(),
-                            |error| format!("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {error}"),
+                            || crate::ame_studio_rust_i18n::tr("書き出しをキャンセルしました。作成済みフレームを削除しました。"),
+                            |error| crate::ame_studio_rust_i18n::trf("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {}", &[&error.to_string()]),
                         ),
                     ));
                     return;
@@ -192,19 +188,19 @@ impl AfterEffectsStudio {
             }
             created_files.commit();
             let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Finished(
-                format!("PNG 連番を書き出しました: {}", target.display()),
+                crate::ame_studio_rust_i18n::trf("PNG 連番を書き出しました: {}", &[&target.display().to_string()]),
             ));
             });
         let worker = match spawn_result {
             Ok(worker) => worker,
             Err(error) => {
-                self.render_status = format!("PNG 連番の書き出しを開始できませんでした: {error}");
+                self.render_status = crate::ame_studio_rust_i18n::trf("PNG 連番の書き出しを開始できませんでした: {}", &[&error.to_string()]);
                 return;
             }
         };
         self.video_output_path = directory.to_string_lossy().into_owned();
         self.render_progress = 0;
-        self.render_status = "PNG 連番を書き出しています…".to_owned();
+        self.render_status = crate::ame_studio_rust_i18n::tr("PNG 連番を書き出しています…");
         self.render_events = Some(receiver);
         self.render_terminal_event = Some(terminal);
         self.render_cancel = Some(cancel);
@@ -226,15 +222,12 @@ impl AfterEffectsStudio {
         let frame_count = composition.duration_frames.max(1);
         match find_existing_sequence_frame(&directory, &prefix, "exr") {
             Ok(Some(path)) => {
-                self.render_status = format!(
-                    "{} が既にあります。連番内の既存ファイルを上書きしないため中止しました。",
-                    path.display()
-                );
+                self.render_status = crate::ame_studio_rust_i18n::trf("{} が既にあります。連番内の既存ファイルを上書きしないため中止しました。", &[&path.display().to_string()]);
                 return;
             }
             Ok(None) => {}
             Err(error) => {
-                self.render_status = format!("保存先を確認できませんでした: {error}");
+                self.render_status = crate::ame_studio_rust_i18n::trf("保存先を確認できませんでした: {}", &[&error.to_string()]);
                 return;
             }
         }
@@ -245,8 +238,7 @@ impl AfterEffectsStudio {
                 .is_none()
         {
             self.render_status =
-                "EXRの作業メモリが512 MiBを超えるか、レンダー可能な寸法ではありません。解像度を下げてください。"
-                    .to_owned();
+                crate::ame_studio_rust_i18n::tr("EXRの作業メモリが512 MiBを超えるか、レンダー可能な寸法ではありません。解像度を下げてください。");
             return;
         }
         let (progress, receiver) = std::sync::mpsc::sync_channel(4);
@@ -269,8 +261,8 @@ impl AfterEffectsStudio {
                     let cleanup_error = created_files.cleanup();
                     let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(
                         cleanup_error.map_or_else(
-                            || "書き出しをキャンセルしました。作成済みフレームを削除しました。".to_owned(),
-                            |error| format!("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {error}"),
+                            || crate::ame_studio_rust_i18n::tr("書き出しをキャンセルしました。作成済みフレームを削除しました。"),
+                            |error| crate::ame_studio_rust_i18n::trf("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {}", &[&error.to_string()]),
                         ),
                     ));
                     return;
@@ -282,8 +274,8 @@ impl AfterEffectsStudio {
                     Err(()) => {
                         let cleanup_error = created_files.cleanup();
                         let message = cleanup_error.map_or_else(
-                            || format!("フレーム {} のレンダーが失敗しました。作成済みフレームを削除しました。", frame + 1),
-                            |error| format!("フレーム {} のレンダーが失敗しました。部分ファイルを削除できませんでした: {error}", frame + 1),
+                            || crate::ame_studio_rust_i18n::trf("フレーム {} のレンダーが失敗しました。作成済みフレームを削除しました。", &[&(frame + 1).to_string()]),
+                            |error| crate::ame_studio_rust_i18n::trf("フレーム {} のレンダーが失敗しました。部分ファイルを削除できませんでした: {}", &[&(frame + 1).to_string(), &error.to_string()]),
                         );
                         let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(message));
                         return;
@@ -292,8 +284,8 @@ impl AfterEffectsStudio {
                 if worker_cancel.load(std::sync::atomic::Ordering::SeqCst) {
                     let cleanup_error = created_files.cleanup();
                     let message = cleanup_error.map_or_else(
-                        || "書き出しをキャンセルしました。作成済みフレームを削除しました。".to_owned(),
-                        |error| format!("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {error}"),
+                        || crate::ame_studio_rust_i18n::tr("書き出しをキャンセルしました。作成済みフレームを削除しました。"),
+                        |error| crate::ame_studio_rust_i18n::trf("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {}", &[&error.to_string()]),
                     );
                     let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(message));
                     return;
@@ -306,8 +298,8 @@ impl AfterEffectsStudio {
                         let cleanup_error = created_files.cleanup();
                         let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(
                             cleanup_error.map_or_else(
-                                || format!("EXRを書き出せません: {error}。作成済みフレームを削除しました。"),
-                                |cleanup_error| format!("EXRを書き出せません: {error}。部分ファイルを削除できませんでした: {cleanup_error}"),
+                                || crate::ame_studio_rust_i18n::trf("EXRを書き出せません: {}。作成済みフレームを削除しました。", &[&error.to_string()]),
+                                |cleanup_error| crate::ame_studio_rust_i18n::trf("EXRを書き出せません: {}。部分ファイルを削除できませんでした: {}", &[&error.to_string(), &cleanup_error.to_string()]),
                             ),
                         ));
                         return;
@@ -332,8 +324,8 @@ impl AfterEffectsStudio {
                         let cleanup_error = created_files.cleanup();
                         let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(
                             cleanup_error.map_or_else(
-                                || format!("EXR を書き出せませんでした: {error}。作成済みフレームを削除しました。"),
-                                |cleanup_error| format!("EXR を書き出せませんでした: {error}。部分ファイルを削除できませんでした: {cleanup_error}"),
+                                || crate::ame_studio_rust_i18n::trf("EXR を書き出せませんでした: {}。作成済みフレームを削除しました。", &[&error.to_string()]),
+                                |cleanup_error| crate::ame_studio_rust_i18n::trf("EXR を書き出せませんでした: {}。部分ファイルを削除できませんでした: {}", &[&error.to_string(), &cleanup_error.to_string()]),
                             ),
                         ));
                         return;
@@ -343,8 +335,8 @@ impl AfterEffectsStudio {
                     let cleanup_error = created_files.cleanup();
                     let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(
                         cleanup_error.map_or_else(
-                            || "書き出しをキャンセルしました。作成済みフレームを削除しました。".to_owned(),
-                            |error| format!("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {error}"),
+                            || crate::ame_studio_rust_i18n::tr("書き出しをキャンセルしました。作成済みフレームを削除しました。"),
+                            |error| crate::ame_studio_rust_i18n::trf("書き出しをキャンセルしました。部分ファイルを削除できませんでした: {}", &[&error.to_string()]),
                         ),
                     ));
                     return;
@@ -356,19 +348,19 @@ impl AfterEffectsStudio {
             }
             created_files.commit();
             let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Finished(
-                format!("EXR 連番を書き出しました: {}", target.display()),
+                crate::ame_studio_rust_i18n::trf("EXR 連番を書き出しました: {}", &[&target.display().to_string()]),
             ));
             });
         let worker = match spawn_result {
             Ok(worker) => worker,
             Err(error) => {
-                self.render_status = format!("EXR 連番の書き出しを開始できませんでした: {error}");
+                self.render_status = crate::ame_studio_rust_i18n::trf("EXR 連番の書き出しを開始できませんでした: {}", &[&error.to_string()]);
                 return;
             }
         };
         self.video_output_path = directory.to_string_lossy().into_owned();
         self.render_progress = 0;
-        self.render_status = "EXR 連番を書き出しています…".to_owned();
+        self.render_status = crate::ame_studio_rust_i18n::tr("EXR 連番を書き出しています…");
         self.render_events = Some(receiver);
         self.render_terminal_event = Some(terminal);
         self.render_cancel = Some(cancel);
@@ -378,12 +370,12 @@ impl AfterEffectsStudio {
 
     pub(crate) fn export_current_frame_png(&mut self, overwrite_confirmed: bool) {
         if self.export_in_progress() {
-            self.still_status = "別の書き出しが完了してからPNGを保存してください。".to_owned();
+            self.still_status = crate::ame_studio_rust_i18n::tr("別の書き出しが完了してからPNGを保存してください。");
             return;
         }
         let raw_path = self.output_path.trim();
         if raw_path.is_empty() {
-            self.still_status = "先にPNGの保存先を選んでください。".to_owned();
+            self.still_status = crate::ame_studio_rust_i18n::tr("先にPNGの保存先を選んでください。");
             return;
         }
         let path = expand_home_path(raw_path);
@@ -397,14 +389,14 @@ impl AfterEffectsStudio {
                 match kagari_vfx::core::ffmpeg_export::snapshot_overwrite_identity(&path, true) {
                     Ok(identity) => Some(identity),
                     Err(error) => {
-                        self.still_status = format!("PNGの上書き先を確認できません: {error}");
+                        self.still_status = crate::ame_studio_rust_i18n::trf("PNGの上書き先を確認できません: {}", &[&error.to_string()]);
                         return;
                     }
                 };
             self.still_overwrite_pending = true;
-            self.still_status = format!(
+            self.still_status = crate::ame_studio_rust_i18n::trf(
                 "{} は既にあります。上書きしますか？",
-                path.file_name().unwrap_or_default().to_string_lossy()
+                &[&path.file_name().unwrap_or_default().to_string_lossy()],
             );
             return;
         }
@@ -414,8 +406,7 @@ impl AfterEffectsStudio {
                 None => {
                     self.still_overwrite_pending = false;
                     self.still_status =
-                        "PNGの上書き確認が無効になりました。保存先を再確認してください。"
-                            .to_owned();
+                        crate::ame_studio_rust_i18n::tr("PNGの上書き確認が無効になりました。保存先を再確認してください。");
                     return;
                 }
             }
@@ -434,7 +425,7 @@ impl AfterEffectsStudio {
             .and_then(|pixels| pixels.checked_mul(4));
         if byte_len.is_none_or(|bytes| bytes > 128 * 1024 * 1024) {
             self.still_status =
-                "画像が大きすぎます。解像度を下げてください（上限128 MiB）。".to_owned();
+                crate::ame_studio_rust_i18n::tr("画像が大きすぎます。解像度を下げてください（上限128 MiB）。");
             return;
         }
         let frame = self
@@ -451,15 +442,15 @@ impl AfterEffectsStudio {
             .spawn(move || {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     if worker_cancel.load(std::sync::atomic::Ordering::SeqCst) {
-                        return Err("書き出しをキャンセルしました。".to_owned());
+                        return Err(crate::ame_studio_rust_i18n::tr("書き出しをキャンセルしました。"));
                     }
                     let pixels =
                         render_export_pixels_gpu_or_cpu(&composition, frame, width, height);
                     if pixels.len() as u64 != expected_byte_len {
-                        return Err("フレームを描画できませんでした。".to_owned());
+                        return Err(crate::ame_studio_rust_i18n::tr("フレームを描画できませんでした。"));
                     }
                     if worker_cancel.load(std::sync::atomic::Ordering::SeqCst) {
-                        return Err("書き出しをキャンセルしました。".to_owned());
+                        return Err(crate::ame_studio_rust_i18n::tr("書き出しをキャンセルしました。"));
                     }
                     let write_result = if overwrite_confirmed {
                         write_png_file_overwriting(
@@ -474,17 +465,17 @@ impl AfterEffectsStudio {
                     };
                     write_result.map(|()| worker_path)
                 }))
-                .unwrap_or_else(|_| Err("フレームの描画中にエラーが発生しました。".to_owned()));
+                .unwrap_or_else(|_| Err(crate::ame_studio_rust_i18n::tr("フレームの描画中にエラーが発生しました。")));
                 let _ = sender.send(result);
             });
         let worker = match spawn {
             Ok(worker) => worker,
             Err(error) => {
-                self.still_status = format!("PNG書き出しを開始できませんでした: {error}");
+                self.still_status = crate::ame_studio_rust_i18n::trf("PNG書き出しを開始できませんでした: {}", &[&error.to_string()]);
                 return;
             }
         };
-        self.still_status = format!("PNGを書き出しています: {}", path.display());
+        self.still_status = crate::ame_studio_rust_i18n::trf("PNGを書き出しています: {}", &[&path.display().to_string()]);
         self.still_export_events = Some(receiver);
         self.still_export_cancel = Some(cancel);
         self.still_export_worker = Some(worker);
@@ -498,19 +489,19 @@ impl AfterEffectsStudio {
             .map(std::sync::mpsc::Receiver::try_recv);
         match result {
             Some(Ok(Ok(path))) => {
-                self.still_status = format!("PNGを書き出しました: {}", path.display());
+                self.still_status = crate::ame_studio_rust_i18n::trf("PNGを書き出しました: {}", &[&path.display().to_string()]);
                 self.still_export_events = None;
                 self.still_export_cancel = None;
                 true
             }
             Some(Ok(Err(error))) => {
-                self.still_status = format!("PNGを書き出せませんでした: {error}");
+                self.still_status = crate::ame_studio_rust_i18n::trf("PNGを書き出せませんでした: {}", &[&error.to_string()]);
                 self.still_export_events = None;
                 self.still_export_cancel = None;
                 true
             }
             Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
-                self.still_status = "PNG書き出し処理との接続が終了しました。".to_owned();
+                self.still_status = crate::ame_studio_rust_i18n::tr("PNG書き出し処理との接続が終了しました。");
                 self.still_export_events = None;
                 self.still_export_cancel = None;
                 true
