@@ -138,6 +138,8 @@ fn gpu_rgba16f_pixels(
     pixels
 }
 
+#[path = "gpu_preview_parity/catalog.rs"]
+mod catalog;
 #[path = "gpu_preview_parity/three_d.rs"]
 mod three_d;
 #[path = "gpu_preview_parity/two_d.rs"]

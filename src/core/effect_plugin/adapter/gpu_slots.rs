@@ -32,6 +32,12 @@ pub fn gpu_preview_effect_supported(effect: &EffectType) -> bool {
 
 /// Returns whether the realtime GPU preview has a WGSL shader implementation for
 /// this effect (either single-pass or multi-pass scratch).
+///
+/// Allowlist audit (gap-matrix P2): every listed effect must pass the
+/// `gpu_preview_parity::catalog` full-frame CPU-reference sweep. Effects that
+/// measured outside the pixel contract were removed (fail-closed); they render
+/// through the per-layer CPU raster fallback instead. Re-allowlisting an effect
+/// requires a shader fix plus a passing catalog entry.
 pub(crate) fn has_wgsl_shader_effect(effect: &EffectType) -> bool {
     matches!(
         effect,
@@ -56,8 +62,6 @@ pub(crate) fn has_wgsl_shader_effect(effect: &EffectType) -> bool {
             | EffectType::Posterize { .. }
             | EffectType::Threshold { .. }
             | EffectType::Tritone { .. }
-            | EffectType::CrtScanlines { .. }
-            | EffectType::FractalNoise { .. }
             | EffectType::TurbulentDisplace { .. }
             | EffectType::WaveWarp { .. }
             | EffectType::Twirl { .. }
@@ -66,7 +70,6 @@ pub(crate) fn has_wgsl_shader_effect(effect: &EffectType) -> bool {
             | EffectType::HeatDistortion { .. }
             | EffectType::RainRipples { .. }
             | EffectType::DirectionalBlur { .. }
-            | EffectType::CornerPin { .. }
             | EffectType::Mosaic { .. }
             | EffectType::Sharpen { .. }
             | EffectType::Solarize { .. }
@@ -75,8 +78,6 @@ pub(crate) fn has_wgsl_shader_effect(effect: &EffectType) -> bool {
             | EffectType::Vibrance { .. }
             | EffectType::WhiteBalance { .. }
             | EffectType::SobelEdges { .. }
-            | EffectType::FindEdges { .. }
-            | EffectType::Letterbox { .. }
             | EffectType::Checkerboard { .. }
             | EffectType::GradientRamp { .. }
             | EffectType::RadialBlur { .. }
@@ -86,11 +87,8 @@ pub(crate) fn has_wgsl_shader_effect(effect: &EffectType) -> bool {
             | EffectType::RadialWipe { .. }
             | EffectType::RGBSplit { .. }
             | EffectType::CCKaleida { .. }
-            | EffectType::Halftone { .. }
-            | EffectType::Flicker { .. }
             | EffectType::LumaKeyRange { .. }
             | EffectType::AlphaFromLuminance { .. }
-            | EffectType::NightVision { .. }
             | EffectType::ColorBalance { .. }
             | EffectType::SimpleChoker { .. }
             | EffectType::Offset { .. }
@@ -102,24 +100,15 @@ pub(crate) fn has_wgsl_shader_effect(effect: &EffectType) -> bool {
             | EffectType::FilmEmulation { .. }
             | EffectType::PinchPunch { .. }
             | EffectType::ScanlineGlitch { .. }
-            | EffectType::LightSweep { .. }
             | EffectType::ShiftChannels { .. }
             | EffectType::OpticsCompensation { .. }
             | EffectType::LensCorrection { .. }
             | EffectType::RadialFastBlur { .. }
             | EffectType::TiltShift { .. }
-            | EffectType::Emboss { .. }
-            | EffectType::LinearColorKey { .. }
-            | EffectType::BlockGlitch { .. }
             | EffectType::SliceTear { .. }
-            | EffectType::LightLeak { .. }
-            | EffectType::CmykHalftone { .. }
-            | EffectType::StrobeLight { .. }
             | EffectType::ChannelMixer { .. }
             | EffectType::HslAdjust { .. }
             | EffectType::DirectionalSharpen { .. }
-            | EffectType::BevelAlpha { .. }
-            | EffectType::GlassEdgeBevel { .. }
             | EffectType::MatteChoker { .. }
             | EffectType::MatteChokeSpread { .. }
             | EffectType::AlphaFeather { .. }
@@ -128,29 +117,15 @@ pub(crate) fn has_wgsl_shader_effect(effect: &EffectType) -> bool {
             | EffectType::BilateralFilter { .. }
             | EffectType::MotionTile { .. }
             | EffectType::Transform { .. }
-            | EffectType::PageTurn { .. }
             | EffectType::BendIt { .. }
             | EffectType::GlitchDisplacement { .. }
             | EffectType::PixelSort { .. }
-            | EffectType::CrossHatch { .. }
-            | EffectType::GodRays { .. }
-            | EffectType::OpticalFlares { .. }
-            | EffectType::StarField { .. }
-            | EffectType::LightningArc { .. }
-            | EffectType::LaserBeam { .. }
-            | EffectType::PerlinFlow { .. }
             | EffectType::FbmTurbulence { .. }
             | EffectType::VRHorizon { .. }
-            | EffectType::CCPixelPolly { .. }
-            | EffectType::Colorama { .. }
             | EffectType::GradientMap { .. }
-            | EffectType::RefractionLens { .. }
             | EffectType::ChannelCombiner { .. }
-            | EffectType::CameraLensBlur { .. }
             | EffectType::VRSphericalBlur { .. }
             | EffectType::AudioSpectrum { .. }
-            | EffectType::FireAutomaton { .. }
-            | EffectType::Curves { .. }
             | EffectType::ColorGradeLUT { .. }
             | EffectType::ZDepthFog { .. }
             | EffectType::SSAO { .. }
@@ -158,13 +133,7 @@ pub(crate) fn has_wgsl_shader_effect(effect: &EffectType) -> bool {
             | EffectType::CompoundBlur { .. }
             | EffectType::DisplacementMap { .. }
             | EffectType::TemporalDenoise { .. }
-            | EffectType::SetMatte { .. }
-            | EffectType::Echo { .. }
             | EffectType::CustomShader { .. }
-            | EffectType::BassTreble { .. }
-            | EffectType::Flanger { .. }
-            | EffectType::Chorus { .. }
-            | EffectType::ParametricEQ { .. }
             | EffectType::MergePaths { .. }
             | EffectType::OffsetPath { .. }
             | EffectType::SliderControl { .. }

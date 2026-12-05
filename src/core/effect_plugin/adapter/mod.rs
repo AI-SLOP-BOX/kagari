@@ -590,6 +590,13 @@ mod gpu_slots;
 mod secondary;
 
 pub(crate) use gpu_slots::has_wgsl_shader_effect;
+
+/// Public audit hook: whether the GPU preview has a WGSL implementation for
+/// this effect (single-pass slot or multi-pass scratch). Integration parity
+/// tests use this to assert the allowlist stays backed by verified shaders.
+pub fn wgsl_shader_effect_supported(effect: &EffectType) -> bool {
+    has_wgsl_shader_effect(effect)
+}
 pub use gpu_slots::{
     GpuEffectSlot, gpu_preview_effect_slot, gpu_preview_effect_supported,
 };
