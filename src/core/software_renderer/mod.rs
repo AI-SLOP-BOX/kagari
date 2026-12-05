@@ -58,6 +58,18 @@ fn layer_depth_for_sort(_comp: &Composition, layer: &Layer, frame: u32) -> f32 {
 pub use flatten::flatten_collapsed;
 
 pub(crate) use precomp::render_single_layer_pixels;
+
+/// Test/audit hook wrapping [`render_single_layer_pixels`] for integration probes.
+#[doc(hidden)]
+pub fn render_single_layer_pixels_for_probe(
+    comp: &crate::core::timeline::Composition,
+    layer_idx: usize,
+    frame: u32,
+    width: u32,
+    height: u32,
+) -> Vec<u8> {
+    render_single_layer_pixels(comp, layer_idx, frame, width, height)
+}
 pub use precomp::{render_precomp_layers, MAX_PRECOMP_DEPTH};
 
 /// Safe buffer size calculation: returns None on overflow or zero dimensions.

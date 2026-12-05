@@ -313,31 +313,36 @@ impl WgpuRenderer {
         }
 
         let mut single_comp = comp.clone();
-        single_comp.background_color = [0.0, 0.0, 0.0, 0.0];
+        // Keep the composition background: cross-layer effect sources (SetMatte,
+        // DisplacementMap, CompoundBlur) render through render_single_layer_pixels,
+        // which composites the background exactly like the CPU full render does.
+        single_comp.background_color = comp.background_color;
         single_comp.blend_linear = false;
         single_comp.working_color_space =
             crate::core::color_science::WorkingColorSpace::Rec709;
         single_comp.dither_output = false;
-        for (idx, item) in single_comp.layers.iter_mut().enumerate() {
-            if idx == layer_idx {
-                item.visible = true;
-                item.masks.clear();
-                item.track_matte = crate::core::timeline::TrackMatteMode::None;
-                item.track_matte_layer_id = None;
-                item.blend_mode = crate::core::timeline::BlendMode::Normal;
-                item.transform.opacity = crate::core::property::Animatable::new_constant(100.0);
-                item.transform.opacity_expression = None;
-            } else {
-                item.visible = false;
-            }
+        // Normalize the target layer only. Other layers stay visible: cross-layer
+        // effects on the target (SetMatte, DisplacementMap, CompoundBlur) must
+        // still resolve their source layers exactly as the full composition
+        // render does. The `only_layer_idx` filter below keeps them out of the
+        // composited raster texture while leaving them renderable by reference.
+        if let Some(item) = single_comp.layers.get_mut(layer_idx) {
+            item.visible = true;
+            item.masks.clear();
+            item.track_matte = crate::core::timeline::TrackMatteMode::None;
+            item.track_matte_layer_id = None;
+            item.blend_mode = crate::core::timeline::BlendMode::Normal;
+            item.transform.opacity = crate::core::property::Animatable::new_constant(100.0);
+            item.transform.opacity_expression = None;
         }
-        let pixels = crate::core::software_renderer::render_frame_to_pixels(
+        let pixels = crate::core::software_renderer::render_frame_to_pixels_filtered(
             &single_comp,
             frame_idx,
             width,
             height,
             0.0,
             0,
+            Some(layer_idx),
         );
         self.upload_and_cache_layer_pixels(
             key,

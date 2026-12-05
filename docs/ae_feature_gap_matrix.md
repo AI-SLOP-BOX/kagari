@@ -143,11 +143,14 @@ leverage, and update the acceptance evidence above only after each slice closes:
    Status: the allowlist-wide catalog sweep is implemented and enforced
    (`tests/gpu_preview_parity/catalog.rs`); 37 effects that measured outside
    the pixel contract were removed fail-closed and three rounding-level cases
-   are pinned at a documented 3/255 tolerance. Echo/SetMatte run through
-   dedicated non-WGSL GPU paths that the raster fallback does not cover; their
-   CPU-parity fixtures are still open, in particular the GPU SetMatte
-   source-layer index resolution when it points at a layer below the effect
-   layer (mismatch measured at catalog audit time).
+   are pinned at a documented 3/255 tolerance. Echo still runs through a
+   dedicated non-WGSL multi-frame GPU path that the raster fallback does not
+   cover (catalog `DedicatedPath` case; CPU-parity fixture still open).
+   SetMatte's earlier comp-space/layer-space mismatch is fixed: raster-fallback
+   layers now bake cross-layer effect sources (SetMatte, DisplacementMap,
+   CompoundBlur) with the composition background preserved, the comp-space GPU
+   matte path is suppressed for baked layers, and the SetMatte catalog case
+   verifies exact CPU parity.
 3. Complete one UI-authored 3D model/camera/light project through save/reopen
    and top-level plus nested rendering.
 4. Measure Content-Aware Fill on real clips, then address temporal flicker and

@@ -16,8 +16,8 @@ enum Mode {
     /// allowlist (fail-closed). Guards against accidental re-allowlisting.
     FailClosed,
     /// The GPU compositor drives this effect through a dedicated non-WGSL path
-    /// (Echo multi-frame sampler, SetMatte matte-texture pass); the per-layer
-    /// raster fallback does not apply. Covered by their dedicated GPU tests.
+    /// (the Echo multi-frame sampler); the per-layer raster fallback does not
+    /// apply. Covered by its dedicated GPU test.
     DedicatedPath,
 }
 
@@ -212,7 +212,7 @@ fn catalog_cases() -> Vec<(&'static str, EffectType, Mode, bool)> {
     ("CompoundBlur", EffectType::CompoundBlur { source_layer: constant(0.0), max_blur: constant(10.0) }, Mode::Allowlisted(6.0), true),
     ("DisplacementMap", EffectType::DisplacementMap { source_layer: constant(0.0), max_horizontal: constant(20.0), max_vertical: constant(20.0) }, Mode::Allowlisted(6.0), true),
     ("TemporalDenoise", EffectType::TemporalDenoise { strength: constant(0.35), temporal_mix: constant(0.35), feature_threshold: constant(0.35) }, Mode::Allowlisted(2.0), false),
-    ("SetMatte", EffectType::SetMatte { source_layer_idx: 0, source_channel: Default::default(), invert_matte: false, composite_mode: Default::default() }, Mode::DedicatedPath, true),
+    ("SetMatte", EffectType::SetMatte { source_layer_idx: 0, source_channel: Default::default(), invert_matte: false, composite_mode: Default::default() }, Mode::FailClosed, true),
     ("Echo", EffectType::Echo { echo_time_seconds: constant(0.35), num_echoes: 1, starting_intensity: constant(0.35), decay: constant(0.35), operator: Default::default() }, Mode::DedicatedPath, false),
     ("BassTreble", EffectType::BassTreble { bass_gain: constant(0.35), treble_gain: constant(0.35), crossover_freq: constant(0.35) }, Mode::FailClosed, false),
     ("Flanger", EffectType::Flanger { max_delay_ms: constant(0.35), lfo_rate: constant(0.35), feedback: constant(0.35), wet_dry: constant(0.35) }, Mode::FailClosed, false),

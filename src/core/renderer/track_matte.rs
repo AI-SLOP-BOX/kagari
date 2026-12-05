@@ -20,6 +20,11 @@ impl WgpuRenderer {
         for (layer, &comp_idx) in active_layers.iter().zip(comp_indices) {
             let set_matte_info = if matches!(layer.track_matte, TrackMatteMode::None)
                 && layer.effects_enabled
+                // Layers that take the CPU raster fallback bake their effects —
+                // including SetMatte — into the layer texture in layer space.
+                // Applying the comp-space GPU matte path on top would double-apply
+                // (and disagree with the CPU reference for transformed layers).
+                && !crate::core::render_capability::layer_needs_raster_fallback(comp, layer, frame)
             {
                 layer.effects.iter().rev().find_map(|eff| {
                     if !eff.enabled {
@@ -43,6 +48,9 @@ impl WgpuRenderer {
             let map_source_idx = if matches!(layer.track_matte, TrackMatteMode::None)
                 && set_matte_info.is_none()
                 && layer.effects_enabled
+                // Same rule as set_matte_info: raster-fallback layers bake
+                // DisplacementMap/CompoundBlur into the layer texture.
+                && !crate::core::render_capability::layer_needs_raster_fallback(comp, layer, frame)
             {
                 layer.effects.iter().rev().find_map(|eff| {
                     if !eff.enabled {

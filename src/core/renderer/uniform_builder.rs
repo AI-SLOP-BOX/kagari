@@ -421,7 +421,12 @@ pub(super) fn build_layer_uniform(
         shape_params: shape_params_eval,
         track_matte_mode: match layer.track_matte {
             crate::core::timeline::TrackMatteMode::None => {
-                if layer.effects_enabled {
+                if layer.effects_enabled
+                    // Raster-fallback layers bake SetMatte into the layer texture
+                    // in layer space (CPU reference semantics); the comp-space
+                    // GPU matte path must not run on top of it.
+                    && !crate::core::render_capability::layer_needs_raster_fallback(comp, layer, frame)
+                {
                     layer
                         .effects
                         .iter()
