@@ -57,13 +57,13 @@ component ToolBar() {
         }
         If(selected_tool_roto) {
           HStack(spacing: 8, align_items: center) {
-            If(roto_foreground) { Button("前景", action: roto_mode_foreground, tone: primary, size: small) } else { Button("前景", action: roto_mode_foreground, tone: ghost, size: small) }
-            If(roto_foreground) { Button("背景 (Alt)", action: roto_mode_background, tone: ghost, size: small) } else { Button("背景 (Alt)", action: roto_mode_background, tone: primary, size: small) }
+            If(roto_foreground) { Button("{t.tb_foreground}", action: roto_mode_foreground, tone: primary, size: small) } else { Button("{t.tb_foreground}", action: roto_mode_foreground, tone: ghost, size: small) }
+            If(roto_foreground) { Button("{t.tb_background_alt}", action: roto_mode_background, tone: ghost, size: small) } else { Button("{t.tb_background_alt}", action: roto_mode_background, tone: primary, size: small) }
             Caption("{t.roto_brush_lbl}")
             Slider(roto_brush_radius, min: 1.0, max: 128.0, action: roto_brush_radius_changed)
             Caption("{t.roto_feather_lbl}")
             Slider(roto_feather_radius, min: 0.0, max: 32.0, action: roto_feather_radius_changed)
-            Button("消去", action: roto_clear, tone: ghost, size: small, disabled: roto_analysis_busy)
+            Button("{t.perf_clear}", action: roto_clear, tone: ghost, size: small, disabled: roto_analysis_busy)
             Button("{t.roto_propagate}", action: roto_propagate, tone: ghost, size: small, disabled: roto_analysis_busy)
             Caption("{roto_status}")
           }

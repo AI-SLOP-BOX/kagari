@@ -23,7 +23,7 @@ component ProjectsPanel() {
                       Center {
                         HStack(spacing: 5, align_items: center) {
                           Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#d8dee4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg>", 13, 13)
-                          Text("新規作成", size: 12).weight(medium)
+                          Text("{t.prj_new}", size: 12).weight(medium)
                         }
                       }
                     } }
@@ -34,9 +34,9 @@ component ProjectsPanel() {
                   MinWidth(156) {
                     MaxWidth(164) {
                       Select(project_sort, action: project_sort_changed) {
-                        Option("updated", "更新順")
-                        Option("name", "名前順")
-                        Option("created", "作成順")
+                        Option("updated", "{t.prj_sort_updated}")
+                        Option("name", "{t.prj_sort_name}")
+                        Option("created", "{t.prj_sort_created}")
                       }
                     }
                   }
@@ -68,7 +68,7 @@ component ProjectsPanel() {
                       Caption("{project_selection_label}")
                       HitArea("project_open_selected", action: project_open_selected) { Padding(horizontal: 6, vertical: 2) { Text("{t.btn_open}", size: 12).weight(medium) } }
                       HitArea("project_remove_selected", action: project_remove_selected) { Padding(horizontal: 6, vertical: 2) { Text("{t.remove_from_list}", size: 12).weight(medium) } }
-                      HitArea("project_clear_selection", action: project_clear_selection) { Padding(horizontal: 6, vertical: 2) { Caption("解除") } }
+                      HitArea("project_clear_selection", action: project_clear_selection) { Padding(horizontal: 6, vertical: 2) { Caption("{t.prj_clear}") } }
                     }
                   } else {
                     Caption("{project_count_label}")
@@ -78,9 +78,9 @@ component ProjectsPanel() {
                     HStack(spacing: 8) {
                       HitArea("project_sort_by_name", action: project_sort_by_name) { Caption("{t.opt_name}") }
                       Caption("/")
-                      HitArea("project_sort_by_updated", action: project_sort_by_updated) { Caption("更新日時") }
+                      HitArea("project_sort_by_updated", action: project_sort_by_updated) { Caption("{t.prj_updated_at}") }
                       Caption("/")
-                      Caption("保存先")
+                      Caption("{t.ap_saved}")
                     }
                   }
                 }

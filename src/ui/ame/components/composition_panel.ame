@@ -86,7 +86,7 @@ component CompositionSelector() {
 
 component CompositionBasicSettings() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Text("基本設定", size: 14)
+    Text("{t.comp_basic}", size: 14)
     TextField(composition_name, "{t.comp_name_ph}", action: composition_name_changed)
     HStack(spacing: 4, align_items: center) {
       Caption("{t.size_lbl}")
@@ -95,7 +95,7 @@ component CompositionBasicSettings() {
       MaxWidth(68) { TextField(composition_height, "1080", action: composition_height_changed) }
       Caption("fps")
       MaxWidth(52) { TextField(composition_fps, "30", action: composition_fps_changed) }
-      Caption("秒")
+      Caption("{t.unit_secs}")
       MaxWidth(58) { TextField(composition_duration, "10", action: composition_duration_changed) }
     }
     Wrap(item_spacing: 4, line_spacing: 4) {
@@ -103,8 +103,8 @@ component CompositionBasicSettings() {
       Button("HD 720p", action: composition_preset_hd, tone: ghost, size: small)
       Button("Full HD", action: composition_preset_full_hd, tone: ghost, size: small)
       Button("4K UHD", action: composition_preset_4k, tone: ghost, size: small)
-      Button("縦 9:16", action: composition_preset_vertical, tone: ghost, size: small)
-      Button("正方形", action: composition_preset_square, tone: ghost, size: small)
+      Button("{t.comp_preset_v}", action: composition_preset_vertical, tone: ghost, size: small)
+      Button("{t.comp_preset_sq}", action: composition_preset_square, tone: ghost, size: small)
     }
     Wrap(item_spacing: 4, line_spacing: 4) {
       Caption("{t.fps_preset_lbl}")
@@ -131,7 +131,7 @@ component CompositionColorSettings() {
       MaxWidth(58) { TextField(composition_pixel_aspect, "1.0", action: composition_pixel_aspect_changed) }
       Caption("{t.shutter_angle_lbl}")
       MaxWidth(58) { TextField(composition_shutter_angle, "180", action: composition_shutter_angle_changed) }
-      Caption("背景")
+      Caption("{t.comp_bg}")
       ColorPicker(composition_background, action: composition_background_changed)
       Select(composition_bit_depth, action: select_composition_bit_depth) {
         Option("8 bpc", "8 bpc")
@@ -245,7 +245,7 @@ component CompositionRemoveConfirmModal() {
           HStack(spacing: 8, align_items: center) {
             Spacer
             Button("{t.btn_cancel}", action: composition_remove_cancel, tone: ghost)
-            Button("削除", action: composition_remove_confirm, tone: destructive)
+            Button("{t.delete_lbl}", action: composition_remove_confirm, tone: destructive)
           }
         }
       }

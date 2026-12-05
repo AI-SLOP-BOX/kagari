@@ -37,7 +37,7 @@ component ProjectSetupPanel() {
                   Grow(1) { TextField(setup_location, "~/Documents/Kagari Studio/Projects", action: setup_location_changed) }
                   HitArea("open_project", action: open_project) {
                     Surface(padding: 8, spacing: 0, radius: 18, border: true, background: "#1c2129") {
-                      Padding(horizontal: 10, vertical: 0) { Text("参照...", size: 12).weight(medium) }
+                      Padding(horizontal: 10, vertical: 0) { Text("{t.browse_btn}", size: 12).weight(medium) }
                     }
                   }
                 }
@@ -64,8 +64,8 @@ component ProjectSetupPanel() {
                     Select(setup_preset, action: setup_preset_changed) {
                       Option("full_hd", "{t.preset_fhd}")
                       Option("4k", "4K · 3840×2160 · 24fps")
-                      Option("vertical", "縦型 · 1080×1920 · 60fps")
-                      Option("square", "正方形 · 1080×1080 · 30fps")
+                      Option("vertical", "{t.ps_preset_vertical}")
+                      Option("square", "{t.ps_preset_square}")
                       Option("custom", "{t.preset_custom}")
                     }
                   }
@@ -75,13 +75,13 @@ component ProjectSetupPanel() {
                       } else {
                         Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#8d95a2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m9 18 6-6-6-6'/></svg>", 14, 14)
                       }
-                      Text("詳細設定", size: 14).weight(medium)
+                      Text("{t.ps_advanced}", size: 14).weight(medium)
                       Spacer
                     } }
                   If(setup_advanced_open) {
                     VStack(spacing: 12) {
                       HStack(spacing: 8, align_items: center) {
-                        Caption("幅")
+                        Caption("{t.ps_width}")
                         MaxWidth(120) { TextField(setup_width, "1920", action: setup_width_changed) }
                         Caption("×")
                         MaxWidth(120) { TextField(setup_height, "1080", action: setup_height_changed) }
@@ -95,7 +95,7 @@ component ProjectSetupPanel() {
                         Spacer
                         Caption("{t.duration_lbl}")
                         MaxWidth(100) { TextField(setup_duration_seconds, "10", action: setup_duration_changed) }
-                        Caption("秒")
+                        Caption("{t.unit_secs}")
                       }
                     }
                   }

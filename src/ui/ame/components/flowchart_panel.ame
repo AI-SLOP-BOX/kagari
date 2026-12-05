@@ -30,15 +30,15 @@ component FlowchartPanel() {
           Button("+ OpenFX", action: node_graph_add_openfx, tone: ghost, size: small)
         }
         Wrap(item_spacing: 3, line_spacing: 3) {
-          Button("値-", action: node_graph_param_down, tone: ghost, size: small)
-          Button("値+", action: node_graph_param_up, tone: ghost, size: small)
+          Button("{t.fc_val_down}", action: node_graph_param_down, tone: ghost, size: small)
+          Button("{t.fc_val_up}", action: node_graph_param_up, tone: ghost, size: small)
           IconButton("arrow_left", action: node_graph_move_left, tone: ghost, size: small)
           IconButton("arrow_right", action: node_graph_move_right, tone: ghost, size: small)
-          Button("整列", action: node_graph_auto_layout, tone: ghost, size: small)
-          Button("削除", action: node_graph_remove_selected, tone: destructive, size: small)
+          Button("{t.layer_align_badge}", action: node_graph_auto_layout, tone: ghost, size: small)
+          Button("{t.delete_lbl}", action: node_graph_remove_selected, tone: destructive, size: small)
           Button("{t.btn_reset}", action: node_graph_reset, tone: ghost, size: small)
           If(node_graph_live_preview) { Button("{t.dag_live_on}", action: toggle_node_graph_preview, tone: primary, size: small) } else { Button("{t.dag_live_off}", action: toggle_node_graph_preview, tone: ghost, size: small) }
-          Button("DAG評価実行", action: node_graph_evaluate, tone: primary, size: small)
+          Button("{t.fc_evaluate}", action: node_graph_evaluate, tone: primary, size: small)
           Button("{t.bake_to_layer}", action: node_graph_bake_to_layer, tone: secondary, size: small)
         }
         Canvas("kagari.node_graph").frame(height: 140)

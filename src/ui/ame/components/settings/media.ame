@@ -4,33 +4,33 @@ component SettingsMediaPage() {
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("{t.import_lbl}", size: 13)
-      SettingsRow("静止画のデフォルト長", label_width: 180) {
+      SettingsRow("{t.med_still_duration}", label_width: 180) {
         HStack(spacing: 6, align_items: center) {
           DragValue(still_duration_secs, min: 0.1, max: 600.0, action: setting_still_duration_changed)
-          Caption("秒")
+          Caption("{t.unit_secs}")
         }
       }
-      SettingsRow("連番画像の認識", label_width: 180) {
+      SettingsRow("{t.med_sequence}", label_width: 180) {
         Checkbox("{t.seq_single_clip}", image_sequence_detect, action: setting_image_sequence_changed)
       }
-      SettingsRow("プロキシの自動生成", label_width: 180) {
+      SettingsRow("{t.auto_proxy_gen}", label_width: 180) {
         Checkbox("{t.auto_proxy_hint}", proxy_auto_generate, action: setting_proxy_auto_changed)
       }
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("{t.decode_lbl}", size: 13)
-      SettingsRow("ハードウェアデコード", label_width: 180) {
+      SettingsRow("{t.med_hw_decode}", label_width: 180) {
         Checkbox("{t.hw_decode_hint}", hardware_decode, action: setting_hardware_decode_changed)
       }
-      SettingsRow("優先デコーダー", label_width: 180) {
+      SettingsRow("{t.med_pref_decoder}", label_width: 180) {
         Select(preferred_decoder, action: setting_preferred_decoder_changed) {
-          Option("auto", "自動 (推奨)")
+          Option("auto", "{t.med_auto_recommended}")
           Option("ffmpeg", "FFmpeg")
           Option("software", "{t.decoder_software}")
         }
       }
-      SettingsRow("色空間", label_width: 180) {
+      SettingsRow("{t.med_color_space}", label_width: 180) {
         Select(media_color_space, action: setting_media_color_space_changed) {
           Option("project", "{t.follow_project_lbl}")
           Option("srgb", "sRGB")
@@ -49,7 +49,7 @@ component SettingsMediaPage() {
       }
       If(cache_path_status != "") { Caption("{cache_path_status}") }
       HStack(spacing: 8) {
-        Caption("使用量")
+        Caption("{t.perf_usage}")
         Spacer
         Caption("{cache_usage_text} / {cache_limit} GB")
       }

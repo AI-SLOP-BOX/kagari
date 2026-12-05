@@ -10,7 +10,7 @@ component SettingsFilepathPage() {
           TextField(project_dir, "{t.project_folder}", action: setting_project_dir_changed)
         }
       }
-      SettingsRow("自動命名", label_width: 170) {
+      SettingsRow("{t.fp_auto_naming}", label_width: 170) {
         Checkbox("{t.auto_name_new}", auto_project_names, action: setting_auto_project_names_changed)
       }
     }
@@ -45,7 +45,7 @@ component SettingsFilepathPage() {
           TextField(autosave_dir, "{t.settings_gen_autosave}", action: setting_autosave_dir_changed)
         }
       }
-      SettingsRow("自動保存の間隔", label_width: 170) {
+      SettingsRow("{t.fp_autosave_interval}", label_width: 170) {
         Select(autosave_interval, action: setting_autosave_interval_changed) {
           Option("0", "{t.settings_autosave_off}")
           Option("30", "{t.settings_autosave_30}")
@@ -63,8 +63,8 @@ component SettingsFilepathPage() {
           TextField(backup_dir, "{t.backup_lbl}", action: setting_backup_dir_changed)
         }
       }
-      SettingsRow("バックアップの世代数", label_width: 170) {
-        HStack(spacing: 6, align_items: center) { DragValue(backup_generations, min: 1.0, max: 100.0, action: setting_backup_generations_changed) Caption("世代") }
+      SettingsRow("{t.fp_backup_gens}", label_width: 170) {
+        HStack(spacing: 6, align_items: center) { DragValue(backup_generations, min: 1.0, max: 100.0, action: setting_backup_generations_changed) Caption("{t.fp_generations}") }
       }
     }
 

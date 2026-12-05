@@ -7,22 +7,22 @@ component AnimationPanel() {
           Caption("{t.add_key_here}")
           If(selected_is_3d) {
             HStack(spacing: 4) {
-              Button("3D位置", action: keyframe_position_3d, tone: ghost, size: small)
-              Button("3D回転", action: keyframe_rotation_3d, tone: ghost, size: small)
-              Button("3D倍率", action: keyframe_scale_3d, tone: ghost, size: small)
+              Button("{t.an_pos3d}", action: keyframe_position_3d, tone: ghost, size: small)
+              Button("{t.an_rot3d}", action: keyframe_rotation_3d, tone: ghost, size: small)
+              Button("{t.an_scale3d}", action: keyframe_scale_3d, tone: ghost, size: small)
             }
           } else {
             HStack(spacing: 4) {
-              Button("位置", action: keyframe_position_2d, tone: ghost, size: small)
-              Button("回転", action: keyframe_rotation_2d, tone: ghost, size: small)
-              Button("倍率", action: keyframe_scale_2d, tone: ghost, size: small)
+              Button("{t.pt_position}", action: keyframe_position_2d, tone: ghost, size: small)
+              Button("{t.rotation}", action: keyframe_rotation_2d, tone: ghost, size: small)
+              Button("{t.an_scale}", action: keyframe_scale_2d, tone: ghost, size: small)
             }
           }
-          Button("不透明度", action: keyframe_opacity, tone: ghost, size: small)
+          Button("{t.mask_opacity}", action: keyframe_opacity, tone: ghost, size: small)
           If(selected_is_camera) {
             HStack(spacing: 4) {
-              Button("画角", action: keyframe_camera_fov, tone: ghost, size: small)
-              Button("焦点距離", action: keyframe_camera_focus, tone: ghost, size: small)
+              Button("{t.cam_fov}", action: keyframe_camera_fov, tone: ghost, size: small)
+              Button("{t.cam_focus}", action: keyframe_camera_focus, tone: ghost, size: small)
               Button("{t.filter_short}", action: keyframe_camera_aperture, tone: ghost, size: small)
             }
           }
