@@ -48,35 +48,39 @@ impl WgpuRenderer {
             "vs_custom"
         };
         self.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let shader = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Custom WGSL Effect Shader"),
-            source: wgpu::ShaderSource::Wgsl(full_wgsl.into()),
-        });
-        let pipeline = self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Custom WGSL Effect Pipeline"),
-            layout: Some(&self.custom_shader_pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: vs_entry,
-                buffers: &[],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: "fs_main",
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    blend: Some(wgpu::BlendState::REPLACE),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview: None,
-            cache: None,
-        });
+        let shader = self
+            .device
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("Custom WGSL Effect Shader"),
+                source: wgpu::ShaderSource::Wgsl(full_wgsl.into()),
+            });
+        let pipeline = self
+            .device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("Custom WGSL Effect Pipeline"),
+                layout: Some(&self.custom_shader_pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: vs_entry,
+                    buffers: &[],
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: "fs_main",
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: wgpu::TextureFormat::Rgba16Float,
+                        blend: Some(wgpu::BlendState::REPLACE),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview: None,
+                cache: None,
+            });
         let err = pollster::block_on(self.device.pop_error_scope());
         self.custom_shader_pipelines
             .borrow_mut()
@@ -131,6 +135,10 @@ impl WgpuRenderer {
         lut_mode: u32,
         target_snapshot: bool,
     ) -> bool {
+        // Expression scripts see this composition's real dimensions via
+        // comp_width / comp_height (instead of the 1920×1080 API default).
+        let _dims_guard =
+            crate::core::expression_engine::CompDimensionsGuard::install(comp.width, comp.height);
         // Dirty-checking: the viewport calls render() at display refresh rate even
         // when nothing changed. Skip the full encode/upload/draw pass when the
         // project version, frame, exposure, LUT, and target size are unchanged.

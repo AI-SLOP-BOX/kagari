@@ -39,6 +39,7 @@ impl OpenFxPluginBridge {
 
     /// Render one RGBA8 frame through an attached OpenFX plugin if registered,
     /// or return `OfxStatus::Failed` when no host-attached plugin is available.
+    /// `fps` feeds the host frame-rate properties reported to the plugin.
     pub fn render_frame(
         &self,
         in_pixels: &[u8],
@@ -46,6 +47,7 @@ impl OpenFxPluginBridge {
         width: u32,
         height: u32,
         frame: f64,
+        fps: f64,
     ) -> OfxStatus {
         if in_pixels.len() != out_pixels.len() {
             return OfxStatus::ErrMemory;
@@ -64,6 +66,9 @@ impl OpenFxPluginBridge {
         let Some(plugin) = guard.iter_mut().find(|p| p.name == self.plugin_name) else {
             return OfxStatus::Failed;
         };
+        // Plugins asking for a clip's region of definition see this render's
+        // real pixel dimensions instead of the 1920×1080 API default.
+        let _dims_guard = host_props::OfxRenderDimsGuard::install(width, height, fps);
         match plugin.render(&mut req) {
             Ok(()) => OfxStatus::OK,
             Err(_) => OfxStatus::Failed,
@@ -204,9 +209,7 @@ unsafe extern "C" fn ofx_clip_get_image(
     0
 }
 
-unsafe extern "C" fn ofx_clip_release_image(
-    _image_handle: *mut OfxPropertySet,
-) -> std::ffi::c_int {
+unsafe extern "C" fn ofx_clip_release_image(_image_handle: *mut OfxPropertySet) -> std::ffi::c_int {
     0
 }
 
@@ -424,9 +427,7 @@ unsafe extern "C" fn ofx_multi_thread(
     super::K_OFX_STAT_OK
 }
 
-unsafe extern "C" fn ofx_multi_thread_num_cpus(
-    n_cpus: *mut std::ffi::c_uint,
-) -> std::ffi::c_int {
+unsafe extern "C" fn ofx_multi_thread_num_cpus(n_cpus: *mut std::ffi::c_uint) -> std::ffi::c_int {
     if n_cpus.is_null() {
         return super::K_OFX_STAT_ERR_BAD_HANDLE;
     }
@@ -563,7 +564,9 @@ unsafe extern "C" fn ofx_message(
     let kind = if message_type.is_null() {
         "OfxMessageLog".to_string()
     } else {
-        unsafe { cstr(message_type) }.unwrap_or("OfxMessageLog").to_string()
+        unsafe { cstr(message_type) }
+            .unwrap_or("OfxMessageLog")
+            .to_string()
     };
     let id = if message_id.is_null() {
         String::new()
@@ -674,7 +677,9 @@ pub(crate) unsafe extern "C" fn kagari_fetch_suite(
         return (&raw const MESSAGE_SUITE_V2).cast();
     }
     if name == "OfxPropertySuite" && suite_version == 1 {
-        return (super::properties::property_suite_raw() as *const super::properties::OfxPropertySuiteV1).cast();
+        return (super::properties::property_suite_raw()
+            as *const super::properties::OfxPropertySuiteV1)
+            .cast();
     }
     if name == "OfxInteractSuite" && suite_version == 1 {
         return (&raw const INTERACT_SUITE_V1).cast();
@@ -690,7 +695,6 @@ type OfxMainEntryFn = unsafe extern "C" fn(
 ) -> std::ffi::c_int;
 
 /// A third-party plugin whose binary is held open for its lifetime.
-
-mod host_props;
+pub(crate) mod host_props;
 mod loader;
 pub use loader::*;

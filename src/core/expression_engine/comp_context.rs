@@ -94,7 +94,11 @@ impl CompSnapshot {
 
     /// Seconds per frame (AE `thisComp.frameDuration`).
     pub fn frame_duration(&self) -> f64 {
-        if self.fps > 0.0 { 1.0 / self.fps } else { 0.0 }
+        if self.fps > 0.0 {
+            1.0 / self.fps
+        } else {
+            0.0
+        }
     }
 }
 
@@ -486,6 +490,9 @@ fn eval_f32_with_comp_source(
             scope.push("index", 0i64); // layer index (threaded at call sites later)
             scope.push("value", base as f64);
             scope.push("thisComp", comp_snap.clone());
+            // Bare comp_width/comp_height globals match thisComp dimensions.
+            scope.push("comp_width", comp_snap.comp_width);
+            scope.push("comp_height", comp_snap.comp_height);
             if let Some(tl) = this_layer {
                 scope.push("thisLayer", tl.clone());
             }

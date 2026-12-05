@@ -82,6 +82,7 @@ pub mod linear_color_key;
 pub mod lottie_exporter;
 pub mod lut_cache;
 pub mod mask;
+pub mod media_paths;
 pub mod media_revision;
 pub mod merkle_frame_cache;
 pub mod mlt_export;

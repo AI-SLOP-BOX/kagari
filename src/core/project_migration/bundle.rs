@@ -44,7 +44,14 @@ pub fn collect_production_document(
         "{}_collected",
         safe_component(&document.project.active_composition().name)
     );
-    let bundle_dir = destination_parent.join(root_name);
+    // Never overwrite an existing collection (AE's Collect Files keeps prior
+    // bundles intact): pick the first free `{name}_collected`, `..._collected_2`, ...
+    let mut bundle_dir = destination_parent.join(&root_name);
+    let mut sequence = 1u32;
+    while std::fs::metadata(&bundle_dir).is_ok() {
+        sequence += 1;
+        bundle_dir = destination_parent.join(format!("{root_name}_{sequence}"));
+    }
     std::fs::create_dir(&bundle_dir).map_err(|error| {
         format!(
             "Cannot create collection folder '{}': {error}",

@@ -1,4 +1,5 @@
 use crate::core::property::Animatable;
+use rhai::{export_module, exported_module};
 /// Rhai-powered AE-compatible expression evaluation engine.
 ///
 /// Supports AE-compatible expression APIs:
@@ -8,7 +9,6 @@ use crate::core::property::Animatable;
 ///   - `thisComp.layer("Name").transform.position[0]`  (inter-layer reference)
 ///   - Any arbitrary Rhai script that returns a number or array.
 use rhai::{Array, Dynamic, Engine, Scope};
-use rhai::{export_module, exported_module};
 
 mod comp_context;
 mod loops;
@@ -103,7 +103,11 @@ pub fn get_audio_amplitude() -> f32 {
 pub fn get_audio_band(idx: usize) -> f32 {
     AUDIO_DATA.with(|d| {
         let data = d.borrow();
-        if idx < 5 { data.bands[idx] } else { 0.0 }
+        if idx < 5 {
+            data.bands[idx]
+        } else {
+            0.0
+        }
     })
 }
 
@@ -222,6 +226,47 @@ thread_local! {
     /// time-aware without changing their Rhai signatures.
     static CURRENT_TIME: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
     static VALUE_AT_TIME_CONTEXT: std::cell::RefCell<Option<ValueAtTimeContext>> = const { std::cell::RefCell::new(None) };
+    /// Current composition pixel dimensions for the `comp_width` / `comp_height`
+    /// globals in plain (no `thisComp`) eval scopes. Render paths install the
+    /// real values; contexts without a composition keep the historic default
+    /// of 1920×1080 so existing scripts do not change behaviour.
+    static CURRENT_COMP_DIMS: std::cell::Cell<[f64; 2]> = const { std::cell::Cell::new([1920.0, 1080.0]) };
+}
+
+/// RAII guard that installs a composition's pixel dimensions for the
+/// `comp_width` / `comp_height` expression globals, restoring the previous
+/// values on drop. Render entry points wrap each frame with this so scripts
+/// like `value + comp_width/2` see the actual composition, not 1920×1080.
+pub struct CompDimensionsGuard {
+    previous: [f64; 2],
+}
+
+impl CompDimensionsGuard {
+    pub fn install(width: u32, height: u32) -> Self {
+        let dims = [f64::from(width.max(1)), f64::from(height.max(1))];
+        let previous = CURRENT_COMP_DIMS.with(|c| {
+            let previous = c.replace(dims);
+            previous
+        });
+        Self { previous }
+    }
+}
+
+impl Drop for CompDimensionsGuard {
+    fn drop(&mut self) {
+        CURRENT_COMP_DIMS.with(|c| c.set(self.previous));
+    }
+}
+
+/// Latest installed composition dimensions ([width, height]); defaults to
+/// 1920×1080 where no composition is active.
+pub(crate) fn current_comp_dims() -> [f64; 2] {
+    CURRENT_COMP_DIMS.get()
+}
+pub(crate) fn push_comp_dimensions(scope: &mut Scope) {
+    let [width, height] = CURRENT_COMP_DIMS.get();
+    scope.push("comp_width", width);
+    scope.push("comp_height", height);
 }
 
 #[derive(Clone)]
@@ -412,8 +457,7 @@ fn eval_f32_inner(engine: &Engine, script: &str, base: f32, frame: u32, fps: u32
     scope.push("fps", fps as i64);
     scope.push("index", 0i64); // layer index (threaded at call sites later)
     scope.push("value", base as f64);
-    scope.push("comp_width", 1920.0f64);
-    scope.push("comp_height", 1080.0f64);
+    push_comp_dimensions(&mut scope);
 
     match engine.eval_with_scope::<Dynamic>(&mut scope, script) {
         Ok(val) => {
@@ -446,8 +490,7 @@ pub fn eval_v2(engine: &Engine, script: &str, base: [f32; 2], frame: u32, fps: u
     scope.push("frame", frame as i64);
     scope.push("fps", fps as i64);
     scope.push("index", 0i64); // layer index (threaded at call sites later)
-    scope.push("comp_width", 1920.0f64);
-    scope.push("comp_height", 1080.0f64);
+    push_comp_dimensions(&mut scope);
     // Expose base value as a Rhai array for scripts like `value + wiggle(...)`
     let base_arr: Array = vec![
         Dynamic::from_float(base[0] as f64),
@@ -501,8 +544,7 @@ pub fn eval_v2_with_diagnostics(
     scope.push("frame", frame as i64);
     scope.push("fps", fps as i64);
     scope.push("index", 0i64); // layer index (threaded at call sites later)
-    scope.push("comp_width", 1920.0f64);
-    scope.push("comp_height", 1080.0f64);
+    push_comp_dimensions(&mut scope);
     let base_arr: Array = vec![
         Dynamic::from_float(base[0] as f64),
         Dynamic::from_float(base[1] as f64),

@@ -29,17 +29,17 @@ pub struct FrameBufferF32 {
 }
 
 impl FrameBufferF32 {
-    pub fn new(width: u32, height: u32, rgba: Vec<f32>, depth: Option<Vec<f32>>) -> Result<Self, String> {
+    pub fn new(
+        width: u32,
+        height: u32,
+        rgba: Vec<f32>,
+        depth: Option<Vec<f32>>,
+    ) -> Result<Self, String> {
         let count = (width as usize)
             .checked_mul(height as usize)
             .ok_or_else(|| "FrameBufferF32 dimensions overflow".to_string())?;
         if rgba.len() != count * 4 {
-            return Err(format!(
-                "rgba len {} != {}x{}x4",
-                rgba.len(),
-                width,
-                height
-            ));
+            return Err(format!("rgba len {} != {}x{}x4", rgba.len(), width, height));
         }
         if let Some(d) = &depth {
             if d.len() != count {
@@ -67,11 +67,16 @@ pub enum NodeKind {
     GaussianBlur {
         radius: f32,
     },
-    DeepMerge { z_epsilon: f32 },
+    DeepMerge {
+        z_epsilon: f32,
+    },
     DeepHoldout,
     OverMerge,
     ProKeyer(ProKeyerParams),
-    OpenFx { plugin_name: String, frame: f64 },
+    OpenFx {
+        plugin_name: String,
+        frame: f64,
+    },
     Frei0r {
         plugin_name: String,
         binary_path: String,
@@ -112,10 +117,23 @@ pub struct GpuNodeContext<'a> {
 }
 
 /// Directed acyclic compositing graph.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Clone)]
 pub struct CompositorNodeGraph {
     pub nodes: HashMap<NodeId, GraphNode>,
     pub edges: Vec<GraphEdge>,
+    /// Composition frame rate reported to host plug-ins (OpenFX frame rate
+    /// properties). Defaults to 30 fps; Studio sets the real value.
+    pub fps: std::cell::Cell<u32>,
+}
+
+impl Default for CompositorNodeGraph {
+    fn default() -> Self {
+        Self {
+            nodes: HashMap::default(),
+            edges: Vec::default(),
+            fps: std::cell::Cell::new(30),
+        }
+    }
 }
 
 impl CompositorNodeGraph {
@@ -150,8 +168,7 @@ impl CompositorNodeGraph {
 
     /// Computes a deterministic topological execution order, returning an error if a cycle exists.
     pub fn topological_order(&self) -> Result<Vec<NodeId>, String> {
-        let mut indegree: HashMap<NodeId, usize> =
-            self.nodes.keys().map(|&id| (id, 0)).collect();
+        let mut indegree: HashMap<NodeId, usize> = self.nodes.keys().map(|&id| (id, 0)).collect();
         let mut adj: HashMap<NodeId, Vec<NodeId>> = HashMap::new();
 
         for e in &self.edges {
@@ -230,12 +247,7 @@ impl CompositorNodeGraph {
                     #[cfg(feature = "wgpu")]
                     let graded = if let Some(ctx) = gpu {
                         crate::core::color_wheel_gpu::gpu::apply_color_wheel_grade_gpu(
-                            ctx.device,
-                            ctx.queue,
-                            &src.rgba,
-                            src.width,
-                            src.height,
-                            params,
+                            ctx.device, ctx.queue, &src.rgba, src.width, src.height, params,
                         )
                     } else {
                         None
@@ -268,14 +280,7 @@ impl CompositorNodeGraph {
                     #[cfg(feature = "wgpu")]
                     let gpu_merged = if let Some(ctx) = gpu {
                         crate::core::deep_compositor::gpu::deep_merge_gpu(
-                            ctx.device,
-                            ctx.queue,
-                            &a.rgba,
-                            &da,
-                            &b.rgba,
-                            &db,
-                            a.width,
-                            a.height,
+                            ctx.device, ctx.queue, &a.rgba, &da, &b.rgba, &db, a.width, a.height,
                             *z_epsilon,
                         )
                     } else {
@@ -322,12 +327,7 @@ impl CompositorNodeGraph {
                     #[cfg(feature = "wgpu")]
                     let keyed = if let Some(ctx) = gpu {
                         crate::core::pro_keyer::gpu::apply_pro_keyer_gpu(
-                            ctx.device,
-                            ctx.queue,
-                            &src.rgba,
-                            src.width,
-                            src.height,
-                            params,
+                            ctx.device, ctx.queue, &src.rgba, src.width, src.height, params,
                         )
                     } else {
                         None
@@ -354,7 +354,14 @@ impl CompositorNodeGraph {
                         .collect();
                     let mut out_u8 = vec![0u8; in_u8.len()];
                     let bridge = OpenFxPluginBridge::new(plugin_name);
-                    match bridge.render_frame(&in_u8, &mut out_u8, src.width, src.height, *frame) {
+                    match bridge.render_frame(
+                        &in_u8,
+                        &mut out_u8,
+                        src.width,
+                        src.height,
+                        *frame,
+                        self.fps.get() as f64,
+                    ) {
                         OfxStatus::OK => {
                             let rgba: Vec<f32> =
                                 out_u8.into_iter().map(|b| b as f32 / 255.0).collect();
@@ -388,16 +395,10 @@ impl CompositorNodeGraph {
                 #[cfg(feature = "wgpu")]
                 NodeKind::SapphireOptical(params) => {
                     let src = slot0.ok_or_else(|| format!("SapphireOptical {id} missing input"))?;
-                    let ctx = gpu.ok_or_else(|| {
-                        format!("SapphireOptical {id} requires GPU context")
-                    })?;
+                    let ctx =
+                        gpu.ok_or_else(|| format!("SapphireOptical {id} requires GPU context"))?;
                     let rgba = apply_sapphire_optical_gpu(
-                        ctx.device,
-                        ctx.queue,
-                        &src.rgba,
-                        src.width,
-                        src.height,
-                        params,
+                        ctx.device, ctx.queue, &src.rgba, src.width, src.height, params,
                     )
                     .ok_or_else(|| format!("SapphireOptical {id} GPU execution failed"))?;
                     FrameBufferF32::new(src.width, src.height, rgba, src.depth.clone())?
@@ -487,8 +488,16 @@ fn transform_2d_f32(
     let cy = h as f32 * 0.5;
     let rad = rotate_deg.to_radians();
     let (sin_r, cos_r) = rad.sin_cos();
-    let sx = if scale[0].abs() < 1e-4 { 1e-4 } else { scale[0] };
-    let sy = if scale[1].abs() < 1e-4 { 1e-4 } else { scale[1] };
+    let sx = if scale[0].abs() < 1e-4 {
+        1e-4
+    } else {
+        scale[0]
+    };
+    let sy = if scale[1].abs() < 1e-4 {
+        1e-4
+    } else {
+        scale[1]
+    };
 
     for y in 0..h {
         for x in 0..w {
@@ -685,8 +694,7 @@ mod tests {
                 2,
                 2,
                 vec![
-                    1.0, 0.5, 0.0, 1.0, 1.0, 0.5, 0.0, 1.0,
-                    1.0, 0.5, 0.0, 1.0, 1.0, 0.5, 0.0, 1.0,
+                    1.0, 0.5, 0.0, 1.0, 1.0, 0.5, 0.0, 1.0, 1.0, 0.5, 0.0, 1.0, 1.0, 0.5, 0.0, 1.0,
                 ],
                 Some(vec![10.0; 4]),
             )
@@ -694,13 +702,8 @@ mod tests {
         );
         inputs.insert(
             2,
-            FrameBufferF32::new(
-                2,
-                2,
-                [0.0_f32, 0.0, 0.0, 0.5].repeat(4),
-                Some(vec![2.0; 4]),
-            )
-            .unwrap(),
+            FrameBufferF32::new(2, 2, [0.0_f32, 0.0, 0.0, 0.5].repeat(4), Some(vec![2.0; 4]))
+                .unwrap(),
         );
 
         #[cfg(feature = "wgpu")]

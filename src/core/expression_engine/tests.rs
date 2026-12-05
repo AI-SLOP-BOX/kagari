@@ -1,6 +1,24 @@
 use super::*;
 
 #[test]
+fn test_comp_dimensions_guard_installs_real_values() {
+    let engine = build_engine();
+    // Default context (no guard): historic 1920×1080.
+    assert_eq!(eval_f32(&engine, "comp_width", 0.0, 0, 30), 1920.0);
+    {
+        let _guard = CompDimensionsGuard::install(320, 240);
+        assert_eq!(eval_f32(&engine, "comp_width", 0.0, 0, 30), 320.0);
+        assert_eq!(eval_f32(&engine, "comp_height", 0.0, 0, 30), 240.0);
+        assert_eq!(
+            eval_f32(&engine, "comp_width * comp_height", 0.0, 0, 30),
+            76800.0
+        );
+    }
+    // Guard dropped: previous values restored (nested-safe).
+    assert_eq!(eval_f32(&engine, "comp_width", 0.0, 0, 30), 1920.0);
+}
+
+#[test]
 fn test_time_expression() {
     let engine = build_engine();
     // At frame 30, fps 30 → time = 1.0

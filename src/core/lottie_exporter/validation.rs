@@ -82,8 +82,12 @@ pub(super) fn collect_image_assets(
                 continue;
             }
             let path_ref = std::path::Path::new(path);
-            let (width, height) = image::image_dimensions(path_ref)
-                .map_err(|error| format!("Cannot export image layer '{}': {error}", layer.name))?;
+            let (width, height) = image::image_dimensions(path_ref).map_err(|error| {
+                format!(
+                    "Cannot export image layer '{}' (media '{}'): {error}",
+                    layer.name, path
+                )
+            })?;
             let filename = path_ref
                 .file_name()
                 .ok_or_else(|| format!("Image path has no filename: {path}"))?

@@ -76,33 +76,39 @@ pub(super) fn register_spatial_functions(engine: &mut Engine) {
     });
 
     // --- AE cross-comp and layer lookup expressions ---
+    // Fallback stubs for eval contexts without a full thisComp snapshot; they
+    // read the active composition's real dimensions at call time when one is
+    // installed by a render path instead of an always-wrong 1920×1080.
     engine.register_fn("comp", |name: &str| -> rhai::Map {
+        let [width, height] = current_comp_dims();
         let mut map = rhai::Map::new();
         map.insert("name".into(), Dynamic::from(name.to_string()));
-        map.insert("width".into(), Dynamic::from_float(1920.0));
-        map.insert("height".into(), Dynamic::from_float(1080.0));
+        map.insert("width".into(), Dynamic::from_float(width));
+        map.insert("height".into(), Dynamic::from_float(height));
         map.insert("duration".into(), Dynamic::from_float(10.0));
         map.insert("fps".into(), Dynamic::from_float(30.0));
         map
     });
 
     engine.register_fn("layer", |name: &str| -> rhai::Map {
+        let [width, height] = current_comp_dims();
         let mut map = rhai::Map::new();
         map.insert("name".into(), Dynamic::from(name.to_string()));
         map.insert("index".into(), Dynamic::from(1i64));
-        map.insert("width".into(), Dynamic::from_float(1920.0));
-        map.insert("height".into(), Dynamic::from_float(1080.0));
+        map.insert("width".into(), Dynamic::from_float(width));
+        map.insert("height".into(), Dynamic::from_float(height));
         map.insert("inPoint".into(), Dynamic::from_float(0.0));
         map.insert("outPoint".into(), Dynamic::from_float(10.0));
         map
     });
 
     engine.register_fn("layer", |index: i64| -> rhai::Map {
+        let [width, height] = current_comp_dims();
         let mut map = rhai::Map::new();
         map.insert("name".into(), Dynamic::from(format!("Layer {}", index)));
         map.insert("index".into(), Dynamic::from(index));
-        map.insert("width".into(), Dynamic::from_float(1920.0));
-        map.insert("height".into(), Dynamic::from_float(1080.0));
+        map.insert("width".into(), Dynamic::from_float(width));
+        map.insert("height".into(), Dynamic::from_float(height));
         map.insert("inPoint".into(), Dynamic::from_float(0.0));
         map.insert("outPoint".into(), Dynamic::from_float(10.0));
         map

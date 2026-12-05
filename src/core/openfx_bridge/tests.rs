@@ -13,9 +13,45 @@ mod tests {
         let src = vec![128u8; 16];
         let mut dst = vec![0u8; 16];
 
-        let status = bridge.render_frame(&src, &mut dst, 2, 2, 0.0);
+        let status = bridge.render_frame(&src, &mut dst, 2, 2, 0.0, 30.0);
         assert_eq!(status, OfxStatus::Failed);
         assert!(dst.iter().all(|pixel| *pixel == 0));
+    }
+
+    #[test]
+    fn test_clip_rod_reports_active_render_dimensions() {
+        // Outside a render the historic 1920×1080 default still applies.
+        let mut rod = [0.0f64; 4];
+        unsafe {
+            crate::core::openfx_bridge::plugin::host_props::host_clip_get_rod(
+                std::ptr::null(),
+                0.0,
+                rod.as_mut_ptr().cast(),
+            )
+        };
+        assert_eq!(rod, [0.0, 0.0, 1920.0, 1080.0]);
+        {
+            let _guard =
+                crate::core::openfx_bridge::plugin::host_props::OfxRenderDimsGuard::install(
+                    320, 240, 24.0,
+                );
+            unsafe {
+                crate::core::openfx_bridge::plugin::host_props::host_clip_get_rod(
+                    std::ptr::null(),
+                    0.0,
+                    rod.as_mut_ptr().cast(),
+                )
+            };
+            assert_eq!(rod, [0.0, 0.0, 320.0, 240.0]);
+        }
+        unsafe {
+            crate::core::openfx_bridge::plugin::host_props::host_clip_get_rod(
+                std::ptr::null(),
+                0.0,
+                rod.as_mut_ptr().cast(),
+            )
+        };
+        assert_eq!(rod, [0.0, 0.0, 1920.0, 1080.0]);
     }
 
     #[test]
@@ -209,11 +245,9 @@ mod tests {
         };
         assert_eq!(rc, 0);
         let params = list_defined_ofx_params();
-        assert!(
-            params
-                .iter()
-                .any(|p| p.name == "blurRadius" && p.param_type == "OfxParamTypeDouble")
-        );
+        assert!(params
+            .iter()
+            .any(|p| p.name == "blurRadius" && p.param_type == "OfxParamTypeDouble"));
     }
 
     #[test]
@@ -229,7 +263,10 @@ mod tests {
         let mem_suite =
             unsafe { &*(mem_ptr as *const crate::core::openfx_bridge::plugin::OfxMemorySuiteV1) };
         let mut buf: *mut std::ffi::c_void = std::ptr::null_mut();
-        assert_eq!(unsafe { (mem_suite.memory_alloc)(std::ptr::null_mut(), 1024, &mut buf) }, 0);
+        assert_eq!(
+            unsafe { (mem_suite.memory_alloc)(std::ptr::null_mut(), 1024, &mut buf) },
+            0
+        );
         assert!(!buf.is_null());
         assert_eq!(unsafe { (mem_suite.memory_free)(buf) }, 0);
 
@@ -258,14 +295,13 @@ mod tests {
             acc.fetch_add(idx + 1, std::sync::atomic::Ordering::Relaxed);
         }
         let rc = unsafe {
-            (mt_suite.multi_thread)(
-                Some(worker),
-                4,
-                (&raw const sum) as *mut std::ffi::c_void,
-            )
+            (mt_suite.multi_thread)(Some(worker), 4, (&raw const sum) as *mut std::ffi::c_void)
         };
         assert_eq!(rc, 0);
-        assert_eq!(sum.load(std::sync::atomic::Ordering::Relaxed), 1 + 2 + 3 + 4);
+        assert_eq!(
+            sum.load(std::sync::atomic::Ordering::Relaxed),
+            1 + 2 + 3 + 4
+        );
 
         let msg_ptr = unsafe {
             crate::core::openfx_bridge::plugin::kagari_fetch_suite(
@@ -286,7 +322,10 @@ mod tests {
             )
         };
         assert_eq!(rc, 0);
-        assert_eq!(unsafe { (msg_suite.clear_persistent_message)(std::ptr::null_mut()) }, 0);
+        assert_eq!(
+            unsafe { (msg_suite.clear_persistent_message)(std::ptr::null_mut()) },
+            0
+        );
 
         let prop_ptr = unsafe {
             crate::core::openfx_bridge::plugin::kagari_fetch_suite(
@@ -308,7 +347,13 @@ mod tests {
         let interact_suite = unsafe {
             &*(interact_ptr as *const crate::core::openfx_bridge::plugin::OfxInteractSuiteV1)
         };
-        assert_eq!(unsafe { (interact_suite.interact_redraw)(std::ptr::null_mut()) }, 0);
-        assert_eq!(unsafe { (interact_suite.interact_swap_buffers)(std::ptr::null_mut()) }, 0);
+        assert_eq!(
+            unsafe { (interact_suite.interact_redraw)(std::ptr::null_mut()) },
+            0
+        );
+        assert_eq!(
+            unsafe { (interact_suite.interact_swap_buffers)(std::ptr::null_mut()) },
+            0
+        );
     }
 }

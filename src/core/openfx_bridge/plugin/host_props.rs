@@ -1,9 +1,58 @@
 //! Host-side OpenFX clip property sets, RoD bounds, and image memory allocation.
 
 use super::super::properties::{register_property_set_handle, OfxPropertySet};
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::{Mutex, OnceLock};
+
+thread_local! {
+    /// Pixel dimensions and frame rate of the frame currently being rendered
+    /// through the OpenFX bridge. `clipGetRegionOfDefinition` and the clip
+    /// property sets report these instead of hardcoded 1920×1080 / 30 fps, so
+    /// plugins see the real composition.
+    static CURRENT_RENDER_CONTEXT: Cell<RenderContext> =
+        const { Cell::new(RenderContext { width: 1920.0, height: 1080.0, fps: 30.0 }) };
+}
+
+#[derive(Clone, Copy)]
+struct RenderContext {
+    width: f64,
+    height: f64,
+    fps: f64,
+}
+
+/// RAII guard installing the active render context for the OpenFX host
+/// suites; restores the previous values on drop.
+pub(crate) struct OfxRenderDimsGuard {
+    previous: RenderContext,
+}
+
+impl OfxRenderDimsGuard {
+    pub(crate) fn install(width: u32, height: u32, fps: f64) -> Self {
+        let context = RenderContext {
+            width: f64::from(width.max(1)),
+            height: f64::from(height.max(1)),
+            fps: if fps.is_finite() && fps > 0.0 {
+                fps
+            } else {
+                30.0
+            },
+        };
+        let previous = CURRENT_RENDER_CONTEXT.with(|c| c.replace(context));
+        Self { previous }
+    }
+}
+
+impl Drop for OfxRenderDimsGuard {
+    fn drop(&mut self) {
+        CURRENT_RENDER_CONTEXT.with(|c| c.set(self.previous));
+    }
+}
+
+fn current_render_context() -> RenderContext {
+    CURRENT_RENDER_CONTEXT.get()
+}
 
 struct OfxImageMemoryPool {
     allocations: HashMap<usize, Vec<u8>>,
@@ -33,12 +82,20 @@ pub(super) unsafe extern "C" fn host_clip_get_property_set(
     let mut guard = map.lock().unwrap_or_else(|e| e.into_inner());
     let ptr = *guard.entry(clip_id).or_insert_with(|| {
         let mut props = OfxPropertySet::new();
-        props.set_string("OfxImageEffectPropSupportedComponents", 0, "OfxImageComponentRGBA");
+        props.set_string(
+            "OfxImageEffectPropSupportedComponents",
+            0,
+            "OfxImageComponentRGBA",
+        );
         props.set_string("OfxImageEffectPropComponents", 0, "OfxImageComponentRGBA");
         props.set_string("OfxImageEffectPropPixelDepth", 0, "OfxBitDepthByte");
         props.set_int("OfxImageClipPropConnected", 0, 1);
         props.set_double("OfxImageClipPropPixelAspectRatio", 0, 1.0);
-        props.set_double("OfxImageEffectPropFrameRate", 0, 30.0);
+        // Frame rate follows the render currently installing its context
+        // (the guard wraps plugin.render, so clip handles created during a
+        // render see the real value); 30 fps remains the fallback default.
+        let fps = current_render_context().fps;
+        props.set_double("OfxImageEffectPropFrameRate", 0, fps);
         let raw = Box::into_raw(Box::new(props));
         register_property_set_handle(raw);
         raw as usize
@@ -47,7 +104,7 @@ pub(super) unsafe extern "C" fn host_clip_get_property_set(
     0
 }
 
-pub(super) unsafe extern "C" fn host_clip_get_rod(
+pub(crate) unsafe extern "C" fn host_clip_get_rod(
     _clip: *const c_void,
     _time: f64,
     bounds: *mut c_void,
@@ -55,9 +112,10 @@ pub(super) unsafe extern "C" fn host_clip_get_rod(
     if bounds.is_null() {
         return 3;
     }
+    let ctx = current_render_context();
     let rect = bounds.cast::<[f64; 4]>();
     unsafe {
-        *rect = [0.0, 0.0, 1920.0, 1080.0];
+        *rect = [0.0, 0.0, ctx.width, ctx.height];
     }
     0
 }
@@ -85,7 +143,11 @@ pub(super) unsafe extern "C" fn host_image_memory_free(
         return 3;
     }
     let mut guard = mem_pool().lock().unwrap_or_else(|e| e.into_inner());
-    if guard.allocations.remove(&(memory_handle as usize)).is_some() {
+    if guard
+        .allocations
+        .remove(&(memory_handle as usize))
+        .is_some()
+    {
         0
     } else {
         3
@@ -240,7 +302,10 @@ mod tests {
         let suite = unsafe { &*suite_ptr };
 
         let mut props = std::ptr::null_mut();
-        assert_eq!(unsafe { (suite.clip_get_property_set)(1usize as *const _, &mut props) }, 0);
+        assert_eq!(
+            unsafe { (suite.clip_get_property_set)(1usize as *const _, &mut props) },
+            0
+        );
         assert!(!props.is_null());
         let prop_ref = unsafe { &*props };
         assert_eq!(
@@ -250,13 +315,22 @@ mod tests {
 
         let mut rod = [0.0_f64; 4];
         assert_eq!(
-            unsafe { (suite.clip_get_region_of_definition)(1usize as *const _, 0.0, rod.as_mut_ptr().cast()) },
+            unsafe {
+                (suite.clip_get_region_of_definition)(
+                    1usize as *const _,
+                    0.0,
+                    rod.as_mut_ptr().cast(),
+                )
+            },
             0
         );
         assert_eq!(rod, [0.0, 0.0, 1920.0, 1080.0]);
 
         let mut handle = std::ptr::null_mut();
-        assert_eq!(unsafe { (suite.image_memory_alloc)(std::ptr::null(), 256, &mut handle) }, 0);
+        assert_eq!(
+            unsafe { (suite.image_memory_alloc)(std::ptr::null(), 256, &mut handle) },
+            0
+        );
         assert!(!handle.is_null());
         let mut locked = std::ptr::null_mut();
         assert_eq!(unsafe { (suite.image_memory_lock)(handle, &mut locked) }, 0);
@@ -265,13 +339,18 @@ mod tests {
         assert_eq!(unsafe { (suite.image_memory_free)(handle) }, 0);
 
         let mut param_set = std::ptr::null_mut();
-        assert_eq!(unsafe { (suite.get_param_set)(1usize as *const _, &mut param_set) }, 0);
+        assert_eq!(
+            unsafe { (suite.get_param_set)(1usize as *const _, &mut param_set) },
+            0
+        );
         assert!(!param_set.is_null());
 
         let mut out_clip_props = std::ptr::null_mut();
         let out_name = CString::new("Output").unwrap();
         assert_eq!(
-            unsafe { (suite.clip_define)(1usize as *const _, out_name.as_ptr(), &mut out_clip_props) },
+            unsafe {
+                (suite.clip_define)(1usize as *const _, out_name.as_ptr(), &mut out_clip_props)
+            },
             0
         );
         assert!(!out_clip_props.is_null());
@@ -292,12 +371,17 @@ mod tests {
         let mut p_handle = std::ptr::null_mut();
         let mut get_props = std::ptr::null_mut();
         assert_eq!(
-            unsafe { (p_suite.param_get_handle)(param_set, pn.as_ptr(), &mut p_handle, &mut get_props) },
+            unsafe {
+                (p_suite.param_get_handle)(param_set, pn.as_ptr(), &mut p_handle, &mut get_props)
+            },
             0
         );
         assert_eq!(def_props, get_props);
         let mut via_param = std::ptr::null_mut();
-        assert_eq!(unsafe { (p_suite.param_get_property_set)(p_handle, &mut via_param) }, 0);
+        assert_eq!(
+            unsafe { (p_suite.param_get_property_set)(p_handle, &mut via_param) },
+            0
+        );
         assert_eq!(via_param, def_props);
         assert_eq!(
             unsafe { &*via_param }.get_string("OfxParamPropType", 0),

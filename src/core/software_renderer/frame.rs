@@ -67,6 +67,10 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
         return Vec::new();
     }
     let allocation_scope = RenderAllocationScope::install();
+    // Expression scripts see this composition's real dimensions via
+    // comp_width / comp_height (instead of the 1920×1080 API default).
+    let _dims_guard =
+        crate::core::expression_engine::CompDimensionsGuard::install(comp.width, comp.height);
     // Composition background colour (Comp Settings > Background Color).
     let (bg_r, bg_g, bg_b, bg_a) = {
         let bg = comp.background_color;
@@ -520,10 +524,11 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
 
         // Phase 3: composite the (effect-processed) buffer over the frame.
         // First, check if this layer uses a track matte from the layer below.
-        let matte_pixels = match render_matte_buffer(comp, layer, frame, width, height, render_scale) {
-            Ok(matte) => matte,
-            Err(()) => return Vec::new(),
-        };
+        let matte_pixels =
+            match render_matte_buffer(comp, layer, frame, width, height, render_scale) {
+                Ok(matte) => matte,
+                Err(()) => return Vec::new(),
+            };
         if render_cancelled() {
             break;
         }

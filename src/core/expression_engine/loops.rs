@@ -40,6 +40,7 @@ pub fn eval_f32_with_loops(script: &str, base: f32, frame: u32, fps: u32, loops:
         scope.push("fps", fps as i64);
         scope.push("index", 0i64); // layer index (threaded at call sites later)
         scope.push("value", base as f64);
+        push_comp_dimensions(&mut scope);
         scope.push("__loop_out_cycle", loops.out_cycle as f64);
         scope.push("__loop_out_pingpong", loops.out_pingpong as f64);
         scope.push("__loop_in_cycle", loops.in_cycle as f64);

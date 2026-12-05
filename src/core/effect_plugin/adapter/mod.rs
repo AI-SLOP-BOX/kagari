@@ -73,11 +73,12 @@ impl RenderEffectPlugin for EnumEffectPlugin {
             }
             EffectType::ColorGradeLUT { intensity, .. } => {
                 let amt = (intensity.evaluate(frame) / 100.0).clamp(0.0, 1.0);
+                // The real cube LUT is applied as a separate GPU pass in the
+                // render encoder. Do not also set a simulated effect here:
+                // with a missing/invalid LUT that analytic grade would run
+                // while the software path leaves pixels untouched.
                 params.lut_enabled = 1;
                 params.lut_intensity = amt;
-                params.sim_enabled = 3;
-                params.sim_type = 76;
-                params.sim_p1 = amt;
             }
             EffectType::ColorSpaceConvert { mode } => {
                 let mode_val = match mode {
@@ -605,4 +606,26 @@ pub fn evaluate_effects(effects: &[crate::core::timeline::Effect], frame: u32) -
         }
     }
     params
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn color_grade_lut_leaves_no_simulated_grade_when_the_cube_is_missing() {
+        let effects = vec![crate::core::timeline::Effect {
+            id: "lut".to_owned(),
+            name: "LUT".to_owned(),
+            effect_type: EffectType::ColorGradeLUT {
+                lut_path: "does_not_exist.cube".to_owned(),
+                intensity: crate::core::property::Animatable::new_constant(100.0),
+            },
+            enabled: true,
+        }];
+        let params = evaluate_effects(&effects, 0);
+        assert_eq!(params.lut_enabled, 1);
+        assert_eq!(params.sim_enabled, 0);
+        assert_eq!(params.sim_type, 0);
+    }
 }

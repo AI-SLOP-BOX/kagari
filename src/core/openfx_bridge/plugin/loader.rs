@@ -109,7 +109,9 @@ impl LoadedOfxPlugin {
                 )
             };
             if status != 0 {
-                return Err(format!("OfxActionCreateInstance failed with status {status}"));
+                return Err(format!(
+                    "OfxActionCreateInstance failed with status {status}"
+                ));
             }
             self.instance_created = true;
         }

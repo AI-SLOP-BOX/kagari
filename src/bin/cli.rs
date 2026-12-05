@@ -10,7 +10,7 @@ mod mocap;
 mod project;
 #[path = "cli/qc.rs"]
 mod qc;
-use args::{Cli, Commands, OutputFormat, RenderCommands};
+use args::{Cli, Commands, EditCommands, OutputFormat, RenderCommands};
 pub(crate) use project::{find_comp, load_project};
 use qc::{cmd_qc, QcArgs};
 #[path = "cli/bindings.rs"]
@@ -35,7 +35,9 @@ use edit::{
     cmd_add_effect, cmd_add_layer, cmd_animate, cmd_init, cmd_mask, cmd_matte, cmd_parent,
     cmd_transition, cmd_trim,
 };
-use frame::{cmd_edl, cmd_fcpxml, cmd_frame, cmd_lottie, cmd_lottie_import, cmd_otio, cmd_usda_import};
+use frame::{
+    cmd_edl, cmd_fcpxml, cmd_frame, cmd_lottie, cmd_lottie_import, cmd_otio, cmd_usda_import,
+};
 use info::{cmd_effects, cmd_info, cmd_production_info};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -121,7 +123,8 @@ mod tests {
         });
         comp.layers.push(layer);
 
-        let bad_lut = std::env::temp_dir().join(format!("kagari_bad_lut_{}.clf", std::process::id()));
+        let bad_lut =
+            std::env::temp_dir().join(format!("kagari_bad_lut_{}.clf", std::process::id()));
         std::fs::write(&bad_lut, "<NotAProcessList/>").unwrap();
         let mut lut_layer = Layer::new(
             "lut_layer".to_string(),
@@ -142,12 +145,188 @@ mod tests {
         });
         comp.layers.push(lut_layer);
 
-        let missing = qc::collect_missing_composition_assets(&comp);
+        // The test uses absolute paths, so no project-relative base is needed.
+        let missing = qc::collect_missing_composition_assets(&comp, None);
         let _ = std::fs::remove_file(&bad_lut);
         assert_eq!(missing.len(), 3);
         assert!(missing[0].contains("kagari_missing_asset_test.png"));
         assert!(missing[1].contains("kagari_missing_lut_test.clf"));
         assert!(missing[2].contains("invalid LUT"));
+    }
+
+    #[test]
+    fn qc_resolves_relative_media_against_the_project_file_not_the_cwd() {
+        use kagari_vfx::core::timeline::{Layer, LayerType};
+
+        let root = std::env::temp_dir().join(format!("kagari_qc_rel_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("bg.png"), b"stub").unwrap();
+
+        let mut project = Project::default();
+        project.active_composition_mut().layers.clear();
+        project.active_composition_mut().layers.push(Layer::new(
+            "img".to_string(),
+            "Relative Image".to_string(),
+            LayerType::Image {
+                path: "bg.png".to_string(),
+            },
+            2,
+        ));
+        let proj_path = root.join("proj.json");
+        kagari_vfx::core::project_migration::save_project_atomic_from(&project, None, &proj_path)
+            .unwrap();
+        let report_path = root.join("qc.json");
+
+        // CWD during tests is the crate root, not the temp project dir: before
+        // path hydration this QC run reported the asset as missing.
+        qc::cmd_qc(qc::QcArgs {
+            project_path: proj_path.to_string_lossy().into_owned(),
+            comp_ref: None,
+            frame: None,
+            from: 0,
+            to: Some(0),
+            json: true,
+            output: Some(report_path.to_string_lossy().into_owned()),
+            fail_on_warnings: false,
+            target_lufs: None,
+            loudness_tolerance: 2.0,
+            gpu: false,
+        })
+        .expect("QC should succeed");
+
+        let parsed: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&report_path).unwrap()).unwrap();
+        // `missing_assets` is omitted from the JSON when empty.
+        let missing_assets = parsed
+            .get("missing_assets")
+            .map(|value| value.as_array().expect("missing_assets array").len())
+            .unwrap_or(0);
+        assert_eq!(missing_assets, 0);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn edit_parent_rejects_parent_cycles() {
+        use kagari_vfx::core::timeline::{Layer, LayerType};
+
+        let root = std::env::temp_dir().join(format!("kagari_edit_cycle_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let proj_path = root.join("proj.json");
+
+        let mut project = Project::default();
+        let comp = project.active_composition_mut();
+        comp.layers.clear();
+        comp.layers.push(Layer::new(
+            "layer_a".to_string(),
+            "A".to_string(),
+            LayerType::Null,
+            10,
+        ));
+        comp.layers.push(Layer::new(
+            "layer_b".to_string(),
+            "B".to_string(),
+            LayerType::Null,
+            10,
+        ));
+        kagari_vfx::core::project_migration::save_project_atomic_from(&project, None, &proj_path)
+            .unwrap();
+
+        let project_path = proj_path.to_string_lossy().into_owned();
+        edit::cmd_parent(&project_path, "layer_a", "layer_b", None)
+            .expect("first parenting must succeed");
+        let result = edit::cmd_parent(&project_path, "layer_b", "layer_a", None);
+        assert!(
+            result.is_err(),
+            "parenting that closes a cycle must be rejected"
+        );
+
+        // The roundtripped project must still be cycle-free.
+        let reloaded = project::load_project(&project_path).unwrap();
+        let b = reloaded
+            .active_composition()
+            .layers
+            .iter()
+            .find(|l| l.id == "layer_b")
+            .unwrap();
+        assert_eq!(b.parent_id.as_deref(), None);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn mv_project_file_is_derived_from_the_output_stem() {
+        let root = std::env::temp_dir().join(format!("kagari_mv_stem_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let wav_path = root.join("beat.wav");
+        let sr = 48_000usize;
+        let samples: Vec<f32> = (0..sr / 5)
+            .map(|i| 0.5 * (2.0 * std::f32::consts::PI * 200.0 * i as f32 / sr as f32).sin())
+            .collect();
+        write_test_wav(&wav_path, &samples, sr as u32);
+
+        let output = root.join("my_video.mp4");
+        render::cmd_mv(
+            &wav_path.to_string_lossy(),
+            None,
+            None,
+            &output.to_string_lossy(),
+            "cyberpunk",
+            64,
+            64,
+            30,
+            Some(1),
+            true,
+        )
+        .expect("project-only MV generation should succeed");
+
+        assert!(
+            root.join("my_video.json").is_file(),
+            "project must be written next to the output using its stem"
+        );
+        assert!(
+            !root.join("mv_project.json").exists(),
+            "the legacy fixed CWD-side project name must not be used"
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn story_aborts_instead_of_clobbering_a_corrupt_project_file() {
+        let root = std::env::temp_dir().join(format!("kagari_story_bad_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let proj_path = root.join("proj.json");
+        std::fs::write(&proj_path, "{ not valid json").unwrap();
+        let before = std::fs::read_to_string(&proj_path).unwrap();
+
+        let result = render::cmd_story(
+            &proj_path.to_string_lossy(),
+            "Test Scene",
+            "subtitle",
+            None,
+            None,
+            64,
+            64,
+            30,
+            1,
+            "cinematic",
+        );
+        assert!(
+            result.is_err(),
+            "corrupt project must abort, not regenerate"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&proj_path).unwrap(),
+            before,
+            "the corrupt project file must be left untouched"
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -198,7 +377,9 @@ mod tests {
         let subcommands = schema["subcommands"].as_array().expect("subcommands array");
         assert!(subcommands.iter().any(|c| c["name"] == "render"));
         assert!(subcommands.iter().any(|c| c["name"] == "collect"));
-        assert!(subcommands.iter().any(|c| c["name"] == "audio-to-keyframes"));
+        assert!(subcommands
+            .iter()
+            .any(|c| c["name"] == "audio-to-keyframes"));
         assert!(subcommands.iter().any(|c| c["name"] == "effects"));
         assert!(subcommands.iter().any(|c| c["name"] == "schema"));
 
@@ -423,7 +604,11 @@ mod tests {
         });
         mp4_res.expect("E2E MP4 H.264 render should succeed");
         let mp4_meta = std::fs::metadata(&mp4_path).expect("output MP4 must exist");
-        assert!(mp4_meta.len() > 256, "MP4 too small: {} bytes", mp4_meta.len());
+        assert!(
+            mp4_meta.len() > 256,
+            "MP4 too small: {} bytes",
+            mp4_meta.len()
+        );
 
         let _ = std::fs::remove_dir_all(&root);
     }
