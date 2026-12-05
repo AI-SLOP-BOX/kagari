@@ -43,7 +43,7 @@ component SettingsMediaPage() {
       Text("{t.cache_media_title}", size: 13)
       VStack(spacing: 4) {
         Caption("{t.media_cache_path}")
-        AttachedButton("…", action: setting_cache_path_browse) {
+        AttachedButton("{t.browse_btn}", action: setting_cache_path_browse) {
           TextField(cache_path, "{t.media_cache_lbl}", action: setting_cache_path_changed)
         }
       }

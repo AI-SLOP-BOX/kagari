@@ -48,7 +48,7 @@ component ToolBar() {
               If(roto_analysis_busy) { Button("{t.roto_cancel}", action: roto_cancel, tone: ghost, size: small) }
             }
             Grow(1) {
-              If(wide) { HorizontalScrollView(580) { WorkspaceTabs() } } else { If(medium) { HorizontalScrollView(540) { WorkspaceTabs() } } else { HorizontalScrollView(200) { WorkspaceTabs() } } }
+              HorizontalScrollView(fill) { WorkspaceTabs() }
             }
             Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 16)
             Button("{t.btn_search}", action: toggle_command_palette, tone: ghost, size: small)

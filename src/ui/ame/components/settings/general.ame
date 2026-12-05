@@ -74,7 +74,7 @@ component SettingsGeneralPage() {
       Text("{t.settings_gen_project_section}", size: 13)
       VStack(spacing: 4) {
         Text("{t.settings_gen_project_dir}", size: 13)
-        AttachedButton("…", action: setting_project_dir_browse) {
+        AttachedButton("{t.browse_btn}", action: setting_project_dir_browse) {
           TextField(project_dir, "{t.settings_project_dir_ph}", action: setting_project_dir_changed)
         }
       }

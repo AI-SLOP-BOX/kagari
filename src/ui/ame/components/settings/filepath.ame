@@ -6,7 +6,7 @@ component SettingsFilepathPage() {
       Text("{t.project_lbl}", size: 13)
       VStack(spacing: 4) {
         Caption("{t.project_path}")
-        AttachedButton("…", action: setting_project_dir_browse) {
+        AttachedButton("{t.browse_btn}", action: setting_project_dir_browse) {
           TextField(project_dir, "{t.project_folder}", action: setting_project_dir_changed)
         }
       }
@@ -19,19 +19,19 @@ component SettingsFilepathPage() {
       Text("{t.cache_temp_files}", size: 13)
       VStack(spacing: 4) {
         Caption("{t.media_cache_lbl}")
-        AttachedButton("…", action: setting_cache_path_browse) {
+        AttachedButton("{t.browse_btn}", action: setting_cache_path_browse) {
           TextField(cache_path, "{t.media_cache_lbl}", action: setting_cache_path_changed)
         }
       }
       VStack(spacing: 4) {
         Caption("{t.preview_cache}")
-        AttachedButton("…", action: setting_preview_cache_browse) {
+        AttachedButton("{t.browse_btn}", action: setting_preview_cache_browse) {
           TextField(preview_cache_dir, "{t.preview_cache}", action: setting_preview_cache_changed)
         }
       }
       VStack(spacing: 4) {
         Caption("{t.temp_files}")
-        AttachedButton("…", action: setting_temp_dir_browse) {
+        AttachedButton("{t.browse_btn}", action: setting_temp_dir_browse) {
           TextField(temp_dir, "{t.temp_files}", action: setting_temp_dir_changed)
         }
       }
@@ -41,7 +41,7 @@ component SettingsFilepathPage() {
       Text("{t.autosave_backup}", size: 13)
       VStack(spacing: 4) {
         Caption("{t.autosave_path}")
-        AttachedButton("…", action: setting_autosave_dir_browse) {
+        AttachedButton("{t.browse_btn}", action: setting_autosave_dir_browse) {
           TextField(autosave_dir, "{t.settings_gen_autosave}", action: setting_autosave_dir_changed)
         }
       }
@@ -59,7 +59,7 @@ component SettingsFilepathPage() {
       }
       VStack(spacing: 4) {
         Caption("{t.backup_path}")
-        AttachedButton("…", action: setting_backup_dir_browse) {
+        AttachedButton("{t.browse_btn}", action: setting_backup_dir_browse) {
           TextField(backup_dir, "{t.backup_lbl}", action: setting_backup_dir_changed)
         }
       }
@@ -72,7 +72,7 @@ component SettingsFilepathPage() {
       Text("{t.assets_lib}", size: 13)
       VStack(spacing: 4) {
         Caption("{t.user_assets_path}")
-        AttachedButton("…", action: setting_asset_library_browse) {
+        AttachedButton("{t.browse_btn}", action: setting_asset_library_browse) {
           TextField(asset_library_dir, "{t.assets_lib}", action: setting_asset_library_changed)
         }
       }

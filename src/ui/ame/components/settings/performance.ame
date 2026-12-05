@@ -22,7 +22,7 @@ component SettingsPerformancePage() {
       Text("{t.sec_cache}", size: 13)
       VStack(spacing: 4) {
         Caption("{t.disk_cache_path}")
-        AttachedButton("…", action: setting_cache_path_browse) {
+        AttachedButton("{t.browse_btn}", action: setting_cache_path_browse) {
           TextField(cache_path, "{t.cache_location}", action: setting_cache_path_changed)
         }
       }
