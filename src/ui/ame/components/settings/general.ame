@@ -10,7 +10,7 @@ component SettingsGeneralPage() {
         Checkbox("{t.settings_gen_show_home}", show_home_on_startup, action: setting_home_changed)
       }
       If(!show_home_on_startup) {
-        SettingsRow("再開する", label_width: 170) {
+        SettingsRow("{t.resume_lbl}", label_width: 170) {
           Checkbox("{t.open_last_project}", restore_previous_state, action: setting_restore_changed)
         }
       }

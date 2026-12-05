@@ -7,7 +7,7 @@ component ActivityPanel() {
             VStack(spacing: 14) {
               HStack(spacing: 10, align_items: center) {
                 VStack(spacing: 3) {
-                  Text("更新履歴", size: 22).weight(bold)
+                  Text("{t.act_history}", size: 22).weight(bold)
                   Caption("{t.activity_hint}")
                 }
                 Spacer

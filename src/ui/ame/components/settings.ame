@@ -240,7 +240,7 @@ component ExitConfirmModal() {
               HStack(spacing: 10, align_items: center) {
                 Spacer
                 Button("{t.btn_cancel}", action: cancel_exit_app, tone: secondary)
-                Button("終了", action: confirm_exit_app, tone: destructive)
+                Button("{t.menu_quit}", action: confirm_exit_app, tone: destructive)
               }
             }
           }

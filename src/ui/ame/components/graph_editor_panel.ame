@@ -29,7 +29,7 @@ component GraphEditorPanel() {
     }
     Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#11141a") {
       Wrap(item_spacing: 4, line_spacing: 4) {
-      Button("補間: {graph_interpolation_label}", action: graph_cycle_interpolation, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.ge_interp}: {graph_interpolation_label}", action: graph_cycle_interpolation, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       Button("{t.btn_ease_f9b}", action: graph_set_easy_ease, tone: primary, size: small, disabled: !selected_layer || selected_layer_locked)
       Button("{t.ease_in}", action: graph_set_ease_in, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       Button("{t.ease_out}", action: graph_set_ease_out, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
@@ -37,7 +37,7 @@ component GraphEditorPanel() {
       Button("{t.ease_bounce}", action: graph_set_bounce, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       Button("{t.ease_sine}", action: graph_set_sine, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       Button("{t.ease_linear}", action: graph_set_linear, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("停止 (Hold)", action: graph_set_hold, tone: ghost, size: small, icon: "pause", disabled: !selected_layer || selected_layer_locked)
+      Button("{t.ge_hold}", action: graph_set_hold, tone: ghost, size: small, icon: "pause", disabled: !selected_layer || selected_layer_locked)
       Button("{t.smoother}", action: graph_smooth_keyframes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       DragValue(graph_smoother_tolerance, min: 0.05, max: 20.0, action: graph_smoother_tolerance_changed, compact: compact)
       Button("{t.wiggler}", action: graph_wiggle_keyframes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)

@@ -19,11 +19,11 @@ component GitVersionPanel() {
           }
           HStack(spacing: 4) {
             Grow(1) { TextField(git_commit_message, "{t.git_commit_ph}", action: git_commit_message_changed) }
-            Button("保存", action: git_commit_checkpoint, tone: primary, size: small)
+            Button("{t.btn_save}", action: git_commit_checkpoint, tone: primary, size: small)
           }
           HStack(spacing: 4) {
             Grow(1) { TextField(git_branch_input, "{t.git_branch_ph}", action: git_branch_input_changed) }
-            Button("切替/作成", action: git_switch_branch, tone: secondary, size: small)
+            Button("{t.git_switch_create}", action: git_switch_branch, tone: secondary, size: small)
           }
           HStack(spacing: 4, align_items: center) {
             Button("{t.git_collect}", action: collect_project_files, tone: secondary, size: small)
@@ -36,7 +36,7 @@ component GitVersionPanel() {
                 Caption("{item.short_hash}")
                 Grow(1) { Text("{item.subject}", size: 12) }
                 Caption("{item.date}")
-                Button("復元", action: git_restore_commit, tone: ghost, size: small)
+                Button("{t.git_restore}", action: git_restore_commit, tone: ghost, size: small)
               }
             }
           } else {

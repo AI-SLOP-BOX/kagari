@@ -3,7 +3,7 @@ component SettingsExperimentalPage() {
     VStack(spacing: 4) { Title("{t.settings_cat_experimental}") Caption("{t.settings_experimental_hint}") }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
-      Text("試験的機能", size: 13)
+      Text("{t.exp_lbl}", size: 13)
       Caption("{t.experimental_hint}")
       Caption("{t.no_experimental}")
       Caption("{t.issue_request}")

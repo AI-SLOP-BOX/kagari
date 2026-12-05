@@ -1267,5 +1267,14 @@
   "fp_backup_gens": "バックアップの世代数",
   "fp_generations": "世代",
   "unit_secs": "秒",
-  "home_last_updated": "最終更新"
+  "home_last_updated": "最終更新",
+  "deselect_lbl": "未選択",
+  "git_switch_create": "切替/作成",
+  "git_restore": "復元",
+  "sc_ae_compat": "After Effects 互換",
+  "ge_interp": "補間",
+  "ge_hold": "停止 (Hold)",
+  "act_history": "更新履歴",
+  "ext_search_loc": "検索場所",
+  "exp_lbl": "試験的機能"
 }

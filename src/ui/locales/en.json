@@ -1267,5 +1267,14 @@
   "fp_backup_gens": "Backup Generations",
   "fp_generations": "generations",
   "unit_secs": "s",
-  "home_last_updated": "Last updated"
+  "home_last_updated": "Last updated",
+  "deselect_lbl": "None selected",
+  "git_switch_create": "Switch/Create",
+  "git_restore": "Restore",
+  "sc_ae_compat": "After Effects Compatible",
+  "ge_interp": "Interp",
+  "ge_hold": "Stop (Hold)",
+  "act_history": "Changelog",
+  "ext_search_loc": "Search Locations",
+  "exp_lbl": "Experimental Features"
 }

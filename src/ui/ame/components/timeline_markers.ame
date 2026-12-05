@@ -11,7 +11,7 @@ component TimelineMarkers() {
             HStack(spacing: 4, align_items: center) {
               MinWidth(110) { MaxWidth(190) { TextField(timeline_marker_label, "{t.marker_name}", action: timeline_marker_label_changed) } }
               MinWidth(56) { MaxWidth(72) { TextField(timeline_marker_frame, "{t.frame_lbl}", action: timeline_marker_frame_changed) } }
-              Button("削除", action: remove_timeline_marker, tone: ghost, size: small)
+              Button("{t.delete_lbl}", action: remove_timeline_marker, tone: ghost, size: small)
             }
           } else { Caption("{t.marker_pick_hint}") }
         }
@@ -58,7 +58,7 @@ component LayerMarkerTrackList() {
         HStack(spacing: 5, align_items: center) {
           If(selected_layer_locked) { Caption("{layer_marker_label}") } else { TextField(layer_marker_label, "{t.marker_name}", action: layer_marker_label_changed) }
           MaxWidth(82) { If(selected_layer_locked) { Caption("{layer_marker_frame}") } else { TextField(layer_marker_frame, "{t.frame_lbl}", action: layer_marker_frame_changed) } }
-          Button("削除", action: remove_layer_marker, tone: destructive, size: small, disabled: selected_layer_locked)
+          Button("{t.delete_lbl}", action: remove_layer_marker, tone: destructive, size: small, disabled: selected_layer_locked)
         }
       } else { Caption("{t.marker_pick_hint}") }
     } else {

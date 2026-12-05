@@ -1,7 +1,7 @@
 component PropertiesContent() {
   VStack(spacing: 4) {
     Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
-      HStack(spacing: 6) { Text("{t.panel_properties}", size: 14).weight(semibold) Spacer If(selected_layer) { Caption("{layer_name}") } else { Caption("未選択") } }
+      HStack(spacing: 6) { Text("{t.panel_properties}", size: 14).weight(semibold) Spacer If(selected_layer) { Caption("{layer_name}") } else { Caption("{t.deselect_lbl}") } }
     }
     If(selected_layer_locked) { Caption("{t.locked_hint}") }
     If(selected_layer) {
@@ -72,8 +72,8 @@ component PropertiesContent() {
             Wrap(item_spacing: 6, line_spacing: 6) {
               Button("{t.add_text_short}", action: add_text_layer, tone: secondary, size: small, icon: "type")
               Button("{t.add_shape_short}", action: add_shape_layer, tone: secondary, size: small, icon: "shape")
-              Button("平面", action: add_solid_layer, tone: secondary, size: small, icon: "layers")
-              Button("調整", action: add_adjustment_layer, tone: secondary, size: small, icon: "effect")
+              Button("{t.sp_solid}", action: add_solid_layer, tone: secondary, size: small, icon: "layers")
+              Button("{t.sp_adjust}", action: add_adjustment_layer, tone: secondary, size: small, icon: "effect")
               Button("{t.add_particle_short}", action: add_particle_layer, tone: secondary, size: small, icon: "particle")
             }
           }

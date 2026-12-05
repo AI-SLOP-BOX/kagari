@@ -69,7 +69,7 @@ component SettingsExternalPage() {
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
-      Text("検索場所", size: 13)
+      Text("{t.ext_search_loc}", size: 13)
       If(openfx_search_paths != "") { Caption("OpenFX: {openfx_search_paths}") } else { Caption("{t.no_ofx_dir}") }
       If(frei0r_search_paths != "") { Caption("Frei0r: {frei0r_search_paths}") } else { Caption("{t.no_frei0r_dir}") }
     }
