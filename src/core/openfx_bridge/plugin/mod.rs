@@ -39,7 +39,8 @@ impl OpenFxPluginBridge {
 
     /// Render one RGBA8 frame through an attached OpenFX plugin if registered,
     /// or return `OfxStatus::Failed` when no host-attached plugin is available.
-    /// `fps` feeds the host frame-rate properties reported to the plugin.
+    /// `fps` feeds the host frame-rate properties and `pixel_aspect` the clip
+    /// pixel-aspect property reported to the plugin.
     pub fn render_frame(
         &self,
         in_pixels: &[u8],
@@ -48,6 +49,7 @@ impl OpenFxPluginBridge {
         height: u32,
         frame: f64,
         fps: f64,
+        pixel_aspect: f64,
     ) -> OfxStatus {
         if in_pixels.len() != out_pixels.len() {
             return OfxStatus::ErrMemory;
@@ -66,9 +68,12 @@ impl OpenFxPluginBridge {
         let Some(plugin) = guard.iter_mut().find(|p| p.name == self.plugin_name) else {
             return OfxStatus::Failed;
         };
-        // Plugins asking for a clip's region of definition see this render's
-        // real pixel dimensions instead of the 1920×1080 API default.
-        let _dims_guard = host_props::OfxRenderDimsGuard::install(width, height, fps);
+        // Plugins asking for a clip's region of definition or pixel aspect see
+        // this render's real dimensions and composition PAR instead of the
+        // 1920×1080 / 1.0 API defaults. The active frame time is published so
+        // `ofx_clip_get_image` can reject out-of-frame fetches.
+        let _dims_guard =
+            host_props::OfxRenderDimsGuard::install(width, height, fps, pixel_aspect, frame);
         match plugin.render(&mut req) {
             Ok(()) => OfxStatus::OK,
             Err(_) => OfxStatus::Failed,
@@ -191,14 +196,27 @@ unsafe extern "C" fn ofx_clip_get_handle(
     0
 }
 
-unsafe extern "C" fn ofx_clip_get_image(
+pub(crate) unsafe extern "C" fn ofx_clip_get_image(
     clip: *const std::ffi::c_void,
-    _time: f64,
+    time: f64,
     _region: *const std::ffi::c_void,
     image_handle: *mut *mut OfxPropertySet,
 ) -> std::ffi::c_int {
     if image_handle.is_null() {
         return 3;
+    }
+    // The host only holds the frame being rendered. Honouring a fetch for any
+    // other time would silently hand the plugin wrong-frame pixels, so reject
+    // it (kOfxStatFailed) instead. The half-frame tolerance absorbs float
+    // rounding when plugins request the exact render time.
+    let context = host_props::current_render_context();
+    let tolerance = if context.fps.is_finite() && context.fps > 0.0 {
+        0.5 / context.fps
+    } else {
+        0.5
+    };
+    if !time.is_finite() || (time - context.frame).abs() > tolerance {
+        return 1; // kOfxStatFailed
     }
     let (in_ptr, out_ptr) = ACTIVE_OFX_IMAGES.with(|c| c.get());
     let chosen = if clip as usize == 2 { out_ptr } else { in_ptr };

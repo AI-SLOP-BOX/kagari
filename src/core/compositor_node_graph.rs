@@ -124,6 +124,9 @@ pub struct CompositorNodeGraph {
     /// Composition frame rate reported to host plug-ins (OpenFX frame rate
     /// properties). Defaults to 30 fps; Studio sets the real value.
     pub fps: std::cell::Cell<u32>,
+    /// Composition pixel aspect ratio reported to host plug-ins (OpenFX clip
+    /// pixel-aspect property). Defaults to 1.0; Studio sets the real value.
+    pub pixel_aspect: std::cell::Cell<f32>,
 }
 
 impl Default for CompositorNodeGraph {
@@ -132,6 +135,7 @@ impl Default for CompositorNodeGraph {
             nodes: HashMap::default(),
             edges: Vec::default(),
             fps: std::cell::Cell::new(30),
+            pixel_aspect: std::cell::Cell::new(1.0),
         }
     }
 }
@@ -361,6 +365,7 @@ impl CompositorNodeGraph {
                         src.height,
                         *frame,
                         self.fps.get() as f64,
+                        f64::from(self.pixel_aspect.get()),
                     ) {
                         OfxStatus::OK => {
                             let rgba: Vec<f32> =

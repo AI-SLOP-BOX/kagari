@@ -12,14 +12,18 @@ thread_local! {
     /// property sets report these instead of hardcoded 1920×1080 / 30 fps, so
     /// plugins see the real composition.
     static CURRENT_RENDER_CONTEXT: Cell<RenderContext> =
-        const { Cell::new(RenderContext { width: 1920.0, height: 1080.0, fps: 30.0 }) };
+        const { Cell::new(RenderContext { width: 1920.0, height: 1080.0, fps: 30.0, pixel_aspect: 1.0, frame: 0.0 }) };
 }
 
 #[derive(Clone, Copy)]
-struct RenderContext {
-    width: f64,
-    height: f64,
-    fps: f64,
+pub(crate) struct RenderContext {
+    pub(crate) width: f64,
+    pub(crate) height: f64,
+    pub(crate) fps: f64,
+    pub(crate) pixel_aspect: f64,
+    /// Frame time currently being rendered; `ofx_clip_get_image` rejects
+    /// fetches for other times because the host only holds this one frame.
+    pub(crate) frame: f64,
 }
 
 /// RAII guard installing the active render context for the OpenFX host
@@ -29,7 +33,13 @@ pub(crate) struct OfxRenderDimsGuard {
 }
 
 impl OfxRenderDimsGuard {
-    pub(crate) fn install(width: u32, height: u32, fps: f64) -> Self {
+    pub(crate) fn install(
+        width: u32,
+        height: u32,
+        fps: f64,
+        pixel_aspect: f64,
+        frame: f64,
+    ) -> Self {
         let context = RenderContext {
             width: f64::from(width.max(1)),
             height: f64::from(height.max(1)),
@@ -38,6 +48,12 @@ impl OfxRenderDimsGuard {
             } else {
                 30.0
             },
+            pixel_aspect: if (0.1..=10.0).contains(&pixel_aspect) {
+                pixel_aspect
+            } else {
+                1.0
+            },
+            frame: if frame.is_finite() { frame } else { 0.0 },
         };
         let previous = CURRENT_RENDER_CONTEXT.with(|c| c.replace(context));
         Self { previous }
@@ -50,7 +66,7 @@ impl Drop for OfxRenderDimsGuard {
     }
 }
 
-fn current_render_context() -> RenderContext {
+pub(crate) fn current_render_context() -> RenderContext {
     CURRENT_RENDER_CONTEXT.get()
 }
 
@@ -70,7 +86,7 @@ fn mem_pool() -> &'static Mutex<OfxImageMemoryPool> {
 
 static CLIP_PROP_SETS: OnceLock<Mutex<HashMap<usize, usize>>> = OnceLock::new();
 
-pub(super) unsafe extern "C" fn host_clip_get_property_set(
+pub(crate) unsafe extern "C" fn host_clip_get_property_set(
     clip: *const c_void,
     prop_handle: *mut *mut OfxPropertySet,
 ) -> std::ffi::c_int {
@@ -90,12 +106,17 @@ pub(super) unsafe extern "C" fn host_clip_get_property_set(
         props.set_string("OfxImageEffectPropComponents", 0, "OfxImageComponentRGBA");
         props.set_string("OfxImageEffectPropPixelDepth", 0, "OfxBitDepthByte");
         props.set_int("OfxImageClipPropConnected", 0, 1);
-        props.set_double("OfxImageClipPropPixelAspectRatio", 0, 1.0);
-        // Frame rate follows the render currently installing its context
-        // (the guard wraps plugin.render, so clip handles created during a
-        // render see the real value); 30 fps remains the fallback default.
-        let fps = current_render_context().fps;
-        props.set_double("OfxImageEffectPropFrameRate", 0, fps);
+        // Pixel aspect and frame rate follow the render currently installing
+        // its context (the guard wraps plugin.render, so clip handles created
+        // during a render see the real composition values); 1.0 and 30 fps
+        // remain the fallback defaults.
+        let context = current_render_context();
+        props.set_double(
+            "OfxImageClipPropPixelAspectRatio",
+            0,
+            context.pixel_aspect,
+        );
+        props.set_double("OfxImageEffectPropFrameRate", 0, context.fps);
         let raw = Box::into_raw(Box::new(props));
         register_property_set_handle(raw);
         raw as usize

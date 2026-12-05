@@ -85,6 +85,6 @@ fn corner_pin_viewport_gizmo_drag_and_tutorial_work() {
 
     // Live compositor viewport helper check
     let sample = vec![128u8; 8 * 8 * 4];
-    let out = app.evaluate_compositor_graph_rgba8(8, 8, sample.clone(), 30);
+    let out = app.evaluate_compositor_graph_rgba8(8, 8, sample.clone(), 30, 1.0);
     assert_eq!(out.len(), sample.len());
 }

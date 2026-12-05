@@ -380,9 +380,14 @@ impl AfterEffectsStudio {
         h: u32,
         rgba8: Vec<u8>,
         fps: u32,
+        pixel_aspect: f32,
     ) -> Vec<u8> {
-        // Host plug-ins must see the real composition frame rate.
+        // Host plug-ins must see the real composition frame rate and pixel
+        // aspect ratio.
         self.compositor_graph.fps.set(fps.max(1));
+        self.compositor_graph
+            .pixel_aspect
+            .set(pixel_aspect.clamp(0.1, 10.0));
         let rgba_f32: Vec<f32> = rgba8.iter().map(|&b| f32::from(b) / 255.0).collect();
         let mut inputs = std::collections::HashMap::new();
         if let Ok(fb) =

@@ -13,7 +13,7 @@ component SceneAssetPanel() {
               }
               If(asset.selected) { Button("{asset.name}", action: select_layer, tone: primary, size: small) } else { Button("{asset.name}", action: select_layer, tone: ghost, size: small) }
               Spacer
-              Caption("{asset.kind}")
+              Caption("{asset.kind_label}")
             }
             If(asset.missing) {
               VStack(spacing: 2) {

@@ -138,6 +138,54 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("高しきい値", "High Threshold"),
     ("魚眼レンズ", "Fisheye"),
     ("黒クリップ", "Black Clip"),
+    ("{:.1} 秒{}", "{:.1} s{}"),
+    ("{} 秒", "{} s"),
+    ("{} レイヤー", "{} layers"),
+    ("3Dモデル · {size}", "3D Model · {size}"),
+    ("色 #{:02X}{:02X}{:02X}", "Color #{:02X}{:02X}{:02X}"),
+    ("プロジェクト素材", "Project Assets"),
+    ("プロジェクト素材を選択するとプレビューします。", "Select a project asset to preview it."),
+    ("コンポジション", "Composition"),
+    ("フォルダー", "Folder"),
+    ("フォルダーを開いて素材を選択してください。", "Open the folder to choose an asset."),
+    ("平面素材の色プレビュー。配置後に色を調整できます。", "Color preview of the solid. Adjust the color after placing it."),
+    ("素材プレビュー処理が停止しました。アプリを再起動してください。", "Asset preview processing stopped. Restart the app."),
+    ("プレビューを読み込めません。ファイル形式とパスを確認してください。詳細はアプリのログに記録されています。", "Could not load the preview. Check the file format and path; details are in the app log."),
+    ("画像ファイルが見つかりません。素材を再指定してください。", "Image file not found. Relink the asset."),
+    ("画像・SVGのプレビュー", "Image / SVG preview"),
+    ("画像・SVGを読み込めません。ファイル形式とパスを確認してください。", "Could not read the image / SVG. Check the file format and path."),
+    ("画像・SVGのプレビューを読み込み中…", "Loading image / SVG preview…"),
+    ("動画ファイルが見つかりません。素材を再指定してください。", "Video file not found. Relink the asset."),
+    ("動画の先頭フレームをプレビュー中。配置すると再生できます。", "Previewing the video's first frame. Playback starts once placed."),
+    ("動画の先頭フレームを読み込めません。素材を再指定してください。", "Could not read the video's first frame. Relink the asset."),
+    ("動画の先頭フレームを読み込み中…", "Loading the video's first frame…"),
+    ("動画はシーンへ配置するとコンポジションプレビューで確認できます。", "Place the video in the scene to check it in the composition preview."),
+    ("音声ファイルが見つかりません。素材を再指定してください。", "Audio file not found. Relink the asset."),
+    ("音声波形をプレビュー中。配置するとタイムラインでも編集できます。", "Previewing the audio waveform. Edit it on the timeline once placed."),
+    ("音声波形の読み込み処理を開始できません。アプリを再起動してください。", "Could not start waveform loading. Restart the app."),
+    ("音声をデコードできません。ファイル形式と音声トラックを確認してください。", "Could not decode the audio. Check the file format and audio track."),
+    ("音声波形をプレビューします。読み込み後に波形が表示されます。", "The audio waveform will be previewed once loaded."),
+    ("3Dモデルファイルが見つかりません。素材を再指定してください。", "3D model file not found. Relink the asset."),
+    ("3Dモデルのサムネイルを表示中。配置後はシーンで調整できます。", "Showing the 3D model thumbnail. Adjust it in the scene after placing."),
+    ("3Dモデルのプレビューを読み込めません。形式とパスを確認してください。詳細はアプリのログに記録されています。", "Could not load the 3D model preview. Check the format and path; details are in the app log."),
+    ("3Dモデルのサムネイルを読み込み中…", "Loading the 3D model thumbnail…"),
+    ("コンポジションの1フレーム目を表示中。「開く」または「配置」を選べます。", "Showing frame 1 of the composition. Use Open or Place."),
+    ("コンポジションのプレビューを作成できませんでした。", "Could not create the composition preview."),
+    ("コンポジションの1フレーム目を読み込み中…", "Loading frame 1 of the composition…"),
+    ("コンポジションが見つかりません。プロジェクト項目を更新してください。", "Composition not found. Refresh the project items."),
+    ("3Dモデル", "3D Model"),
+    ("カメラ", "Camera"),
+    ("ライト", "Light"),
+    ("パーティクル", "Particle"),
+    ("テキスト", "Text"),
+    ("シェイプ", "Shape"),
+    ("プリコンポーズ", "Pre-comp"),
+    ("ヌル", "Null"),
+    ("調整レイヤー", "Adjustment Layer"),
+    ("画像", "Image"),
+    ("動画", "Video"),
+    ("音声", "Audio"),
+    ("平面", "Solid"),
 ];
 
 fn gloss() -> &'static HashMap<&'static str, &'static str> {
@@ -156,8 +204,38 @@ pub(crate) fn tr(ja: &str) -> String {
     ja.to_owned()
 }
 
+/// Translate a format template and substitute its `{…}` placeholders in order
+/// with pre-formatted parts. Needed because `format!` requires its template
+/// to be a literal, which a translated template cannot be. Placeholder
+/// contents (e.g. `{}`, `{:.1}`) are ignored: callers pass parts formatted
+/// already, and each placeholder consumes one part in order.
+pub(crate) fn trf(template: &str, parts: &[&str]) -> String {
+    let mut out = tr(template);
+    for part in parts {
+        let Some(start) = out.find('{') else { break };
+        let Some(rel) = out[start..].find('}') else { break };
+        let end = start + rel + 1;
+        out.replace_range(start..end, part);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn trf_substitutes_placeholders_in_order() {
+        set_active_locale("en");
+        assert_eq!(
+            trf("{:.1} 秒{}", &["3.5", " · 2 MB"]),
+            "3.5 s · 2 MB"
+        );
+        assert_eq!(trf("{} 秒", &["12.0"]), "12.0 s");
+        assert_eq!(trf("色 #{:02X}{:02X}{:02X}", &["FF", "80", "00"]), "Color #FF8000");
+        set_active_locale("ja");
+        assert_eq!(trf("{:.1} 秒{}", &["3.5", ""]), "3.5 秒");
+        set_active_locale("");
+    }
+
     use super::*;
 
     #[test]

@@ -472,6 +472,7 @@ impl AfterEffectsStudio {
                         ("id".to_owned(), Value::String(layer.id.clone())),
                         ("name".to_owned(), Value::String(layer.name.clone())),
                         ("kind".to_owned(), Value::String(kind.to_owned())),
+                    ("kind_label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(kind))),
                         ("source".to_owned(), Value::String(source)),
                         ("source_path".to_owned(), Value::String(path.clone())),
                         (

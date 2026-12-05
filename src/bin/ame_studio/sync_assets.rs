@@ -1,4 +1,5 @@
 use super::*;
+use crate::ame_studio_rust_i18n as T;
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 enum ProjectAssetUsageKey<'a> {
@@ -53,7 +54,7 @@ impl AfterEffectsStudio {
             Value::String(
                 current_folder
                     .map(|item| item.name.clone())
-                    .unwrap_or_else(|| "プロジェクト素材".to_owned()),
+                    .unwrap_or_else(|| crate::ame_studio_rust_i18n::tr("プロジェクト素材")),
             ),
         )?;
         self.ui.set_binding(
@@ -122,15 +123,19 @@ impl AfterEffectsStudio {
                         .get(*comp_idx)
                         .map(|composition| {
                             format!(
-                                "{} × {} px · {} fps · {:.1} 秒 · {} レイヤー",
+                                "{} × {} px · {} fps · {} · {}",
                                 composition.width,
                                 composition.height,
                                 composition.fps,
-                                composition.duration_frames as f64 / composition.fps.max(1) as f64,
-                                composition.layers.len()
+                                T::trf("{} 秒", &[&format!(
+                                    "{:.1}",
+                                    composition.duration_frames as f64
+                                        / composition.fps.max(1) as f64
+                                )]),
+                                T::trf("{} レイヤー", &[&composition.layers.len().to_string()])
                             )
                         })
-                        .unwrap_or_else(|| "コンポジション".to_owned()),
+                        .unwrap_or_else(|| crate::ame_studio_rust_i18n::tr("コンポジション")),
                     ProjectItemType::Image {
                         path,
                         width,
@@ -143,35 +148,44 @@ impl AfterEffectsStudio {
                             .map(|size| format!(" · {size}"))
                             .unwrap_or_default()
                     ),
-                    ProjectItemType::Video { path, duration_sec } => format!(
-                        "{duration_sec:.1} 秒{}",
-                        file_size(path)
+                    ProjectItemType::Video { path, duration_sec } => {
+                        let size_suffix = file_size(path)
                             .map(|size| format!(" · {size}"))
-                            .unwrap_or_default()
-                    ),
+                            .unwrap_or_default();
+                        T::trf(
+                            "{:.1} 秒{}",
+                            &[&format!("{duration_sec:.1}"), &size_suffix],
+                        )
+                    }
                     ProjectItemType::Audio { path, duration_sec } => {
                         let duration_sec = self
                             .waveform_cache
                             .get(path)
                             .map(|waveform| waveform.duration_seconds)
                             .unwrap_or(*duration_sec);
-                        format!(
-                            "{duration_sec:.1} 秒{}",
-                            file_size(path)
-                                .map(|size| format!(" · {size}"))
-                                .unwrap_or_default()
+                        let size_suffix = file_size(path)
+                            .map(|size| format!(" · {size}"))
+                            .unwrap_or_default();
+                        T::trf(
+                            "{:.1} 秒{}",
+                            &[&format!("{duration_sec:.1}"), &size_suffix],
                         )
                     }
                     ProjectItemType::Model3D { path } => file_size(path)
-                        .map(|size| format!("3Dモデル · {size}"))
-                        .unwrap_or_else(|| "3Dモデル".to_owned()),
-                    ProjectItemType::Solid { color } => format!(
-                        "色 #{:02X}{:02X}{:02X}",
-                        (color[0].clamp(0.0, 1.0) * 255.0).round() as u8,
-                        (color[1].clamp(0.0, 1.0) * 255.0).round() as u8,
-                        (color[2].clamp(0.0, 1.0) * 255.0).round() as u8
-                    ),
-                    ProjectItemType::Folder { .. } => "フォルダー".to_owned(),
+                        .map(|size| {
+                            T::trf("3Dモデル · {size}", &[&size])
+                        })
+                        .unwrap_or_else(|| T::tr("3Dモデル")),
+                    ProjectItemType::Solid { color } => {
+                        let hex = |v: f32| format!("{:02X}", (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+                        T::trf(
+                            "色 #{:02X}{:02X}{:02X}",
+                            &[&hex(color[0]), &hex(color[1]), &hex(color[2])],
+                        )
+                    }
+                    ProjectItemType::Folder { .. } => {
+                        crate::ame_studio_rust_i18n::tr("フォルダー")
+                    }
                 }
             })
             .unwrap_or_default();
@@ -197,10 +211,10 @@ impl AfterEffectsStudio {
                             | ProjectItemType::Folder { .. }
                     )
                 {
-                    return "素材プレビュー処理が停止しました。アプリを再起動してください。".to_owned();
+                    return crate::ame_studio_rust_i18n::tr("素材プレビュー処理が停止しました。アプリを再起動してください。");
                 }
                 if self.asset_preview_failed_asset_id.as_deref() == Some(item.id.as_str()) {
-                    return "プレビューを読み込めません。ファイル形式とパスを確認してください。詳細はアプリのログに記録されています。".to_owned();
+                    return crate::ame_studio_rust_i18n::tr("プレビューを読み込めません。ファイル形式とパスを確認してください。詳細はアプリのログに記録されています。");
                 }
                 let preview_state = |cache_key: String| {
                     self.asset_render_preview_cache
@@ -209,17 +223,17 @@ impl AfterEffectsStudio {
                 };
                 match &item.item_type {
                     ProjectItemType::Image { .. } if item.is_media_missing() => {
-                        "画像ファイルが見つかりません。素材を再指定してください。".to_owned()
+                        crate::ame_studio_rust_i18n::tr("画像ファイルが見つかりません。素材を再指定してください。")
                     }
                     ProjectItemType::Image { path, .. } => {
                         match preview_state(asset_image_preview_cache_key(&item.id, path)) {
-                            Some(true) => "画像・SVGのプレビュー".to_owned(),
-                            Some(false) => "画像・SVGを読み込めません。ファイル形式とパスを確認してください。".to_owned(),
-                            None => "画像・SVGのプレビューを読み込み中…".to_owned(),
+                            Some(true) => crate::ame_studio_rust_i18n::tr("画像・SVGのプレビュー"),
+                            Some(false) => crate::ame_studio_rust_i18n::tr("画像・SVGを読み込めません。ファイル形式とパスを確認してください。"),
+                            None => crate::ame_studio_rust_i18n::tr("画像・SVGのプレビューを読み込み中…"),
                         }
                     }
                     ProjectItemType::Video { .. } if item.is_media_missing() => {
-                        "動画ファイルが見つかりません。素材を再指定してください。".to_owned()
+                        crate::ame_studio_rust_i18n::tr("動画ファイルが見つかりません。素材を再指定してください。")
                     }
                     ProjectItemType::Video { path, .. } => find_video_preview_frame(
                         &self.project_model.compositions,
@@ -231,50 +245,50 @@ impl AfterEffectsStudio {
                             &frame.to_string_lossy(),
                         );
                         match preview_state(key) {
-                            Some(true) => "動画の先頭フレームをプレビュー中。配置すると再生できます。".to_owned(),
-                            Some(false) => "動画の先頭フレームを読み込めません。素材を再指定してください。".to_owned(),
-                            None => "動画の先頭フレームを読み込み中…".to_owned(),
+                            Some(true) => crate::ame_studio_rust_i18n::tr("動画の先頭フレームをプレビュー中。配置すると再生できます。"),
+                            Some(false) => crate::ame_studio_rust_i18n::tr("動画の先頭フレームを読み込めません。素材を再指定してください。"),
+                            None => crate::ame_studio_rust_i18n::tr("動画の先頭フレームを読み込み中…"),
                         }
                     })
-                    .unwrap_or_else(|| "動画はシーンへ配置するとコンポジションプレビューで確認できます。".to_owned()),
+                    .unwrap_or_else(|| crate::ame_studio_rust_i18n::tr("動画はシーンへ配置するとコンポジションプレビューで確認できます。")),
                     ProjectItemType::Audio { .. } if item.is_media_missing() => {
-                        "音声ファイルが見つかりません。素材を再指定してください。".to_owned()
+                        crate::ame_studio_rust_i18n::tr("音声ファイルが見つかりません。素材を再指定してください。")
                     }
                     ProjectItemType::Audio { path, .. } => {
                         if self.waveform_cache.contains_key(path) {
-                            "音声波形をプレビュー中。配置するとタイムラインでも編集できます。".to_owned()
+                            crate::ame_studio_rust_i18n::tr("音声波形をプレビュー中。配置するとタイムラインでも編集できます。")
                         } else if self.waveform_worker_failed {
-                            "音声波形の読み込み処理を開始できません。アプリを再起動してください。".to_owned()
+                            crate::ame_studio_rust_i18n::tr("音声波形の読み込み処理を開始できません。アプリを再起動してください。")
                         } else if self.waveform_failed.contains_key(path) {
-                            "音声をデコードできません。ファイル形式と音声トラックを確認してください。".to_owned()
+                            crate::ame_studio_rust_i18n::tr("音声をデコードできません。ファイル形式と音声トラックを確認してください。")
                         } else {
-                            "音声波形をプレビューします。読み込み後に波形が表示されます。".to_owned()
+                            crate::ame_studio_rust_i18n::tr("音声波形をプレビューします。読み込み後に波形が表示されます。")
                         }
                     }
                     ProjectItemType::Model3D { .. } if item.is_media_missing() => {
-                        "3Dモデルファイルが見つかりません。素材を再指定してください。".to_owned()
+                        crate::ame_studio_rust_i18n::tr("3Dモデルファイルが見つかりません。素材を再指定してください。")
                     }
                     ProjectItemType::Model3D { path } => {
                         match preview_state(model_preview_cache_key(path)) {
-                            Some(true) => "3Dモデルのサムネイルを表示中。配置後はシーンで調整できます。".to_owned(),
-                            Some(false) => "3Dモデルのプレビューを読み込めません。形式とパスを確認してください。詳細はアプリのログに記録されています。".to_owned(),
-                            None => "3Dモデルのサムネイルを読み込み中…".to_owned(),
+                            Some(true) => crate::ame_studio_rust_i18n::tr("3Dモデルのサムネイルを表示中。配置後はシーンで調整できます。"),
+                            Some(false) => crate::ame_studio_rust_i18n::tr("3Dモデルのプレビューを読み込めません。形式とパスを確認してください。詳細はアプリのログに記録されています。"),
+                            None => crate::ame_studio_rust_i18n::tr("3Dモデルのサムネイルを読み込み中…"),
                         }
                     }
                     ProjectItemType::Composition { comp_idx } => {
                         let key = format!("composition:{}:{}", item.id, self.preview_revision);
                         match preview_state(key) {
-                            Some(true) => "コンポジションの1フレーム目を表示中。「開く」または「配置」を選べます。".to_owned(),
-                            Some(false) => "コンポジションのプレビューを作成できませんでした。".to_owned(),
-                            None if self.project_model.compositions.get(*comp_idx).is_some() => "コンポジションの1フレーム目を読み込み中…".to_owned(),
-                            None => "コンポジションが見つかりません。プロジェクト項目を更新してください。".to_owned(),
+                            Some(true) => crate::ame_studio_rust_i18n::tr("コンポジションの1フレーム目を表示中。「開く」または「配置」を選べます。"),
+                            Some(false) => crate::ame_studio_rust_i18n::tr("コンポジションのプレビューを作成できませんでした。"),
+                            None if self.project_model.compositions.get(*comp_idx).is_some() => crate::ame_studio_rust_i18n::tr("コンポジションの1フレーム目を読み込み中…"),
+                            None => crate::ame_studio_rust_i18n::tr("コンポジションが見つかりません。プロジェクト項目を更新してください。"),
                         }
                     }
-                    ProjectItemType::Solid { .. } => "平面素材の色プレビュー。配置後に色を調整できます。".to_owned(),
-                    ProjectItemType::Folder { .. } => "フォルダーを開いて素材を選択してください。".to_owned(),
+                    ProjectItemType::Solid { .. } => crate::ame_studio_rust_i18n::tr("平面素材の色プレビュー。配置後に色を調整できます。"),
+                    ProjectItemType::Folder { .. } => crate::ame_studio_rust_i18n::tr("フォルダーを開いて素材を選択してください。"),
                 }
             })
-            .unwrap_or_else(|| "プロジェクト素材を選択するとプレビューします。".to_owned());
+            .unwrap_or_else(|| crate::ame_studio_rust_i18n::tr("プロジェクト素材を選択するとプレビューします。"));
         self.ui.set_binding(
             "has_selected_project_asset",
             Value::Bool(!selected_project_asset_name.is_empty()),
@@ -459,6 +473,7 @@ impl AfterEffectsStudio {
                     ("id".to_owned(), Value::String(item.id.clone())),
                     ("name".to_owned(), Value::String(item.name.clone())),
                     ("kind".to_owned(), Value::String(kind.to_owned())),
+                    ("kind_label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(kind))),
                     ("source".to_owned(), Value::String(source)),
                     (
                         "usage_count".to_owned(),

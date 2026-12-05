@@ -94,7 +94,7 @@ component ProjectAssetPanel() {
                 }
               } else {
                 If(asset.selected) { Button("{asset.name}", action: select_project_asset, tone: primary, size: small) } else { Button("{asset.name}", action: select_project_asset, tone: ghost, size: small) }
-                Caption("{asset.kind}")
+                Caption("{asset.kind_label}")
               } }
               Spacer
               If(!asset.is_folder) { If(asset.placeable) { Button("配置", action: place_project_asset, tone: primary, size: small) } }

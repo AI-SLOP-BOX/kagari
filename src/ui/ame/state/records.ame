@@ -58,6 +58,7 @@
     id: String;
     name: String;
     kind: String;
+    kind_label: String;
     source: String;
     source_path: String;
     selected: Bool;
@@ -68,6 +69,7 @@
     id: String;
     name: String;
     kind: String;
+    kind_label: String;
     source: String;
     usage_count: String;
     parent_path: String;

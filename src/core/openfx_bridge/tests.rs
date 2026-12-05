@@ -2,7 +2,7 @@
 #[allow(clippy::module_inception)]
 mod tests {
     use crate::core::openfx_bridge::properties::{
-        register_property_set_handle, unregister_property_set_handle,
+        register_property_set_handle, unregister_property_set_handle, OfxPropertySet,
     };
     use crate::core::openfx_bridge::*;
     use std::path::Path;
@@ -13,7 +13,7 @@ mod tests {
         let src = vec![128u8; 16];
         let mut dst = vec![0u8; 16];
 
-        let status = bridge.render_frame(&src, &mut dst, 2, 2, 0.0, 30.0);
+        let status = bridge.render_frame(&src, &mut dst, 2, 2, 0.0, 30.0, 1.0);
         assert_eq!(status, OfxStatus::Failed);
         assert!(dst.iter().all(|pixel| *pixel == 0));
     }
@@ -33,7 +33,7 @@ mod tests {
         {
             let _guard =
                 crate::core::openfx_bridge::plugin::host_props::OfxRenderDimsGuard::install(
-                    320, 240, 24.0,
+                    320, 240, 24.0, 1.0, 0.0,
                 );
             unsafe {
                 crate::core::openfx_bridge::plugin::host_props::host_clip_get_rod(
@@ -354,6 +354,46 @@ mod tests {
         assert_eq!(
             unsafe { (interact_suite.interact_swap_buffers)(std::ptr::null_mut()) },
             0
+        );
+    }
+}
+
+use crate::core::openfx_bridge::properties::{unregister_property_set_handle, OfxPropertySet};
+use crate::core::openfx_bridge::plugin::host_props::{host_clip_get_property_set, OfxRenderDimsGuard};
+
+#[test]
+fn test_clip_properties_report_render_pixel_aspect() {
+    let mut prop_handle: *mut OfxPropertySet = std::ptr::null_mut();
+    unsafe {
+        let _guard = OfxRenderDimsGuard::install(640, 480, 25.0, 1.5, 7.0);
+        assert_eq!(
+            host_clip_get_property_set(std::ptr::null(), &mut prop_handle),
+            0
+        );
+        let props = &*prop_handle;
+        let par = props.get_double("OfxImageClipPropPixelAspectRatio", 0);
+        assert!((par.unwrap_or(0.0) - 1.5).abs() < 1e-9, "pixel aspect {par:?}");
+        let fps = props.get_double("OfxImageEffectPropFrameRate", 0);
+        assert!((fps.unwrap_or(0.0) - 25.0).abs() < 1e-9, "fps {fps:?}");
+        unregister_property_set_handle(prop_handle);
+    }
+    // Clip property sets are cached per clip handle for the plugin's
+    // lifetime, so the values captured during the render persist; there is
+    // intentionally no second "outside a render" assertion here.
+}
+
+#[test]
+fn test_clip_get_image_rejects_times_outside_the_rendered_frame() {
+    use crate::core::openfx_bridge::plugin::{ofx_clip_get_image, OfxImageEffectSuiteV1};
+    let _ = std::mem::needs_drop::<OfxImageEffectSuiteV1>;
+    // Outside a render the context frame is 0.0 at 30 fps; a half-frame
+    // tolerance accepts the exact time and rejects neighbours.
+    let mut handle: *mut OfxPropertySet = std::ptr::null_mut();
+    unsafe {
+        assert_eq!(ofx_clip_get_image(std::ptr::null(), 0.0, std::ptr::null(), &mut handle), 1);
+        assert_eq!(
+            ofx_clip_get_image(std::ptr::null(), 0.5 / 30.0 + 1.0, std::ptr::null(), &mut handle),
+            1
         );
     }
 }

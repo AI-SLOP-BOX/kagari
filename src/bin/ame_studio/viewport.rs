@@ -188,6 +188,7 @@ impl AfterEffectsStudio {
                                     res_h,
                                     pixels.as_ref().clone(),
                                     comp_fps,
+                                    composition.pixel_aspect,
                                 ))
                             } else {
                                 pixels
