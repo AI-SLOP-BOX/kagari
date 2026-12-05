@@ -210,7 +210,7 @@ impl AfterEffectsStudio {
                 Value::Record(std::collections::BTreeMap::from([
                     ("id".to_owned(), Value::String((*id).to_owned())),
                     ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(label))),
-                    ("category".to_owned(), Value::String((*category).to_owned())),
+                    ("category".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(category))),
                 ]))
             })
             .collect::<Vec<_>>();

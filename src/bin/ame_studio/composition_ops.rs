@@ -5,12 +5,12 @@ impl AfterEffectsStudio {
         if field == "duration" {
             let Ok(seconds) = input.trim().parse::<f64>() else {
                 self.composition_settings_status =
-                    "尺は0.01〜3600秒の数値で入力してください。".to_owned();
+                    crate::ame_studio_rust_i18n::tr("尺は0.01〜3600秒の数値で入力してください。");
                 return;
             };
             if !seconds.is_finite() || !(0.01..=3_600.0).contains(&seconds) {
                 self.composition_settings_status =
-                    "尺は0.01〜3600秒の範囲で入力してください。".to_owned();
+                    crate::ame_studio_rust_i18n::tr("尺は0.01〜3600秒の範囲で入力してください。");
                 return;
             }
             let fps = self.project_model.active_composition().fps.max(1);
@@ -34,21 +34,25 @@ impl AfterEffectsStudio {
         }
         let Ok(value) = input.trim().parse::<u32>() else {
             self.composition_settings_status = match field {
-                "width" | "height" => "幅と高さは1〜16384の整数で入力してください。".to_owned(),
-                "fps" => "fpsは1〜240の整数で入力してください。".to_owned(),
-                _ => "数値を確認してください。".to_owned(),
+                "width" | "height" => {
+                    crate::ame_studio_rust_i18n::tr("幅と高さは1〜16384の整数で入力してください。")
+                }
+                "fps" => crate::ame_studio_rust_i18n::tr("fpsは1〜240の整数で入力してください。"),
+                _ => crate::ame_studio_rust_i18n::tr("数値を確認してください。"),
             };
             return;
         };
         let (minimum, maximum, label) = match field {
-            "width" => (1, 16_384, "幅"),
-            "height" => (1, 16_384, "高さ"),
-            "fps" => (1, 240, "fps"),
+            "width" => (1, 16_384, crate::ame_studio_rust_i18n::tr("幅")),
+            "height" => (1, 16_384, crate::ame_studio_rust_i18n::tr("高さ")),
+            "fps" => (1, 240, crate::ame_studio_rust_i18n::tr("fps")),
             _ => return,
         };
         if !(minimum..=maximum).contains(&value) {
-            self.composition_settings_status =
-                format!("{label}は{minimum}〜{maximum}の範囲で入力してください。");
+            self.composition_settings_status = crate::ame_studio_rust_i18n::trf(
+                "{label}は{minimum}〜{maximum}の範囲で入力してください。",
+                &[&label, &minimum.to_string(), &maximum.to_string()],
+            );
             return;
         }
         if matches!(field, "width" | "height") {
@@ -59,9 +63,12 @@ impl AfterEffectsStudio {
                 (composition.width, value)
             };
             if kagari_vfx::core::software_renderer::rgba_buffer_size(width, height).is_none() {
-                self.composition_settings_status = format!(
+                self.composition_settings_status = crate::ame_studio_rust_i18n::trf(
                     "このサイズは1フレームの上限（{} MiB）を超えます。幅と高さを小さくしてください。",
-                    kagari_vfx::core::software_renderer::MAX_RENDER_BYTES / (1024 * 1024)
+                    &[&format!(
+                        "{}",
+                        kagari_vfx::core::software_renderer::MAX_RENDER_BYTES / (1024 * 1024)
+                    )],
                 );
                 return;
             }
@@ -118,9 +125,9 @@ impl AfterEffectsStudio {
     pub(crate) fn update_composition_start_timecode(&mut self, input: &str) {
         let fps = self.project_model.active_composition().fps.max(1);
         let Some(start_frame) = parse_timecode(input.trim(), fps) else {
-            self.composition_settings_status =
-                "開始タイムコードは HH:MM:SS:FF 形式で入力してください。FF は fps 未満です。"
-                    .to_owned();
+            self.composition_settings_status = crate::ame_studio_rust_i18n::tr(
+                "開始タイムコードは HH:MM:SS:FF 形式で入力してください。FF は fps 未満です。",
+            );
             return;
         };
         self.composition_settings_status.clear();
@@ -141,9 +148,12 @@ impl AfterEffectsStudio {
     pub(crate) fn set_composition_preset(&mut self, width: u32, height: u32) {
         let size = (width.clamp(1, 16_384), height.clamp(1, 16_384));
         if kagari_vfx::core::software_renderer::rgba_buffer_size(size.0, size.1).is_none() {
-            self.composition_settings_status = format!(
+            self.composition_settings_status = crate::ame_studio_rust_i18n::trf(
                 "このサイズは1フレームの上限（{} MiB）を超えます。",
-                kagari_vfx::core::software_renderer::MAX_RENDER_BYTES / (1024 * 1024)
+                &[&format!(
+                    "{}",
+                    kagari_vfx::core::software_renderer::MAX_RENDER_BYTES / (1024 * 1024)
+                )],
             );
             return;
         }
@@ -161,22 +171,26 @@ impl AfterEffectsStudio {
 
     pub(crate) fn update_composition_float_setting(&mut self, field: &str, input: &str) {
         let Ok(value) = input.trim().parse::<f32>() else {
-            self.composition_settings_status = "数値を確認してください。".to_owned();
+            self.composition_settings_status =
+                crate::ame_studio_rust_i18n::tr("数値を確認してください。");
             return;
         };
         if !value.is_finite() {
-            self.composition_settings_status = "有限の数値を入力してください。".to_owned();
+            self.composition_settings_status =
+                crate::ame_studio_rust_i18n::tr("有限の数値を入力してください。");
             return;
         }
         let (minimum, maximum, label) = match field {
-            "pixel_aspect" => (0.1, 10.0, "ピクセル比"),
-            "shutter_angle" => (0.0, 720.0, "シャッター角"),
-            "shutter_phase" => (-360.0, 360.0, "シャッター位相"),
+            "pixel_aspect" => (0.1, 10.0, crate::ame_studio_rust_i18n::tr("ピクセル比")),
+            "shutter_angle" => (0.0, 720.0, crate::ame_studio_rust_i18n::tr("シャッター角")),
+            "shutter_phase" => (-360.0, 360.0, crate::ame_studio_rust_i18n::tr("シャッター位相")),
             _ => return,
         };
         if !(minimum..=maximum).contains(&value) {
-            self.composition_settings_status =
-                format!("{label}は{minimum}〜{maximum}の範囲で入力してください。");
+            self.composition_settings_status = crate::ame_studio_rust_i18n::trf(
+                "{label}は{minimum}〜{maximum}の範囲で入力してください。",
+                &[&label, &minimum.to_string(), &maximum.to_string()],
+            );
             return;
         }
         self.composition_settings_status.clear();
@@ -203,8 +217,9 @@ impl AfterEffectsStudio {
     pub(crate) fn update_composition_background(&mut self, input: &str) {
         let composition = self.project_model.active_composition_mut();
         let Some(color) = parse_hex_rgb(input, composition.background_color[3]) else {
-            self.composition_settings_status =
-                "背景色は #RRGGBB 形式で入力してください。".to_owned();
+            self.composition_settings_status = crate::ame_studio_rust_i18n::tr(
+                "背景色は #RRGGBB 形式で入力してください。",
+            );
             return;
         };
         self.composition_settings_status.clear();
@@ -415,7 +430,7 @@ impl AfterEffectsStudio {
 
     pub(crate) fn duplicate_active_composition(&mut self) {
         if self.project_model.compositions.is_empty() {
-            self.asset_status = "複製するコンポジションがありません。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("複製するコンポジションがありません。");
             return;
         }
         let source_index = self
@@ -449,7 +464,7 @@ impl AfterEffectsStudio {
             suffix += 1;
         }
         let Some(root) = cloned.first_mut() else {
-            self.asset_status = "コンポジションを複製できませんでした。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("コンポジションを複製できませんでした。");
             return;
         };
         root.name = name.clone();
@@ -477,7 +492,10 @@ impl AfterEffectsStudio {
         self.selected_effect_id = None;
         self.preview_revision = self.preview_revision.wrapping_add(1);
         self.sync_selected_layer_controls();
-        self.asset_status = format!("コンポジションを複製しました: {name}");
+        self.asset_status = crate::ame_studio_rust_i18n::trf(
+            "コンポジションを複製しました: {}",
+            &[&name],
+        );
         self.mark_project_changed();
     }
 
@@ -507,9 +525,12 @@ impl AfterEffectsStudio {
         });
         self.project_model.active_composition_idx = index.min(count - 2);
         self.asset_status = if removed_precomp_refs > 0 {
-            format!("コンポジションを削除し、参照していたプリコンポーズを {removed_precomp_refs} 件削除しました。")
+            crate::ame_studio_rust_i18n::trf(
+                "コンポジションを削除し、参照していたプリコンポーズを {} 件削除しました。",
+                &[&removed_precomp_refs.to_string()],
+            )
         } else {
-            "コンポジションを削除しました。".to_owned()
+            crate::ame_studio_rust_i18n::tr("コンポジションを削除しました。")
         };
         self.reset_active_composition_view_state();
         self.selected_layer_id = self
@@ -601,7 +622,10 @@ impl AfterEffectsStudio {
         composition.add_layer(layer);
         self.selected_layer_id = Some(layer_id);
         self.sync_selected_layer_controls();
-        self.asset_status = format!("コンポジションをプリコンポーズとして配置しました: {name}");
+        self.asset_status = crate::ame_studio_rust_i18n::trf(
+            "コンポジションをプリコンポーズとして配置しました: {}",
+            &[&name],
+        );
         self.mark_project_changed();
     }
 }

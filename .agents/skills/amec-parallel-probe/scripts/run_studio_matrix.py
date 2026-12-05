@@ -10,7 +10,7 @@ AMEC = os.environ.get("AMEC_BIN", "/home/aislopbox/AmeUI/target/debug/amec")
 STUDIO = sys.argv[1] if len(sys.argv) > 1 else "/home/aislopbox/kagari-linux-check/src/ui/ame/kagari_studio.ame"
 
 SCENE_LAYERS_SAMPLE = json.dumps([
-    {"id": "l1", "name": "メインタイトル・ネオン発光テキスト (縦書き)", "kind": "Text", "label": "Red", "indent": "", "selected": True, "align_selected": True, "has_children": True, "collapsed": False, "visible": True, "locked": False, "solo": False, "motion_blur": True, "has_audio": True, "audio_muted": False, "blend_mode": "Screen", "track_matte": "AlphaMatte"},
+    {"id": "l1", "name": "メインタイトル・ネオン発光テキスト (縦書き)", "kind": "Text", "kind_label": "Text", "label": "Red", "indent": "", "selected": True, "align_selected": True, "has_children": True, "collapsed": False, "visible": True, "locked": False, "solo": False, "motion_blur": True, "has_audio": True, "audio_muted": False, "blend_mode": "Screen", "track_matte": "AlphaMatte"},
 ], ensure_ascii=False)
 EFFECT_ITEMS_SAMPLE = json.dumps([
     {"id": "e1", "name": "Glow Pro (光学グロー)", "kind": "glow", "enabled": True, "selected": True, "can_move_up": False, "can_move_down": True},

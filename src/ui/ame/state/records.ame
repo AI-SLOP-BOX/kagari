@@ -2,6 +2,7 @@
     id: String;
     name: String;
     kind: String;
+    kind_label: String;
     label: String;
     indent: String;
     selected: Bool;

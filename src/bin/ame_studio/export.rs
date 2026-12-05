@@ -1,5 +1,9 @@
 use super::*;
 
+fn tr_msg(template: &str) -> String { crate::ame_studio_rust_i18n::tr(template) }
+
+fn tr_msgf(template: &str, parts: &[&str]) -> String { crate::ame_studio_rust_i18n::trf(template, parts) }
+
 pub(crate) struct AudioMixFileGuard(Option<std::path::PathBuf>);
 
 impl AudioMixFileGuard {
@@ -24,8 +28,9 @@ impl Drop for AudioMixFileGuard {
 }
 
 fn write_text_file_atomically(path: &std::path::Path, text: &str) -> Result<(), String> {
-    kagari_vfx::core::atomic_file::write_atomic(path, text.as_bytes())
-        .map_err(|error| format!("書き出しファイルを確定できません: {error}"))
+    kagari_vfx::core::atomic_file::write_atomic(path, text.as_bytes()).map_err(|error| {
+        tr_msgf("書き出しファイルを確定できません: {}", &[&error.to_string()])
+    })
 }
 
 pub(crate) fn find_existing_sequence_frame(
@@ -455,10 +460,7 @@ fn remove_owned_sequence_frame(
         Ok(true) => {}
         Ok(false) if std::fs::symlink_metadata(&path).is_ok() => {
             first_failure.get_or_insert_with(|| {
-                format!(
-                    "{} が別のファイルに置き換わったため削除しませんでした",
-                    path.display()
-                )
+                tr_msgf("{} が別のファイルに置き換わったため削除しませんでした", &[&path.display().to_string()])
             });
         }
         Ok(false) => {}
@@ -491,7 +493,7 @@ impl AfterEffectsStudio {
         let project_json = match serde_json::to_string(&self.project_model) {
             Ok(json) => json,
             Err(error) => {
-                self.render_status = format!("プロジェクトを保存できませんでした: {error}");
+                self.render_status = tr_msgf("プロジェクトを保存できませんでした: {}", &[&error.to_string()]);
                 return;
             }
         };
@@ -504,7 +506,7 @@ impl AfterEffectsStudio {
                     Some(kagari_vfx::core::mogrt_engine::EssentialProperty {
                         id: layer.id.clone(),
                         name: layer.name.clone(),
-                        comment: Some("テキストレイヤーの内容".to_owned()),
+                        comment: Some(tr_msg("テキストレイヤーの内容")),
                         target_layer_id: layer.id.clone(),
                         target_property_path: "text.content".to_owned(),
                         property_type:
@@ -527,16 +529,14 @@ impl AfterEffectsStudio {
         match kagari_vfx::core::mogrt_engine::MogrtPackage::new(manifest, project_json).to_json() {
             Ok(json) => match write_text_file_atomically(&path, &json) {
                 Ok(()) => {
-                    self.render_status =
-                        format!("Kagari テンプレートを保存しました: {}", path.display())
+                    self.render_status = tr_msgf("Kagari テンプレートを保存しました: {}", &[&path.display().to_string()])
                 }
                 Err(error) => {
-                    self.render_status =
-                        format!("Kagari テンプレートを保存できませんでした: {error}")
+                    self.render_status = tr_msgf("Kagari テンプレートを保存できませんでした: {}", &[&error.to_string()])
                 }
             },
             Err(error) => {
-                self.render_status = format!("Kagari テンプレートを生成できませんでした: {error}")
+                self.render_status = tr_msgf("Kagari テンプレートを生成できませんでした: {}", &[&error.to_string()])
             }
         }
     }
@@ -554,12 +554,16 @@ impl AfterEffectsStudio {
         };
         match kagari_vfx::core::lottie_exporter::export_project_to_json(&self.project_model) {
             Ok(json) => match write_text_file_atomically(&path, &json) {
-                Ok(()) => self.render_status = format!("Lottie を保存しました: {}", path.display()),
+                Ok(()) => {
+                    self.render_status = tr_msgf("Lottie を保存しました: {}", &[&path.display().to_string()])
+                }
                 Err(error) => {
-                    self.render_status = format!("Lottie を保存できませんでした: {error}")
+                    self.render_status = tr_msgf("Lottie を保存できませんでした: {}", &[&error.to_string()])
                 }
             },
-            Err(error) => self.render_status = format!("Lottie を書き出せません: {error}"),
+            Err(error) => {
+                self.render_status = tr_msgf("Lottie を書き出せません: {}", &[&error.to_string()])
+            }
         }
     }
 
@@ -577,16 +581,25 @@ impl AfterEffectsStudio {
         let composition = self.project_model.active_composition();
         match kagari_vfx::core::mlt_export::MltExporter::export_to_xml(composition) {
             Ok(xml) => match write_text_file_atomically(&path, &xml) {
-                Ok(()) => self.render_status = format!("MLT を保存しました: {}", path.display()),
-                Err(error) => self.render_status = format!("MLT を保存できませんでした: {error}"),
+                Ok(()) => {
+                    self.render_status = tr_msgf("MLT を保存しました: {}", &[&path.display().to_string()])
+                }
+                Err(error) => {
+                    self.render_status = tr_msgf("MLT を保存できませんでした: {}", &[&error.to_string()])
+                }
             },
-            Err(error) => self.render_status = format!("MLT を書き出せません: {error}"),
+            Err(error) => {
+                self.render_status = tr_msgf("MLT を書き出せません: {}", &[&error.to_string()])
+            }
         }
     }
 
     pub(crate) fn export_subtitles(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("SubRip 字幕", &["srt"])
+            .add_filter(
+                &tr_msg("SubRip 字幕"),
+                &["srt"],
+            )
             .set_file_name(format!(
                 "{}.srt",
                 self.project_name.trim().replace(['/', '\\', ':'], "_")
@@ -604,8 +617,12 @@ impl AfterEffectsStudio {
             srt
         };
         match write_text_file_atomically(&path, &export_path) {
-            Ok(()) => self.render_status = format!("字幕を保存しました: {}", path.display()),
-            Err(error) => self.render_status = format!("字幕を保存できませんでした: {error}"),
+            Ok(()) => {
+                self.render_status = tr_msgf("字幕を保存しました: {}", &[&path.display().to_string()])
+            }
+            Err(error) => {
+                self.render_status = tr_msgf("字幕を保存できませんでした: {}", &[&error.to_string()])
+            }
         }
     }
 
@@ -624,10 +641,16 @@ impl AfterEffectsStudio {
         let timeline = kagari_vfx::core::integration::OtioTimeline::from_composition(composition);
         match timeline.to_json() {
             Ok(json) => match write_text_file_atomically(&path, &json) {
-                Ok(()) => self.render_status = format!("OTIO を保存しました: {}", path.display()),
-                Err(error) => self.render_status = format!("OTIO を保存できませんでした: {error}"),
+                Ok(()) => {
+                    self.render_status = tr_msgf("OTIO を保存しました: {}", &[&path.display().to_string()])
+                }
+                Err(error) => {
+                    self.render_status = tr_msgf("OTIO を保存できませんでした: {}", &[&error.to_string()])
+                }
             },
-            Err(error) => self.render_status = format!("OTIO を生成できませんでした: {error}"),
+            Err(error) => {
+                self.render_status = tr_msgf("OTIO を生成できませんでした: {}", &[&error.to_string()])
+            }
         }
     }
 
@@ -647,24 +670,23 @@ impl AfterEffectsStudio {
             dest_dir,
             &filename,
         )?;
-        self.render_status = format!(
-            "プロジェクトを収集しました: {} (素材 {} 件コピー, 欠損 {} 件)",
-            report.project_file.display(),
-            report.copied_assets,
-            report.missing_assets
-        );
+        self.render_status = tr_msgf("プロジェクトを収集しました: {} (素材 {} 件コピー, 欠損 {} 件)", &[
+                &report.project_file.display().to_string(),
+                &report.copied_assets.to_string(),
+                &report.missing_assets.to_string(),
+            ]);
         Ok(report)
     }
 
     pub(crate) fn export_collect_project(&mut self) {
         let Some(folder) = rfd::FileDialog::new()
-            .set_title("プロジェクト収集先のフォルダを選択")
+            .set_title(&tr_msg("プロジェクト収集先のフォルダを選択"))
             .pick_folder()
         else {
             return;
         };
         if let Err(error) = self.collect_project_into_dir(&folder) {
-            self.render_status = format!("プロジェクトを収集できませんでした: {error}");
+            self.render_status = tr_msgf("プロジェクトを収集できませんでした: {}", &[&error.to_string()]);
         }
     }
 
@@ -687,14 +709,11 @@ impl AfterEffectsStudio {
             .and_then(|extension| extension.to_str())
             .is_some_and(|extension| extension.eq_ignore_ascii_case("gif"))
         {
-            self.render_status = "GIF の拡張子は .gif にしてください。".to_owned();
+            self.render_status = tr_msg("GIF の拡張子は .gif にしてください。");
             return;
         }
         if path.exists() {
-            self.render_status = format!(
-                "同名ファイルがあります: {}。別の保存先を選んでください。",
-                path.display()
-            );
+            self.render_status = tr_msgf("同名ファイルがあります: {}。別の保存先を選んでください。", &[&path.display().to_string()]);
             return;
         }
         let composition = self.project_model.active_composition().clone();
@@ -702,9 +721,7 @@ impl AfterEffectsStudio {
             .checked_mul(u64::from(composition.height.max(1)))
             .and_then(|pixels| pixels.checked_mul(4));
         if frame_bytes.is_none_or(|bytes| bytes > 256 * 1024 * 1024) {
-            self.render_status =
-                "1フレームが256 MiBを超えるため書き出せません。コンポジションの解像度を下げてください。"
-                    .to_owned();
+            self.render_status = tr_msg("1フレームが256 MiBを超えるため書き出せません。コンポジションの解像度を下げてください。");
             return;
         }
         let config = kagari_vfx::core::ffmpeg_export::ExportConfig {
@@ -759,20 +776,20 @@ impl AfterEffectsStudio {
                 }
                 if worker.join().is_err() {
                     let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(
-                        "GIF書き出しworkerが異常終了しました。出力を確認してください。".to_owned(),
+                        tr_msg("GIF書き出しworkerが異常終了しました。出力を確認してください。"),
                     ));
                 }
             });
         let worker = match spawn_result {
             Ok(worker) => worker,
             Err(error) => {
-                self.render_status = format!("GIF 書き出しを開始できませんでした: {error}");
+                self.render_status = tr_msgf("GIF 書き出しを開始できませんでした: {}", &[&error.to_string()]);
                 return;
             }
         };
         self.video_output_path = path.to_string_lossy().into_owned();
         self.render_progress = 0;
-        self.render_status = "GIF を書き出しています…".to_owned();
+        self.render_status = tr_msg("GIF を書き出しています…");
         self.render_events = Some(receiver);
         self.render_cancel = Some(cancel);
         self.render_worker = Some(worker);

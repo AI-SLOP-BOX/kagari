@@ -60,7 +60,7 @@
       gen_color_bars: "Color Bars"; gen_grid: "Grid"; gen_4color: "4-Color Gradient"; gen_cells: "Cells";
       saber_beam: "Saber Beam"; cleanplate: "Clean Plate"; scene_hierarchy: "Scene Hierarchy"; collapse_all: "Collapse All";
       expand_all: "Expand All"; show_all_layers: "Show All"; hide_all_layers: "Hide All"; scene_search_ph: "Search name, type, asset path";
-      sort_order: "Order"; no_layer_matches: "No layers match the search."; scene_empty_hint: "No layers in this composition yet. Add media or shapes."; align_distribute: "Align & Distribute";
+      sort_order: "Order"; no_layer_matches: "No layers match the search."; scene_empty_hint: "No layers in this composition yet. Add media or shapes."; align_distribute: "Align & Distribute"; layer_align_badge: "Align"; selected_now: "Selected"; align_targets_lbl: "alignment target(s)";
       select_all_btn: "All"; align_basis_comp: "To: Composition"; align_basis_sel: "To: Selection"; align_h: "H";
       align_v: "V"; btn_left: "Left"; btn_center: "Center"; btn_right: "Right";
       btn_top: "Top"; btn_bottom: "Bottom"; dist_centers: "Distribute Centers"; dist_need3: "Select 3 or more unlocked layers to distribute.";
@@ -315,7 +315,7 @@
       gen_color_bars: "カラーバー"; gen_grid: "グリッド"; gen_4color: "4色グラデ"; gen_cells: "セル模様";
       saber_beam: "Saberビーム"; cleanplate: "クリーンプレート"; scene_hierarchy: "シーン階層"; collapse_all: "すべて畳む";
       expand_all: "すべて展開"; show_all_layers: "すべて表示"; hide_all_layers: "すべて非表示"; scene_search_ph: "名前・種類・素材パスで検索";
-      sort_order: "並び順"; no_layer_matches: "検索条件に一致するレイヤーはありません。"; scene_empty_hint: "コンポジションにレイヤーがありません。素材やシェイプを追加できます。"; align_distribute: "整列と分布";
+      sort_order: "並び順"; no_layer_matches: "検索条件に一致するレイヤーはありません。"; scene_empty_hint: "コンポジションにレイヤーがありません。素材やシェイプを追加できます。"; align_distribute: "整列と分布"; layer_align_badge: "整列"; selected_now: "選択中"; align_targets_lbl: "整列対象";
       select_all_btn: "全て"; align_basis_comp: "基準: コンポジション"; align_basis_sel: "基準: 選択範囲"; align_h: "横";
       align_v: "縦"; btn_left: "左"; btn_center: "中央"; btn_right: "右";
       btn_top: "上"; btn_bottom: "下"; dist_centers: "中心を等間隔"; dist_need3: "分布にはロック解除済みのレイヤーを3つ以上選択してください。";

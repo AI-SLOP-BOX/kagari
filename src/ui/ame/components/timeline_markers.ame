@@ -36,9 +36,9 @@ component LayerMarkerTrackList() {
       ForEach(timeline_layers, layer, key: id, height: 200, row_height: 52, overscan: 5) {
             HStack(spacing: 5, align_items: center) {
               If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small) } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small) }
-              Caption("{layer.kind}")
+              Caption("{layer.kind_label}")
               Spacer
-              If(layer.selected) { Caption("選択中") }
+              If(layer.selected) { Caption("{t.selected_now}") }
             }
       }
     } else {

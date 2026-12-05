@@ -145,8 +145,10 @@ impl AfterEffectsStudio {
             "layer_label_color_label",
             Value::String(
                 selected_layer
-                    .map(|layer| layer_label_color_label(layer.label).to_owned())
-                    .unwrap_or_else(|| "なし".to_owned()),
+                    .map(|layer| {
+                        crate::ame_studio_rust_i18n::tr(layer_label_color_label(layer.label))
+                    })
+                    .unwrap_or_else(|| crate::ame_studio_rust_i18n::tr("なし")),
             ),
         )?;
         self.ui.set_binding(
@@ -161,9 +163,8 @@ impl AfterEffectsStudio {
             "mask_mode_label",
             Value::String(
                 selected_mask
-                    .map(|mask| mask_mode_label(mask.mode))
-                    .unwrap_or("加算")
-                    .to_owned(),
+                    .map(|mask| crate::ame_studio_rust_i18n::tr(mask_mode_label(mask.mode)))
+                    .unwrap_or_else(|| crate::ame_studio_rust_i18n::tr("加算")),
             ),
         )?;
         self.ui.set_binding(
@@ -200,9 +201,9 @@ impl AfterEffectsStudio {
         self.ui.set_binding(
             "keyframe_status",
             Value::String(if selected_keyframes.is_empty() {
-                "選択レイヤーにキーなし".to_owned()
+                crate::ame_studio_rust_i18n::tr("選択レイヤーにキーなし")
             } else {
-                format!("{} キー", selected_keyframes.len())
+                crate::ame_studio_rust_i18n::trf("{} キー", &[&selected_keyframes.len().to_string()])
             }),
         )?;
         let graph_effect = selected_layer.and_then(|layer| {
@@ -284,7 +285,7 @@ impl AfterEffectsStudio {
                             format!(
                                 "{} · {} · {}",
                                 effect.name,
-                                label,
+                                crate::ame_studio_rust_i18n::tr(&label),
                                 graph_color_component_name(self.graph_channel)
                             )
                         })
@@ -297,8 +298,10 @@ impl AfterEffectsStudio {
             self.graph_channel == GraphChannel::EffectParameter || graph_color_channel;
         self.ui
             .set_binding("graph_effect_channel", Value::Bool(effect_value_channel))?;
-        self.ui
-            .set_binding("graph_channel_label", Value::String(graph_channel_label))?;
+        self.ui.set_binding(
+            "graph_channel_label",
+            Value::String(crate::ame_studio_rust_i18n::tr(&graph_channel_label)),
+        )?;
         let graph_channels = selected_layer
             .map(|layer| {
                 GraphChannel::ALL
@@ -316,7 +319,7 @@ impl AfterEffectsStudio {
                                     | GraphChannel::EffectColorAlpha
                             ) || !graph_effect_colors.is_empty())
                     })
-                    .map(|(index, channel)| {
+            .map(|(index, channel)| {
                         let label = if *channel == GraphChannel::EffectParameter {
                             selected_layer
                                 .and_then(|layer| {
@@ -346,7 +349,7 @@ impl AfterEffectsStudio {
                                             format!(
                                                 "{} · {} · {}",
                                                 effect.name,
-                                                label,
+                                                crate::ame_studio_rust_i18n::tr(label),
                                                 graph_color_component_name(*channel)
                                             )
                                         })
@@ -357,7 +360,7 @@ impl AfterEffectsStudio {
                         };
                         Value::Record(std::collections::BTreeMap::from([
                             ("id".to_owned(), Value::String(index.to_string())),
-                            ("label".to_owned(), Value::String(label)),
+                            ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(&label))),
                             (
                                 "selected".to_owned(),
                                 Value::Bool(*channel == self.graph_channel),
@@ -375,7 +378,7 @@ impl AfterEffectsStudio {
                             ("id".to_owned(), Value::String(index.to_string())),
                             (
                                 "label".to_owned(),
-                                Value::String(channel.label().to_owned()),
+                                Value::String(crate::ame_studio_rust_i18n::tr(channel.label())),
                             ),
                             (
                                 "selected".to_owned(),
@@ -403,15 +406,15 @@ impl AfterEffectsStudio {
                     let label = if graph_color_channel {
                         format!(
                             "{} · {}",
-                            label,
+                            crate::ame_studio_rust_i18n::tr(label),
                             graph_color_component_name(self.graph_channel)
                         )
                     } else {
-                        label.clone()
+                        crate::ame_studio_rust_i18n::tr(label)
                     };
                     Value::Record(std::collections::BTreeMap::from([
                         ("id".to_owned(), Value::String(id.clone())),
-                        ("label".to_owned(), Value::String(label)),
+                        ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(&label))),
                         (
                             "selected".to_owned(),
                             Value::Bool(
@@ -439,10 +442,10 @@ impl AfterEffectsStudio {
                     self.current_frame,
                 )
             })
-            .unwrap_or_else(|| "キー未選択".to_owned());
+            .unwrap_or_else(|| crate::ame_studio_rust_i18n::tr("キー未選択"));
         self.ui.set_binding(
             "graph_interpolation_label",
-            Value::String(graph_interpolation),
+            Value::String(crate::ame_studio_rust_i18n::tr(&graph_interpolation)),
         )?;
         self.ui.set_binding(
             "graph_has_keyframes",

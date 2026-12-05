@@ -1014,5 +1014,8 @@
   "settings_experimental_hint": "開発中の機能と、このビルドについての情報です。",
   "media_cache_lbl": "メディアキャッシュ",
   "clear_cache_btn2": "キャッシュを削除",
-  "follow_project_lbl": "プロジェクトの設定に従う"
+  "follow_project_lbl": "プロジェクトの設定に従う",
+  "layer_align_badge": "整列",
+  "selected_now": "選択中",
+  "align_targets_lbl": "整列対象"
 }

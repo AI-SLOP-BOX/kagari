@@ -45,6 +45,10 @@ impl AfterEffectsStudio {
                     ("name".to_owned(), Value::String(layer.name.clone())),
                     ("kind".to_owned(), Value::String(kind.to_owned())),
                     (
+                        "kind_label".to_owned(),
+                        Value::String(crate::ame_studio_rust_i18n::tr(kind)),
+                    ),
+                    (
                         "label".to_owned(),
                         Value::String(layer_label_color_label(layer.label).to_owned()),
                     ),
@@ -93,23 +97,23 @@ impl AfterEffectsStudio {
                     ("audio_muted".to_owned(), Value::Bool(layer.audio_muted)),
                     (
                         "blend_mode".to_owned(),
-                        Value::String(blend_mode_label(layer.blend_mode).to_owned()),
+                        Value::String(crate::ame_studio_rust_i18n::tr(blend_mode_label(layer.blend_mode))),
                     ),
                     (
                         "track_matte".to_owned(),
                         Value::String(match layer.track_matte {
-                            kagari_vfx::core::timeline::TrackMatteMode::None => "なし".to_owned(),
+                            kagari_vfx::core::timeline::TrackMatteMode::None => crate::ame_studio_rust_i18n::tr("なし"),
                             kagari_vfx::core::timeline::TrackMatteMode::AlphaMatte => {
-                                "α".to_owned()
+                                crate::ame_studio_rust_i18n::tr("α")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::AlphaMatteInverted => {
-                                "α反転".to_owned()
+                                crate::ame_studio_rust_i18n::tr("α反転")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::LumaMatte => {
-                                "輝度".to_owned()
+                                crate::ame_studio_rust_i18n::tr("輝度")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::LumaMatteInverted => {
-                                "輝度反転".to_owned()
+                                crate::ame_studio_rust_i18n::tr("輝度反転")
                             }
                         }),
                     ),
@@ -223,6 +227,10 @@ impl AfterEffectsStudio {
                     ("name".to_owned(), Value::String(layer.name.clone())),
                     ("kind".to_owned(), Value::String(kind.to_owned())),
                     (
+                        "kind_label".to_owned(),
+                        Value::String(crate::ame_studio_rust_i18n::tr(kind)),
+                    ),
+                    (
                         "label".to_owned(),
                         Value::String(layer_label_color_badge(layer.label).to_owned()),
                     ),
@@ -271,23 +279,23 @@ impl AfterEffectsStudio {
                     ("audio_muted".to_owned(), Value::Bool(layer.audio_muted)),
                     (
                         "blend_mode".to_owned(),
-                        Value::String(blend_mode_label(layer.blend_mode).to_owned()),
+                        Value::String(crate::ame_studio_rust_i18n::tr(blend_mode_label(layer.blend_mode))),
                     ),
                     (
                         "track_matte".to_owned(),
                         Value::String(match layer.track_matte {
-                            kagari_vfx::core::timeline::TrackMatteMode::None => "なし".to_owned(),
+                            kagari_vfx::core::timeline::TrackMatteMode::None => crate::ame_studio_rust_i18n::tr("なし"),
                             kagari_vfx::core::timeline::TrackMatteMode::AlphaMatte => {
-                                "α".to_owned()
+                                crate::ame_studio_rust_i18n::tr("α")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::AlphaMatteInverted => {
-                                "α反転".to_owned()
+                                crate::ame_studio_rust_i18n::tr("α反転")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::LumaMatte => {
-                                "輝度".to_owned()
+                                crate::ame_studio_rust_i18n::tr("輝度")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::LumaMatteInverted => {
-                                "輝度反転".to_owned()
+                                crate::ame_studio_rust_i18n::tr("輝度反転")
                             }
                         }),
                     ),

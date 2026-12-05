@@ -93,7 +93,7 @@ component SceneHierarchyPanel() {
       Text("{t.scene_hierarchy}", size: 14)
       Button("{t.collapse_all}", action: collapse_all_scene_groups, tone: ghost, size: small)
       Button("{t.expand_all}", action: expand_all_scene_groups, tone: ghost, size: small)
-      Caption("{align_selected_count} 整列対象")
+      Caption("{align_selected_count} {t.align_targets_lbl}")
     }
     HStack(spacing: 4, align_items: center) {
       Caption("表示")
@@ -111,10 +111,10 @@ component SceneHierarchyPanel() {
                 Caption("{layer.indent}")
                 If(layer.has_children) { If(layer.collapsed) { IconButton("chevron_right", action: toggle_scene_group, tone: ghost, size: small) } else { IconButton("chevron_down", action: toggle_scene_group, tone: ghost, size: small) } } else { Icon("tree_branch", 14) }
                 Grow(1) { MaxWidth(100) { If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small) } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small) } } }
-                Caption("{layer.kind}")
+                Caption("{layer.kind_label}")
               }
               Wrap(item_spacing: 3, line_spacing: 3) {
-                If(layer.align_selected) { Button("整列", action: toggle_alignment_layer_selection, tone: primary, size: small, disabled: layer.locked) } else { Button("整列", action: toggle_alignment_layer_selection, tone: ghost, size: small, disabled: layer.locked) }
+                If(layer.align_selected) { Button("{t.layer_align_badge}", action: toggle_alignment_layer_selection, tone: primary, size: small, disabled: layer.locked) } else { Button("{t.layer_align_badge}", action: toggle_alignment_layer_selection, tone: ghost, size: small, disabled: layer.locked) }
                 Button("{layer.label}", action: cycle_layer_label_color, tone: ghost, size: small, disabled: layer.locked)
                 If(layer.visible) { IconButton("eye", action: toggle_layer_visibility, tone: primary, size: small) } else { IconButton("eye_off", action: toggle_layer_visibility, tone: ghost, size: small) }
                 If(layer.locked) { IconButton("lock", action: toggle_layer_lock, tone: primary, size: small) } else { IconButton("unlock", action: toggle_layer_lock, tone: ghost, size: small) }

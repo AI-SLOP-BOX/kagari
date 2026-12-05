@@ -434,9 +434,10 @@ fn read_preferences_from_disk() -> Result<serde_json::Value, String> {
     use std::io::Read;
 
     let primary = preferences_path();
-    let mut paths = vec![primary.clone()];
     // Under the test sandbox the legacy HOME fallback must stay off, or tests
     // would still read the developer's real legacy preferences file.
+    #[cfg_attr(test, allow(unused_mut))]
+    let mut paths = vec![primary.clone()];
     #[cfg(not(test))]
     if let Some(home) = std::env::var_os("HOME") {
         let legacy = std::path::PathBuf::from(home).join(".kagari_prefs.json");

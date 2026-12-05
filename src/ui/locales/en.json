@@ -1014,5 +1014,8 @@
   "settings_experimental_hint": "In-development features and build information.",
   "media_cache_lbl": "Media Cache",
   "clear_cache_btn2": "Clear Cache",
-  "follow_project_lbl": "Follow Project"
+  "follow_project_lbl": "Follow Project",
+  "layer_align_badge": "Align",
+  "selected_now": "Selected",
+  "align_targets_lbl": "alignment target(s)"
 }

@@ -3,7 +3,8 @@ use super::*;
 impl AfterEffectsStudio {
     pub(crate) fn apply_animation_preset(&mut self, preset_id: &str) {
         let Some(layer_id) = self.selected_layer_id.clone() else {
-            self.animation_preset_status = "レイヤーを選択してください。".to_owned();
+            self.animation_preset_status =
+                crate::ame_studio_rust_i18n::tr("レイヤーを選択してください。");
             return;
         };
         let composition = self.project_model.active_composition_mut();
@@ -12,7 +13,8 @@ impl AfterEffectsStudio {
             .iter_mut()
             .find(|layer| layer.id == layer_id && !layer.locked)
         else {
-            self.animation_preset_status = "レイヤーがロックされています。".to_owned();
+            self.animation_preset_status =
+                crate::ame_studio_rust_i18n::tr("レイヤーがロックされています。");
             return;
         };
         let applied = kagari_vfx::core::animation_presets::apply_by_name(
@@ -21,9 +23,9 @@ impl AfterEffectsStudio {
             self.current_frame,
         );
         self.animation_preset_status = if applied {
-            format!("適用しました: {preset_id}")
+            crate::ame_studio_rust_i18n::trf("適用しました: {}", &[preset_id])
         } else {
-            "プリセットを適用できませんでした。".to_owned()
+            crate::ame_studio_rust_i18n::tr("プリセットを適用できませんでした。")
         };
         if applied {
             self.mark_project_changed();

@@ -271,9 +271,9 @@ impl AfterEffectsStudio {
             .find(|layer| layer.id == layer_id)
         {
             if layer.locked {
-                self.asset_status = format!(
+                self.asset_status = crate::ame_studio_rust_i18n::trf(
                     "「{}」はロック中のためラベル色を変更できません。",
-                    layer.name
+                    &[&layer.name],
                 );
                 return;
             }
@@ -333,9 +333,9 @@ impl AfterEffectsStudio {
             .find(|layer| layer.id == layer_id)
         {
             if layer.locked {
-                self.asset_status = format!(
+                self.asset_status = crate::ame_studio_rust_i18n::trf(
                     "「{}」はロック中のためラベル色を変更できません。",
-                    layer.name
+                    &[&layer.name],
                 );
                 return;
             }

@@ -523,7 +523,9 @@ pub(crate) fn run_aegp_host_self_test() -> Result<String, String> {
             pixels[1]
         ));
     }
-    Ok("AEGP C-ABI セルフテスト成功 (PF_Cmd_RENDER 4x4 ARGB32 OK)".to_owned())
+    Ok(crate::ame_studio_rust_i18n::tr(
+        "AEGP C-ABI セルフテスト成功 (PF_Cmd_RENDER 4x4 ARGB32 OK)",
+    ))
 }
 
 #[cfg(test)]

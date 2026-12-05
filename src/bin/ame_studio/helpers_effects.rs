@@ -483,7 +483,7 @@ pub(crate) fn graph_effect_parameter_label(
     scalar_effect_parameters(&effect.effect_type)
         .into_iter()
         .find(|(id, _)| Some(id.as_str()) == parameter_id)
-        .map(|(_, label)| format!("{} · {}", effect.name, label))
+        .map(|(_, label)| format!("{} · {}", effect.name, crate::ame_studio_rust_i18n::tr(&label)))
 }
 
 pub(crate) fn scalar_effect_track<'a>(

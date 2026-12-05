@@ -314,9 +314,12 @@ impl AfterEffectsStudio {
                     ("id".to_owned(), Value::String(def.id.to_owned())),
                     (
                         "category".to_owned(),
-                        Value::String(def.category_label.to_owned()),
+                        Value::String(crate::ame_studio_rust_i18n::tr(def.category_label)),
                     ),
-                    ("label".to_owned(), Value::String(def.label.to_owned())),
+                    (
+                        "label".to_owned(),
+                        Value::String(crate::ame_studio_rust_i18n::tr(def.label)),
+                    ),
                     ("keys".to_owned(), Value::String(keys)),
                 ]))
             })

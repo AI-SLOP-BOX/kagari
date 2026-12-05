@@ -7,7 +7,11 @@ pub(crate) fn media_file_status(path: &str) -> String {
     if media_path.is_file() {
         name
     } else {
-        format!("{name} · ファイルが見つかりません")
+        format!(
+            "{} · {}",
+            name,
+            crate::ame_studio_rust_i18n::tr("ファイルが見つかりません")
+        )
     }
 }
 
