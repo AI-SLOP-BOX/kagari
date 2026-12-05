@@ -34,7 +34,7 @@ component EffectPanel() {
           Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#141820") {
             Wrap(item_spacing: 3, line_spacing: 3) {
               If(effect_cat_all) { Button("{t.fx_all}", action: effect_cat_all, tone: primary, size: small) } else { Button("{t.fx_all}", action: effect_cat_all, tone: ghost, size: small) }
-              If(effect_cat_color) { Button("色調", action: effect_cat_color, tone: primary, size: small) } else { Button("色調", action: effect_cat_color, tone: ghost, size: small) }
+              If(effect_cat_color) { Button("{t.fx_color_tone}", action: effect_cat_color, tone: primary, size: small) } else { Button("{t.fx_color_tone}", action: effect_cat_color, tone: ghost, size: small) }
               If(effect_cat_blur) { Button("{t.fx_cat_blur}", action: effect_cat_blur, tone: primary, size: small) } else { Button("{t.fx_cat_blur}", action: effect_cat_blur, tone: ghost, size: small) }
               If(effect_cat_distort) { Button("{t.fx_cat_distort}", action: effect_cat_distort, tone: primary, size: small) } else { Button("{t.fx_cat_distort}", action: effect_cat_distort, tone: ghost, size: small) }
               If(effect_cat_key) { Button("{t.fx_cat_key_special}", action: effect_cat_key, tone: primary, size: small) } else { Button("{t.fx_cat_key_special}", action: effect_cat_key, tone: ghost, size: small) }
@@ -44,7 +44,7 @@ component EffectPanel() {
             VStack(spacing: 2) {
             If(effect_cat_all || effect_cat_color) {
               Wrap(item_spacing: 2, line_spacing: 2) {
-                Button("色調", action: add_color_tint, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("{t.fx_color_tone}", action: add_color_tint, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("HSL", action: add_hue_saturation, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("Levels", action: add_levels, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("Curves", action: add_curves, tone: ghost, size: small, disabled: selected_layer_locked)
@@ -65,7 +65,7 @@ component EffectPanel() {
                 Button("CompoundBlur", action: add_compound_blur, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("Sharpen", action: add_sharpen, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("LightSweep", action: add_light_sweep, tone: ghost, size: small, disabled: selected_layer_locked)
-                Button("色収差", action: add_chromatic_aberration, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("{t.fx_chromatic}", action: add_chromatic_aberration, tone: ghost, size: small, disabled: selected_layer_locked)
               }
             }
             If(effect_cat_all || effect_cat_distort) {
@@ -74,7 +74,7 @@ component EffectPanel() {
                 Button("CC Lens", action: add_cc_lens, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("Turbulent", action: add_turbulent_displace, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("Vortex", action: add_vortex, tone: ghost, size: small, disabled: selected_layer_locked)
-                Button("極座標", action: add_polar_coordinates, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("{t.fx_polar}", action: add_polar_coordinates, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("WaveWarp", action: add_wave_warp, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("MeshWarp", action: add_mesh_warp, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("CornerPin", action: add_corner_pin, tone: ghost, size: small, disabled: selected_layer_locked)
@@ -87,8 +87,8 @@ component EffectPanel() {
                 Button("{t.fx_cat_keying}", action: add_chroma_key, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("LumaKey", action: add_luma_key_range, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("MatteChoker", action: apply_matte_choker, tone: ghost, size: small, disabled: selected_layer_locked)
-                Button("影", action: add_drop_shadow, tone: ghost, size: small, disabled: selected_layer_locked)
-                Button("粒状", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("{t.fx_shadow}", action: add_drop_shadow, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("{t.fx_grain}", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("{t.fx_cat_fractal}", action: add_fractal_noise, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("CRT", action: add_crt_scanlines, tone: ghost, size: small, disabled: selected_layer_locked)
                 Button("Mosaic", action: add_mosaic, tone: ghost, size: small, disabled: selected_layer_locked)
@@ -185,9 +185,9 @@ component ColorWorkspacePanel() {
         Wrap(item_spacing: 4, line_spacing: 4) {
           Button("HSL", action: add_hue_saturation, tone: ghost, size: small, disabled: selected_layer_locked)
           Button("Levels", action: add_levels, tone: ghost, size: small, disabled: selected_layer_locked)
-          Button("色調", action: add_color_tint, tone: ghost, size: small, disabled: selected_layer_locked)
+          Button("{t.fx_color_tone}", action: add_color_tint, tone: ghost, size: small, disabled: selected_layer_locked)
           Button("{t.fx_cat_vignette}", action: add_vignette, tone: ghost, size: small, disabled: selected_layer_locked)
-          Button("粒状", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
+          Button("{t.fx_grain}", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
           Button("WB", action: add_white_balance, tone: ghost, size: small, disabled: selected_layer_locked)
           Button("Tritone", action: add_tritone, tone: ghost, size: small, disabled: selected_layer_locked)
         }
@@ -211,7 +211,7 @@ component ColorWorkspacePanel() {
     Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 5) {
       Wrap(item_spacing: 6, line_spacing: 3) {
         Text("{t.fx_engine_hub}", size: 14).weight(semibold)
-        If(engine_hub_expanded) { Button("{t.fx_close}", action: engine_hub_toggle, tone: ghost, size: small) } else { Button("展開 (13機能)", action: engine_hub_toggle, tone: ghost, size: small) }
+        If(engine_hub_expanded) { Button("{t.fx_close}", action: engine_hub_toggle, tone: ghost, size: small) } else { Button("{t.fx_expand_all}", action: engine_hub_toggle, tone: ghost, size: small) }
       }
       If(engine_hub_expanded) {
         Wrap(item_spacing: 3, line_spacing: 3) {
@@ -219,7 +219,7 @@ component ColorWorkspacePanel() {
           Button("{t.fx_cat_grain}", action: engine_analyze_film_grain, tone: ghost, size: small)
           Button("ProKeyer", action: engine_run_pro_keyer, tone: ghost, size: small)
           Button("DAG/ROI", action: engine_run_deep_and_node_graph, tone: ghost, size: small)
-          Button("Roto調整", action: engine_run_roto_refine, tone: ghost, size: small)
+          Button("{t.fx_roto_refine}", action: engine_run_roto_refine, tone: ghost, size: small)
           Button("MoGraph3D", action: engine_run_mograph_cloner, tone: ghost, size: small)
           Button("{t.fx_cat_3d_distort}", action: engine_run_sfm_and_lens, tone: ghost, size: small)
           Button("{t.fx_cat_cleanplate}", action: engine_run_temporal_cleanplate, tone: ghost, size: small)

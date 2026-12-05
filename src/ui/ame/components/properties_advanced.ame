@@ -5,8 +5,8 @@ component MaskProperties() {
       Caption("{t.sec_mask}")
       Spacer
       Button("{t.path_lbl}", action: mask_path_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked || !has_layer_masks)
-      Button("矩形", action: add_rect_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("楕円", action: add_ellipse_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.mask_rect}", action: add_rect_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.mask_ellipse}", action: add_ellipse_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
     }
     Wrap(item_spacing: 5, line_spacing: 4) {
       Button("{t.auto_trace}", action: auto_trace_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
@@ -17,7 +17,7 @@ component MaskProperties() {
       } else {
         Select(mask_caf_mode, action: select_mask_caf_mode) {
           Option("オブジェクト", "{t.mask_object}")
-          Option("表面", "表面")
+          Option("表面", "{t.mask_surface}")
           Option("エッジブレンド", "{t.edge_blend}")
         }
       }
@@ -27,8 +27,8 @@ component MaskProperties() {
         HStack(spacing: 4, align_items: center) {
           Button("{mask.name}", action: select_mask, tone: ghost, size: small, disabled: selected_layer_locked)
           Caption("{mask.mode}")
-          If(mask.enabled) { Button("表示", action: toggle_mask_enabled, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("無効", action: toggle_mask_enabled, tone: ghost, size: small, disabled: selected_layer_locked) }
-          Button("削除", action: remove_mask, tone: destructive, size: small, disabled: selected_layer_locked)
+          If(mask.enabled) { Button("{t.mask_show}", action: toggle_mask_enabled, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.off}", action: toggle_mask_enabled, tone: ghost, size: small, disabled: selected_layer_locked) }
+          Button("{t.mask_delete}", action: remove_mask, tone: destructive, size: small, disabled: selected_layer_locked)
         }
       }
       HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.opt_name}") } If(selected_layer_locked) { Caption("{selected_mask_name}") } else { TextField(selected_mask_name, "Mask 1", action: mask_name_changed) } }
@@ -38,20 +38,20 @@ component MaskProperties() {
           Caption("{mask_mode_label}")
         } else {
           Select(mask_mode_label, action: select_mask_mode) {
-            Option("加算", "加算")
-            Option("減算", "減算")
-            Option("交差", "交差")
+            Option("加算", "{t.mask_mode_add}")
+            Option("減算", "{t.mask_mode_subtract}")
+            Option("交差", "{t.mask_mode_intersect}")
             Option("明るく", "{t.bm_lighten}")
             Option("暗く", "{t.bm_darken}")
-            Option("差分", "差分")
+            Option("差分", "{t.mask_mode_difference}")
             Option("なし", "{t.none_lbl}")
           }
         }
-        Button("反転", action: toggle_mask_inverted, tone: ghost, size: small, disabled: selected_layer_locked)
+        Button("{t.mask_invert}", action: toggle_mask_inverted, tone: ghost, size: small, disabled: selected_layer_locked)
       }
       HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_feather}") } If(selected_layer_locked) { Caption("{mask_feather}") } else { TextField(mask_feather, "0", action: mask_feather_changed) } Caption("px") IconButton("diamond", action: mask_feather_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
-      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("不透明度") } If(selected_layer_locked) { Caption("{mask_opacity}") } else { TextField(mask_opacity, "100", action: mask_opacity_changed) } Caption("%") IconButton("diamond", action: mask_opacity_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
-      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("拡張") } If(selected_layer_locked) { Caption("{mask_expansion}") } else { TextField(mask_expansion, "0", action: mask_expansion_changed) } Caption("px") IconButton("diamond", action: mask_expansion_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
+      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_opacity}") } If(selected_layer_locked) { Caption("{mask_opacity}") } else { TextField(mask_opacity, "100", action: mask_opacity_changed) } Caption("%") IconButton("diamond", action: mask_opacity_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
+      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_expansion}") } If(selected_layer_locked) { Caption("{mask_expansion}") } else { TextField(mask_expansion, "0", action: mask_expansion_changed) } Caption("px") IconButton("diamond", action: mask_expansion_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
       Caption("{t.mask_canvas_hint}")
     } else {
       Caption("{t.mask_add_hint}")
@@ -79,7 +79,7 @@ component LayerOptionsProperties() {
       Caption("{t.use_comp_shutter}")
     }
     Wrap(item_spacing: 5, line_spacing: 3) {
-      Caption("自動方向")
+      Caption("{t.auto_orient}")
       If(selected_layer_locked) {
         HStack(spacing: 5, align_items: center) {
           Caption("{layer_auto_orient_label}")
@@ -94,22 +94,22 @@ component LayerOptionsProperties() {
           }
           Select(layer_label_color_label, action: select_layer_label_color) {
             Option("なし", "{t.none_lbl}")
-            Option("赤", "赤")
-            Option("黄", "黄")
-            Option("水色", "水色")
-            Option("桃", "桃")
-            Option("藤", "藤")
-            Option("橙", "橙")
-            Option("緑", "緑")
-            Option("青", "青")
-            Option("紫", "紫")
+            Option("赤", "{t.lbl_red}")
+            Option("黄", "{t.lbl_yellow}")
+            Option("水色", "{t.lbl_aqua}")
+            Option("桃", "{t.lbl_pink}")
+            Option("藤", "{t.lbl_lavender}")
+            Option("橙", "{t.lbl_peach}")
+            Option("緑", "{t.lbl_green}")
+            Option("青", "{t.lbl_blue}")
+            Option("紫", "{t.lbl_purple}")
           }
         }
       }
     }
     If(layer_auto_orient_label == "点を向く") {
       HStack(spacing: 5, align_items: center) {
-        Caption("注視点")
+        Caption("{t.look_at}")
         If(selected_layer_locked) { Caption("{layer_auto_orient_point_x}") } else { TextField(layer_auto_orient_point_x, "960", action: auto_orient_point_x_changed) }
         If(selected_layer_locked) { Caption("{layer_auto_orient_point_y}") } else { TextField(layer_auto_orient_point_y, "540", action: auto_orient_point_y_changed) }
       }
@@ -133,7 +133,7 @@ component LayerMarkerProperties() {
       If(has_selected_layer_marker) {
         HStack(spacing: 5, align_items: center) {
           If(selected_layer_locked) { Caption("{layer_marker_label}") } else { TextField(layer_marker_label, "{t.marker_name}", action: layer_marker_label_changed) }
-          Button("削除", action: remove_layer_marker, tone: destructive, size: small, disabled: selected_layer_locked)
+          Button("{t.mask_delete}", action: remove_layer_marker, tone: destructive, size: small, disabled: selected_layer_locked)
         }
       } else { Caption("{t.marker_pick_hint}") }
     } else {

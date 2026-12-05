@@ -1,40 +1,40 @@
 component LayerCompositeProperties() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Caption("▎ 合成")
+    Caption("{t.pa_composite}")
     Wrap(item_spacing: 5, line_spacing: 2) {
       MinWidth(78) { Caption("{t.blend_lbl}") }
       If(selected_layer_locked) {
         Caption("{selected_blend_mode_label}")
       } else {
         Select(selected_blend_mode, action: select_layer_blend_mode) {
-          Option("Normal", "通常 (Normal)")
-          Option("Multiply", "乗算 (Multiply)")
+          Option("Normal", "{t.bmv_normal}")
+          Option("Multiply", "{t.bmv_multiply}")
           Option("Screen", "{t.bm_screen}")
           Option("Overlay", "{t.bm_overlay}")
-          Option("Add", "加算 (Add)")
+          Option("Add", "{t.bmv_add}")
           Option("LinearDodge", "{t.bm_dodge_linear}")
-          Option("Darken", "比較(暗) (Darken)")
-          Option("Lighten", "比較(明) (Lighten)")
+          Option("Darken", "{t.bmv_darken}")
+          Option("Lighten", "{t.bmv_lighten}")
           Option("SoftLight", "{t.bm_soft_light}")
           Option("HardLight", "{t.bm_hard_light}")
           Option("Difference", "{t.bm_difference}")
-          Option("Exclusion", "除外")
-          Option("Subtract", "減算")
-          Option("Divide", "除算")
+          Option("Exclusion", "{t.bmv_exclusion}")
+          Option("Subtract", "{t.mask_mode_subtract}")
+          Option("Divide", "{t.bmv_divide}")
           Option("ColorBurn", "{t.bm_burn_color}")
           Option("LinearBurn", "{t.bm_burn_linear}")
           Option("ColorDodge", "{t.bm_dodge_color}")
           Option("VividLight", "{t.bm_vivid_light}")
           Option("LinearLight", "{t.bm_linear_light}")
           Option("Color", "{t.bm_color}")
-          Option("Hue", "色相")
-          Option("Saturation", "彩度")
-          Option("Luminosity", "輝度")
+          Option("Hue", "{t.bmv_hue}")
+          Option("Saturation", "{t.bmv_saturation}")
+          Option("Luminosity", "{t.bmv_luminosity}")
           Option("StencilAlpha", "{t.bm_silhouette_alpha}")
           Option("StencilLuma", "{t.bm_stencil_luma}")
           Option("SilhouetteAlpha", "{t.bm_silhouette}")
           Option("SilhouetteLuma", "{t.bm_silhouette_luma}")
-          Option("Behind", "背面 (Behind)")
+          Option("Behind", "{t.bmv_behind}")
           Option("AlphaAdd", "{t.bm_alpha_add}")
         }
       }
@@ -69,7 +69,7 @@ component MotionTrackerProperties() {
     HStack(spacing: 5) {
       Button("{t.add_tracker}", action: add_motion_tracker, tone: primary, size: small, disabled: selected_layer_locked)
       If(has_tracker_items) {
-        Button("前方解析", action: analyze_motion_track_forward, tone: ghost, size: small, disabled: selected_layer_locked)
+        Button("{t.pa_track_fwd}", action: analyze_motion_track_forward, tone: ghost, size: small, disabled: selected_layer_locked)
       }
     }
     If(has_tracker_items) {

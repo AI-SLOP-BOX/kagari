@@ -11,15 +11,15 @@ component ProjectPanel() {
           Accordion("{t.accordion_add_layer3d}") {
             VStack(spacing: 4) {
               Wrap(item_spacing: 4, line_spacing: 4) {
-                Button("粒子", action: add_particle_layer, tone: secondary, size: small)
-                Button("調整", action: add_adjustment_layer, tone: secondary, size: small)
+                Button("{t.sp_particle}", action: add_particle_layer, tone: secondary, size: small)
+                Button("{t.sp_adjust}", action: add_adjustment_layer, tone: secondary, size: small)
                 Button("{t.add_null}", action: add_null_layer, tone: secondary, size: small)
-                Button("文字", action: add_text_layer, tone: secondary, size: small)
-                Button("図形", action: add_shape_layer, tone: secondary, size: small)
-                Button("円", action: add_ellipse_layer, tone: secondary, size: small)
-                Button("星", action: add_star_layer, tone: secondary, size: small)
-                Button("多角形", action: add_polygon_layer, tone: secondary, size: small)
-                Button("平面", action: add_solid_layer, tone: secondary, size: small)
+                Button("{t.sp_text}", action: add_text_layer, tone: secondary, size: small)
+                Button("{t.sp_shape}", action: add_shape_layer, tone: secondary, size: small)
+                Button("{t.shape_circle}", action: add_ellipse_layer, tone: secondary, size: small)
+                Button("{t.sp_star}", action: add_star_layer, tone: secondary, size: small)
+                Button("{t.sp_polygon}", action: add_polygon_layer, tone: secondary, size: small)
+                Button("{t.sp_solid}", action: add_solid_layer, tone: secondary, size: small)
               }
               Wrap(item_spacing: 4, line_spacing: 4) {
                 Caption("3D:")
@@ -55,9 +55,9 @@ component ProjectPanel() {
                   IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
                   IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
                   Button("{t.btn_duplicate}", action: duplicate_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-                  Button("削除", action: request_remove_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+                  Button("{t.delete_lbl}", action: request_remove_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
                   Spacer
-                  Caption("親: {selected_layer_parent_name}")
+                  Caption("{t.sp_parent}: {selected_layer_parent_name}")
                 }
                 Accordion("{t.parenting_acc} ({selected_layer_parent_name})") {
                   VStack(spacing: 4) {

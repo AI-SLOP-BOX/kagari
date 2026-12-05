@@ -288,7 +288,7 @@ app AfterEffectsStudio {
         Card(padding: 16, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
           HStack(spacing: 8, align_items: center) {
             Svg("<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='#ff8a2a'><path d='M12 2l2.6 6.8L21 11.5l-6.4 2.7L12 21l-2.6-6.8L3 11.5l6.4-2.7z'/></svg>", 18, 18)
-            Text("VFX ガイドツアー", size: 15).weight(bold)
+            Text("{t.tut_title}", size: 15).weight(bold)
             Surface(padding: 4, spacing: 0, radius: 6, border: false, background: "#232933") {
               Text("{tutorial_step_label}", size: 11).weight(semibold)
             }
@@ -304,14 +304,14 @@ app AfterEffectsStudio {
           Text("{tutorial_text}", size: 13)
           Surface(padding: 8, spacing: 4, radius: 6, border: true, background: "#14181f") {
             VStack(spacing: 4) {
-              If(tutorial_step_1) { Text("● 1. 右パネルで GlowPro の強度・半径を動かす", size: 11).weight(semibold) } else { Caption("✓ 1. エフェクト調整") }
-              If(tutorial_step_2) { Text("● 2. 下部「ノード」タブで DAG 結線を開く", size: 11).weight(semibold) } else { If(tutorial_step_3 || tutorial_step_4) { Caption("✓ 2. ノード結線") } else { Caption("○ 2. ノード結線") } }
-              If(tutorial_step_3) { Text("● 3. 上部「色補正」で 3-Way スコープを開く", size: 11).weight(semibold) } else { If(tutorial_step_4) { Caption("✓ 3. 色補正スコープ") } else { Caption("○ 3. 色補正スコープ") } }
-              If(tutorial_step_4) { Text("● 4. 右上「書き出し」で QC 検査へ進む", size: 11).weight(semibold) } else { Caption("○ 4. QC・書き出し") }
+              If(tutorial_step_1) { Text("{t.tut_s1}", size: 11).weight(semibold) } else { Caption("{t.tut_d1}") }
+              If(tutorial_step_2) { Text("{t.tut_s2}", size: 11).weight(semibold) } else { If(tutorial_step_3 || tutorial_step_4) { Caption("{t.tut_d2}") } else { Caption("{t.tut_o2}") } }
+              If(tutorial_step_3) { Text("{t.tut_s3}", size: 11).weight(semibold) } else { If(tutorial_step_4) { Caption("{t.tut_d3}") } else { Caption("{t.tut_o3}") } }
+              If(tutorial_step_4) { Text("{t.tut_s4}", size: 11).weight(semibold) } else { Caption("{t.tut_o4}") }
             }
           }
           HStack(spacing: 8, align_items: center) {
-            Button("スキップ", action: tutorial_close, tone: ghost, size: small)
+            Button("{t.tut_skip}", action: tutorial_close, tone: ghost, size: small)
             Spacer
             Button("{next_label}", action: tutorial_next, tone: primary, size: small)
           }

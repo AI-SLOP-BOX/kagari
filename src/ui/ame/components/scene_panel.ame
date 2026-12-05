@@ -43,17 +43,17 @@ component SceneCreationPanel() {
     Text("{t.add_layer_title}", size: 13)
     Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#141820") {
       VStack(spacing: 3) {
-        Caption("基本・図形")
+        Caption("{t.sp_basic_shapes}")
         Wrap(item_spacing: 3, line_spacing: 3) {
-          Button("平面", action: add_solid_layer, tone: ghost, size: small)
-          Button("文字", action: add_text_layer, tone: ghost, size: small)
-          Button("調整", action: add_adjustment_layer, tone: ghost, size: small)
+          Button("{t.sp_solid}", action: add_solid_layer, tone: ghost, size: small)
+          Button("{t.sp_text}", action: add_text_layer, tone: ghost, size: small)
+          Button("{t.sp_adjust}", action: add_adjustment_layer, tone: ghost, size: small)
           Button("{t.add_null}", action: add_null_layer, tone: ghost, size: small)
-          Button("図形", action: add_shape_layer, tone: ghost, size: small)
-          Button("円", action: add_ellipse_layer, tone: ghost, size: small)
-          Button("星", action: add_star_layer, tone: ghost, size: small)
-          Button("多角形", action: add_polygon_layer, tone: ghost, size: small)
-          Button("粒子", action: add_particle_layer, tone: ghost, size: small)
+          Button("{t.sp_shape}", action: add_shape_layer, tone: ghost, size: small)
+          Button("{t.shape_circle}", action: add_ellipse_layer, tone: ghost, size: small)
+          Button("{t.sp_star}", action: add_star_layer, tone: ghost, size: small)
+          Button("{t.sp_polygon}", action: add_polygon_layer, tone: ghost, size: small)
+          Button("{t.sp_particle}", action: add_particle_layer, tone: ghost, size: small)
         }
       }
     }
@@ -67,7 +67,7 @@ component SceneCreationPanel() {
           Button("{t.add_3d_extrude}", action: add_3d_extruded_shape, tone: ghost, size: small)
           Button("{t.add_3d_set}", action: add_3d_studio_rig, tone: ghost, size: small)
           Button("{t.add_wiggle}", action: apply_wiggle_keyframes, tone: ghost, size: small, disabled: selected_layer_locked)
-          Button("MoGraph複製", action: mograph_clone_selected_layer, tone: ghost, size: small, disabled: selected_layer_locked)
+          Button("{t.sp_mograph_clone}", action: mograph_clone_selected_layer, tone: ghost, size: small, disabled: selected_layer_locked)
         }
       }
     }
@@ -96,13 +96,13 @@ component SceneHierarchyPanel() {
       Caption("{align_selected_count} {t.align_targets_lbl}")
     }
     HStack(spacing: 4, align_items: center) {
-      Caption("表示")
+      Caption("{t.sp_disp}")
       Button("{t.show_all_layers}", action: show_all_scene_layers, tone: ghost, size: small)
       Button("{t.hide_all_layers}", action: hide_all_scene_layers, tone: ghost, size: small)
     }
     HStack(spacing: 4) {
       Grow(1) { TextField(search, "{t.scene_search_ph}", action: search_changed) }
-      If(search != "") { Button("検索解除", action: clear_scene_search, tone: ghost, size: small) }
+      If(search != "") { Button("{t.sp_clear_search}", action: clear_scene_search, tone: ghost, size: small) }
     }
     If(has_scene_layers) {
       ForEach(scene_layers, layer, key: id, height: 360, row_height: 208, overscan: 5) {
@@ -124,8 +124,8 @@ component SceneHierarchyPanel() {
               }
               HStack(spacing: 3, align_items: center) {
                 Caption("{t.sort_order}")
-                Button("↑ 1段", action: move_timeline_layer_up, tone: ghost, size: small, disabled: layer.locked)
-                Button("↓ 1段", action: move_timeline_layer_down, tone: ghost, size: small, disabled: layer.locked)
+                Button("{t.sp_up1}", action: move_timeline_layer_up, tone: ghost, size: small, disabled: layer.locked)
+                Button("{t.sp_down1}", action: move_timeline_layer_down, tone: ghost, size: small, disabled: layer.locked)
       }
           If(!has_scene_layer_matches) { Caption("{t.no_layer_matches}") }
         }
@@ -138,9 +138,9 @@ component SceneAlignmentPanel() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 4) {
     Wrap(item_spacing: 4, line_spacing: 4) {
       Text("{t.align_distribute}", size: 14)
-      Caption("対象 {align_selected_count}件")
+      Caption("{t.sp_align_pre} {align_selected_count}{t.sp_align_post}")
       Button("{t.select_all_btn}", action: select_all_alignment_layers, tone: ghost, size: small)
-      Button("選択解除", action: clear_alignment_selection, tone: ghost, size: small)
+      Button("{t.sp_deselect}", action: clear_alignment_selection, tone: ghost, size: small)
       If(align_to_composition) { Button("{t.align_basis_comp}", action: toggle_align_to_composition, tone: primary, size: small) } else { Button("{t.align_basis_sel}", action: toggle_align_to_composition, tone: ghost, size: small) }
     }
     Wrap(item_spacing: 3, line_spacing: 3) { Caption("{t.align_h}") Button("{t.btn_left}", action: align_scene_left, tone: ghost, size: small, disabled: !can_align_layers) Button("{t.btn_center}", action: align_scene_horizontal_center, tone: ghost, size: small, disabled: !can_align_layers) Button("{t.btn_right}", action: align_scene_right, tone: ghost, size: small, disabled: !can_align_layers) Button("{t.dist_centers}", action: distribute_scene_horizontal, tone: ghost, size: small, disabled: !can_distribute_layers) }
@@ -165,11 +165,11 @@ component SceneLayerOperationsPanel() {
       Button("{t.to_start}", action: move_layer_to_start, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       Button("{t.to_end}", action: move_layer_to_end, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       Button("{t.btn_duplicate}", action: duplicate_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("削除", action: request_remove_selected_layer, tone: destructive, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.delete_lbl}", action: request_remove_selected_layer, tone: destructive, size: small, disabled: !selected_layer || selected_layer_locked)
     }
     VStack(spacing: 4) {
       Wrap(item_spacing: 4, line_spacing: 4) {
-        Caption("親: {selected_layer_parent_name}")
+        Caption("{t.sp_parent}: {selected_layer_parent_name}")
         If(selected_layer_has_parent) { Button("{t.unparent}", action: unparent_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked) }
         Button("{t.parent_prev}", action: parent_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       }
@@ -182,7 +182,7 @@ component SceneLayerOperationsPanel() {
 
 component CameraLightWorkspacePanel() {
   VStack(spacing: 6) {
-    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { HStack(spacing: 6) { Text("{t.camera_light_title}", size: 16) Spacer If(selected_layer) { Caption("{layer_name}") } else { Caption("レイヤー未選択") } } } }
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { HStack(spacing: 6) { Text("{t.camera_light_title}", size: 16) Spacer If(selected_layer) { Caption("{layer_name}") } else { Caption("{t.sp_no_layer}") } } } }
     If(selected_is_camera) {
       CameraProperties()
       Transform3DProperties()
@@ -211,7 +211,7 @@ component LayerRemoveConfirmModal() {
           HStack(spacing: 8, align_items: center) {
             Spacer
             Button("{t.btn_cancel}", action: cancel_remove_selected_layer, tone: ghost)
-            Button("削除", action: confirm_remove_selected_layer, tone: destructive)
+            Button("{t.delete_lbl}", action: confirm_remove_selected_layer, tone: destructive)
           }
         }
       }

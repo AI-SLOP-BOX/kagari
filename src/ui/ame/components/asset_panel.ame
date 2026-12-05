@@ -44,15 +44,15 @@ component ProjectAssetPanel() {
       Grow(1) { TextField(project_asset_search, "{t.scene_search_ph}", action: project_asset_search_changed) }
       If(project_asset_search != "") {
         HStack(spacing: 4, align_items: center) {
-          Button("検索解除", action: clear_project_asset_search, tone: ghost, size: small)
-          If(project_asset_search_all_folders) { Button("全階層", action: project_asset_search_all_folders, tone: primary, size: small) } else { Button("全階層", action: project_asset_search_all_folders, tone: ghost, size: small) }
+          Button("{t.sp_clear_search}", action: clear_project_asset_search, tone: ghost, size: small)
+          If(project_asset_search_all_folders) { Button("{t.ap_all_folders}", action: project_asset_search_all_folders, tone: primary, size: small) } else { Button("{t.ap_all_folders}", action: project_asset_search_all_folders, tone: ghost, size: small) }
         }
       }
     }
     If(has_selected_project_asset) {
       HStack(spacing: 5, align_items: center) {
         Caption("{t.selected_asset_name}")
-        MaxWidth(220) { TextField(selected_project_asset_name, "素材名", action: selected_project_asset_name_changed) }
+        MaxWidth(220) { TextField(selected_project_asset_name, "{t.ap_asset_name}", action: selected_project_asset_name_changed) }
       }
       If(selected_project_asset_is_image) {
         HStack(spacing: 5, align_items: center) {
@@ -84,7 +84,7 @@ component ProjectAssetPanel() {
               If(asset.is_folder) {
                 HStack(spacing: 4, align_items: center) {
                   IconButton("chevron_right", action: enter_project_asset_folder, tone: ghost, size: small)
-                  If(asset.selected) { Button("選択中", action: select_project_asset_folder, tone: primary, size: small) } else { Button("選択", action: select_project_asset_folder, tone: ghost, size: small) }
+                  If(asset.selected) { Button("{t.selected_now}", action: select_project_asset_folder, tone: primary, size: small) } else { Button("{t.ap_select}", action: select_project_asset_folder, tone: ghost, size: small) }
                   MinWidth(80) { MaxWidth(180) { TextField(asset.name, "{t.folder_name_ph}", action: rename_project_asset) } }
                 }
               } else { If(asset.is_composition) {
@@ -97,11 +97,11 @@ component ProjectAssetPanel() {
                 Caption("{asset.kind_label}")
               } }
               Spacer
-              If(!asset.is_folder) { If(asset.placeable) { Button("配置", action: place_project_asset, tone: primary, size: small) } }
+              If(!asset.is_folder) { If(asset.placeable) { Button("{t.ap_place}", action: place_project_asset, tone: primary, size: small) } }
               If(asset.missing) { Button("{t.relink}", action: relink_project_asset, tone: ghost, size: small) }
-              If(asset.removable) { Button("登録解除", action: remove_project_asset, tone: ghost, size: small) }
+              If(asset.removable) { Button("{t.ap_unregister}", action: remove_project_asset, tone: ghost, size: small) }
             }
-            If(project_asset_search_all_folders && project_asset_search != "" && asset.parent_path != "") { Caption("保存先: {asset.parent_path}") }
+            If(project_asset_search_all_folders && project_asset_search != "" && asset.parent_path != "") { Caption("{t.ap_saved}: {asset.parent_path}") }
             If(!asset.is_folder) {
               If(!asset.missing) { Caption("{asset.source}") } else { Caption("{t.missing_asset_pre}{asset.source}") }
               If(asset.usage_count != "0") { Caption("{asset.usage_count}{t.usage_layers_suffix}") }
