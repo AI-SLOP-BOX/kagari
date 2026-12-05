@@ -2,60 +2,60 @@ component LayerCompositeProperties() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
     Caption("▎ 合成")
     Wrap(item_spacing: 5, line_spacing: 2) {
-      MinWidth(78) { Caption("ブレンド") }
+      MinWidth(78) { Caption("{t.blend_lbl}") }
       If(selected_layer_locked) {
         Caption("{selected_blend_mode_label}")
       } else {
         Select(selected_blend_mode, action: select_layer_blend_mode) {
           Option("Normal", "通常 (Normal)")
           Option("Multiply", "乗算 (Multiply)")
-          Option("Screen", "スクリーン (Screen)")
-          Option("Overlay", "オーバーレイ (Overlay)")
+          Option("Screen", "{t.bm_screen}")
+          Option("Overlay", "{t.bm_overlay}")
           Option("Add", "加算 (Add)")
-          Option("LinearDodge", "覆い焼きリニア (Add)")
+          Option("LinearDodge", "{t.bm_dodge_linear}")
           Option("Darken", "比較(暗) (Darken)")
           Option("Lighten", "比較(明) (Lighten)")
-          Option("SoftLight", "ソフトライト")
-          Option("HardLight", "ハードライト")
-          Option("Difference", "差の絶対値")
+          Option("SoftLight", "{t.bm_soft_light}")
+          Option("HardLight", "{t.bm_hard_light}")
+          Option("Difference", "{t.bm_difference}")
           Option("Exclusion", "除外")
           Option("Subtract", "減算")
           Option("Divide", "除算")
-          Option("ColorBurn", "焼き込みカラー")
-          Option("LinearBurn", "焼き込みリニア")
-          Option("ColorDodge", "覆い焼きカラー")
-          Option("VividLight", "ビビッドライト")
-          Option("LinearLight", "リニアライト")
-          Option("Color", "カラー")
+          Option("ColorBurn", "{t.bm_burn_color}")
+          Option("LinearBurn", "{t.bm_burn_linear}")
+          Option("ColorDodge", "{t.bm_dodge_color}")
+          Option("VividLight", "{t.bm_vivid_light}")
+          Option("LinearLight", "{t.bm_linear_light}")
+          Option("Color", "{t.bm_color}")
           Option("Hue", "色相")
           Option("Saturation", "彩度")
           Option("Luminosity", "輝度")
-          Option("StencilAlpha", "シルエット/ステンシルα")
-          Option("StencilLuma", "ステンシル輝度")
-          Option("SilhouetteAlpha", "シルエットα")
-          Option("SilhouetteLuma", "シルエット輝度")
+          Option("StencilAlpha", "{t.bm_silhouette_alpha}")
+          Option("StencilLuma", "{t.bm_stencil_luma}")
+          Option("SilhouetteAlpha", "{t.bm_silhouette}")
+          Option("SilhouetteLuma", "{t.bm_silhouette_luma}")
           Option("Behind", "背面 (Behind)")
-          Option("AlphaAdd", "アルファ加算")
+          Option("AlphaAdd", "{t.bm_alpha_add}")
         }
       }
     }
     Wrap(item_spacing: 5, line_spacing: 2) {
-      MinWidth(78) { Caption("トラックマット") }
+      MinWidth(78) { Caption("{t.track_matte_lbl}") }
       If(selected_layer_locked) {
         Caption("{selected_track_matte_label}")
       } else {
         Select(selected_track_matte, action: select_layer_track_matte) {
-          Option("None", "なし")
-          Option("AlphaMatte", "アルファマット")
-          Option("AlphaMatteInverted", "アルファ反転マット")
-          Option("LumaMatte", "ルミナンスマット")
-          Option("LumaMatteInverted", "ルミナンス反転マット")
+          Option("None", "{t.none_lbl}")
+          Option("AlphaMatte", "{t.bm_alpha_matte}")
+          Option("AlphaMatteInverted", "{t.bm_alpha_inv_matte}")
+          Option("LumaMatte", "{t.bm_luma_matte}")
+          Option("LumaMatteInverted", "{t.bm_luma_inv_matte}")
         }
       }
     }
     If(selected_has_track_matte) {
-      Caption("マット元レイヤー")
-      Button("直上のレイヤーを使用", action: clear_track_matte_source, tone: ghost, size: small, disabled: selected_layer_locked)
+      Caption("{t.matte_source_layer}")
+      Button("{t.use_layer_above}", action: clear_track_matte_source, tone: ghost, size: small, disabled: selected_layer_locked)
       ForEach(matte_source_layers, source, key: id, height: 180, row_height: 52, overscan: 4) {
         Button("{source.name}", action: select_track_matte_source, tone: ghost, size: small, disabled: selected_layer_locked)
       }
@@ -65,15 +65,15 @@ component LayerCompositeProperties() {
 
 component MotionTrackerProperties() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Caption("▎ モーショントラッキング")
+    Caption("{t.sec_motion_tracking}")
     HStack(spacing: 5) {
-      Button("トラッカーを追加", action: add_motion_tracker, tone: primary, size: small, disabled: selected_layer_locked)
+      Button("{t.add_tracker}", action: add_motion_tracker, tone: primary, size: small, disabled: selected_layer_locked)
       If(has_tracker_items) {
         Button("前方解析", action: analyze_motion_track_forward, tone: ghost, size: small, disabled: selected_layer_locked)
       }
     }
     If(has_tracker_items) {
-      Caption("アクティブトラッカー")
+      Caption("{t.active_tracker}")
       ForEach(tracker_items, item, key: id, height: 150, row_height: 52, overscan: 4) {
         HStack(spacing: 4, align_items: center) {
           If(item.selected) {
@@ -84,7 +84,7 @@ component MotionTrackerProperties() {
           Caption("{item.points_count} pts")
         }
       }
-      Caption("ターゲット先レイヤーへ適用")
+      Caption("{t.apply_to_target}")
       ForEach(tracker_target_layers, target, key: id, height: 180, row_height: 52, overscan: 4) {
         HStack(spacing: 4) {
           If(target.selected) {
@@ -95,11 +95,11 @@ component MotionTrackerProperties() {
         }
       }
       HStack(spacing: 4) {
-        Button("位置/回転を適用", action: apply_motion_track_to_target, tone: primary, size: small, disabled: selected_layer_locked)
-        Button("手ブレ補正 (反転)", action: apply_motion_track_stabilize, tone: ghost, size: small, disabled: selected_layer_locked)
+        Button("{t.apply_pos_rot}", action: apply_motion_track_to_target, tone: primary, size: small, disabled: selected_layer_locked)
+        Button("{t.stabilize_invert}", action: apply_motion_track_stabilize, tone: ghost, size: small, disabled: selected_layer_locked)
       }
       HStack(spacing: 4) {
-        Button("4点プラナー コーナーピン適用", action: apply_planar_track_corner_pin, tone: primary, size: small, disabled: selected_layer_locked)
+        Button("{t.apply_corner_pin}", action: apply_planar_track_corner_pin, tone: primary, size: small, disabled: selected_layer_locked)
       }
     }
     Caption("{tracker_status}")
@@ -108,7 +108,7 @@ component MotionTrackerProperties() {
 
 component LayerStylesProperties() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Caption("▎ レイヤースタイル")
+    Caption("{t.sec_layer_style}")
     Wrap(item_spacing: 4, line_spacing: 4) {
       ForEach(layer_style_items, style, key: id) {
         If(style.enabled) { Button("{style.label}  ON", action: toggle_layer_style, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{style.label}  OFF", action: toggle_layer_style, tone: ghost, size: small, disabled: selected_layer_locked) }

@@ -99,6 +99,10 @@ impl AfterEffectsStudio {
         self.timeline_snap_frame = None;
         self.timeline_prop_drag = None;
         self.graph_key_drag = None;
+        self.puppet_pin_drag = None;
+        self.motion_sketch_armed = false;
+        self.motion_sketch_recording = false;
+        self.motion_sketch_samples.clear();
         self.viewport_drag = None;
         self.viewport_scale_drag = None;
         self.viewport_rotation_drag = None;
@@ -142,6 +146,59 @@ impl AfterEffectsStudio {
                 .is_none_or(|layer| !layer.effects.iter().any(|effect| effect.id == effect_id))
         }) {
             self.selected_effect_id = None;
+        }
+        // Drop selections that pointed into the pre-undo project: a stale
+        // mask/effect parameter id would keep ghost controls alive (and a
+        // stale puppet/motion-sketch drag would move pins that no longer
+        // exist in the restored project).
+        if self.selected_effect_id.is_none() {
+            self.graph_effect_parameter_id = None;
+        } else if let Some(param_id) = self.graph_effect_parameter_id.as_deref() {
+            let param_still_exists = self
+                .selected_layer_id
+                .as_deref()
+                .and_then(|layer_id| {
+                    self.project_model
+                        .active_composition()
+                        .layers
+                        .iter()
+                        .find(|layer| layer.id == layer_id)
+                })
+                .and_then(|layer| {
+                    self.selected_effect_id
+                        .as_deref()
+                        .and_then(|effect_id| {
+                            layer.effects.iter().find(|effect| effect.id == effect_id)
+                        })
+                })
+                .is_some_and(|effect| {
+                    scalar_effect_parameters(&effect.effect_type)
+                        .iter()
+                        .chain(effect_color_parameters(&effect.effect_type).iter())
+                        .any(|(id, _)| id.as_str() == param_id)
+                });
+            if !param_still_exists {
+                self.graph_effect_parameter_id = None;
+            }
+        }
+        let selected_layer_masks: Vec<String> = self
+            .selected_layer_id
+            .as_deref()
+            .and_then(|layer_id| {
+                self.project_model
+                    .active_composition()
+                    .layers
+                    .iter()
+                    .find(|layer| layer.id == layer_id)
+            })
+            .map(|layer| layer.masks.iter().map(|mask| mask.id.clone()).collect())
+            .unwrap_or_default();
+        if self
+            .selected_mask_id
+            .as_deref()
+            .is_some_and(|id| !selected_layer_masks.iter().any(|m| m == id))
+        {
+            self.selected_mask_id = selected_layer_masks.first().cloned();
         }
         self.align_selected_layer_ids
             .retain(|id| layer_ids.contains(id.as_str()));

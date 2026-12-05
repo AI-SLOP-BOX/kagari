@@ -2,9 +2,10 @@ use super::*;
 
 mod actions_scene;
 mod generators_and_graph;
+mod node_graph_canvas;
 #[cfg(test)]
 mod tests;
-
+mod tests_preview;
 
 impl AfterEffectsStudio {
     pub(super) fn render_small_rgba_f32(&self) -> (u32, u32, Vec<f32>) {
@@ -35,7 +36,8 @@ impl AfterEffectsStudio {
                     h / 2,
                     2,
                 );
-                let wave = kagari_vfx::core::color_scopes::compute_waveform_monitor(&rgba, w, h, 16, 8);
+                let wave =
+                    kagari_vfx::core::color_scopes::compute_waveform_monitor(&rgba, w, h, 16, 8);
                 let vec_s = kagari_vfx::core::color_scopes::compute_vectorscope(&rgba, w, h, 17);
                 let parade = kagari_vfx::core::color_scopes::compute_rgb_parade(&rgba, w, h, 16, 8);
                 let wave_peak = wave.iter().copied().max().unwrap_or(0);
@@ -93,7 +95,11 @@ impl AfterEffectsStudio {
                     }
                 });
                 let mut g = kagari_vfx::core::compositor_node_graph::CompositorNodeGraph::new();
-                g.add_node(1, "In", kagari_vfx::core::compositor_node_graph::NodeKind::MediaIn);
+                g.add_node(
+                    1,
+                    "In",
+                    kagari_vfx::core::compositor_node_graph::NodeKind::MediaIn,
+                );
                 g.add_node(
                     2,
                     "Wheel",
@@ -106,7 +112,11 @@ impl AfterEffectsStudio {
                     "Keyer",
                     kagari_vfx::core::compositor_node_graph::NodeKind::ProKeyer(Default::default()),
                 );
-                g.add_node(4, "Out", kagari_vfx::core::compositor_node_graph::NodeKind::MediaOut);
+                g.add_node(
+                    4,
+                    "Out",
+                    kagari_vfx::core::compositor_node_graph::NodeKind::MediaOut,
+                );
                 let _ = g.connect(1, 2, 0);
                 let _ = g.connect(2, 3, 0);
                 let _ = g.connect(3, 4, 0);
@@ -278,7 +288,11 @@ impl AfterEffectsStudio {
                             ),
                         );
                         layer.transform.scale.add_keyframe(
-                            kagari_vfx::core::keyframe::Keyframe::new(f0 + 15, [100.0, 100.0], ease),
+                            kagari_vfx::core::keyframe::Keyframe::new(
+                                f0 + 15,
+                                [100.0, 100.0],
+                                ease,
+                            ),
                         );
                         applied_layer = true;
                     }
@@ -291,15 +305,24 @@ impl AfterEffectsStudio {
                     delta.scale_mul[0],
                     delta.scale_mul[1],
                     delta.opacity_mul,
-                    if applied_layer { " [レイヤーへキーフレーム適用済]" } else { "" }
+                    if applied_layer {
+                        " [レイヤーへキーフレーム適用済]"
+                    } else {
+                        ""
+                    }
                 );
                 true
             }
             "engine_apply_shape_pucker_twist" => {
                 let sq = [[-20.0, -20.0], [20.0, -20.0], [20.0, 20.0], [-20.0, 20.0]];
-                let bloated = kagari_vfx::core::ae_shape_modifiers::apply_pucker_bloat(&sq, 45.0, true);
-                let twisted =
-                    kagari_vfx::core::ae_shape_modifiers::apply_twist(&bloated, 35.0, [0.0, 0.0], 25.0);
+                let bloated =
+                    kagari_vfx::core::ae_shape_modifiers::apply_pucker_bloat(&sq, 45.0, true);
+                let twisted = kagari_vfx::core::ae_shape_modifiers::apply_twist(
+                    &bloated,
+                    35.0,
+                    [0.0, 0.0],
+                    25.0,
+                );
                 let wig = kagari_vfx::core::ae_shape_modifiers::evaluate_wiggle_transform(
                     0,
                     self.current_frame as f32 / 30.0,
@@ -472,14 +495,17 @@ impl AfterEffectsStudio {
                 );
                 #[cfg(not(feature = "wgpu"))]
                 {
-                    self.node_graph_status = "SaberBeam は wgpu ビルドで有効になります。".to_owned();
+                    self.node_graph_status =
+                        "SaberBeam は wgpu ビルドで有効になります。".to_owned();
                 }
                 true
             }
             "node_graph_add_deep_merge" => {
                 self.node_graph_insert_before_out(
                     "DeepMerge",
-                    kagari_vfx::core::compositor_node_graph::NodeKind::DeepMerge { z_epsilon: 0.01 },
+                    kagari_vfx::core::compositor_node_graph::NodeKind::DeepMerge {
+                        z_epsilon: 0.01,
+                    },
                 );
                 true
             }

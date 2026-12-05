@@ -289,7 +289,9 @@ impl AfterEffectsStudio {
                 true
             }
             ("export_preset_master_prores", _) => {
-                self.video_export_codec_idx = 3;
+                // 2 = ProRes 422 (3 = ProRes 4444); the setter also fixes
+                // the output extension to .mov.
+                self.set_video_export_codec("ProRes 422 · MOV");
                 self.export_lufs_normalize = true;
                 self.save_status = "ProRes 422 完パケ (-24 LKFS) プリセットを適用".to_owned();
                 true

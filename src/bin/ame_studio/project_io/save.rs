@@ -211,8 +211,17 @@ impl AfterEffectsStudio {
             return;
         };
         self.wait_for_autosave();
+        // Keep saved projects portable: media inside the destination folder is
+        // stored project-relative, everything else stays absolute.
+        let mut project_for_disk = self.project_model.clone();
+        if let Some(base) = path.parent() {
+            kagari_vfx::core::media_paths::relativize_media_paths_under(
+                &mut project_for_disk,
+                base,
+            );
+        }
         match kagari_vfx::core::project_migration::save_project_atomic_from(
-            &self.project_model,
+            &project_for_disk,
             self.project_file_path.as_deref(),
             &path,
         ) {
@@ -481,6 +490,13 @@ impl AfterEffectsStudio {
         } else {
             Some(path.to_path_buf())
         };
+        let mut project = project;
+        // Anchor relative media paths at the project file so previews and
+        // exports work no matter where the app was launched from. Saving
+        // re-relativizes paths under the destination (see save.rs).
+        if let Some(base) = file_path.as_ref().and_then(|path| path.parent()) {
+            kagari_vfx::core::media_paths::resolve_relative_media_paths(&mut project, base);
+        }
         self.install_loaded_project(project, default_name, file_path)?;
         if recovered_from_backup {
             self.project_is_dirty = true;

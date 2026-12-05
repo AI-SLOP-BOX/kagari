@@ -1,10 +1,10 @@
 component AnimationPanel() {
   Padding(4) { VStack(spacing: 4) {
     Wrap(item_spacing: 4, line_spacing: 4) {
-      Text("モーション", size: 14)
+      Text("{t.motion_lbl}", size: 14)
       If(selected_layer && !selected_layer_locked) {
         Wrap(item_spacing: 4, line_spacing: 4) {
-          Caption("現在フレームにキーを追加")
+          Caption("{t.add_key_here}")
           If(selected_is_3d) {
             HStack(spacing: 4) {
               Button("3D位置", action: keyframe_position_3d, tone: ghost, size: small)
@@ -23,23 +23,23 @@ component AnimationPanel() {
             HStack(spacing: 4) {
               Button("画角", action: keyframe_camera_fov, tone: ghost, size: small)
               Button("焦点距離", action: keyframe_camera_focus, tone: ghost, size: small)
-              Button("絞り", action: keyframe_camera_aperture, tone: ghost, size: small)
+              Button("{t.filter_short}", action: keyframe_camera_aperture, tone: ghost, size: small)
             }
           }
-          If(selected_is_light) { Button("ライト強度", action: keyframe_light_intensity, tone: ghost, size: small) }
+          If(selected_is_light) { Button("{t.light_intensity}", action: keyframe_light_intensity, tone: ghost, size: small) }
         }
       } else {
-        If(selected_layer_locked) { Caption("レイヤーがロックされています") } else {
-        Caption("シーンからレイヤーを選択してください")
+        If(selected_layer_locked) { Caption("{t.layer_locked_msg}") } else {
+        Caption("{t.an_pick_layer}")
         }
       }
     }
     If(selected_layer && !selected_layer_locked) {
       VStack(spacing: 5) {
         HStack(spacing: 5, align_items: center) {
-          Caption("アニメーションプリセット")
+          Caption("{t.anim_presets}")
           Spacer
-          MaxWidth(180) { TextField(animation_preset_search, "プリセットを検索", action: animation_preset_search_changed) }
+          MaxWidth(180) { TextField(animation_preset_search, "{t.preset_search_ph}", action: animation_preset_search_changed) }
         }
         If(has_animation_preset_items) {
           HorizontalScrollView(720) {
@@ -50,18 +50,18 @@ component AnimationPanel() {
             }
           }
         } else {
-          Caption("対応するプリセットはありません。")
+          Caption("{t.no_preset_match}")
         }
         If(animation_preset_status != "") { Caption("{animation_preset_status}") }
       }
 
       Wrap(item_spacing: 4, line_spacing: 4) {
-        Button("前のキー", action: previous_keyframe, tone: ghost, size: small)
-        Button("次のキー", action: next_keyframe, tone: ghost, size: small)
-        Button("全キーをイージーイーズ", action: ease_selected_layer, tone: ghost, size: small)
-        If(motion_sketch_armed) { Button("モーションスケッチ録画中", action: toggle_motion_sketch, tone: primary, size: small) } else { Button("モーションスケッチ", action: toggle_motion_sketch, tone: ghost, size: small) }
-        If(timeline_view_graph) { Button("グラフ表示中", action: timeline_view_graph, tone: primary, size: small) } else { Button("グラフエディターを開く", action: timeline_view_graph, tone: ghost, size: small) }
-        Caption("キーを選択してタイミングと補間を調整")
+        Button("{t.prev_key}", action: previous_keyframe, tone: ghost, size: small)
+        Button("{t.next_key}", action: next_keyframe, tone: ghost, size: small)
+        Button("{t.easy_ease_all}", action: ease_selected_layer, tone: ghost, size: small)
+        If(motion_sketch_armed) { Button("{t.sketch_recording}", action: toggle_motion_sketch, tone: primary, size: small) } else { Button("{t.motion_sketch}", action: toggle_motion_sketch, tone: ghost, size: small) }
+        If(timeline_view_graph) { Button("{t.graph_active}", action: timeline_view_graph, tone: primary, size: small) } else { Button("{t.open_graph}", action: timeline_view_graph, tone: ghost, size: small) }
+        Caption("{t.an_pick_hint}")
       }
     }
   } }

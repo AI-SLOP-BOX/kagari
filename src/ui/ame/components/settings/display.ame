@@ -1,21 +1,21 @@
 component SettingsDisplayPage() {
   VStack(spacing: 12) {
-    VStack(spacing: 4) { Title("表示") Caption("ユーザーインターフェース、プレビューの表示、カラーに関する設定を行います。") }
+    VStack(spacing: 4) { Title("{t.menu_view}") Caption("{t.settings_display_hint}") }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
-      Text("ユーザーインターフェース", size: 13)
+      Text("{t.sec_ui}", size: 13)
       SettingsRow("UI のスケール", label_width: 180) {
         Select(ui_scale, action: setting_ui_scale_changed) {
-          Option("85", "85% (コンパクト)")
-          Option("100", "100% (標準)")
-          Option("115", "115% (ゆったり)")
-          Option("125", "125% (拡大)")
+          Option("85", "{t.settings_scale_compact}")
+          Option("100", "{t.settings_scale_standard}")
+          Option("115", "{t.settings_scale_comfy}")
+          Option("125", "{t.settings_scale_large}")
         }
       }
       SettingsRow("テーマ", label_width: 180) {
         Select(ui_theme, action: setting_theme_changed) {
-          Option("dark", "ダーク (推奨)")
-          Option("light", "ライト")
+          Option("dark", "{t.settings_gen_theme_dark}")
+          Option("light", "{t.settings_gen_theme_light}")
         }
       }
       SettingsRow("アクセントカラー", label_width: 180) {
@@ -33,24 +33,24 @@ component SettingsDisplayPage() {
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
-      Text("プレビュー", size: 13)
+      Text("{t.sec_preview}", size: 13)
       SettingsRow("プレビューの解像度", label_width: 180) {
         Select(preview_resolution, action: setting_preview_resolution_changed) {
-          Option("auto", "自動 (画面に合わせる)")
+          Option("auto", "{t.settings_colorspace_auto}")
           Option("full", "Full")
           Option("half", "1/2")
           Option("quarter", "1/4")
         }
       }
       SettingsRow("高品質プレビュー", label_width: 180) {
-        Checkbox("可能な場合は高品質で表示する", high_quality_preview, action: setting_high_quality_changed)
+        Checkbox("{t.hq_when_possible}", high_quality_preview, action: setting_high_quality_changed)
       }
       SettingsRow("セーフエリアの表示", label_width: 180) {
-        Checkbox("映像のセーフエリア（タイトル / アクション）を表示する", safe_area_visible, action: setting_safe_area_changed)
+        Checkbox("{t.safe_area_hint}", safe_area_visible, action: setting_safe_area_changed)
       }
       SettingsRow("グリッドの表示", label_width: 180) {
         VStack(spacing: 6) {
-          Checkbox("グリッドを表示する", grid_visible, action: setting_grid_visible_changed)
+          Checkbox("{t.grid_on}", grid_visible, action: setting_grid_visible_changed)
           HStack(spacing: 8, align_items: center) {
             Caption("間隔")
             Grow(1) { DragValue(grid_spacing, min: 8.0, max: 512.0, action: setting_grid_spacing_changed) }
@@ -61,25 +61,25 @@ component SettingsDisplayPage() {
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
-      Text("カラー出力", size: 13)
+      Text("{t.color_output}", size: 13)
       SettingsRow("作業色空間", label_width: 180) {
         Select(color_management, action: setting_color_management_changed) {
-          Option("project", "プロジェクトに従う (sRGB)")
-          Option("aces", "ACEScg (RRT+ODT トーンマップ)")
+          Option("project", "{t.follow_project_srgb}")
+          Option("aces", "{t.tone_map_acescg}")
           Option("rec709", "Rec. 709 (放送規格)")
           Option("srgb", "sRGB (Web / 汎用)")
         }
       }
       SettingsRow("出力ガンマ", label_width: 180) {
         Select(gamma, action: setting_gamma_changed) {
-          Option("2.2", "2.2 (標準 sRGB)")
+          Option("2.2", "{t.settings_gamma_srgb}")
           Option("2.4", "2.4 (Broadcast)")
           Option("1.8", "1.8 (Soft)")
           Option("1.0", "1.0 (Linear)")
         }
       }
       SettingsRow("HDR 出力トーンマップ", label_width: 180) {
-        Checkbox("ハイライト圧縮を有効にする", hdr_enabled, action: setting_hdr_changed)
+        Checkbox("{t.highlight_compress}", hdr_enabled, action: setting_hdr_changed)
       }
     }
   }

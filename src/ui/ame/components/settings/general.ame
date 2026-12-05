@@ -11,7 +11,7 @@ component SettingsGeneralPage() {
       }
       If(!show_home_on_startup) {
         SettingsRow("再開する", label_width: 170) {
-          Checkbox("前回のプロジェクトを開く", restore_previous_state, action: setting_restore_changed)
+          Checkbox("{t.open_last_project}", restore_previous_state, action: setting_restore_changed)
         }
       }
       Wrap(item_spacing: 12, line_spacing: 4) {
@@ -21,14 +21,14 @@ component SettingsGeneralPage() {
       Wrap(item_spacing: 12, line_spacing: 4) {
         Text("{t.settings_gen_autosave}", size: 13).frame(width: 170)
         Select(autosave_interval, action: setting_autosave_interval_changed) {
-          Option("0", "無効")
-          Option("30", "30秒")
-          Option("60", "1分")
-          Option("180", "3分")
-          Option("300", "5分")
-          Option("600", "10分")
-          Option("900", "15分")
-          Option("1800", "30分")
+          Option("0", "{t.settings_autosave_off}")
+          Option("30", "{t.settings_autosave_30}")
+          Option("60", "{t.settings_autosave_60}")
+          Option("180", "{t.settings_autosave_180}")
+          Option("300", "{t.settings_autosave_300}")
+          Option("600", "{t.settings_autosave_600}")
+          Option("900", "{t.settings_autosave_900}")
+          Option("1800", "{t.settings_autosave_1800}")
         }
       }
     }
@@ -39,7 +39,7 @@ component SettingsGeneralPage() {
         Text("{t.settings_gen_theme}", size: 13).frame(width: 170)
         Select(ui_theme, action: setting_theme_changed) {
           Option("dark", "{t.settings_gen_theme_dark}")
-          Option("light", "ライト")
+          Option("light", "{t.settings_gen_theme_light}")
         }
       }
       Wrap(item_spacing: 12, line_spacing: 4) {
@@ -62,10 +62,10 @@ component SettingsGeneralPage() {
       Wrap(item_spacing: 12, line_spacing: 4) {
         Text("{t.settings_gen_scale}", size: 13).frame(width: 170)
         Select(ui_scale, action: setting_ui_scale_changed) {
-          Option("85", "85% (コンパクト)")
-          Option("100", "100% (標準)")
-          Option("115", "115% (ゆったり)")
-          Option("125", "125% (拡大)")
+          Option("85", "{t.settings_scale_compact}")
+          Option("100", "{t.settings_scale_standard}")
+          Option("115", "{t.settings_scale_comfy}")
+          Option("125", "{t.settings_scale_large}")
         }
       }
     }
@@ -74,8 +74,8 @@ component SettingsGeneralPage() {
       Text("{t.settings_gen_project_section}", size: 13)
       VStack(spacing: 4) {
         Text("{t.settings_gen_project_dir}", size: 13)
-        AttachedButton("参照…", action: setting_project_dir_browse) {
-          TextField(project_dir, "保存先フォルダ", action: setting_project_dir_changed)
+        AttachedButton("…", action: setting_project_dir_browse) {
+          TextField(project_dir, "{t.settings_project_dir_ph}", action: setting_project_dir_changed)
         }
       }
       Wrap(item_spacing: 12, line_spacing: 4) {

@@ -2,7 +2,7 @@ component GraphEditorPanel() {
   Card(padding: 8, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) {
     Surface(padding: 5, spacing: 0, radius: 5, border: false, background: "#14181f") {
       Wrap(item_spacing: 4, line_spacing: 4) {
-        Text("値カーブ", size: 14).weight(semibold)
+        Text("{t.value_curve}", size: 14).weight(semibold)
       If(has_graph_channels) {
         HorizontalScrollView(360) {
           HStack(spacing: 3) {
@@ -12,8 +12,8 @@ component GraphEditorPanel() {
           }
         }
       }
-      Button("次へ", action: graph_channel_next, tone: ghost, size: small)
-      If(graph_effect_channel) { Button("次のエフェクト値", action: graph_effect_parameter_next, tone: ghost, size: small) }
+      Button("{t.btn_next}", action: graph_channel_next, tone: ghost, size: small)
+      If(graph_effect_channel) { Button("{t.next_fx_value}", action: graph_effect_parameter_next, tone: ghost, size: small) }
       If(graph_effect_channel) {
         HorizontalScrollView(260) {
           HStack(spacing: 3) {
@@ -30,31 +30,31 @@ component GraphEditorPanel() {
     Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#11141a") {
       Wrap(item_spacing: 4, line_spacing: 4) {
       Button("補間: {graph_interpolation_label}", action: graph_cycle_interpolation, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("イージング (F9)", action: graph_set_easy_ease, tone: primary, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("⤥ イーズイン", action: graph_set_ease_in, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("⤦ イーズアウト", action: graph_set_ease_out, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("⤹ オーバースイング", action: graph_set_overshoot, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("⌇ バウンス", action: graph_set_bounce, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("サイン波", action: graph_set_sine, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("／ リニア", action: graph_set_linear, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("⎍ 停止 (Hold)", action: graph_set_hold, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      Button("スムーザー", action: graph_smooth_keyframes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      DragValue(graph_smoother_tolerance, min: 0.05, max: 20.0, action: graph_smoother_tolerance_changed)
-      Button("ウィグラー", action: graph_wiggle_keyframes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      DragValue(graph_wiggle_freq, min: 0.1, max: 20.0, action: graph_wiggle_freq_changed)
+      Button("{t.btn_ease_f9b}", action: graph_set_easy_ease, tone: primary, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.ease_in}", action: graph_set_ease_in, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.ease_out}", action: graph_set_ease_out, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.ease_overshoot}", action: graph_set_overshoot, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.ease_bounce}", action: graph_set_bounce, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.ease_sine}", action: graph_set_sine, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.ease_linear}", action: graph_set_linear, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("停止 (Hold)", action: graph_set_hold, tone: ghost, size: small, icon: "pause", disabled: !selected_layer || selected_layer_locked)
+      Button("{t.smoother}", action: graph_smooth_keyframes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      DragValue(graph_smoother_tolerance, min: 0.05, max: 20.0, action: graph_smoother_tolerance_changed, compact: compact)
+      Button("{t.wiggler}", action: graph_wiggle_keyframes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      DragValue(graph_wiggle_freq, min: 0.1, max: 20.0, action: graph_wiggle_freq_changed, compact: compact)
       Caption("Hz")
-      DragValue(graph_wiggle_amp, min: 0.5, max: 200.0, action: graph_wiggle_amp_changed)
+      DragValue(graph_wiggle_amp, min: 0.5, max: 200.0, action: graph_wiggle_amp_changed, compact: compact)
       }
     }
     Canvas("kagari.graph")
       .relative_frame(height: 0.65, min_height: 220, max_height: 900)
       .context_menu() {
-        Item("キーフレームを追加", action: graph_add_keyframe)
-        Item("イージング (F9)", action: graph_set_easy_ease)
-        Item("補間を切り替え", action: graph_cycle_interpolation)
-        Item("スムーザー (カーブ簡略化)", action: graph_smooth_keyframes)
-        Item("ウィグラー (ノイズ追加)", action: graph_wiggle_keyframes)
+        Item("{t.ge_add_key}", action: graph_add_keyframe)
+        Item("{t.btn_ease_f9b}", action: graph_set_easy_ease)
+        Item("{t.cycle_interpolation}", action: graph_cycle_interpolation)
+        Item("{t.ge_smoother}", action: graph_smooth_keyframes)
+        Item("{t.ge_wiggler}", action: graph_wiggle_keyframes)
       }
-    If(!graph_has_keyframes) { Caption("選択レイヤーのキーを追加すると値カーブを編集できます") } else { Caption("点をドラッグして時間と値を変更") }
+    If(!graph_has_keyframes) { Caption("{t.ge_empty_hint}") } else { Caption("{t.ge_drag_hint}") }
   }
 }

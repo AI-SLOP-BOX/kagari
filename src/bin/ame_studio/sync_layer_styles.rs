@@ -41,7 +41,7 @@ impl AfterEffectsStudio {
                 .map(|(id, label, enabled)| {
                     Value::Record(std::collections::BTreeMap::from([
                         ("id".to_owned(), Value::String(id.to_owned())),
-                        ("label".to_owned(), Value::String(label.to_owned())),
+                        ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(label))),
                         ("enabled".to_owned(), Value::Bool(enabled)),
                     ]))
                 })
@@ -322,7 +322,7 @@ impl AfterEffectsStudio {
                 };
                 Value::Record(std::collections::BTreeMap::from([
                     ("id".to_owned(), Value::String(id)),
-                    ("label".to_owned(), Value::String(label)),
+                    ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(&label))),
                     ("value".to_owned(), Value::String(value)),
                     ("unit".to_owned(), Value::String(unit)),
                     ("normalized".to_owned(), Value::Float(normalized)),
@@ -357,11 +357,12 @@ impl AfterEffectsStudio {
                 .as_deref()
                 .and_then(|id| active_comp.layers.iter().find(|layer| layer.id == id));
 
-            let blend_label = selected_layer
+            let blend_label_raw = selected_layer
                 .map(|layer| blend_mode_label(layer.blend_mode).to_owned())
                 .unwrap_or_else(|| "通常".to_owned());
+            let blend_label = crate::ame_studio_rust_i18n::tr(&blend_label_raw);
 
-            let matte_label = selected_layer
+            let matte_label_raw = selected_layer
                 .map(|layer| match layer.track_matte {
                     kagari_vfx::core::timeline::TrackMatteMode::None => "なし",
                     kagari_vfx::core::timeline::TrackMatteMode::AlphaMatte => "アルファ",
@@ -373,6 +374,7 @@ impl AfterEffectsStudio {
                 })
                 .unwrap_or("なし")
                 .to_owned();
+            let matte_label = crate::ame_studio_rust_i18n::tr(&matte_label_raw);
 
             let has_matte = selected_layer.is_some_and(|layer| {
                 layer.track_matte != kagari_vfx::core::timeline::TrackMatteMode::None

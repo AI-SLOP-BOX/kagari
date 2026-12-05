@@ -43,7 +43,7 @@ component SettingsExperimentalNav() { If(ui_locale != "") { HitArea("settings_ex
 component SettingsSidebar() {
   Surface(padding: 12, spacing: 10, radius: 0, border: false, background: "#14181f") {
     VStack(spacing: 10) {
-      TextField(settings_search, "設定を検索...", action: settings_search_changed).frame(height: 30)
+      TextField(settings_search, "{t.settings_search_ph}", action: settings_search_changed).frame(height: 30)
       VStack(spacing: 2) {
         If(settings_show_general) { SettingsGeneralNav() }
         If(settings_show_performance) { SettingsPerformanceNav() }
@@ -63,7 +63,7 @@ component SettingsSidebar() {
 component SettingsCompactNav() {
   Surface(padding: 8, spacing: 6, radius: 0, border: false, background: "#14181f") {
     VStack(spacing: 6) {
-      TextField(settings_search, "設定を検索...", action: settings_search_changed)
+      TextField(settings_search, "{t.settings_search_ph}", action: settings_search_changed)
       Wrap(item_spacing: 4, line_spacing: 4) {
         If(settings_show_general) { If(settings_general) { Button("{t.settings_cat_general}", action: settings_general_select, tone: primary, size: small) } else { Button("{t.settings_cat_general}", action: settings_general_select, tone: secondary, size: small) } }
         If(settings_show_performance) { If(settings_performance) { Button("{t.settings_cat_performance}", action: settings_performance_select, tone: primary, size: small) } else { Button("{t.settings_cat_performance}", action: settings_performance_select, tone: secondary, size: small) } }
@@ -141,22 +141,22 @@ component SettingsFooter() {
   If(settings_defaults_confirm_open) {
     Padding(horizontal: 16, vertical: 10) {
       HStack(spacing: 10, align_items: center) {
-        Caption("すべての設定を初期値に戻しますか？")
+        Caption("{t.settings_defaults_confirm_q}")
         Spacer
         HitArea("settings_defaults_cancel", action: settings_defaults_cancel) { ZStack { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='90' height='30' viewBox='0 0 90 30'><rect x='0.5' y='0.5' width='89' height='29' rx='14.5' fill='#1c2129' stroke='#2d3442'/></svg>", 90, 30)
-          Center { Text("やめる", size: 12).weight(medium) } } }
+          Center { Text("{t.settings_defaults_no}", size: 12).weight(medium) } } }
         HitArea("settings_defaults_confirm", action: settings_defaults_confirm) { ZStack { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='96' height='30' viewBox='0 0 96 30'><rect x='0.5' y='0.5' width='95' height='29' rx='14.5' fill='#382326' stroke='#8a3c42'/></svg>", 96, 30)
-          Center { Text("戻す", size: 12).weight(semibold) } } }
+          Center { Text("{t.settings_defaults_yes}", size: 12).weight(semibold) } } }
       }
     }
   } else {
     Padding(horizontal: 16, vertical: 12) {
       HStack(spacing: 10, align_items: center) {
         HitArea("settings_defaults", action: settings_defaults) { ZStack { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='130' height='30' viewBox='0 0 130 30'><rect x='0.5' y='0.5' width='129' height='29' rx='14.5' fill='#181d25' stroke='#2d3442'/></svg>", 130, 30)
-          Center { Text("初期設定に戻す...", size: 12).weight(medium) } } }
+          Center { Text("{t.settings_defaults_btn}", size: 12).weight(medium) } } }
         Spacer
         HitArea("settings_cancel", action: settings_cancel) { ZStack { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='104' height='32' viewBox='0 0 104 32'><rect x='0.5' y='0.5' width='103' height='31' rx='15.5' fill='#1c2129' stroke='#2d3442'/></svg>", 104, 32)
-          Center { Text("キャンセル", size: 12).weight(medium) } } }
+          Center { Text("{t.btn_cancel}", size: 12).weight(medium) } } }
         HitArea("settings_apply", action: settings_apply) { ZStack { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='92' height='32' viewBox='0 0 92 32'><rect x='0.5' y='0.5' width='91' height='31' rx='15.5' fill='#262d38' stroke='#3a4454'/></svg>", 92, 32)
           Center { Text("OK", size: 12).weight(semibold) } } }
       }
@@ -227,19 +227,19 @@ component ExitConfirmModal() {
         Padding(22) {
           VStack(spacing: 14) {
             If(project_is_dirty) {
-              Text("未保存の変更があります", size: 20)
-              Caption("終了前にプロジェクトを保存するか、変更を破棄してください。")
+              Text("{t.unsaved_changes}", size: 20)
+              Caption("{t.quit_hint}")
               HStack(spacing: 10, align_items: center) {
                 Spacer
-                Button("キャンセル", action: cancel_exit_app, tone: secondary)
-                Button("保存せずに終了", action: confirm_exit_app, tone: destructive)
-                Button("保存して終了", action: save_and_exit_app, tone: primary)
+                Button("{t.btn_cancel}", action: cancel_exit_app, tone: secondary)
+                Button("{t.quit_wo_save}", action: confirm_exit_app, tone: destructive)
+                Button("{t.save_quit}", action: save_and_exit_app, tone: primary)
               }
             } else {
-              Text("Kagari VFX を終了しますか？", size: 20)
+              Text("{t.quit_q}", size: 20)
               HStack(spacing: 10, align_items: center) {
                 Spacer
-                Button("キャンセル", action: cancel_exit_app, tone: secondary)
+                Button("{t.btn_cancel}", action: cancel_exit_app, tone: secondary)
                 Button("終了", action: confirm_exit_app, tone: destructive)
               }
             }
@@ -254,13 +254,13 @@ component ProjectSwitchConfirmModal() {
       Card(hover_strength: 0.0, hover_elevation: 0.0) {
         Padding(16) {
           VStack(spacing: 14) {
-            Text("未保存の変更があります", size: 20)
-            Caption("新しいプロジェクトへ移ると、現在の未保存変更は失われます。先に保存しますか？")
+            Text("{t.unsaved_changes}", size: 20)
+            Caption("{t.switch_q}")
             HStack(spacing: 10, align_items: center) {
               Spacer
-              Button("キャンセル", action: cancel_project_switch, tone: secondary)
-              Button("保存して切り替え", action: save_and_confirm_project_switch, tone: primary)
-              Button("保存せず切り替え", action: confirm_project_switch, tone: destructive)
+              Button("{t.btn_cancel}", action: cancel_project_switch, tone: secondary)
+              Button("{t.save_switch}", action: save_and_confirm_project_switch, tone: primary)
+              Button("{t.switch_wo_save}", action: confirm_project_switch, tone: destructive)
             }
           }
         }

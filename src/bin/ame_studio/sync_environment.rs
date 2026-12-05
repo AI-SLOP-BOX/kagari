@@ -73,6 +73,7 @@ impl AfterEffectsStudio {
         )?;
         self.ui.set_binding("compact", Value::Bool(self.compact))?;
         self.ui.set_binding("narrow", Value::Bool(self.narrow))?;
+        self.ui.set_binding("medium", Value::Bool(self.medium))?;
         self.ui.set_binding("wide", Value::Bool(self.wide))?;
         self.ui
             .set_binding("docs_detail_page", Value::Bool(self.docs_detail_page))?;

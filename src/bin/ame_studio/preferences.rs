@@ -30,6 +30,7 @@ impl AfterEffectsStudio {
     fn set_ui_locale(&mut self, locale: &str) {
         if ame_sources::i18n::is_supported_locale(locale) {
             self.ui_locale = locale.to_owned();
+            crate::ame_studio_rust_i18n::set_active_locale(locale);
             let _ = write_preference(
                 "ui_locale",
                 serde_json::Value::String(self.ui_locale.clone()),

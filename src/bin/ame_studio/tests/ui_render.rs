@@ -17,6 +17,9 @@ fn video_frame_blending_action_updates_binding_and_survives_project_roundtrip() 
         .spawn(|| {
     let mut app = AfterEffectsStudio::new().unwrap();
     invoke(&mut app, "back_to_editor", None);
+    // The right dock tab is persisted; make this test independent of the
+    // settings file left behind by other tests/runs.
+    invoke(&mut app, "dock_right_properties", None);
     let video = kagari_vfx::core::timeline::Layer::new(
         "video_frame_mix_test".to_owned(),
         "Frame Mix Test".to_owned(),

@@ -7,66 +7,66 @@ component ExportCards() {
         If(status_resolution != "") {
           Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#162436") { Caption("{status_resolution} · {fps_label}") }
         }
-        If(render_running) { Caption("形式: {video_export_codec}") } else { Select(video_export_codec, action: select_video_export_codec) { Option("H.264 · MP4", "H.264 · MP4") Option("H.265 · MP4", "H.265 · MP4") Option("H.265 10-bit · MP4", "H.265 10-bit · MP4") Option("ProRes 422 · MOV", "ProRes 422 · MOV") Option("ProRes 4444 · MOV", "ProRes 4444 · MOV") } }
+        If(render_running) { Caption("{t.export_format_label}: {video_export_codec}") } else { Select(video_export_codec, action: select_video_export_codec) { Option("H.264 · MP4", "H.264 · MP4") Option("H.265 · MP4", "H.265 · MP4") Option("H.265 10-bit · MP4", "H.265 10-bit · MP4") Option("ProRes 422 · MOV", "ProRes 422 · MOV") Option("ProRes 4444 · MOV", "ProRes 4444 · MOV") } }
       }
-      If(duration_label != "") { Caption("尺: {duration_label}") }
-      If(render_running) { Caption("保存先: {video_output_path}") } else { HStack(spacing: 8) { Grow(1) { TextField(video_output_path, "動画の保存先 (.mp4)", action: video_output_changed) } Button("保存先…", action: choose_video_output, tone: secondary, size: small) } }
+      If(duration_label != "") { Caption("{t.export_duration_label}: {duration_label}") }
+      If(render_running) { Caption("{t.export_destination_label}: {video_output_path}") } else { HStack(spacing: 8) { Grow(1) { TextField(video_output_path, "{t.export_video_output_ph}", action: video_output_changed) } Button("{t.browse_btn}", action: choose_video_output, tone: secondary, size: small) } }
       HStack(spacing: 12, align_items: center) {
         Grow(1) {
           VStack(spacing: 4) {
             If(video_export_quality_supported) {
               If(render_running) {
-                Caption("画質: {video_export_quality}%")
+                Caption("{t.export_quality_label}: {video_export_quality}%")
               } else {
-                Caption("画質: {video_export_quality}%")
+                Caption("{t.export_quality_label}: {video_export_quality}%")
                 HStack(spacing: 0) {
                   Grow(1) { Slider(video_export_quality, min: 0.0, max: 100.0, action: video_export_quality_changed) }
                 }
               }
             } else {
-              Caption("ProResでは画質スライダーは適用されません。")
+              Caption("{t.export_prores_note}")
             }
           }
         }
-        If(render_running) { If(video_export_audio_enabled) { Caption("音声あり") } else { Caption("音声なし") } } else { Checkbox("音声を含める", video_export_audio_enabled, action: video_export_audio_changed) }
+        If(render_running) { If(video_export_audio_enabled) { Caption("{t.export_audio_on}") } else { Caption("{t.export_audio_off}") } } else { Checkbox("{t.export_audio_chk}", video_export_audio_enabled, action: video_export_audio_changed) }
       }
-      ProgressBar(render_progress)
+      If(render_running) { ProgressBar(render_progress) }
       Wrap(item_spacing: 8, line_spacing: 6) {
-        Checkbox("LUFS 自動正規化 (-14 LUFS / -1 dBTP)", export_lufs_normalize, action: export_lufs_normalize_changed)
-        Checkbox("BGM 自動ダッキング", export_auto_ducking, action: export_auto_ducking_changed)
-        Button("YouTube 4K", action: export_preset_youtube_4k, tone: secondary, size: small)
-        Button("ProRes 完パケ", action: export_preset_master_prores, tone: secondary, size: small)
-        Button("縦型 9:16", action: export_preset_shorts_9x16, tone: secondary, size: small)
-        Button("スマート9:16変換", action: smart_reframe_9x16, tone: secondary, size: small)
-        Button("スマート1:1変換", action: smart_reframe_1x1, tone: secondary, size: small)
-        Button("スマート4:5変換", action: smart_reframe_4x5, tone: secondary, size: small)
-        Button("一括バッチ", action: batch_export_presets_run, tone: secondary, size: small)
+        Checkbox("{t.export_lufs_chk}", export_lufs_normalize, action: export_lufs_normalize_changed)
+        Checkbox("{t.export_ducking_chk}", export_auto_ducking, action: export_auto_ducking_changed)
+        Button("{t.export_preset_youtube}", action: export_preset_youtube_4k, tone: secondary, size: small)
+        Button("{t.export_preset_prores}", action: export_preset_master_prores, tone: secondary, size: small)
+        Button("{t.export_preset_vertical}", action: export_preset_shorts_9x16, tone: secondary, size: small)
+        Button("{t.export_reframe_916}", action: smart_reframe_9x16, tone: secondary, size: small)
+        Button("{t.export_reframe_1x1}", action: smart_reframe_1x1, tone: secondary, size: small)
+        Button("{t.export_reframe_4x5}", action: smart_reframe_4x5, tone: secondary, size: small)
+        Button("{t.export_batch_btn}", action: batch_export_presets_run, tone: secondary, size: small)
       }
-      HStack(spacing: 8, align_items: center) { Caption("{render_status}") Spacer If(render_running) { Button("キャンセル", action: render_stop, tone: destructive) } else { If(video_overwrite_pending) { HStack(spacing: 8) { Button("上書きして書き出す", action: render_overwrite, tone: destructive) Button("戻る", action: render_cancel_overwrite, tone: ghost) } } else { HStack(spacing: 8) { Button("QC検査", action: export_run_qc, tone: secondary) Button("{t.export_start_btn}", action: render_start, tone: primary) } } } }
+      HStack(spacing: 8, align_items: center) { If(render_status == "未実行") { Caption("{t.export_status_idle}") } else { Caption("{render_status}") } Spacer If(render_running) { Button("{t.btn_cancel}", action: render_stop, tone: destructive) } else { If(video_overwrite_pending) { HStack(spacing: 8) { Button("{t.export_overwrite_btn}", action: render_overwrite, tone: destructive) Button("{t.export_back_btn}", action: render_cancel_overwrite, tone: ghost) } } else { HStack(spacing: 8) { Button("{t.export_qc_btn}", action: export_run_qc, tone: secondary) Button("{t.export_start_btn}", action: render_start, tone: primary) } } } }
     } } }
     Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(16) { VStack(spacing: 10) {
-      HStack(spacing: 8) { Text("インターチェンジ / テンプレート", size: 17).weight(semibold) Spacer Caption("MLT · Kagari Template · Lottie · EXR") }
-      Caption("選択中のコンポジションを外部編集・テンプレート・連番・字幕形式で書き出します。")
+      HStack(spacing: 8) { Text("{t.export_interchange_title}", size: 17).weight(semibold) Spacer Caption("MLT · Kagari Template · Lottie · EXR") }
+      Caption("{t.export_interchange_sub}")
       Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#11141a") {
         Wrap(item_spacing: 8, line_spacing: 8) {
-          Button("MLT を保存…", action: export_mlt, tone: secondary, size: small)
-          Button("Kagariテンプレート…", action: export_mogrt, tone: secondary, size: small)
-          Button("Lottie を保存…", action: export_lottie, tone: secondary, size: small)
-          Button("OTIO を保存…", action: export_otio, tone: secondary, size: small)
-          Button("プロジェクトを収集…", action: export_collect_project, tone: secondary, size: small)
-          Button("GIF を書き出す", action: export_gif, tone: secondary, size: small)
-          Button("PNG 連番…", action: export_png_sequence, tone: secondary, size: small)
-          Button("EXR 連番 (32bit HDR)…", action: export_exr_sequence, tone: secondary, size: small)
-          Button("字幕 (.srt)", action: export_subtitles, tone: secondary, size: small)
+          Button("{t.export_mlt_btn}", action: export_mlt, tone: secondary, size: small)
+          Button("{t.export_template_btn}", action: export_mogrt, tone: secondary, size: small)
+          Button("{t.export_lottie_btn}", action: export_lottie, tone: secondary, size: small)
+          Button("{t.export_otio_btn}", action: export_otio, tone: secondary, size: small)
+          Button("{t.export_collect_btn}", action: export_collect_project, tone: secondary, size: small)
+          Button("{t.export_gif_btn}", action: export_gif, tone: secondary, size: small)
+          Button("{t.export_png_seq_btn}", action: export_png_sequence, tone: secondary, size: small)
+          Button("{t.export_exr_seq_btn}", action: export_exr_sequence, tone: secondary, size: small)
+          Button("{t.export_subtitles_btn}", action: export_subtitles, tone: secondary, size: small)
         }
       }
       If(status_resolution != "") { Caption("{status_resolution} · {duration_label}") }
     } } }
     Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(16) { VStack(spacing: 10) {
-      HStack(spacing: 8) { Text("現在のフレームを画像保存", size: 17).weight(semibold) Spacer Caption("PNG") }
-      Caption("タイムラインで選択中のフレームだけを書き出します。")
-      HStack(spacing: 8) { Grow(1) { TextField(output_path, "画像の保存先 (.png)", action: output_changed) } Button("保存先…", action: choose_output_file, tone: secondary, size: small) }
-      HStack(spacing: 8, align_items: center) { If(status_resolution != "") { Caption("{status_resolution} · {current_time}") } else { Caption("{current_time}") } Spacer If(still_overwrite_pending) { HStack(spacing: 6, align_items: center) { Button("上書き保存", action: render_still_overwrite, tone: destructive, size: small) Button("戻る", action: render_still_cancel_overwrite, tone: ghost, size: small) } } else { Button("PNGを保存", action: render_still, tone: secondary) } }
+      HStack(spacing: 8) { Text("{t.export_still_title}", size: 17).weight(semibold) Spacer Caption("PNG") }
+      Caption("{t.export_still_sub}")
+      HStack(spacing: 8) { Grow(1) { TextField(output_path, "{t.export_image_output_ph}", action: output_changed) } Button("{t.browse_btn}", action: choose_output_file, tone: secondary, size: small) }
+      HStack(spacing: 8, align_items: center) { If(status_resolution != "") { Caption("{status_resolution} · {current_time}") } else { Caption("{current_time}") } Spacer If(still_overwrite_pending) { HStack(spacing: 6, align_items: center) { Button("{t.export_still_overwrite_btn}", action: render_still_overwrite, tone: destructive, size: small) Button("{t.export_back_btn}", action: render_still_cancel_overwrite, tone: ghost, size: small) } } else { Button("{t.export_still_btn}", action: render_still, tone: secondary) } }
       If(still_status != "") { Caption("{still_status}") }
     } } }
   }
@@ -78,7 +78,7 @@ component ExportPanel() {
     Padding(16) {
       VStack(spacing: 12) {
         Surface(padding: 12, spacing: 0, radius: 8, border: false, background: "#14181f") {
-          HStack(spacing: 8, align_items: center) { VStack(spacing: 3) { Text("{t.export_title}", size: 22).weight(semibold) Caption("{t.export_subtitle}") } Spacer Button("プロジェクトを保存", action: save_project, tone: primary, size: small) Button("{t.export_back_to_editor}", action: back_to_editor, tone: ghost, size: small) }
+          HStack(spacing: 8, align_items: center) { VStack(spacing: 3) { Text("{t.export_title}", size: 22).weight(semibold) Caption("{t.export_subtitle}") } Spacer Button("{t.export_project_save_btn}", action: save_project, tone: primary, size: small) Button("{t.export_back_to_editor}", action: back_to_editor, tone: ghost, size: small) }
         }
         If(narrow) {
           ExportCards()

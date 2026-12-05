@@ -471,7 +471,7 @@ component AppScreen() {
                   Surface(padding: 6, spacing: 0, radius: 6, border: true, background: "#181e28") {
                     HStack(spacing: 10, align_items: center) {
                       Svg("<svg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='#ff8a2a'><path d='M12 2l2.6 6.8L21 11.5l-6.4 2.7L12 21l-2.6-6.8L3 11.5l6.4-2.7z'/></svg>", 15, 15)
-                      Text("VFX ミッション", size: 12).weight(semibold)
+                      Text("{t.tutorial_title}", size: 12).weight(semibold)
                       Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#232933") {
                         Text("{tutorial_step_label}", size: 11).weight(semibold)
                       }
@@ -483,8 +483,8 @@ component AppScreen() {
                       }
                       Text("{tutorial_text}", size: 12)
                       Spacer
-                      Button("スキップ", action: tutorial_close, tone: ghost, size: small)
-                      Button("次へ →", action: tutorial_next, tone: primary, size: small)
+                      Button("{t.btn_skip}", action: tutorial_close, tone: ghost, size: small)
+                      Button("{t.btn_next_arrow}", action: tutorial_next, tone: primary, size: small)
                     }
                   }
                 }

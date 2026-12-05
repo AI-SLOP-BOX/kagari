@@ -724,7 +724,12 @@ impl App for AfterEffectsStudio {
             let compact = *width < 1300 || *height < 760;
             let narrow = *width < 950;
             let wide = *width >= 1500 && *height >= 850;
+            let medium = *width >= 1240;
             let mut changed = false;
+            if medium != self.medium {
+                self.medium = medium;
+                changed = true;
+            }
             if narrow != self.narrow {
                 self.narrow = narrow;
                 changed = true;

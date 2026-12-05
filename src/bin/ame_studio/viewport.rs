@@ -15,7 +15,8 @@ fn viewport_preview_cache_limits(memory_limit_gb: f64) -> (usize, u64) {
         MAX_VIEWPORT_PREVIEW_CACHE_BYTES,
         MAX_SCALED_VIEWPORT_PREVIEW_CACHE_BYTES,
     );
-    let max_entries = ((max_bytes / (1024 * 1024)) as usize).clamp(MAX_VIEWPORT_PREVIEW_CACHE_ENTRIES, 1800);
+    let max_entries =
+        ((max_bytes / (1024 * 1024)) as usize).clamp(MAX_VIEWPORT_PREVIEW_CACHE_ENTRIES, 1800);
     (max_entries, max_bytes)
 }
 
@@ -118,6 +119,7 @@ impl AfterEffectsStudio {
         );
         let preview_limit = self.viewport_preview_limit();
         let composition = self.project_model.active_composition();
+        let comp_fps = composition.fps.max(1);
         let source_width = composition.width.max(1);
         let source_height = composition.height.max(1);
         let pixel_aspect = f64::from(composition.pixel_aspect).clamp(0.1, 10.0);
@@ -185,6 +187,7 @@ impl AfterEffectsStudio {
                                     res_w,
                                     res_h,
                                     pixels.as_ref().clone(),
+                                    comp_fps,
                                 ))
                             } else {
                                 pixels
@@ -312,7 +315,8 @@ impl AfterEffectsStudio {
                             .min(1.0)
                             * proxy_scale;
                         let fast_w = (f64::from(source_width) * fast_scale).round().max(1.0) as u32;
-                        let fast_h = (f64::from(source_height) * fast_scale).round().max(1.0) as u32;
+                        let fast_h =
+                            (f64::from(source_height) * fast_scale).round().max(1.0) as u32;
                         let fast_key = ViewportPreviewKey {
                             revision: preview_key.revision,
                             media_revision: preview_key.media_revision,
@@ -341,30 +345,31 @@ impl AfterEffectsStudio {
                     if self.preview_cache.len() < max_entries
                         && cached_bytes.saturating_add(entry_bytes) <= max_bytes
                     {
-                        self.next_background_ram_preview_frame().and_then(|candidate_frame| {
-                            let candidate_media_rev =
-                                kagari_vfx::core::media_revision::composition_media_revision(
-                                    composition,
+                        self.next_background_ram_preview_frame()
+                            .and_then(|candidate_frame| {
+                                let candidate_media_rev =
+                                    kagari_vfx::core::media_revision::composition_media_revision(
+                                        composition,
+                                        candidate_frame,
+                                    );
+                                let candidate_k = (
+                                    preview_key.revision,
+                                    preview_width,
+                                    preview_height,
                                     candidate_frame,
+                                    candidate_media_rev,
                                 );
-                            let candidate_k = (
-                                preview_key.revision,
-                                preview_width,
-                                preview_height,
-                                candidate_frame,
-                                candidate_media_rev,
-                            );
-                            let candidate_key = ViewportPreviewKey {
-                                revision: preview_key.revision,
-                                media_revision: candidate_media_rev,
-                                frame: candidate_frame,
-                                width: preview_width,
-                                height: preview_height,
-                            };
-                            (!self.preview_cache.contains_key(&candidate_k)
-                                && self.viewport_preview_failed != Some(candidate_key))
-                            .then_some(candidate_key)
-                        })
+                                let candidate_key = ViewportPreviewKey {
+                                    revision: preview_key.revision,
+                                    media_revision: candidate_media_rev,
+                                    frame: candidate_frame,
+                                    width: preview_width,
+                                    height: preview_height,
+                                };
+                                (!self.preview_cache.contains_key(&candidate_k)
+                                    && self.viewport_preview_failed != Some(candidate_key))
+                                .then_some(candidate_key)
+                            })
                     } else {
                         None
                     }
@@ -412,10 +417,10 @@ impl AfterEffectsStudio {
                 / 100.0;
             let img_w = image.width.max(1);
             let img_h = image.height.max(1);
-            let fit = (width - 32.0).max(1.0).min(
-                (height - 32.0).max(1.0) * f64::from(img_w) * pixel_aspect
-                    / f64::from(img_h),
-            ) / (f64::from(img_w) * pixel_aspect)
+            let fit = (width - 32.0)
+                .max(1.0)
+                .min((height - 32.0).max(1.0) * f64::from(img_w) * pixel_aspect / f64::from(img_h))
+                / (f64::from(img_w) * pixel_aspect)
                 * zoom_factor;
             let draw_width = f64::from(img_w) * pixel_aspect * fit;
             let draw_height = f64::from(img_h) * fit;
@@ -428,9 +433,8 @@ impl AfterEffectsStudio {
                     let src = image.data.data();
                     let mut dst = vec![0u8; src.len()];
                     let mode = self.viewport_channel_mode.as_str();
-                    let apply_gain = |c: u8| -> u8 {
-                        ((f32::from(c) * gain).round().clamp(0.0, 255.0)) as u8
-                    };
+                    let apply_gain =
+                        |c: u8| -> u8 { ((f32::from(c) * gain).round().clamp(0.0, 255.0)) as u8 };
                     dst.par_chunks_exact_mut(4)
                         .zip(src.par_chunks_exact(4))
                         .for_each(|(out, px)| match mode {
@@ -499,75 +503,75 @@ impl AfterEffectsStudio {
                 scene.push_clip_layer(Fill::NonZero, Affine::IDENTITY, &left_clip);
                 scene.draw_image(&image, transform);
                 let hud_border = Color::from_rgba8(255, 255, 255, 24);
-        scene.stroke(
-            &Stroke::new(1.0),
-            Affine::IDENTITY,
-            hud_border,
-            None,
-            &Rect::new(x + 0.5, y + 0.5, x + width - 0.5, y + height - 0.5),
-        );
-        let corner = 10.0;
-        let bracket_color = Color::from_rgba8(255, 255, 255, 55);
-        for (cx, cy, dx, dy) in [
-            (x + 8.5, y + 8.5, 1.0, 1.0),
-            (x + width - 8.5, y + 8.5, -1.0, 1.0),
-            (x + 8.5, y + height - 8.5, 1.0, -1.0),
-            (x + width - 8.5, y + height - 8.5, -1.0, -1.0),
-        ] {
-            scene.stroke(
-                &Stroke::new(1.2),
-                Affine::IDENTITY,
-                bracket_color,
-                None,
-                &Line::new((cx, cy), (cx + corner * dx, cy)),
-            );
-            scene.stroke(
-                &Stroke::new(1.2),
-                Affine::IDENTITY,
-                bracket_color,
-                None,
-                &Line::new((cx, cy), (cx, cy + corner * dy)),
-            );
-        }
+                scene.stroke(
+                    &Stroke::new(1.0),
+                    Affine::IDENTITY,
+                    hud_border,
+                    None,
+                    &Rect::new(x + 0.5, y + 0.5, x + width - 0.5, y + height - 0.5),
+                );
+                let corner = 10.0;
+                let bracket_color = Color::from_rgba8(255, 255, 255, 55);
+                for (cx, cy, dx, dy) in [
+                    (x + 8.5, y + 8.5, 1.0, 1.0),
+                    (x + width - 8.5, y + 8.5, -1.0, 1.0),
+                    (x + 8.5, y + height - 8.5, 1.0, -1.0),
+                    (x + width - 8.5, y + height - 8.5, -1.0, -1.0),
+                ] {
+                    scene.stroke(
+                        &Stroke::new(1.2),
+                        Affine::IDENTITY,
+                        bracket_color,
+                        None,
+                        &Line::new((cx, cy), (cx + corner * dx, cy)),
+                    );
+                    scene.stroke(
+                        &Stroke::new(1.2),
+                        Affine::IDENTITY,
+                        bracket_color,
+                        None,
+                        &Line::new((cx, cy), (cx, cy + corner * dy)),
+                    );
+                }
 
-        scene.pop_layer();
+                scene.pop_layer();
 
                 let right_clip = Rect::new(split_x, top, left + draw_width, top + draw_height);
                 scene.push_clip_layer(Fill::NonZero, Affine::IDENTITY, &right_clip);
                 scene.draw_image(draw_img, transform);
                 let hud_border = Color::from_rgba8(255, 255, 255, 24);
-        scene.stroke(
-            &Stroke::new(1.0),
-            Affine::IDENTITY,
-            hud_border,
-            None,
-            &Rect::new(x + 0.5, y + 0.5, x + width - 0.5, y + height - 0.5),
-        );
-        let corner = 10.0;
-        let bracket_color = Color::from_rgba8(255, 255, 255, 55);
-        for (cx, cy, dx, dy) in [
-            (x + 8.5, y + 8.5, 1.0, 1.0),
-            (x + width - 8.5, y + 8.5, -1.0, 1.0),
-            (x + 8.5, y + height - 8.5, 1.0, -1.0),
-            (x + width - 8.5, y + height - 8.5, -1.0, -1.0),
-        ] {
-            scene.stroke(
-                &Stroke::new(1.2),
-                Affine::IDENTITY,
-                bracket_color,
-                None,
-                &Line::new((cx, cy), (cx + corner * dx, cy)),
-            );
-            scene.stroke(
-                &Stroke::new(1.2),
-                Affine::IDENTITY,
-                bracket_color,
-                None,
-                &Line::new((cx, cy), (cx, cy + corner * dy)),
-            );
-        }
+                scene.stroke(
+                    &Stroke::new(1.0),
+                    Affine::IDENTITY,
+                    hud_border,
+                    None,
+                    &Rect::new(x + 0.5, y + 0.5, x + width - 0.5, y + height - 0.5),
+                );
+                let corner = 10.0;
+                let bracket_color = Color::from_rgba8(255, 255, 255, 55);
+                for (cx, cy, dx, dy) in [
+                    (x + 8.5, y + 8.5, 1.0, 1.0),
+                    (x + width - 8.5, y + 8.5, -1.0, 1.0),
+                    (x + 8.5, y + height - 8.5, 1.0, -1.0),
+                    (x + width - 8.5, y + height - 8.5, -1.0, -1.0),
+                ] {
+                    scene.stroke(
+                        &Stroke::new(1.2),
+                        Affine::IDENTITY,
+                        bracket_color,
+                        None,
+                        &Line::new((cx, cy), (cx + corner * dx, cy)),
+                    );
+                    scene.stroke(
+                        &Stroke::new(1.2),
+                        Affine::IDENTITY,
+                        bracket_color,
+                        None,
+                        &Line::new((cx, cy), (cx, cy + corner * dy)),
+                    );
+                }
 
-        scene.pop_layer();
+                scene.pop_layer();
 
                 scene.stroke(
                     &Stroke::new(1.5),
@@ -595,8 +599,20 @@ impl AfterEffectsStudio {
                     None,
                     &Line::new((split_x, top), (split_x, top + draw_height)),
                 );
-                let grip = RoundedRect::new(split_x - 4.0, mid_y - 14.0, split_x + 4.0, mid_y + 14.0, 4.0);
-                scene.fill(Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(245, 140, 75), None, &grip);
+                let grip = RoundedRect::new(
+                    split_x - 4.0,
+                    mid_y - 14.0,
+                    split_x + 4.0,
+                    mid_y + 14.0,
+                    4.0,
+                );
+                scene.fill(
+                    Fill::NonZero,
+                    Affine::IDENTITY,
+                    Color::from_rgb8(245, 140, 75),
+                    None,
+                    &grip,
+                );
                 scene.stroke(
                     &Stroke::new(1.0),
                     Affine::IDENTITY,

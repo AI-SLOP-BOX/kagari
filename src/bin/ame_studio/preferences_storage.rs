@@ -435,6 +435,9 @@ fn read_preferences_from_disk() -> Result<serde_json::Value, String> {
 
     let primary = preferences_path();
     let mut paths = vec![primary.clone()];
+    // Under the test sandbox the legacy HOME fallback must stay off, or tests
+    // would still read the developer's real legacy preferences file.
+    #[cfg(not(test))]
     if let Some(home) = std::env::var_os("HOME") {
         let legacy = std::path::PathBuf::from(home).join(".kagari_prefs.json");
         if legacy != primary {
@@ -531,6 +534,21 @@ pub(crate) fn read_workspace_ratios(
 }
 
 pub(crate) fn preferences_path() -> std::path::PathBuf {
+    // Studio tests run the full app in-process. Redirect preferences to a
+    // throwaway location so tests can never read or clobber the developer's
+    // real settings file (that cross-test dependence already caused flakes).
+    #[cfg(test)]
+    {
+        static SANDBOX: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+        let sandbox = SANDBOX.get_or_init(|| {
+            let dir = std::env::temp_dir()
+                .join(format!("kagari_studio_test_prefs_{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let _ = std::fs::create_dir_all(&dir);
+            dir
+        });
+        return sandbox.join("prefs.json");
+    }
     #[cfg(target_os = "windows")]
     if let Some(app_data) = std::env::var_os("APPDATA") {
         return std::path::PathBuf::from(app_data)

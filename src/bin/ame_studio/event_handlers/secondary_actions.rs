@@ -33,7 +33,10 @@ impl AfterEffectsStudio {
             ("toggle_video_posterize", _) => self.toggle_selected_video_posterize(),
             ("toggle_precomp_collapse_transforms", _) => {
                 if let Some(layer_id) = self.selected_layer_id.as_deref() {
-                    let changed = self.project_model.active_composition_mut().layers
+                    let changed = self
+                        .project_model
+                        .active_composition_mut()
+                        .layers
                         .iter_mut()
                         .find(|layer| {
                             layer.id == layer_id
@@ -50,7 +53,9 @@ impl AfterEffectsStudio {
                     }
                 }
             }
-            ("video_posterize_fps_changed", Some(ActionValue::Text(value))) => self.update_selected_video_posterize_fps(&value),
+            ("video_posterize_fps_changed", Some(ActionValue::Text(value))) => {
+                self.update_selected_video_posterize_fps(&value)
+            }
             ("cycle_layer_proxy_resolution", _) => self.cycle_selected_layer_proxy_resolution(),
             ("select_layer_proxy_resolution", Some(ActionValue::Text(label))) => {
                 self.set_selected_layer_proxy_resolution(&label);
@@ -166,7 +171,10 @@ impl AfterEffectsStudio {
                 }) {
                     #[cfg(target_os = "macos")]
                     {
-                        let _ = std::process::Command::new("open").arg("-R").arg(&path).spawn();
+                        let _ = std::process::Command::new("open")
+                            .arg("-R")
+                            .arg(&path)
+                            .spawn();
                     }
                     #[cfg(target_os = "linux")]
                     {
@@ -221,10 +229,14 @@ impl AfterEffectsStudio {
             ("move_layer_to_start", _) => self.move_selected_layer_to_edge(-1),
             ("move_layer_to_end", _) => self.move_selected_layer_to_edge(1),
             ("move_timeline_layer_up", _) => {
-                if let Some(id) = selected_row_id.as_deref() { self.move_layer_by_id(id, -1); }
+                if let Some(id) = selected_row_id.as_deref() {
+                    self.move_layer_by_id(id, -1);
+                }
             }
             ("move_timeline_layer_down", _) => {
-                if let Some(id) = selected_row_id.as_deref() { self.move_layer_by_id(id, 1); }
+                if let Some(id) = selected_row_id.as_deref() {
+                    self.move_layer_by_id(id, 1);
+                }
             }
             ("duplicate_selected_layer", _) => self.duplicate_selected_layer(),
             ("precompose_selected_layers", _) => self.precompose_selected_layers(),
@@ -301,11 +313,13 @@ impl AfterEffectsStudio {
                         let tracker_id = format!("tracker_{}_{}", layer.id, tracker_num);
                         let tracker_name = format!("トラッカー {tracker_num}");
                         let initial_pos = layer.transform.position.evaluate(self.current_frame);
-                        layer.trackers.push(kagari_vfx::core::timeline::TrackerPoint::new(
-                            tracker_id,
-                            tracker_name,
-                            initial_pos,
-                        ));
+                        layer
+                            .trackers
+                            .push(kagari_vfx::core::timeline::TrackerPoint::new(
+                                tracker_id,
+                                tracker_name,
+                                initial_pos,
+                            ));
                         self.selected_tracker_idx = layer.trackers.len().saturating_sub(1);
                         self.tracker_status = format!("トラッカー {} を作成しました", tracker_num);
                         self.mark_project_changed();
@@ -327,7 +341,8 @@ impl AfterEffectsStudio {
                             start_frame,
                             end_frame,
                         );
-                        self.tracker_status = format!("フレーム {start_frame}〜{end_frame} を解析完了");
+                        self.tracker_status =
+                            format!("フレーム {start_frame}〜{end_frame} を解析完了");
                         self.mark_project_changed();
                     }
                 }
@@ -375,7 +390,8 @@ impl AfterEffectsStudio {
                             true,
                             true,
                         );
-                        self.tracker_status = "手ブレ補正（反転スタビライズ）を適用しました".to_owned();
+                        self.tracker_status =
+                            "手ブレ補正（反転スタビライズ）を適用しました".to_owned();
                         self.mark_project_changed();
                     }
                 } else if let Some(source_id) = self.selected_layer_id.clone() {
@@ -405,7 +421,8 @@ impl AfterEffectsStudio {
                     if let (Some(s_idx), Some(t_idx)) = (source_idx, target_idx) {
                         let tracker_count = comp.layers[s_idx].trackers.len();
                         if tracker_count < 4 {
-                            self.tracker_status = "4点コーナーピンには4つ以上のトラッカーが必要です".to_owned();
+                            self.tracker_status =
+                                "4点コーナーピンには4つ以上のトラッカーが必要です".to_owned();
                         } else {
                             let current_frame = self.current_frame;
                             let duration = comp.duration_frames;
@@ -425,12 +442,14 @@ impl AfterEffectsStudio {
                                     .collect(),
                             };
                             let target_layer = &mut comp.layers[t_idx];
-                            let applied = kagari_vfx::core::tracker_engine::apply_quad_track_to_corner_pin(
-                                target_layer,
-                                &track,
-                            );
+                            let applied =
+                                kagari_vfx::core::tracker_engine::apply_quad_track_to_corner_pin(
+                                    target_layer,
+                                    &track,
+                                );
                             if applied {
-                                self.tracker_status = "4点プラナー コーナーピンを適用しました".to_owned();
+                                self.tracker_status =
+                                    "4点プラナー コーナーピンを適用しました".to_owned();
                                 self.mark_project_changed();
                             } else {
                                 self.tracker_status = "コーナーピンの適用に失敗しました".to_owned();
@@ -448,11 +467,16 @@ impl AfterEffectsStudio {
                 };
                 if let Some(tracker_id) = tracker_opt.as_deref() {
                     if let Some(layer) = self.selected_layer_id.as_deref().and_then(|id| {
-                        self.project_model.active_composition().layers.iter().find(|l| l.id == id)
+                        self.project_model
+                            .active_composition()
+                            .layers
+                            .iter()
+                            .find(|l| l.id == id)
                     }) {
                         if let Some(idx) = layer.trackers.iter().position(|t| t.id == tracker_id) {
                             self.selected_tracker_idx = idx;
-                            self.tracker_status = format!("トラッカー「{}」を選択", layer.trackers[idx].name);
+                            self.tracker_status =
+                                format!("トラッカー「{}」を選択", layer.trackers[idx].name);
                         }
                     }
                 }

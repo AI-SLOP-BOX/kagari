@@ -7,19 +7,78 @@ fn with_shared_gpu_renderer<T>(
     // Keep the shared WgpuRenderer in a static OnceLock instead of thread_local!
     // so worker thread teardown never drops wgpu::Device after wgpu_core's own
     // LockTrace TLS key has already been destroyed.
-    static GPU_RENDERER: std::sync::OnceLock<
-        std::sync::Mutex<Option<Option<kagari_vfx::core::renderer::WgpuRenderer>>>,
-    > = std::sync::OnceLock::new();
-    let mutex = GPU_RENDERER.get_or_init(|| std::sync::Mutex::new(None));
+    static GPU_RENDERER: std::sync::OnceLock<std::sync::Mutex<SharedGpuRendererSlot>> =
+        std::sync::OnceLock::new();
+    let mutex =
+        GPU_RENDERER.get_or_init(|| std::sync::Mutex::new(SharedGpuRendererSlot::default()));
     let mut slot = mutex.lock().ok()?;
-    let renderer_opt = slot.get_or_insert_with(|| {
+    slot.with_renderer(|renderer| f(renderer))
+}
+
+#[cfg(feature = "wgpu")]
+#[derive(Default)]
+struct SharedGpuRendererSlot {
+    renderer: Option<kagari_vfx::core::renderer::WgpuRenderer>,
+    /// Failed adapter/device requests since the last success; creation is
+    /// retried periodically so transient failures (e.g. during system sleep)
+    /// self-heal instead of degrading to CPU-only forever.
+    init_failures: u32,
+    /// Consecutive GPU render failures; the renderer is recreated after a
+    /// short run of them, which recovers from a lost wgpu::Device.
+    render_failures: u32,
+}
+
+#[cfg(feature = "wgpu")]
+/// Retry cadence for adapter/device creation after failures (render calls).
+const GPU_INIT_RETRY_EVERY: u32 = 30;
+
+#[cfg(feature = "wgpu")]
+/// Consecutive GPU render failures before the renderer is recreated.
+const GPU_RECREATE_AFTER_FAILURES: u32 = 3;
+
+#[cfg(feature = "wgpu")]
+impl SharedGpuRendererSlot {
+    fn with_renderer<T>(
+        &mut self,
+        f: impl FnOnce(&mut kagari_vfx::core::renderer::WgpuRenderer) -> Option<T>,
+    ) -> Option<T> {
+        let should_init = self.renderer.is_none()
+            && (self.init_failures == 0 || self.init_failures % GPU_INIT_RETRY_EVERY == 0);
+        if should_init {
+            self.renderer = Self::create_renderer();
+            if self.renderer.is_none() {
+                self.init_failures += 1;
+            }
+        }
+        let Some(renderer) = self.renderer.as_mut() else {
+            return None;
+        };
+        match f(renderer) {
+            Some(value) => {
+                self.render_failures = 0;
+                self.init_failures = 0;
+                Some(value)
+            }
+            None => {
+                self.render_failures += 1;
+                if self.render_failures >= GPU_RECREATE_AFTER_FAILURES {
+                    // The device is likely lost (e.g. after sleep/resume);
+                    // recreate it on the next call instead of failing forever.
+                    self.renderer = None;
+                    self.render_failures = 0;
+                }
+                None
+            }
+        }
+    }
+
+    fn create_renderer() -> Option<kagari_vfx::core::renderer::WgpuRenderer> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::default());
-        let adapter =
-            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                compatible_surface: None,
-                force_fallback_adapter: false,
-            }))?;
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: None,
+            force_fallback_adapter: false,
+        }))?;
         let (device, queue) = pollster::block_on(adapter.request_device(
             &wgpu::DeviceDescriptor {
                 label: Some("kagari_preview_worker_gpu"),
@@ -37,8 +96,7 @@ fn with_shared_gpu_renderer<T>(
             std::sync::Arc::new(device),
             std::sync::Arc::new(queue),
         ))
-    });
-    f(renderer_opt.as_mut()?)
+    }
 }
 
 #[cfg(feature = "wgpu")]
@@ -90,7 +148,11 @@ pub(crate) fn render_preview_pixels_gpu_or_cpu(
     if let Some(pixels) =
         try_render_preview_pixels_gpu(composition, frame, width, height, exposure_ev, lut_mode)
     {
-        if pixels.len() == (width as usize).saturating_mul(height as usize).saturating_mul(4) {
+        if pixels.len()
+            == (width as usize)
+                .saturating_mul(height as usize)
+                .saturating_mul(4)
+        {
             return pixels;
         }
     }
@@ -111,10 +173,10 @@ pub(super) fn render_export_pixels_gpu_or_cpu(
     height: u32,
 ) -> Vec<u8> {
     #[cfg(feature = "wgpu")]
-    if let Some(pixels) =
-        try_render_preview_pixels_gpu(composition, frame, width, height, 0.0, 0)
-    {
-        let expected = (width as usize).saturating_mul(height as usize).saturating_mul(4);
+    if let Some(pixels) = try_render_preview_pixels_gpu(composition, frame, width, height, 0.0, 0) {
+        let expected = (width as usize)
+            .saturating_mul(height as usize)
+            .saturating_mul(4);
         if pixels.len() == expected {
             return pixels;
         }
@@ -137,7 +199,9 @@ pub(super) fn render_export_hdr_f32_gpu_or_cpu(
 ) -> kagari_vfx::core::color_science::HdrF32Buffer {
     #[cfg(feature = "wgpu")]
     if let Some(buf) = try_render_export_hdr_f32_gpu(composition, frame, width, height) {
-        let expected = (width as usize).saturating_mul(height as usize).saturating_mul(4);
+        let expected = (width as usize)
+            .saturating_mul(height as usize)
+            .saturating_mul(4);
         if buf.width == width && buf.height == height && buf.data.len() == expected {
             return buf;
         }
@@ -183,14 +247,7 @@ pub(crate) fn render_model_preview_pixels(path: &str) -> Option<CachedAssetPrevi
     );
     layer.is_3d = true;
     composition.layers.push(layer);
-    let pixels = render_preview_pixels_gpu_or_cpu(
-        &composition,
-        0,
-        WIDTH,
-        HEIGHT,
-        0.0,
-        0,
-    );
+    let pixels = render_preview_pixels_gpu_or_cpu(&composition, 0, WIDTH, HEIGHT, 0.0, 0);
     if pixels.len() != WIDTH as usize * HEIGHT as usize * 4 {
         return None;
     }
@@ -219,14 +276,7 @@ pub(crate) fn render_composition_preview(
     let height = (f64::from(composition.height.max(1)) * scale)
         .round()
         .max(1.0) as u32;
-    let pixels = render_preview_pixels_gpu_or_cpu(
-        composition,
-        0,
-        width,
-        height,
-        0.0,
-        0,
-    );
+    let pixels = render_preview_pixels_gpu_or_cpu(composition, 0, width, height, 0.0, 0);
     if pixels.len() != width as usize * height as usize * 4 {
         return None;
     }

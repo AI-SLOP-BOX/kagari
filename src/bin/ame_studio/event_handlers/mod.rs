@@ -125,25 +125,35 @@ impl AfterEffectsStudio {
                 self.settings_feedback.clear();
                 self.settings_snapshot = Some(self.settings_draft());
             }
-            ("docs_project_basics", _) => self.set_document(
-                "プロジェクトの基本",
-                "新規プロジェクトを選び、名前、幅と高さ、フレームレート、長さを指定します。\n\nHD、Full HD、QHD、4K、縦型のプリセットを選んだ後も、幅や高さは個別に変更できます。作成すると編集画面に移動します。\n\n既存のプロジェクトはホームまたはプロジェクト一覧の「開く」から選びます。",
+            ("docs_project_basics", _) => self.set_document_locale(
+                ("プロジェクトの基本",
+                 "新規プロジェクトを選び、名前、幅と高さ、フレームレート、長さを指定します。\n\nHD、Full HD、QHD、4K、縦型のプリセットを選んだ後も、幅や高さは個別に変更できます。作成すると編集画面に移動します。\n\n既存のプロジェクトはホームまたはプロジェクト一覧の「開く」から選びます。"),
+                ("Project Basics",
+                 "Choose a new project, then set its name, width, height, frame rate, and duration.\n\nAfter picking an HD, Full HD, QHD, 4K, or vertical preset you can still change the width and height individually. Creating it moves you to the editor.\n\nOpen existing projects from Home or the Projects list with the Open button."),
             ),
-            ("docs_editor_workflow", _) => self.set_document(
-                "編集画面",
-                "左のシーン欄では粒子、文字、長方形、楕円レイヤーを追加できます。選択レイヤーは複製、重なり順の変更、名前変更、削除ができます。レイヤーを選ぶと、右のプロパティ欄に位置や種類に応じた設定が表示されます。\n\n素材欄では画像、音声、動画を読み込めます。タイムライン上のクリップをドラッグすると位置を移動でき、端をドラッグすると長さを調整できます。キーのひし形をクリックするとそのフレームへ移動し、上部の前後ボタンでもキー間を移動できます。\n\n編集内容は保存ボタンまたは ⌘ / Ctrl + S で保存します。保存先がない新規プロジェクトでは、最初の保存時にファイル名を指定します。",
+            ("docs_editor_workflow", _) => self.set_document_locale(
+                ("編集画面",
+                 "左のシーン欄では粒子、文字、長方形、楕円レイヤーを追加できます。選択レイヤーは複製、重なり順の変更、名前変更、削除ができます。レイヤーを選ぶと、右のプロパティ欄に位置や種類に応じた設定が表示されます。\n\n素材欄では画像、音声、動画を読み込めます。タイムライン上のクリップをドラッグすると位置を移動でき、端をドラッグすると長さを調整できます。キーのひし形をクリックするとそのフレームへ移動し、上部の前後ボタンでもキー間を移動できます。\n\n編集内容は保存ボタンまたは ⌘ / Ctrl + S で保存します。保存先がない新規プロジェクトでは、最初の保存時にファイル名を指定します。"),
+                ("Editor Workspace",
+                 "The Scene column on the left adds particle, text, rectangle, and ellipse layers. Selected layers can be duplicated, reordered, renamed, and deleted. Selecting a layer shows position and type-specific settings in the Properties column on the right.\n\nThe Media column imports images, audio, and video. Drag clips on the timeline to move them, and drag their edges to adjust the length. Click a key diamond to jump to that frame, or use the prev/next buttons above.\n\nSave with the Save button or ⌘ / Ctrl + S. New projects without a save destination ask for a file name on first save."),
             ),
-            ("docs_import", _) => self.set_document(
-                "素材の読み込み",
-                "画像は PNG、JPEG、WebP、BMP、TIFF、SVG、音声は WAV、MP3、M4A、AAC、FLAC、OGG、AIFF、CAF を読み込めます。PNG・JPEG・WebPの連番は「連番」から先頭画像を選択してください。連番のファイル名は末尾が連続したフレーム番号で、画像サイズもそろっている必要があります。連番と動画はフレーム展開をバックグラウンドで行い、素材欄から中止できます。SVG内の外部ファイル参照は安全のため読み込みません。動画は MP4、MOV、MKV、AVI、WebM、M4V、MPEG、TS などに対応し、読み込みには FFmpeg が必要です。\n\n素材欄の画像・連番・音声・動画ボタンからファイルを指定するか、画像・音声・動画・3Dモデルを素材欄へドラッグ＆ドロップしてください。読み込み後は選択中のコンポジションにレイヤーとして追加されます。",
+            ("docs_import", _) => self.set_document_locale(
+                ("素材の読み込み",
+                 "画像は PNG、JPEG、WebP、BMP、TIFF、SVG、音声は WAV、MP3、M4A、AAC、FLAC、OGG、AIFF、CAF を読み込めます。PNG・JPEG・WebPの連番は「連番」から先頭画像を選択してください。連番のファイル名は末尾が連続したフレーム番号で、画像サイズもそろっている必要があります。連番と動画はフレーム展開をバックグラウンドで行い、素材欄から中止できます。SVG内の外部ファイル参照は安全のため読み込みません。動画は MP4、MOV、MKV、AVI、WebM、M4V、MPEG、TS などに対応し、読み込みには FFmpeg が必要です。\n\n素材欄の画像・連番・音声・動画ボタンからファイルを指定するか、画像・音声・動画・3Dモデルを素材欄へドラッグ＆ドロップしてください。読み込み後は選択中のコンポジションにレイヤーとして追加されます。"),
+                ("Importing Media",
+                 "Images: PNG, JPEG, WebP, BMP, TIFF, SVG. Audio: WAV, MP3, M4A, AAC, FLAC, OGG, AIFF, CAF. For PNG/JPEG/WebP sequences use the Sequence button and pick the first frame; file names must end in consecutive frame numbers with matching image sizes. Sequences and videos expand frames in the background and can be cancelled from the Media column. External file references inside SVG are not loaded for safety. Video supports MP4, MOV, MKV, AVI, WebM, M4V, MPEG, TS and more; FFmpeg is required.\n\nUse the Image/Sequence/Audio/Video buttons in the Media column, or drag & drop images, audio, video, and 3D models onto it. Imported items are added as layers to the selected composition."),
             ),
-            ("docs_export", _) => self.set_document(
-                "書き出し",
-                "編集画面から「書き出し」を開きます。「現在のフレームを画像保存」では表示中の1フレームをPNGで保存できます。\n\n「動画を書き出す」ではコンポジション全体をH.264のMP4として保存します。動画出力にはFFmpegが必要です。保存先を選び、既存ファイルを置き換える場合は確認画面で上書きを選んでください。進行中の動画出力はキャンセルできます。",
+            ("docs_export", _) => self.set_document_locale(
+                ("書き出し",
+                 "編集画面から「書き出し」を開きます。「現在のフレームを画像保存」では表示中の1フレームをPNGで保存できます。\n\n「動画を書き出す」ではコンポジション全体をH.264のMP4として保存します。動画出力にはFFmpegが必要です。保存先を選び、既存ファイルを置き換える場合は確認画面で上書きを選んでください。進行中の動画出力はキャンセルできます。"),
+                ("Export",
+                 "Open Export from the editor. Save Current Frame as Image writes the visible frame as a PNG.\n\nExport Video saves the whole composition as an H.264 MP4; FFmpeg is required for video output. Choose a destination and, to replace an existing file, confirm the overwrite in the dialog. A running video export can be cancelled."),
             ),
-            ("docs_shortcuts", _) => self.set_document(
-                "キーボードショートカット",
-                "⌘ / Ctrl + S  編集中のプロジェクトを保存\n⌘ / Ctrl + N  新規プロジェクト設定を開く\n⌘ / Ctrl + M  書き出し画面を開く（編集画面）",
+            ("docs_shortcuts", _) => self.set_document_locale(
+                ("キーボードショートカット",
+                 "⌘ / Ctrl + S  編集中のプロジェクトを保存\n⌘ / Ctrl + N  新規プロジェクト設定を開く\n⌘ / Ctrl + M  書き出し画面を開く（編集画面）"),
+                ("Keyboard Shortcuts",
+                 "⌘ / Ctrl + S  Save the current project\n⌘ / Ctrl + N  Open new-project setup\n⌘ / Ctrl + M  Open the Export screen (editor)"),
             ),
             _ if self.handle_navigation_setup_action(action.name.as_str(), action_val.clone()) => {}
             _ if self.handle_engine_hub_action(action.name.as_str()) => {}

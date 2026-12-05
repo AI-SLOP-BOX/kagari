@@ -445,6 +445,7 @@ impl AfterEffectsStudio {
             ),
             _ => return,
         };
+        let name = crate::ame_studio_rust_i18n::tr(name);
         let id = format!(
             "ameui_effect_{}",
             std::time::SystemTime::now()

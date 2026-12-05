@@ -34,6 +34,8 @@ pub(crate) use ame_studio_parallel_preview::*;
 mod ame_studio_effect_edit_ops;
 #[path = "ame_studio/effect_ops.rs"]
 mod ame_studio_effect_ops;
+#[path = "ame_studio/rust_i18n.rs"]
+mod ame_studio_rust_i18n;
 #[path = "ame_studio/engine_hub_handlers/mod.rs"]
 mod ame_studio_engine_hub_handlers;
 #[path = "ame_studio/event_editor_workspace_handlers.rs"]
@@ -255,6 +257,7 @@ pub struct AfterEffectsStudio {
     custom_shortcuts: std::collections::HashMap<String, String>,
     compact: bool,
     narrow: bool,
+    medium: bool,
     wide: bool,
     render_queue: bool,
     workspace: Workspace,
@@ -471,6 +474,8 @@ mod ame_studio_preferences;
 
 #[path = "ame_studio/app_init.rs"]
 mod ame_studio_app_init;
+#[path = "ame_studio/app_icon_assets.rs"]
+mod ame_studio_app_icon_assets;
 
 #[path = "ame_studio/methods.rs"]
 mod ame_studio_methods;

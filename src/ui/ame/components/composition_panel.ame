@@ -2,7 +2,7 @@ component CompositionHeader() {
   Padding(horizontal: 6, vertical: 3) { VStack(spacing: 3) {
     If(compact) {
       Wrap(item_spacing: 3, line_spacing: 2) {
-        Caption("コンポ")
+        Caption("{t.vp_comp}")
         IconButton("step_prev", action: composition_previous, tone: ghost, size: small)
         Caption("{composition_position}")
         IconButton("step_next", action: composition_next, tone: ghost, size: small)
@@ -14,11 +14,11 @@ component CompositionHeader() {
         MaxWidth(64) { TextField(zoom, "100%", action: zoom_changed) }
         IconButton("add", action: composition_zoom_in, tone: ghost, size: small)
         IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small)
-        If(viewport_split_wipe_enabled) { Button("ワイプ", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("ワイプ", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
+        If(viewport_split_wipe_enabled) { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
       }
     } else {
       HStack(spacing: 3, align_items: center) {
-        Caption("コンポ")
+        Caption("{t.vp_comp}")
         IconButton("step_prev", action: composition_previous, tone: ghost, size: small)
         Caption("{composition_position}")
         IconButton("step_next", action: composition_next, tone: ghost, size: small)
@@ -31,12 +31,12 @@ component CompositionHeader() {
         MaxWidth(64) { TextField(zoom, "100%", action: zoom_changed) }
         IconButton("add", action: composition_zoom_in, tone: ghost, size: small)
         IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small)
-        If(viewport_split_wipe_enabled) { Button("ワイプ", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("ワイプ", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
+        If(viewport_split_wipe_enabled) { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
       }
     }
     If(in_sub_composition) {
       HStack(spacing: 4, align_items: center) {
-        Button("← 親コンポ", action: exit_sub_composition, tone: secondary, size: small)
+        Button("{t.vp_parent_comp}", action: exit_sub_composition, tone: secondary, size: small)
         Caption("{composition_breadcrumb}")
       }
     }
@@ -53,7 +53,7 @@ component CompositionHeader() {
 component CompositionSelector() {
   Padding(horizontal: 6, vertical: 3) { VStack(spacing: 3) {
     HStack(spacing: 8, align_items: center) {
-      Caption("コンポジション")
+      Caption("{t.comp_settings_title}")
       IconButton("step_prev", action: composition_previous, tone: ghost, size: small)
       Caption("{composition_position}")
       IconButton("step_next", action: composition_next, tone: ghost, size: small)
@@ -61,16 +61,16 @@ component CompositionSelector() {
       IconButton("copy", action: composition_duplicate, tone: ghost, size: small)
       If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small) }
       Spacer
-      Caption("ズーム")
+      Caption("{t.zoom_lbl}")
       IconButton("minus", action: composition_zoom_out, tone: ghost, size: small)
       MaxWidth(88) { TextField(zoom, "100%", action: zoom_changed) }
       IconButton("add", action: composition_zoom_in, tone: ghost, size: small)
       IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small)
-      If(viewport_split_wipe_enabled) { Button("比較ワイプ", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("比較ワイプ", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
+      If(viewport_split_wipe_enabled) { Button("{t.vp_compare_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("{t.vp_compare_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
     }
     If(in_sub_composition) {
       HStack(spacing: 4, align_items: center) {
-        Button("← 親コンポ", action: exit_sub_composition, tone: secondary, size: small)
+        Button("{t.vp_parent_comp}", action: exit_sub_composition, tone: secondary, size: small)
         Caption("{composition_breadcrumb}")
       }
     }
@@ -87,9 +87,9 @@ component CompositionSelector() {
 component CompositionBasicSettings() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
     Text("基本設定", size: 14)
-    TextField(composition_name, "コンポジション名", action: composition_name_changed)
+    TextField(composition_name, "{t.comp_name_ph}", action: composition_name_changed)
     HStack(spacing: 4, align_items: center) {
-      Caption("サイズ")
+      Caption("{t.size_lbl}")
       MaxWidth(68) { TextField(composition_width, "1920", action: composition_width_changed) }
       Caption("×")
       MaxWidth(68) { TextField(composition_height, "1080", action: composition_height_changed) }
@@ -99,7 +99,7 @@ component CompositionBasicSettings() {
       MaxWidth(58) { TextField(composition_duration, "10", action: composition_duration_changed) }
     }
     Wrap(item_spacing: 4, line_spacing: 4) {
-      Caption("サイズプリセット")
+      Caption("{t.size_preset_lbl}")
       Button("HD 720p", action: composition_preset_hd, tone: ghost, size: small)
       Button("Full HD", action: composition_preset_full_hd, tone: ghost, size: small)
       Button("4K UHD", action: composition_preset_4k, tone: ghost, size: small)
@@ -107,29 +107,29 @@ component CompositionBasicSettings() {
       Button("正方形", action: composition_preset_square, tone: ghost, size: small)
     }
     Wrap(item_spacing: 4, line_spacing: 4) {
-      Caption("fpsプリセット")
+      Caption("{t.fps_preset_lbl}")
       Button("24 fps", action: composition_fps_24, tone: ghost, size: small)
       Button("25 fps", action: composition_fps_25, tone: ghost, size: small)
       Button("30 fps", action: composition_fps_30, tone: ghost, size: small)
       Button("50 fps", action: composition_fps_50, tone: ghost, size: small)
       Button("60 fps", action: composition_fps_60, tone: ghost, size: small)
-      Caption("尺は秒単位で維持")
+      Caption("{t.keep_duration_hint}")
     }
     HStack(spacing: 5, align_items: center) {
-      Caption("開始タイムコード")
+      Caption("{t.start_tc_lbl}")
       MaxWidth(128) { TextField(composition_start_timecode, "00:00:00:00", action: composition_start_timecode_changed) }
-      Caption("HH:MM:SS:FF · タイムラインの表示基準")
+      Caption("{t.tc_format_hint}")
     }
   } } }
 }
 
 component CompositionColorSettings() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Text("色とシャッター", size: 14)
+    Text("{t.color_shutter_title}", size: 14)
     HStack(spacing: 4, align_items: center) {
-      Caption("ピクセル比")
+      Caption("{t.pixel_aspect_lbl}")
       MaxWidth(58) { TextField(composition_pixel_aspect, "1.0", action: composition_pixel_aspect_changed) }
-      Caption("シャッター角")
+      Caption("{t.shutter_angle_lbl}")
       MaxWidth(58) { TextField(composition_shutter_angle, "180", action: composition_shutter_angle_changed) }
       Caption("背景")
       ColorPicker(composition_background, action: composition_background_changed)
@@ -147,7 +147,7 @@ component CompositionColorSettings() {
       }
     }
     HStack(spacing: 4, align_items: center) {
-      Caption("シャッター位相")
+      Caption("{t.shutter_phase_lbl}")
       MaxWidth(58) { TextField(composition_shutter_phase, "-90", action: composition_shutter_phase_changed) }
       Caption("°  ·  -360〜360")
     }
@@ -156,25 +156,25 @@ component CompositionColorSettings() {
 
 component CompositionPreviewSettings() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Text("プレビュー", size: 14)
+    Text("{t.preview_title}", size: 14)
     Wrap(item_spacing: 4, line_spacing: 4) {
-      Caption("プレビュー解像度")
+      Caption("{t.preview_res_lbl}")
       If(composition_proxy_full) { Button("Full", action: composition_proxy_full, tone: primary, size: small) } else { Button("Full", action: composition_proxy_full, tone: ghost, size: small) }
       If(composition_proxy_half) { Button("1/2", action: composition_proxy_half, tone: primary, size: small) } else { Button("1/2", action: composition_proxy_half, tone: ghost, size: small) }
       If(composition_proxy_quarter) { Button("1/4", action: composition_proxy_quarter, tone: primary, size: small) } else { Button("1/4", action: composition_proxy_quarter, tone: ghost, size: small) }
       If(composition_proxy_eighth) { Button("1/8", action: composition_proxy_eighth, tone: primary, size: small) } else { Button("1/8", action: composition_proxy_eighth, tone: ghost, size: small) }
-      If(composition_proxy_preview) { Button("プレビューON", action: toggle_composition_proxy_preview, tone: primary, size: small) } else { Button("プレビューOFF", action: toggle_composition_proxy_preview, tone: ghost, size: small) }
+      If(composition_proxy_preview) { Button("{t.preview_on}", action: toggle_composition_proxy_preview, tone: primary, size: small) } else { Button("{t.preview_off}", action: toggle_composition_proxy_preview, tone: ghost, size: small) }
     }
   } } }
 }
 
 component CompositionRenderSettings() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Text("レンダー", size: 14)
+    Text("{t.render_title}", size: 14)
     Wrap(item_spacing: 4, line_spacing: 4) {
-      If(composition_blend_linear) { Button("リニア光合成 ON", action: toggle_composition_blend_linear, tone: primary, size: small) } else { Button("リニア光合成 OFF", action: toggle_composition_blend_linear, tone: ghost, size: small) }
-      If(composition_dither_output) { Button("ディザ ON", action: toggle_composition_dither_output, tone: primary, size: small) } else { Button("ディザ OFF", action: toggle_composition_dither_output, tone: ghost, size: small) }
-      Caption("階調のバンディングを軽減")
+      If(composition_blend_linear) { Button("{t.linear_blend_on}", action: toggle_composition_blend_linear, tone: primary, size: small) } else { Button("{t.linear_blend_off}", action: toggle_composition_blend_linear, tone: ghost, size: small) }
+      If(composition_dither_output) { Button("{t.dither_on}", action: toggle_composition_dither_output, tone: primary, size: small) } else { Button("{t.dither_off}", action: toggle_composition_dither_output, tone: ghost, size: small) }
+      Caption("{t.dither_hint}")
     }
   } } }
 }
@@ -196,20 +196,20 @@ component CompositionViewerPanel() {
     } else {
       Grow(1) { Canvas("kagari.viewport") }
     }
-    If(preview_worker_failed) { Caption("プレビュー処理が停止しました。アプリを再起動してください。") }
+    If(preview_worker_failed) { Caption("{t.preview_failed_hint}") }
     Surface(padding: 4, spacing: 0, radius: 4, border: true, background: "#12151a") {
       Wrap(item_spacing: 4, line_spacing: 3) {
-        If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).tooltip("グリッド表示") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).tooltip("グリッド表示") }
-        If(safe_area_visible) { Button("セーフ", action: setting_safe_area_changed, tone: primary, size: small) } else { Button("セーフ", action: setting_safe_area_changed, tone: ghost, size: small) }
+        If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).tooltip("{t.tt_grid}") }
+        If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small) } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small) }
         Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small)
         Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small)
         If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small) } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small) }
         HStack(spacing: 2, align_items: center) {
-          IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).tooltip("前のフレーム")
-          If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).tooltip("一時停止 (Space)") } else { IconButton("play", action: play_toggle, tone: ghost, size: small).tooltip("再生 (Space)") }
-          IconButton("stop", action: play_stop, tone: ghost, size: small).tooltip("停止")
-          IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).tooltip("次のフレーム")
-          If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).tooltip("ループ再生") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).tooltip("ループ再生") }
+          IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).tooltip("{t.tt_prev_frame}")
+          If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: ghost, size: small).tooltip("{t.tt_play}") }
+          IconButton("stop", action: play_stop, tone: ghost, size: small).tooltip("{t.tt_stop}")
+          IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).tooltip("{t.tt_next_frame}")
+          If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).tooltip("{t.tt_loop}") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).tooltip("{t.tt_loop}") }
           Text("{current_time}", size: 13)
         }
         Caption("{composition_name}")
@@ -240,17 +240,17 @@ component CompositionRemoveConfirmModal() {
     Card(hover_strength: 0.0, hover_elevation: 0.0) {
       Padding(16) {
         VStack(spacing: 10) {
-          Text("コンポジションを削除", size: 17)
-          Caption("「{composition_name}」と中のレイヤーを削除します。他のコンポジション内の参照レイヤーも削除されます。この操作は取り消せません。")
+          Text("{t.comp_delete_title}", size: 17)
+          Caption("{t.delete_q_pre}{composition_name}{t.comp_delete_msg_post}")
           HStack(spacing: 8, align_items: center) {
             Spacer
-            Button("キャンセル", action: composition_remove_cancel, tone: ghost)
+            Button("{t.btn_cancel}", action: composition_remove_cancel, tone: ghost)
             Button("削除", action: composition_remove_confirm, tone: destructive)
           }
         }
       }
       .context_menu() {
-        Item("コマンドパレット", action: toggle_command_palette)
+        Item("{t.cmd_palette_item}", action: toggle_command_palette)
       }
     }
   }

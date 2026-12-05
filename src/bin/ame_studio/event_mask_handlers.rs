@@ -1,6 +1,26 @@
 use super::*;
 
 impl AfterEffectsStudio {
+    /// Row actions carry the clicked row's mask id; make it the selection
+    /// (when it exists on the selected layer) so follow-up actions that
+    /// operate on `selected_mask_id` cannot hit a stale mask.
+    fn sync_selected_mask_to_row(&mut self, mask_id: &str) {
+        let exists = self
+            .selected_layer_id
+            .as_deref()
+            .and_then(|layer_id| {
+                self.project_model
+                    .active_composition()
+                    .layers
+                    .iter()
+                    .find(|layer| layer.id == layer_id)
+            })
+            .is_some_and(|layer| layer.masks.iter().any(|mask| mask.id == mask_id));
+        if exists {
+            self.selected_mask_id = Some(mask_id.to_owned());
+        }
+    }
+
     pub(crate) fn handle_mask_action(
         &mut self,
         action_name: &str,
@@ -43,6 +63,9 @@ impl AfterEffectsStudio {
                 true
             }
             ("toggle_mask_enabled", _) => {
+                if let Some(mask_id) = selected_row_id.as_deref() {
+                    self.sync_selected_mask_to_row(mask_id);
+                }
                 if let (Some(layer_id), Some(mask_id)) = (
                     self.selected_layer_id.as_deref(),
                     selected_row_id.as_deref(),
@@ -62,6 +85,9 @@ impl AfterEffectsStudio {
                 true
             }
             ("cycle_mask_mode", _) => {
+                if let Some(mask_id) = selected_row_id.as_deref() {
+                    self.sync_selected_mask_to_row(mask_id);
+                }
                 if let (Some(layer_id), Some(mask_id)) = (
                     self.selected_layer_id.as_deref(),
                     self.selected_mask_id.as_deref(),
@@ -95,6 +121,9 @@ impl AfterEffectsStudio {
                 true
             }
             ("select_mask_mode", Some(ActionValue::Text(label))) => {
+                if let Some(mask_id) = selected_row_id.as_deref() {
+                    self.sync_selected_mask_to_row(mask_id);
+                }
                 if let (Some(layer_id), Some(mask_id)) = (
                     self.selected_layer_id.as_deref(),
                     self.selected_mask_id.as_deref(),
@@ -129,6 +158,9 @@ impl AfterEffectsStudio {
                 true
             }
             ("toggle_mask_inverted", _) => {
+                if let Some(mask_id) = selected_row_id.as_deref() {
+                    self.sync_selected_mask_to_row(mask_id);
+                }
                 if let (Some(layer_id), Some(mask_id)) = (
                     self.selected_layer_id.as_deref(),
                     self.selected_mask_id.as_deref(),
@@ -160,9 +192,22 @@ impl AfterEffectsStudio {
                         .find(|layer| layer.id == layer_id && !layer.locked)
                     {
                         let before = layer.masks.len();
+                        let removed_selected =
+                            self.selected_mask_id.as_deref() == Some(mask_id);
                         layer.masks.retain(|mask| mask.id != mask_id);
                         if layer.masks.len() != before {
-                            self.selected_mask_id = layer.masks.first().map(|mask| mask.id.clone());
+                            // Only reselect when the removed mask was the
+                            // selected one (or the selection no longer
+                            // exists); deleting another row must not jump
+                            // the selection to the first mask.
+                            let selection_alive = self
+                                .selected_mask_id
+                                .as_deref()
+                                .is_some_and(|id| layer.masks.iter().any(|m| m.id == id));
+                            if removed_selected || !selection_alive {
+                                self.selected_mask_id =
+                                    layer.masks.first().map(|mask| mask.id.clone());
+                            }
                             self.mark_project_changed();
                         }
                     }
@@ -170,6 +215,9 @@ impl AfterEffectsStudio {
                 true
             }
             ("mask_name_changed", Some(ActionValue::Text(value))) => {
+                if let Some(mask_id) = selected_row_id.as_deref() {
+                    self.sync_selected_mask_to_row(mask_id);
+                }
                 if let (Some(layer_id), Some(mask_id)) = (
                     self.selected_layer_id.as_deref(),
                     self.selected_mask_id.as_deref(),

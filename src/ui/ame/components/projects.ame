@@ -7,14 +7,14 @@ component ProjectsPanel() {
             Padding(horizontal: 24, vertical: 14) {
               VStack(spacing: 12) {
                 HStack(spacing: 10) {
-                  Text("プロジェクト", size: 20).weight(bold)
+                  Text("{t.projects_title}", size: 20).weight(bold)
                   Spacer
                   HitArea("open_project", action: open_project) { ZStack {
                       Svg("<svg xmlns='http://www.w3.org/2000/svg' width='82' height='32' viewBox='0 0 82 32'><rect x='0.5' y='0.5' width='81' height='31' rx='8' fill='#1c2129' stroke='#2d3442'/></svg>", 82, 32)
                       Center {
                         HStack(spacing: 6, align_items: center) {
                           Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z'/></svg>", 14, 14)
-                          Text("開く", size: 12).weight(medium)
+                          Text("{t.btn_open}", size: 12).weight(medium)
                         }
                       }
                     } }
@@ -30,7 +30,7 @@ component ProjectsPanel() {
                 }
 
                 HStack(spacing: 8) {
-                  Grow(1) { TextField(project_search, "プロジェクトを検索", action: project_search_changed) }
+                  Grow(1) { TextField(project_search, "{t.prj_search_ph}", action: project_search_changed) }
                   MinWidth(156) {
                     MaxWidth(164) {
                       Select(project_sort, action: project_sort_changed) {
@@ -66,8 +66,8 @@ component ProjectsPanel() {
                   If(project_has_selection) {
                     HStack(spacing: 8) {
                       Caption("{project_selection_label}")
-                      HitArea("project_open_selected", action: project_open_selected) { Padding(horizontal: 6, vertical: 2) { Text("開く", size: 12).weight(medium) } }
-                      HitArea("project_remove_selected", action: project_remove_selected) { Padding(horizontal: 6, vertical: 2) { Text("一覧から削除", size: 12).weight(medium) } }
+                      HitArea("project_open_selected", action: project_open_selected) { Padding(horizontal: 6, vertical: 2) { Text("{t.btn_open}", size: 12).weight(medium) } }
+                      HitArea("project_remove_selected", action: project_remove_selected) { Padding(horizontal: 6, vertical: 2) { Text("{t.remove_from_list}", size: 12).weight(medium) } }
                       HitArea("project_clear_selection", action: project_clear_selection) { Padding(horizontal: 6, vertical: 2) { Caption("解除") } }
                     }
                   } else {
@@ -76,7 +76,7 @@ component ProjectsPanel() {
                   Spacer
                   If(!project_view_grid) {
                     HStack(spacing: 8) {
-                      HitArea("project_sort_by_name", action: project_sort_by_name) { Caption("名前") }
+                      HitArea("project_sort_by_name", action: project_sort_by_name) { Caption("{t.opt_name}") }
                       Caption("/")
                       HitArea("project_sort_by_updated", action: project_sort_by_updated) { Caption("更新日時") }
                       Caption("/")
@@ -114,11 +114,11 @@ component ProjectsPanel() {
                                     Caption("{project.location}")
                                   }
                                 } }.context_menu() {
-                                Item("開く (Enter)", action: open_recent_project)
-                                Item("選択を切り替え", action: project_toggle_select)
-                                Item("複製", action: project_duplicate_item)
-                                Item("保存先を開く", action: project_reveal_item)
-                                Item("一覧から削除 (Delete)", action: project_remove_selected)
+                                Item("{t.open_enter}", action: open_recent_project)
+                                Item("{t.switch_selection}", action: project_toggle_select)
+                                Item("{t.btn_duplicate}", action: project_duplicate_item)
+                                Item("{t.reveal_in_finder}", action: project_reveal_item)
+                                Item("{t.remove_from_list_k}", action: project_remove_selected)
                               }
                             }
                           }
@@ -159,20 +159,20 @@ component ProjectsPanel() {
                                 }
                               }
                             }.context_menu() {
-                              Item("開く (Enter)", action: open_recent_project)
-                              Item("選択を切り替え", action: project_toggle_select)
-                              Item("複製", action: project_duplicate_item)
-                              Item("保存先を開く", action: project_reveal_item)
-                              Item("一覧から削除 (Delete)", action: project_remove_selected)
+                              Item("{t.open_enter}", action: open_recent_project)
+                              Item("{t.switch_selection}", action: project_toggle_select)
+                              Item("{t.btn_duplicate}", action: project_duplicate_item)
+                              Item("{t.reveal_in_finder}", action: project_reveal_item)
+                              Item("{t.remove_from_list_k}", action: project_remove_selected)
                             }
                           }
                         }
                       }
                     } else {
-                      Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(18) { Caption("検索条件に一致するプロジェクトはありません。") } }
+                      Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(18) { Caption("{t.no_prj_match}") } }
                     }
                   } else {
-                    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(18) { Caption("プロジェクトはまだありません。右上の「開く」または「新規作成」から始められます。") } }
+                    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(18) { Caption("{t.projects_empty}") } }
                   }
                 }
               }

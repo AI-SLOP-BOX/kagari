@@ -109,7 +109,7 @@ impl AfterEffectsStudio {
             .map(|(id, label)| {
                 Value::Record(std::collections::BTreeMap::from([
                     ("id".to_owned(), Value::String((*id).to_owned())),
-                    ("label".to_owned(), Value::String((*label).to_owned())),
+                    ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(label))),
                 ]))
             })
             .collect::<Vec<_>>();
@@ -127,7 +127,7 @@ impl AfterEffectsStudio {
                 effect_query.is_empty() || effect.name.to_lowercase().contains(&effect_query)
             })
             .map(|(index, effect)| {
-                let kind = effect_type_label(&effect.effect_type);
+                let kind = crate::ame_studio_rust_i18n::tr(effect_type_label(&effect.effect_type));
                 Value::Record(std::collections::BTreeMap::from([
                     ("id".to_owned(), Value::String(effect.id.clone())),
                     ("name".to_owned(), Value::String(effect.name.clone())),
@@ -171,7 +171,7 @@ impl AfterEffectsStudio {
                         };
                         Value::Record(std::collections::BTreeMap::from([
                             ("id".to_owned(), Value::String(id.to_owned())),
-                            ("label".to_owned(), Value::String(label.to_owned())),
+                            ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(label))),
                             ("value".to_owned(), Value::String(formatted)),
                             ("unit".to_owned(), Value::String(unit.to_owned())),
                             ("normalized".to_owned(), Value::Float(normalized)),
@@ -209,7 +209,7 @@ impl AfterEffectsStudio {
             .map(|(id, label, category, _)| {
                 Value::Record(std::collections::BTreeMap::from([
                     ("id".to_owned(), Value::String((*id).to_owned())),
-                    ("label".to_owned(), Value::String((*label).to_owned())),
+                    ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(label))),
                     ("category".to_owned(), Value::String((*category).to_owned())),
                 ]))
             })

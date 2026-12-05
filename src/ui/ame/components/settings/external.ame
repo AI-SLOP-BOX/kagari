@@ -1,12 +1,12 @@
 component SettingsExternalPage() {
   VStack(spacing: 12) {
-    VStack(spacing: 4) { Title("外部連携") Caption("OpenFX プラグインの検出・読込・DAGノード適用と AEGP ホストブリッジを管理します。") }
+    VStack(spacing: 4) { Title("{t.settings_cat_external}") Caption("{t.settings_external_hint}") }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       HStack(spacing: 8, align_items: center) {
-        Text("OpenFX (OFX C-ABI ホスト)", size: 13)
+        Text("{t.ofx_title}", size: 13)
         Spacer
-        Button("再スキャン", action: settings_plugins_refresh, tone: secondary, size: small)
+        Button("{t.rescan_btn}", action: settings_plugins_refresh, tone: secondary, size: small)
       }
       If(openfx_status != "") { Caption("{openfx_status}") }
       If(has_openfx_plugins) {
@@ -20,21 +20,21 @@ component SettingsExternalPage() {
                   If(plugin.status != "") { Caption("{plugin.status}") }
                 }
               }
-              Button("読込テスト", action: settings_openfx_probe, tone: ghost, size: small)
-              Button("ノード追加", action: settings_openfx_add_node, tone: primary, size: small)
+              Button("{t.load_test}", action: settings_openfx_probe, tone: ghost, size: small)
+              Button("{t.add_node_btn}", action: settings_openfx_add_node, tone: primary, size: small)
             }
           }
         }
       } else {
-        Caption("対応する検索フォルダに OpenFX バンドルは見つかりませんでした。")
+        Caption("{t.no_ofx}")
       }
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       HStack(spacing: 8, align_items: center) {
-        Text("Frei0r 1.x (f0r_* C-ABI ホスト)", size: 13)
+        Text("{t.frei0r_title}", size: 13)
         Spacer
-        Button("再スキャン", action: settings_plugins_refresh, tone: secondary, size: small)
+        Button("{t.rescan_btn}", action: settings_plugins_refresh, tone: secondary, size: small)
       }
       If(frei0r_status != "") { Caption("{frei0r_status}") }
       If(has_frei0r_plugins) {
@@ -48,30 +48,30 @@ component SettingsExternalPage() {
                   If(plugin.status != "") { Caption("{plugin.status}") }
                 }
               }
-              Button("読込テスト", action: settings_frei0r_probe, tone: ghost, size: small)
-              Button("ノード追加", action: settings_frei0r_add_node, tone: primary, size: small)
+              Button("{t.load_test}", action: settings_frei0r_probe, tone: ghost, size: small)
+              Button("{t.add_node_btn}", action: settings_frei0r_add_node, tone: primary, size: small)
             }
           }
         }
       } else {
-        Caption("対応する検索フォルダに Frei0r プラグインは見つかりませんでした。")
+        Caption("{t.no_frei0r}")
       }
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       HStack(spacing: 8, align_items: center) {
-        Text("AE / AEGP C-ABI ホストブリッジ", size: 13)
+        Text("{t.ae_bridge}", size: 13)
         Spacer
-        Button("AEGP セルフテスト実行", action: settings_aegp_self_test, tone: secondary, size: small)
+        Button("{t.run_aegp_test}", action: settings_aegp_self_test, tone: secondary, size: small)
       }
       If(aegp_status != "") { Caption("{aegp_status}") }
-      Caption("PF_Cmd_RENDER / PF_EffectWorld 経由でのホスト呼び出しを検証します。")
+      Caption("{t.aegp_hint}")
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("検索場所", size: 13)
-      If(openfx_search_paths != "") { Caption("OpenFX: {openfx_search_paths}") } else { Caption("標準の OpenFX 検索フォルダが見つかりません。") }
-      If(frei0r_search_paths != "") { Caption("Frei0r: {frei0r_search_paths}") } else { Caption("標準の Frei0r 検索フォルダが見つかりません。") }
+      If(openfx_search_paths != "") { Caption("OpenFX: {openfx_search_paths}") } else { Caption("{t.no_ofx_dir}") }
+      If(frei0r_search_paths != "") { Caption("Frei0r: {frei0r_search_paths}") } else { Caption("{t.no_frei0r_dir}") }
     }
   }
 }

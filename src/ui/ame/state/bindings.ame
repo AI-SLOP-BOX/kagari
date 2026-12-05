@@ -2,6 +2,7 @@
   bind ui_locale: String = "ja";
   bind compact: Bool = false;
   bind narrow: Bool = false;
+  bind medium: Bool = false;
   bind wide: Bool = true;
   bind home_page: Bool = true;
   bind projects_page: Bool = false;

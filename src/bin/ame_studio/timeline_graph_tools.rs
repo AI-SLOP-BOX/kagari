@@ -4,13 +4,13 @@ use kagari_vfx::core::keyframe::{BezierControlPoint, InterpolationType, Keyframe
 use kagari_vfx::core::property::Animatable;
 use kagari_vfx::core::the_smoother::{simplify_rdp_scalar, simplify_rdp_vec2};
 use kagari_vfx::core::the_wiggler::{
-    generate_wiggle_scalar_additive, generate_wiggle_vec2_additive, WiggleDimension,
+    generate_wiggle_scalar_additive,
     WiggleNoiseType,
 };
 
 enum GraphTrackMut<'a> {
     Scalar(&'a mut Animatable<f32>),
-    Vec2(&'a mut Animatable<[f32; 2]>),
+    Vec2(&'a mut Animatable<[f32; 2]>, usize),
     Vec3(&'a mut Animatable<[f32; 3]>, usize),
     Color(&'a mut Animatable<[f32; 4]>, usize),
 }
@@ -46,14 +46,23 @@ fn resolve_graph_track_mut<'a>(
     channel: GraphChannel,
 ) -> Option<GraphTrackMut<'a>> {
     match channel {
-        GraphChannel::PositionX | GraphChannel::PositionY => {
-            Some(GraphTrackMut::Vec2(&mut layer.transform.position))
+        GraphChannel::PositionX => {
+            Some(GraphTrackMut::Vec2(&mut layer.transform.position, 0))
         }
-        GraphChannel::AnchorX | GraphChannel::AnchorY => {
-            Some(GraphTrackMut::Vec2(&mut layer.transform.anchor_point))
+        GraphChannel::PositionY => {
+            Some(GraphTrackMut::Vec2(&mut layer.transform.position, 1))
         }
-        GraphChannel::ScaleX | GraphChannel::ScaleY => {
-            Some(GraphTrackMut::Vec2(&mut layer.transform.scale))
+        GraphChannel::AnchorX => {
+            Some(GraphTrackMut::Vec2(&mut layer.transform.anchor_point, 0))
+        }
+        GraphChannel::AnchorY => {
+            Some(GraphTrackMut::Vec2(&mut layer.transform.anchor_point, 1))
+        }
+        GraphChannel::ScaleX => {
+            Some(GraphTrackMut::Vec2(&mut layer.transform.scale, 0))
+        }
+        GraphChannel::ScaleY => {
+            Some(GraphTrackMut::Vec2(&mut layer.transform.scale, 1))
         }
         GraphChannel::Rotation => Some(GraphTrackMut::Scalar(&mut layer.transform.rotation)),
         GraphChannel::Opacity => Some(GraphTrackMut::Scalar(&mut layer.transform.opacity)),
@@ -233,7 +242,7 @@ pub(crate) fn smooth_graph_channel(
             *anim = Animatable::new_animated(simplified);
             Some((before, after))
         }
-        GraphTrackMut::Vec2(anim) => {
+        GraphTrackMut::Vec2(anim, _axis) => {
             let kfs = anim.keyframes()?;
             if kfs.len() <= 2 {
                 return None;
@@ -331,20 +340,29 @@ pub(crate) fn wiggle_graph_channel(
             *anim = Animatable::new_animated(wiggled);
             Some(count)
         }
-        GraphTrackMut::Vec2(anim) => {
-            let wiggled = generate_wiggle_vec2_additive(
-                |f| anim.evaluate(f),
+        GraphTrackMut::Vec2(anim, axis) => {
+            // Wiggle only the selected axis (e.g. Position X must not move
+            // Y); the other component keeps its existing animation.
+            let wiggled_axis = generate_wiggle_scalar_additive(
+                |f| anim.evaluate(f)[axis],
                 start_frame,
                 end_frame,
                 fps,
                 frequency,
                 magnitude,
                 WiggleNoiseType::Smooth,
-                WiggleDimension::AllIndependent,
                 seed,
             );
-            let count = wiggled.len();
-            *anim = Animatable::new_animated(wiggled);
+            let combined: Vec<Keyframe<[f32; 2]>> = wiggled_axis
+                .into_iter()
+                .map(|k| {
+                    let mut v = anim.evaluate(k.frame);
+                    v[axis] = k.value;
+                    Keyframe::new(k.frame, v, k.interpolation)
+                })
+                .collect();
+            let count = combined.len();
+            *anim = Animatable::new_animated(combined);
             Some(count)
         }
         GraphTrackMut::Vec3(anim, axis) => {
@@ -393,5 +411,45 @@ pub(crate) fn wiggle_graph_channel(
             *anim = Animatable::new_animated(combined);
             Some(count)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wiggling_position_x_does_not_move_y() {
+        let mut layer = kagari_vfx::core::timeline::Layer::new_null(
+            "wiggle_axis_test".to_owned(),
+            "Wiggle Axis Test".to_owned(),
+            60,
+        );
+        layer.transform.position = Animatable::new_constant([10.0, 20.0]);
+        let count = wiggle_graph_channel(
+            &mut layer,
+            None,
+            None,
+            None,
+            None,
+            None,
+            GraphChannel::PositionX,
+            0,
+            30,
+            30,
+            42,
+            // Non-divisor frequency: keyframe times do not land exactly on
+            // Perlin lattice points (where the noise is identically zero).
+            Some(2.2),
+            None,
+        );
+        assert!(count.is_some_and(|n| n > 1));
+        let mut x_moved = false;
+        for frame in 0..=30 {
+            let pos = layer.transform.position.evaluate(frame);
+            assert_eq!(pos[1], 20.0, "Position Y must stay put at frame {frame}");
+            x_moved |= pos[0] != 10.0;
+        }
+        assert!(x_moved, "Position X should have been wiggled");
     }
 }

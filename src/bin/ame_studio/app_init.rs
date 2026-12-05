@@ -102,6 +102,14 @@ impl AfterEffectsStudio {
                 .filter(|value| value.is_finite())
                 .unwrap_or(fallback)
         };
+        let saved_select = |key: &str, fallback: &str, allowed: &[&str]| {
+            let value = saved_string(key, fallback.to_owned());
+            if allowed.contains(&value.as_str()) {
+                value
+            } else {
+                fallback.to_owned()
+            }
+        };
         let accent_color = saved_string("accent_color", default_accent_color());
         let accent_color = if parse_hex_color(&accent_color).is_some() {
             accent_color
@@ -114,29 +122,49 @@ impl AfterEffectsStudio {
         } else {
             "ja".to_owned()
         };
+        crate::ame_studio_rust_i18n::set_active_locale(&ui_locale);
         let auto_project_names = saved_bool("auto_project_names", true);
-        let renderer = saved_string(
+        let renderer = saved_select(
             "renderer",
-            if gpu_enabled { "gpu" } else { "cpu" }.to_owned(),
+            if gpu_enabled { "gpu" } else { "cpu" },
+            &["gpu", "cpu"],
         );
         let background_render = saved_bool("background_render", true);
-        let preview_quality = saved_string("preview_quality", "auto".to_owned());
+        let preview_quality = saved_select(
+            "preview_quality",
+            "auto",
+            &["auto", "performance", "quality", "full", "high", "balanced"],
+        );
         let high_quality_preview = saved_bool("high_quality_preview", true);
-        let preview_resolution = saved_string("preview_resolution", "auto".to_owned());
+        let preview_resolution = saved_select(
+            "preview_resolution", "auto", &["auto", "full", "half", "quarter"],
+        );
         let still_duration_secs = saved_f64("still_duration_secs", 5.0).clamp(0.1, 600.0);
         let image_sequence_detect = saved_bool("image_sequence_detect", true);
         let proxy_auto_generate = saved_bool("proxy_auto_generate", false);
         let hardware_decode = saved_bool("hardware_decode", true);
-        let preferred_decoder = saved_string("preferred_decoder", "auto".to_owned());
-        let media_color_space = saved_string("media_color_space", "project".to_owned());
+        let preferred_decoder = saved_select(
+            "preferred_decoder", "auto", &["auto", "ffmpeg", "software"],
+        );
+        let media_color_space = saved_select(
+            "media_color_space", "project", &["project", "srgb", "rec709"],
+        );
         let grid_visible = saved_bool("grid_visible", false);
         let grid_spacing = saved_f64("grid_spacing", 100.0).clamp(8.0, 512.0);
         let safe_area_visible = saved_bool("safe_area_visible", false);
-        let color_management = saved_string("color_management", "project".to_owned());
-        let gamma = saved_string("gamma", "2.2".to_owned());
+        let color_management = saved_select(
+            "color_management", "project", &["project", "aces", "rec709", "srgb"],
+        );
+        let gamma = saved_select("gamma", "2.2", &["2.2", "2.4", "1.8", "1.0"]);
         let hdr_enabled = saved_bool("hdr_enabled", false);
-        let playback_quality = saved_string("playback_quality", "auto".to_owned());
-        let playback_start_mode = saved_string("playback_start_mode", "current".to_owned());
+        let playback_quality = saved_select(
+            "playback_quality",
+            "auto",
+            &["auto", "performance", "quality", "full", "high", "balanced"],
+        );
+        let playback_start_mode = saved_select(
+            "playback_start_mode", "current", &["current", "beginning"],
+        );
         let pre_roll_secs = saved_f64("pre_roll_secs", 1.0).clamp(0.0, 10.0);
         let post_roll_secs = saved_f64("post_roll_secs", 1.0).clamp(0.0, 10.0);
         let playback_volume = saved_f64("playback_volume", 100.0).clamp(0.0, 100.0);
@@ -154,7 +182,11 @@ impl AfterEffectsStudio {
             .unwrap_or(10)
             .clamp(1, 100);
         let asset_library_dir = saved_string("asset_library_dir", default_asset_library_dir());
-        let shortcut_filter = saved_string("shortcut_filter", "all".to_owned());
+        let shortcut_filter = saved_select(
+            "shortcut_filter",
+            "all",
+            &["all", "file", "edit", "playback", "timeline", "view", "tools"],
+        );
         let ui_theme = match saved_string("ui_theme", "dark".to_owned()).as_str() {
             "light" => "light".to_owned(),
             _ => "dark".to_owned(),
@@ -219,161 +251,7 @@ impl AfterEffectsStudio {
                 include_bytes!("../../../assets/kagari_logo.webp").as_slice(),
             )?),
         );
-        for (id, svg, color) in [
-            ("kagari.nav.home", ame_studio_icons::SVG_HOME, "#aeb7bd"),
-            (
-                "kagari.nav.home.active",
-                ame_studio_icons::SVG_HOME,
-                "#ff8a36",
-            ),
-            (
-                "kagari.nav.projects",
-                ame_studio_icons::SVG_FOLDER,
-                "#aeb7bd",
-            ),
-            (
-                "kagari.nav.projects.active",
-                ame_studio_icons::SVG_FOLDER,
-                "#ff8a36",
-            ),
-            (
-                "kagari.nav.documents",
-                ame_studio_icons::SVG_DOCUMENT,
-                "#aeb7bd",
-            ),
-            (
-                "kagari.nav.documents.active",
-                ame_studio_icons::SVG_DOCUMENT,
-                "#ff8a36",
-            ),
-            (
-                "kagari.nav.settings",
-                ame_studio_icons::SVG_SETTINGS,
-                "#aeb7bd",
-            ),
-            (
-                "kagari.nav.settings.active",
-                ame_studio_icons::SVG_SETTINGS,
-                "#ff8a36",
-            ),
-            ("kagari.nav.exit", ame_studio_icons::SVG_POWER, "#aeb7bd"),
-            ("kagari.home.plus", ame_studio_icons::SVG_PLUS, "#ffffff"),
-            (
-                "kagari.home.open",
-                ame_studio_icons::SVG_OPEN_FOLDER,
-                "#dce0e4",
-            ),
-            ("kagari.docs.intro", ame_studio_icons::SVG_HOME, "#aeb7bd"),
-            (
-                "kagari.docs.layers",
-                ame_studio_icons::SVG_LAYERS,
-                "#aeb7bd",
-            ),
-            (
-                "kagari.docs.effects",
-                ame_studio_icons::SVG_EFFECTS,
-                "#aeb7bd",
-            ),
-            (
-                "kagari.docs.tracking",
-                ame_studio_icons::SVG_TRACKING,
-                "#aeb7bd",
-            ),
-            (
-                "kagari.docs.export",
-                ame_studio_icons::SVG_EXPORT,
-                "#aeb7bd",
-            ),
-            ("kagari.icon.undo", ame_studio_icons::SVG_UNDO, "#d0d7de"),
-            ("kagari.icon.redo", ame_studio_icons::SVG_REDO, "#d0d7de"),
-            (
-                "kagari.icon.refresh",
-                ame_studio_icons::SVG_REFRESH,
-                "#d0d7de",
-            ),
-            (
-                "kagari.icon.keyframe",
-                ame_studio_icons::SVG_KEYFRAME_DIAMOND,
-                "#58a6ff",
-            ),
-            (
-                "kagari.icon.keyframe.prev",
-                ame_studio_icons::SVG_KEYFRAME_PREV,
-                "#d0d7de",
-            ),
-            (
-                "kagari.icon.keyframe.next",
-                ame_studio_icons::SVG_KEYFRAME_NEXT,
-                "#d0d7de",
-            ),
-            (
-                "kagari.icon.ease",
-                ame_studio_icons::SVG_EASE_CURVE,
-                "#f58c4b",
-            ),
-            (
-                "kagari.icon.adjustment",
-                ame_studio_icons::SVG_ADJUSTMENT,
-                "#79c0ff",
-            ),
-            (
-                "kagari.icon.particle",
-                ame_studio_icons::SVG_PARTICLE,
-                "#d2a8ff",
-            ),
-            (
-                "kagari.icon.camera",
-                ame_studio_icons::SVG_CAMERA,
-                "#7ee787",
-            ),
-            ("kagari.icon.light", ame_studio_icons::SVG_LIGHT, "#ffa657"),
-            ("kagari.icon.graph", ame_studio_icons::SVG_GRAPH, "#58a6ff"),
-            (
-                "kagari.icon.motion_blur",
-                ame_studio_icons::SVG_MOTION_BLUR,
-                "#d0d7de",
-            ),
-            ("kagari.icon.solo", ame_studio_icons::SVG_SOLO, "#f58c4b"),
-            ("kagari.icon.play", ame_studio_icons::SVG_PLAY, "#ffffff"),
-            ("kagari.icon.pause", ame_studio_icons::SVG_PAUSE, "#f58c4b"),
-            ("kagari.icon.stop", ame_studio_icons::SVG_STOP, "#f85149"),
-            (
-                "kagari.icon.rewind",
-                ame_studio_icons::SVG_REWIND,
-                "#d0d7de",
-            ),
-            (
-                "kagari.icon.forward",
-                ame_studio_icons::SVG_FORWARD,
-                "#d0d7de",
-            ),
-            (
-                "kagari.icon.step_back",
-                ame_studio_icons::SVG_PREV_FRAME,
-                "#d0d7de",
-            ),
-            (
-                "kagari.icon.step_forward",
-                ame_studio_icons::SVG_NEXT_FRAME,
-                "#d0d7de",
-            ),
-            (
-                "kagari.icon.repeat",
-                ame_studio_icons::SVG_REPEAT,
-                "#d0d7de",
-            ),
-            (
-                "kagari.icon.repeat.active",
-                ame_studio_icons::SVG_REPEAT,
-                "#ff8a36",
-            ),
-        ] {
-            let svg = svg.replace("stroke=\"white\"", &format!("stroke=\"{color}\""));
-            assets.insert(
-                AssetKey::new(id, 1)?,
-                Ok(AssetData::new(AssetMime::Svg, svg.into_bytes())?),
-            );
-        }
+        ame_studio_app_icon_assets::insert_ui_icons(&mut assets)?;
         let (waveform_request_tx, waveform_result_rx) = spawn_waveform_decoder();
         let (asset_render_preview_request_tx, asset_render_preview_result_rx) =
             spawn_asset_preview_renderer();
@@ -491,6 +369,7 @@ impl AfterEffectsStudio {
             custom_shortcuts,
             compact: false,
             narrow: false,
+            medium: false,
             wide: true,
             render_queue: false,
             workspace: Workspace::Default,

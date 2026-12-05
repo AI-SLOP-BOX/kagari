@@ -93,11 +93,11 @@ component RecentCardsGrid() {
             Grow(1) {
               VStack(spacing: 4) {
                 Text("{recent_1_name}", size: 16).weight(semibold)
-                Text("{recent_1_res} · {recent_1_layers}レイヤー", size: 13)
+                Text("{recent_1_res} · {recent_1_layers}{t.layers_suffix}", size: 13)
                 Caption("最終更新 {recent_1_date}")
               }
             }
-            Button("編集を再開  →", action: open_recent_1, tone: primary, size: small)
+            Button("{t.resume_editing}", action: open_recent_1, tone: primary, size: small)
           }
         }
       } else {

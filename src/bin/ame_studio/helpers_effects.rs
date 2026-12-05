@@ -452,7 +452,7 @@ pub(crate) fn scalar_effect_parameters(
         .filter_map(|(id, parameter)| {
             matches!(parameter, ParamRefRef::Scalar(_)).then(|| {
                 let label = labels.get(&norm_param_id(id)).copied().unwrap_or(id);
-                (id.to_owned(), label.to_owned())
+                (id.to_owned(), crate::ame_studio_rust_i18n::tr(label))
             })
         })
         .collect()

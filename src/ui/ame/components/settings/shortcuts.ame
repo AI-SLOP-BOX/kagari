@@ -1,35 +1,35 @@
 component SettingsShortcutsPage() {
   VStack(spacing: 12) {
-    VStack(spacing: 4) { Title("ショートカット") Caption("キーボードショートカットのプリセット選択とキー割り当てを編集します。") }
+    VStack(spacing: 4) { Title("{t.shortcut_col}") Caption("{t.settings_shortcuts_hint}") }
 
     Card(padding: 12, spacing: 8, hover_strength: 0.0, hover_elevation: 0.0) {
       HStack(spacing: 8, align_items: center) {
-        Text("プリセット", size: 13)
+        Text("{t.preset_col}", size: 13)
         Spacer
-        Button("初期キーに戻す", action: setting_shortcuts_reset, tone: secondary, size: small)
+        Button("{t.reset_keys}", action: setting_shortcuts_reset, tone: secondary, size: small)
       }
       SettingsRow("キーマップ", label_width: 120) {
         Select(shortcut_preset, action: setting_shortcut_preset_changed) {
-          Option("default", "標準 (Kagari デフォルト)")
+          Option("default", "{t.keymap_default}")
           Option("after_effects", "After Effects 互換")
-          Option("custom", "カスタム")
+          Option("custom", "{t.cat_custom}")
         }
       }
-      Caption("Ctrl+S / Space / J / F9 などの形式でキーを入力すると即時反映され、「OK」で保存されます。")
+      Caption("{t.shortcuts_hint}")
     }
 
     Card(padding: 12, spacing: 8, hover_strength: 0.0, hover_elevation: 0.0) {
       HStack(spacing: 8, align_items: center) {
-        Text("コマンド", size: 13)
+        Text("{t.command_col}", size: 13)
         Spacer
         Select(shortcut_filter, action: setting_shortcut_filter_changed) {
-          Option("all", "すべて")
-          Option("file", "ファイル")
-          Option("edit", "編集")
-          Option("playback", "再生")
-          Option("timeline", "タイムライン")
-          Option("view", "表示")
-          Option("tools", "ツール")
+          Option("all", "{t.cat_all}")
+          Option("file", "{t.cat_file}")
+          Option("edit", "{t.menu_edit}")
+          Option("playback", "{t.menu_playback}")
+          Option("timeline", "{t.cat_timeline}")
+          Option("view", "{t.menu_view}")
+          Option("tools", "{t.cat_tools}")
         }
       }
 
@@ -54,7 +54,7 @@ component SettingsShortcutsPage() {
           }
         }
       } else {
-        Caption("表示できるショートカットがありません。")
+        Caption("{t.no_shortcuts}")
       }
     }
   }

@@ -101,6 +101,15 @@ impl AfterEffectsStudio {
         self.docs_body = body.to_owned();
     }
 
+    /// Picks the Japanese or English guide text by the active UI locale.
+    pub(crate) fn set_document_locale(&mut self, ja: (&str, &str), en: (&str, &str)) {
+        if self.ui_locale == "en" {
+            self.set_document(en.0, en.1);
+        } else {
+            self.set_document(ja.0, ja.1);
+        }
+    }
+
     pub(crate) fn settings_draft(&self) -> SettingsDraft {
         SettingsDraft {
             restore_previous_state: self.restore_previous_state,
@@ -308,9 +317,9 @@ impl AfterEffectsStudio {
         self.autosave_secs = normalize_autosave_secs(self.autosave_secs);
         if parse_hex_color(&self.accent_color).is_none() {
             self.accent_color = default_accent_color();
-        self.ui_theme = "dark".to_owned();
-        self.ui_scale = "100".to_owned();
-        self.ui_locale = "ja".to_owned();
+            self.ui_theme = "dark".to_owned();
+            self.ui_scale = "100".to_owned();
+            self.ui_locale = "ja".to_owned();
         }
         self.gpu_enabled = self.renderer != "cpu";
         let cache_directory = if self.cache_path.trim().is_empty() {

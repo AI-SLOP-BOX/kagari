@@ -36,9 +36,12 @@ impl AfterEffectsStudio {
         let (w, h, mut rgba) = self.render_small_rgba_f32();
         if self.node_graph_live_preview {
             let mut inputs = std::collections::HashMap::new();
-            if let Ok(fb) =
-                kagari_vfx::core::compositor_node_graph::FrameBufferF32::new(w, h, rgba.clone(), None)
-            {
+            if let Ok(fb) = kagari_vfx::core::compositor_node_graph::FrameBufferF32::new(
+                w,
+                h,
+                rgba.clone(),
+                None,
+            ) {
                 inputs.insert(1u64, fb);
             }
             #[cfg(feature = "wgpu")]
@@ -280,7 +283,9 @@ impl AfterEffectsStudio {
                 p.gain = (p.gain + dir * 0.1).clamp(0.2, 3.0);
                 format!("key_gain={:.2}", p.gain)
             }
-            kagari_vfx::core::compositor_node_graph::NodeKind::Transform2D { rotate_deg, .. } => {
+            kagari_vfx::core::compositor_node_graph::NodeKind::Transform2D {
+                rotate_deg, ..
+            } => {
                 *rotate_deg += dir * 5.0;
                 format!("rotate={rotate_deg:.1}°")
             }
@@ -363,23 +368,22 @@ impl AfterEffectsStudio {
                     t,
                     &Default::default(),
                 );
-                layer.transform.position.add_keyframe(
-                    kagari_vfx::core::keyframe::Keyframe::new(
+                layer
+                    .transform
+                    .position
+                    .add_keyframe(kagari_vfx::core::keyframe::Keyframe::new(
                         frame,
-                        [
-                            base_pos[0] + wig.position[0],
-                            base_pos[1] + wig.position[1],
-                        ],
+                        [base_pos[0] + wig.position[0], base_pos[1] + wig.position[1]],
                         kagari_vfx::core::keyframe::InterpolationType::Linear,
-                    ),
-                );
-                layer.transform.rotation.add_keyframe(
-                    kagari_vfx::core::keyframe::Keyframe::new(
+                    ));
+                layer
+                    .transform
+                    .rotation
+                    .add_keyframe(kagari_vfx::core::keyframe::Keyframe::new(
                         frame,
                         base_rot + wig.rotation_deg,
                         kagari_vfx::core::keyframe::InterpolationType::Linear,
-                    ),
-                );
+                    ));
             }
             applied = true;
         }
@@ -388,8 +392,7 @@ impl AfterEffectsStudio {
             self.engine_hub_status =
                 "Wiggle 揺れキーフレーム (7点: position + rotation) を適用しました".to_owned();
         } else {
-            self.engine_hub_status =
-                "選択レイヤーがロックされているか見つかりません。".to_owned();
+            self.engine_hub_status = "選択レイヤーがロックされているか見つかりません。".to_owned();
         }
     }
 
@@ -477,9 +480,8 @@ impl AfterEffectsStudio {
             }
             self.mark_project_changed();
         }
-        self.engine_hub_status = format!(
-            "SfM 3Dカメラ生成 & キーフレーム焼き込み完了 (RMSE={rmse:.2}px)"
-        );
+        self.engine_hub_status =
+            format!("SfM 3Dカメラ生成 & キーフレーム焼き込み完了 (RMSE={rmse:.2}px)");
     }
 
     pub(super) fn add_3d_extruded_shape(&mut self) {
@@ -528,7 +530,8 @@ impl AfterEffectsStudio {
 
     pub(super) fn apply_matte_choker(&mut self) {
         let Some(layer_id) = self.selected_layer_id.clone() else {
-            self.engine_hub_status = "Matte Choker を適用するレイヤーを選択してください。".to_owned();
+            self.engine_hub_status =
+                "Matte Choker を適用するレイヤーを選択してください。".to_owned();
             return;
         };
         let (w, h, rgba) = self.render_small_rgba_f32();

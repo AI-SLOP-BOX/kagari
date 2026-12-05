@@ -57,7 +57,7 @@ component AppBar() {
           If(editor_page) {
             Button("{t.btn_save}", action: save_project, tone: primary, size: small)
           }
-          Button("コマンド", action: toggle_command_palette, tone: ghost, size: small)
+          Button("{t.btn_commands}", action: toggle_command_palette, tone: ghost, size: small)
           If(settings_page) {
             IconButton("settings", action: go_settings, tone: primary, size: small)
           } else {
@@ -89,7 +89,7 @@ component AppBar() {
           If(editor_page) {
             HStack(spacing: 8, align_items: center) {
               CommandSearchButton()
-              Button("保存 / 書き出し", action: go_export, tone: primary, size: small)
+              Button("{t.btn_save_export}", action: go_export, tone: primary, size: small)
             }
           }
         }

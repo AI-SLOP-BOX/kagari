@@ -609,42 +609,75 @@ mod engine_hub_tests {
         assert!(app.layer_name.contains("Saber"));
         assert_eq!(app.selected_effect_id.as_deref(), Some("saber_glow_pro"));
         let comp = app.project_model.active_composition();
-        let bg_layer = comp.layers.iter().find(|l| l.name == "VFX 背景グラデーション").expect("demo bg");
+        let bg_layer = comp
+            .layers
+            .iter()
+            .find(|l| l.name == "VFX 背景グラデーション")
+            .expect("demo bg");
         let bg_anchor = bg_layer.transform.anchor_point.evaluate(0);
         assert!((bg_anchor[0] - comp.width as f32 * 0.5).abs() < 1.0);
         assert!((bg_anchor[1] - comp.height as f32 * 0.5).abs() < 1.0);
         let mut bg_comp = kagari_vfx::core::timeline::Composition::new(
-            "demo_bg".into(), "Demo BG".into(), 64, 36, 30, 1,
+            "demo_bg".into(),
+            "Demo BG".into(),
+            64,
+            36,
+            30,
+            1,
         );
         let mut scaled_bg = bg_layer.clone();
-        scaled_bg.transform.position = kagari_vfx::core::timeline::Animatable::new_constant([32.0, 18.0]);
-        scaled_bg.transform.anchor_point = kagari_vfx::core::timeline::Animatable::new_constant([32.0, 18.0]);
+        scaled_bg.transform.position =
+            kagari_vfx::core::timeline::Animatable::new_constant([32.0, 18.0]);
+        scaled_bg.transform.anchor_point =
+            kagari_vfx::core::timeline::Animatable::new_constant([32.0, 18.0]);
         bg_comp.layers.push(scaled_bg);
-        let bg_rgba = kagari_vfx::core::software_renderer::render_frame_to_pixels(&bg_comp, 0, 64, 36, 0.0, 0);
+        let bg_rgba = kagari_vfx::core::software_renderer::render_frame_to_pixels(
+            &bg_comp, 0, 64, 36, 0.0, 0,
+        );
         assert_eq!(bg_rgba.len(), 64 * 36 * 4);
-        let (min_luma, max_luma) = bg_rgba.chunks_exact(4).fold((u16::MAX, 0u16), |(lo, hi), px| {
-            let l = (u16::from(px[0]) * 2 + u16::from(px[1]) * 6 + u16::from(px[2])) / 9;
-            (lo.min(l), hi.max(l))
-        });
-        assert!(max_luma.saturating_sub(min_luma) > 15, "expected nebula range, got min={min_luma} max={max_luma}");
+        let (min_luma, max_luma) =
+            bg_rgba
+                .chunks_exact(4)
+                .fold((u16::MAX, 0u16), |(lo, hi), px| {
+                    let l = (u16::from(px[0]) * 2 + u16::from(px[1]) * 6 + u16::from(px[2])) / 9;
+                    (lo.min(l), hi.max(l))
+                });
+        assert!(
+            max_luma.saturating_sub(min_luma) > 15,
+            "expected nebula range, got min={min_luma} max={max_luma}"
+        );
 
-        let cube_layer = comp.layers.iter().find(|l| l.name == "3D押し出しシェイプ").expect("3D shape");
+        let cube_layer = comp
+            .layers
+            .iter()
+            .find(|l| l.name == "3D押し出しシェイプ")
+            .expect("3D shape");
         assert!(cube_layer.is_3d);
         let cube_pos = cube_layer.transform_3d.position.evaluate(0);
-        assert!((cube_pos[0] - 720.0).abs() < 1.0 && (cube_pos[1] - 560.0).abs() < 1.0 && cube_pos[2].abs() < 1.0);
+        assert!(
+            (cube_pos[0] - 720.0).abs() < 1.0
+                && (cube_pos[1] - 560.0).abs() < 1.0
+                && cube_pos[2].abs() < 1.0
+        );
 
         let saber_layer = comp
             .layers
             .iter()
             .find(|l| Some(l.id.as_str()) == app.selected_layer_id.as_deref())
             .expect("saber layer");
-        assert_eq!(saber_layer.blend_mode, kagari_vfx::core::timeline::BlendMode::Screen);
+        assert_eq!(
+            saber_layer.blend_mode,
+            kagari_vfx::core::timeline::BlendMode::Screen
+        );
         assert!((saber_layer.transform.rotation.evaluate(0) + 18.0).abs() < 0.01);
         match &saber_layer.layer_type {
             kagari_vfx::core::timeline::LayerType::Shape {
                 shape_type: kagari_vfx::core::timeline::ShapeType::Rectangle { width, height, .. },
                 ..
-            } => assert!((width.evaluate(0) - 720.0).abs() < 0.01 && (height.evaluate(0) - 18.0).abs() < 0.01),
+            } => assert!(
+                (width.evaluate(0) - 720.0).abs() < 0.01
+                    && (height.evaluate(0) - 18.0).abs() < 0.01
+            ),
             other => panic!("expected Saber rectangle, got {other:?}"),
         }
         let glow = saber_layer
@@ -699,100 +732,7 @@ mod engine_hub_tests {
         }
     }
 
-    #[test]
-    fn corner_pin_viewport_gizmo_drag_and_tutorial_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
-        app.handle_action(HostAction {
-            name: "load_demo_vfx_scene".to_owned(),
-            value: None,
-            target: None,
-        })
-        .unwrap();
-        assert_eq!(app.tutorial_step, 1);
-        for expected in [2usize, 3, 4, 0] {
-            app.handle_action(HostAction {
-                name: "tutorial_next".to_owned(),
-                value: None,
-                target: None,
-            })
-            .unwrap();
-            assert_eq!(app.tutorial_step, expected);
-        }
+    // (corner_pin_viewport_gizmo_drag_and_tutorial_work moved to tests_preview.rs)
 
-        app.handle_action(HostAction {
-            name: "add_solid_layer".to_owned(),
-            value: None,
-            target: None,
-        })
-        .unwrap();
-        app.handle_action(HostAction {
-            name: "add_corner_pin".to_owned(),
-            value: None,
-            target: None,
-        })
-        .unwrap();
-        app.viewport_mapping = Some((0.0, 0.0, 1.0, 1.0));
-        let make_event = |phase, x, y| ame_ui::CanvasPointerEvent {
-            phase,
-            kind: ame_ui::CanvasPointerKind::Mouse,
-            pointer_id: None,
-            click_count: 1,
-            x,
-            y,
-            button: Some(ame_ui::event::PointerButton::Primary),
-            modifiers: ame_ui::event::KeyModifiers::default(),
-            pressure: None,
-            tilt: None,
-            coalesced_samples: Vec::new(),
-            space_pressed: false,
-            delta_x: 0.0,
-            delta_y: 0.0,
-            locked: false,
-        };
-        // Grab top-left corner at (0, 0) and drag to (192, 108)
-        assert!(app.handle_viewport_canvas_pointer(make_event(
-            CanvasPointerPhase::Down,
-            0.0,
-            0.0,
-        )));
-        assert_eq!(app.corner_pin_drag, Some(0));
-        assert!(app.handle_viewport_canvas_pointer(make_event(
-            CanvasPointerPhase::Moved,
-            192.0,
-            108.0,
-        )));
-        assert!(app.handle_viewport_canvas_pointer(make_event(
-            CanvasPointerPhase::Up,
-            192.0,
-            108.0,
-        )));
-        assert_eq!(app.corner_pin_drag, None);
-
-        // Live compositor viewport helper check
-        let sample = vec![128u8; 8 * 8 * 4];
-        let out = app.evaluate_compositor_graph_rgba8(8, 8, sample.clone());
-        assert_eq!(out.len(), sample.len());
-    }
-
-    #[test]
-    fn demo_vfx_scene_renders_non_black_preview() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
-        app.load_demo_vfx_scene();
-        let comp = app.project_model.active_composition();
-        let pixels = crate::render_preview_pixels_gpu_or_cpu(comp, 0, 320, 180, 0.0, 0);
-        assert_eq!(pixels.len(), 320 * 180 * 4);
-        let max_rgb = pixels
-            .chunks_exact(4)
-            .map(|p| p[0].max(p[1]).max(p[2]))
-            .max()
-            .unwrap_or(0);
-        let non_black = pixels
-            .chunks_exact(4)
-            .filter(|p| p[0] > 5 || p[1] > 5 || p[2] > 5)
-            .count();
-        assert!(
-            max_rgb > 40 && non_black > 100,
-            "expected visible demo VFX preview, got max_rgb={max_rgb}, non_black={non_black}"
-        );
-    }
+    // (demo_vfx_scene_renders_non_black_preview moved to tests_preview.rs)
 }

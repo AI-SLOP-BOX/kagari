@@ -8,17 +8,17 @@ component ActivityPanel() {
               HStack(spacing: 10, align_items: center) {
                 VStack(spacing: 3) {
                   Text("更新履歴", size: 22).weight(bold)
-                  Caption("プロジェクトファイルの更新日時を新しい順に表示します。")
+                  Caption("{t.activity_hint}")
                 }
                 Spacer
-                Button("ホームへ", action: go_home, tone: secondary, size: small)
+                Button("{t.go_home_btn}", action: go_home, tone: secondary, size: small)
               }
               ForEach(recent_project_items, project, key: path) {
                 Card(padding: 12, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
                   HStack(spacing: 12, align_items: center) {
                     AssetImage("kagari.nav.documents", 1, 16, 16)
                     VStack(spacing: 4) {
-                      Text("{project.name} を更新しました", size: 14).weight(semibold)
+                      Text("{project.name}{t.updated_tpl_post}", size: 14).weight(semibold)
                       HStack(spacing: 8) {
                         Card(padding: 3, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) { Caption("{project.specs}") }
                         Caption("{project.info}")
@@ -27,15 +27,15 @@ component ActivityPanel() {
                     }
                     Spacer
                     Caption("{project.date}")
-                    Button("開く  →", action: open_recent_project, tone: secondary, size: small)
+                    Button("{t.doc_open_arrow}", action: open_recent_project, tone: secondary, size: small)
                   }
                 }
               }
               If(!has_recents) {
                 Card(padding: 18, spacing: 8, hover_strength: 0.0, hover_elevation: 0.0) {
-                  Text("更新履歴はありません", size: 16).weight(semibold)
-                  Caption("プロジェクトを保存すると、ファイルの更新日時がここに表示されます。")
-                  Button("プロジェクトを開く", action: open_project, tone: primary, size: small)
+                  Text("{t.no_activity}", size: 16).weight(semibold)
+                  Caption("{t.activity_empty_hint}")
+                  Button("{t.open_project_btn}", action: open_project, tone: primary, size: small)
                 }
               }
             }
