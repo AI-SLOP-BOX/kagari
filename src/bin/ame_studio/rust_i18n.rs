@@ -542,6 +542,7 @@ pub(crate) fn trf(template: &str, parts: &[&str]) -> String {
 mod tests {
     #[test]
     fn trf_substitutes_placeholders_in_order() {
+        let _guard = locale_lock();
         set_active_locale("en");
         assert_eq!(
             trf("{:.1} 秒{}", &["3.5", " · 2 MB"]),
@@ -556,8 +557,16 @@ mod tests {
 
     use super::*;
 
+    /// `set_active_locale` mutates process-global state; serialize the tests
+    /// that touch it so parallel `cargo test` threads cannot race.
+    fn locale_lock() -> std::sync::MutexGuard<'static, ()> {
+        static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+        LOCK.get_or_init(|| std::sync::Mutex::new(())).lock().unwrap()
+    }
+
     #[test]
     fn ja_locale_passes_through_and_en_glosses() {
+        let _guard = locale_lock();
         set_active_locale("ja");
         assert_eq!(tr("しきい値"), "しきい値");
         set_active_locale("en");
