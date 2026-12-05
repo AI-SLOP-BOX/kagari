@@ -152,7 +152,15 @@ leverage, and update the acceptance evidence above only after each slice closes:
    matte path is suppressed for baked layers, and the SetMatte catalog case
    verifies exact CPU parity.
 3. Complete one UI-authored 3D model/camera/light project through save/reopen
-   and top-level plus nested rendering.
+   and top-level plus nested rendering. **Done** — `scene_3d_project` E2E
+   authors a Model3D (OBJ asset), an animated scene camera, and a scene light,
+   renders the top-level comp, precomposes model + light + camera into a
+   nested comp, renders it, saves/reopens the project, and verifies the model,
+   camera keyframes, and light survive and that the reopened render is pixel
+   identical. Found and fixed en route: `render_precomp_layer` mixed comp-space
+   layer positions with render-space pixel coordinates, collapsing reduced-
+   resolution previews of precomps into a small misaligned crop of the sub
+   frame (mapping now converts consistently between the two spaces).
 4. Measure Content-Aware Fill on real clips, then address temporal flicker and
    correction/review before expanding model-backed approaches.
 5. Close tracking/stabilization review and correction UX, followed by direct

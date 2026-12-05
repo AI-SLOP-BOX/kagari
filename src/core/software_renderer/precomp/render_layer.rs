@@ -142,7 +142,15 @@ fn render_single_precomp_layer(
     p: &LayerRenderParams,
     buffer: &mut [u8],
 ) {
-    if matches!(layer.layer_type, LayerType::Particle { .. }) {
+    if matches!(
+        layer.layer_type,
+        LayerType::Particle { .. } | LayerType::Model3D { .. }
+    ) {
+        // Particle and 3D model layers need the real per-layer rasterizer
+        // (simulation / OBJ mesh render). Render the layer in isolation through
+        // the full pipeline — the sub-comp's own scene rows (lights / cameras)
+        // and the composition background resolve exactly as they do at the top
+        // level — and composite the result as a full-frame texture.
         let mut source_comp = ctx.comp.clone();
         source_comp.background_color = [0.0; 4];
         let pixels = super::super::render_single_layer_pixels(

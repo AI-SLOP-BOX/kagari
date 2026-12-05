@@ -37,6 +37,8 @@ mod tests {
     mod preview_cache;
     #[path = "roto_brush.rs"]
     mod roto_brush;
+    #[path = "scene_3d_project.rs"]
+    mod scene_3d_project;
     #[path = "ui_render.rs"]
     mod ui_render;
     #[path = "ui_render_e2e.rs"]

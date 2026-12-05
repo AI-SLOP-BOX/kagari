@@ -95,6 +95,18 @@ pub(crate) fn render_precomp_layer(
                 let pc_rad = rotation.to_radians();
                 let pc_cos = pc_rad.cos();
                 let pc_sin = pc_rad.sin();
+                // `pos` is resolved in composition pixel space (full-res), while
+                // the layer loop and the sub-comp buffer below run at the render
+                // resolution (`width` x `height`). Convert consistently: the
+                // quad geometry lives in comp space, the sampled pixels in
+                // render space, with `inv_*` mapping between the two. Mixing
+                // the spaces here collapsed reduced-resolution previews of
+                // precomps to a small misaligned crop.
+                let inv_w = width as f32 / comp.width.max(1) as f32;
+                let inv_h = height as f32 / comp.height.max(1) as f32;
+                // render-space → comp-space factor (px_render * to_comp = px_comp)
+                let to_comp_w = comp.width.max(1) as f32 / width.max(1) as f32;
+                let to_comp_h = comp.height.max(1) as f32 / height.max(1) as f32;
                 let pc_cx = pos[0];
                 let pc_cy = pos[1];
 
@@ -105,10 +117,10 @@ pub(crate) fn render_precomp_layer(
                 let pc_bx = pc_w * 0.5;
                 let pc_by = pc_h * 0.5;
 
-                let lo_x = (pc_cx - pc_bx - 2.0).floor().max(0.0) as u32;
-                let hi_x = (pc_cx + pc_bx + 2.0).ceil().min(width as f32 - 1.0) as u32;
-                let lo_y = (pc_cy - pc_by - 2.0).floor().max(0.0) as u32;
-                let hi_y = (pc_cy + pc_by + 2.0).ceil().min(height as f32 - 1.0) as u32;
+                let lo_x = ((pc_cx - pc_bx) * inv_w - 2.0).floor().max(0.0) as u32;
+                let hi_x = ((pc_cx + pc_bx) * inv_w + 2.0).ceil().min(width as f32 - 1.0) as u32;
+                let lo_y = ((pc_cy - pc_by) * inv_h - 2.0).floor().max(0.0) as u32;
+                let hi_y = ((pc_cy + pc_by) * inv_h + 2.0).ceil().min(height as f32 - 1.0) as u32;
                 if pc_bx > 0.0 && pc_by > 0.0 && lo_x <= hi_x && lo_y <= hi_y {
                     let precomp_width = hi_x - lo_x + 1;
                     let precomp_height = hi_y - lo_y + 1;
@@ -147,9 +159,9 @@ pub(crate) fn render_precomp_layer(
                                 continue;
                             }
 
-                            // Inverse rotation into local space, then UV over sub-comp frame.
-                            let dx = px as f32 + 0.5 - pc_cx;
-                            let dy = py as f32 + 0.5 - pc_cy;
+                            // Inverse rotation into comp-space local offsets, then UV over sub-comp frame.
+                            let dx = (px as f32 + 0.5) * to_comp_w - pc_cx;
+                            let dy = (py as f32 + 0.5) * to_comp_h - pc_cy;
                             let lx = dx * pc_cos + dy * pc_sin;
                             let ly = -dx * pc_sin + dy * pc_cos;
                             let u = (lx / pc_bx + 1.0) * 0.5;
