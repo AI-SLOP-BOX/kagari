@@ -295,7 +295,40 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
         } => {
             cmd_init(&project, &name, width, height, fps, duration)?;
         }
-        Commands::AddLayer {
+        Commands::Edit(EditCommands::AddComp {
+            project,
+            name,
+            width,
+            height,
+            fps,
+            duration,
+        }) => {
+            edit::cmd_add_comp(&project, &name, width, height, fps, duration)?;
+        }
+        Commands::Edit(EditCommands::Marker {
+            project,
+            frame,
+            comment,
+            layer,
+            comp,
+        }) => {
+            edit::cmd_marker(&project, frame, &comment, layer.as_deref(), comp.as_deref())?;
+        }
+        Commands::Edit(EditCommands::DeleteLayer {
+            project,
+            layer,
+            comp,
+        }) => {
+            edit::cmd_delete_layer(&project, &layer, comp.as_deref())?;
+        }
+        Commands::Edit(EditCommands::DuplicateLayer {
+            project,
+            layer,
+            comp,
+        }) => {
+            edit::cmd_duplicate_layer(&project, &layer, comp.as_deref())?;
+        }
+        Commands::Edit(EditCommands::AddLayer {
             project,
             name,
             comp,
@@ -303,7 +336,7 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
             content,
             in_frame,
             out_frame,
-        } => {
+        }) => {
             cmd_add_layer(
                 &project,
                 &name,
@@ -314,7 +347,7 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
                 out_frame,
             )?;
         }
-        Commands::Animate {
+        Commands::Edit(EditCommands::Animate {
             project,
             layer,
             property,
@@ -323,7 +356,7 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
             bezier,
             influence,
             comp,
-        } => {
+        }) => {
             cmd_animate(
                 &project,
                 &layer,
@@ -335,51 +368,51 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
                 influence,
             )?;
         }
-        Commands::AddEffect {
+        Commands::Edit(EditCommands::AddEffect {
             project,
             layer,
             kind,
             param,
             comp,
-        } => {
+        }) => {
             cmd_add_effect(&project, &layer, comp.as_deref(), &kind, param)?;
         }
-        Commands::Trim {
+        Commands::Edit(EditCommands::Trim {
             project,
             layer,
             in_frame,
             out_frame,
             comp,
-        } => {
+        }) => {
             cmd_trim(&project, &layer, comp.as_deref(), in_frame, out_frame)?;
         }
-        Commands::Transition {
+        Commands::Edit(EditCommands::Transition {
             project,
             layer,
             kind,
             duration,
             comp,
-        } => {
+        }) => {
             cmd_transition(&project, &layer, comp.as_deref(), &kind, duration)?;
         }
-        Commands::Parent {
+        Commands::Edit(EditCommands::Parent {
             project,
             layer,
             parent,
             comp,
-        } => {
+        }) => {
             cmd_parent(&project, &layer, &parent, comp.as_deref())?;
         }
-        Commands::Matte {
+        Commands::Edit(EditCommands::Matte {
             project,
             layer,
             mode,
             source,
             comp,
-        } => {
+        }) => {
             cmd_matte(&project, &layer, &mode, source.as_deref(), comp.as_deref())?;
         }
-        Commands::Mask {
+        Commands::Edit(EditCommands::Mask {
             project,
             layer,
             shape,
@@ -387,7 +420,7 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
             feather,
             inverted,
             comp,
-        } => {
+        }) => {
             cmd_mask(
                 &project,
                 &layer,

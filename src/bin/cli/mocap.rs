@@ -136,6 +136,7 @@ pub(super) fn cmd_mocap(
                 }))?
             }
         };
+        super::frame::ensure_output_parent_dir(output)?;
         super::frame::write_bytes_atomically(output, serialized.as_bytes())?;
         println!("wrote pose track to {}", output);
         return Ok(());
@@ -164,6 +165,7 @@ pub(super) fn cmd_mocap(
     let serialized = serde_json::to_vec_pretty(&serde_json::json!({
         "width": width, "height": height, "tracks": json_tracks
     }))?;
+    super::frame::ensure_output_parent_dir(output)?;
     super::frame::write_bytes_atomically(output, &serialized)?;
     println!("wrote {} track(s) to {}", tracks.len(), output);
     Ok(())

@@ -9,6 +9,17 @@ pub(super) fn cmd_validate(project_path: &str) -> Result<(), Box<dyn std::error:
         errors.push("Project has no compositions".to_string());
     }
 
+    // Media existence: resolve relative paths against the project file so the
+    // report matches what render/QC see regardless of the current directory.
+    {
+        let base = std::path::Path::new(project_path).parent();
+        for comp in &project.compositions {
+            for entry in super::qc::collect_missing_composition_assets(comp, base) {
+                warnings.push(format!("Missing media: {}", entry));
+            }
+        }
+    }
+
     for comp in project.compositions.iter() {
         if comp.width == 0 || comp.height == 0 {
             errors.push(format!(

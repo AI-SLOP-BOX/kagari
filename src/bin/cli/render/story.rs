@@ -13,8 +13,10 @@ pub fn cmd_story(
     duration_sec: u32,
     theme: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    // The project file is overwritten below, so a corrupt/unreadable existing
+    // file must abort instead of silently regenerating from scratch.
     let mut project = if std::path::Path::new(project_path).is_file() {
-        load_project(project_path).unwrap_or_else(|_| Project::default())
+        load_project(project_path)?
     } else {
         Project::default()
     };
@@ -362,6 +364,13 @@ pub fn cmd_critique(
     if comp.duration_frames == 0 {
         return Err(format!("Composition '{}' has no frames", comp.name).into());
     }
+    if comp.width == 0 || comp.height == 0 {
+        return Err(format!(
+            "Composition '{}' has invalid dimensions {}x{}",
+            comp.name, comp.width, comp.height
+        )
+        .into());
+    }
 
     let step = sample_step.max(1);
     let sample_frames: Vec<u32> = (0..comp.duration_frames).step_by(step as usize).collect();
@@ -534,11 +543,20 @@ pub fn cmd_cinematic(
     vignette: f32,
     comp_ref: Option<&str>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    for (name, value) in [
+        ("grain", grain),
+        ("aberration", aberration),
+        ("vignette", vignette),
+    ] {
+        if !value.is_finite() {
+            return Err(format!("--{name} must be a finite number").into());
+        }
+    }
     let mut project = load_project(project_path)?;
     let comp = find_comp_mut(&mut project, comp_ref)?;
 
     let mut adj = kagari_vfx::core::timeline::Layer::new(
-        format!("cinematic_finishing_{}", comp.layers.len() + 1),
+        comp.next_layer_id("cinematic_finishing"),
         format!("Cinematic Finishing ({})", preset),
         kagari_vfx::core::timeline::LayerType::AdjustmentLayer,
         comp.duration_frames,

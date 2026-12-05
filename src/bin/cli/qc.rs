@@ -62,11 +62,24 @@ pub(super) fn cmd_qc(args: QcArgs) -> Result<(), Box<dyn std::error::Error>> {
     }
     if let Some(path) = args.output.as_deref() {
         super::frame::ensure_output_does_not_replace_source(&args.project_path, path)?;
+        super::frame::ensure_output_parent_dir(path)?;
     }
-    let project = load_project(&args.project_path)?;
+    // Media-consuming read-only command: anchor relative media paths at the
+    // project file so QC agrees with the render pass regardless of CWD.
+    let mut project = load_project(&args.project_path)?;
+    if let Some(base) = std::path::Path::new(&args.project_path).parent() {
+        kagari_vfx::core::media_paths::resolve_relative_media_paths(&mut project, base);
+    }
     let comp = find_comp(&project, args.comp_ref.as_deref())?;
     if comp.duration_frames == 0 {
         return Err(format!("Composition '{}' has no frames", comp.name).into());
+    }
+    if comp.width == 0 || comp.height == 0 {
+        return Err(format!(
+            "Composition '{}' has invalid dimensions {}x{}",
+            comp.name, comp.width, comp.height
+        )
+        .into());
     }
     let (from, to) = match args.frame {
         Some(frame) => (frame, frame),
@@ -125,7 +138,8 @@ pub(super) fn cmd_qc(args: QcArgs) -> Result<(), Box<dyn std::error::Error>> {
         .count();
     let (audio_lufs, audio_true_peak_dbtp, audio_warnings) =
         analyze_composition_audio_qc(comp, from, to, args.target_lufs, args.loudness_tolerance);
-    let missing_assets = collect_missing_composition_assets(comp);
+    let project_dir = std::path::Path::new(&args.project_path).parent();
+    let missing_assets = collect_missing_composition_assets(comp, project_dir);
     let batch = QcBatchReport {
         schema_version: 1,
         composition: comp.name.clone(),
@@ -163,60 +177,78 @@ pub(super) fn cmd_qc(args: QcArgs) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-pub(super) fn collect_missing_composition_assets(comp: &Composition) -> Vec<String> {
+pub(super) fn collect_missing_composition_assets(
+    comp: &Composition,
+    base_dir: Option<&std::path::Path>,
+) -> Vec<String> {
     use kagari_vfx::core::timeline::{EffectType, LayerType};
     use std::path::Path;
 
-    fn collect(comp: &Composition, missing: &mut Vec<String>, depth: usize) {
+    fn collect(
+        comp: &Composition,
+        missing: &mut Vec<String>,
+        depth: usize,
+        base_dir: Option<&std::path::Path>,
+    ) {
+        let resolve = |value: &str| {
+            let raw = Path::new(value);
+            if raw.is_absolute() {
+                raw.to_path_buf()
+            } else {
+                base_dir
+                    .map(|base| base.join(raw))
+                    .unwrap_or_else(|| raw.to_path_buf())
+            }
+        };
         if depth > 32 {
             missing.push(format!("{}: precomp nesting too deep", comp.name));
             return;
         }
-    for layer in &comp.layers {
-        match &layer.layer_type {
-            LayerType::Image { path } | LayerType::Audio { path, .. } if !path.is_empty() => {
-                if !Path::new(path).exists() {
-                    missing.push(format!("{}: {path}", layer.name));
-                }
-            }
-            LayerType::Video {
-                frames_dir,
-                audio_wav,
-                ..
-            } => {
-                if !frames_dir.is_empty() && !Path::new(frames_dir).exists() {
-                    missing.push(format!("{}: {frames_dir}", layer.name));
-                }
-                if let Some(wav) = audio_wav {
-                    if !wav.is_empty() && !Path::new(wav).exists() {
-                        missing.push(format!("{} (audio): {wav}", layer.name));
+        for layer in &comp.layers {
+            match &layer.layer_type {
+                LayerType::Image { path } | LayerType::Audio { path, .. } if !path.is_empty() => {
+                    if !resolve(path).exists() {
+                        missing.push(format!("{}: {path}", layer.name));
                     }
                 }
+                LayerType::Video {
+                    frames_dir,
+                    audio_wav,
+                    ..
+                } => {
+                    if !frames_dir.is_empty() && !resolve(frames_dir).exists() {
+                        missing.push(format!("{}: {frames_dir}", layer.name));
+                    }
+                    if let Some(wav) = audio_wav {
+                        if !wav.is_empty() && !resolve(wav).exists() {
+                            missing.push(format!("{} (audio): {wav}", layer.name));
+                        }
+                    }
+                }
+                _ => {}
             }
-            _ => {}
-        }
-        for effect in &layer.effects {
-            if let EffectType::ColorGradeLUT { lut_path, .. } = &effect.effect_type {
-                if !lut_path.is_empty() {
-                    if !Path::new(lut_path).exists() {
-                        missing.push(format!("{} (LUT): {lut_path}", layer.name));
-                    } else if let Err(err) =
-                        kagari_vfx::core::ocio_color::Lut3D::load_lut_file(lut_path)
-                    {
+            for effect in &layer.effects {
+                if let EffectType::ColorGradeLUT { lut_path, .. } = &effect.effect_type {
+                    if !lut_path.is_empty() {
+                        if !resolve(lut_path).exists() {
+                            missing.push(format!("{} (LUT): {lut_path}", layer.name));
+                        } else if let Err(err) =
+                            kagari_vfx::core::ocio_color::Lut3D::load_lut_file(&resolve(lut_path))
+                        {
                             missing
                                 .push(format!("{} (invalid LUT): {lut_path} ({err})", layer.name));
+                        }
                     }
                 }
             }
         }
-    }
         for child in &comp.sub_compositions {
-            collect(child, missing, depth + 1);
+            collect(child, missing, depth + 1, base_dir);
         }
     }
 
     let mut missing = Vec::new();
-    collect(comp, &mut missing, 0);
+    collect(comp, &mut missing, 0, base_dir);
     missing
 }
 
@@ -230,7 +262,7 @@ pub(super) fn analyze_composition_audio_qc(
     use kagari_vfx::core::audio_engine::{
         composition_contains_audio_sources, mix_audio_for_frame, MasterDspParams,
     };
-    use kagari_vfx::core::pro_loudness::measure_integrated_lufs;
+    use kagari_vfx::core::pro_loudness::{measure_integrated_lufs, measure_true_peak_dbtp};
 
     if !composition_contains_audio_sources(comp) {
         return (None, None, Vec::new());
@@ -251,20 +283,12 @@ pub(super) fn analyze_composition_audio_qc(
         return (None, None, Vec::new());
     }
     let lufs = measure_integrated_lufs(&all_samples, SAMPLE_RATE, channels);
-    let peak = all_samples
-        .iter()
-        .copied()
-        .map(f32::abs)
-        .fold(0.0f32, f32::max);
-    let true_peak_dbtp = if peak > 1e-6 {
-        20.0 * peak.log10()
-    } else {
-        -120.0
-    };
+    // 4x-oversampled true peak, not a plain sample peak relabelled.
+    let true_peak_dbtp = measure_true_peak_dbtp(&all_samples, channels);
     let mut warnings = Vec::new();
     if true_peak_dbtp > -1.0 {
         warnings.push(format!(
-            "Audio true peak exceeds -1.0 dBTP ({true_peak_dbtp:.2} dBTP)"
+            "Audio true peak (4x oversampled) exceeds -1.0 dBTP ({true_peak_dbtp:.2} dBTP)"
         ));
     }
     if lufs.is_finite() {

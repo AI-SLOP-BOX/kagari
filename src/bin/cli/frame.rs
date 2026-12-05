@@ -10,6 +10,7 @@ pub(super) fn cmd_frame(
     scopes: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     ensure_output_does_not_replace_source(project_path, output)?;
+    ensure_output_parent_dir(output)?;
 
     #[cfg(not(feature = "cli-gpu"))]
     if gpu {
@@ -31,8 +32,13 @@ pub(super) fn cmd_frame(
         project_path,
     ))
     .map_err(|e| format!("Failed to read project file '{}': {}", project_path, e))?;
-    let (project, document) =
+    let (mut project, document) =
         kagari_vfx::core::project_migration::load_project_document_or_legacy(&json)?;
+    // Read-only media-consuming command: anchor relative media paths at the
+    // project file so a single frame renders identically from any CWD.
+    if let Some(base) = std::path::Path::new(project_path).parent() {
+        kagari_vfx::core::media_paths::resolve_relative_media_paths(&mut project, base);
+    }
 
     let comp_idx = project
         .active_composition_idx
@@ -124,14 +130,8 @@ pub(super) fn cmd_frame(
             let luma = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
             peak_luma = peak_luma.max(luma);
         }
-        let picked = kagari_vfx::core::color_scopes::pick_hdr_color_region(
-            &flat,
-            w,
-            h,
-            w / 2,
-            h / 2,
-            16,
-        );
+        let picked =
+            kagari_vfx::core::color_scopes::pick_hdr_color_region(&flat, w, h, w / 2, h / 2, 16);
         let waveform = kagari_vfx::core::color_scopes::compute_waveform_monitor(&flat, w, h, 16, 8);
         let waveform_peak = waveform.into_iter().max().unwrap_or(0);
         let hdr_fraction = hdr_over_white as f32 / (flat.len() / 4).max(1) as f32;
@@ -168,7 +168,12 @@ pub(super) fn cmd_lottie(
     output: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     ensure_output_does_not_replace_source(project_path, output)?;
-    let project = load_project(project_path)?;
+    ensure_output_parent_dir(output)?;
+    let mut project = load_project(project_path)?;
+    // Read-only export: anchor relative media paths at the project file.
+    if let Some(base) = std::path::Path::new(project_path).parent() {
+        kagari_vfx::core::media_paths::resolve_relative_media_paths(&mut project, base);
+    }
     let json = kagari_vfx::core::lottie_exporter::export_project_to_json(&project)?;
 
     let effect_count: usize = project
@@ -212,6 +217,12 @@ pub(super) fn cmd_otio(
         );
         return Ok(());
     }
+    // Export path: anchor relative media paths at the project file so
+    // timeline references resolve the same way render/QC resolve them
+    // (they become absolute file:// URLs etc.).
+    if let Some(base) = std::path::Path::new(project_path).parent() {
+        kagari_vfx::core::media_paths::resolve_relative_media_paths(&mut project, base);
+    }
 
     let comp = if let Some(ref_name) = comp_ref {
         if let Ok(idx) = ref_name.parse::<usize>() {
@@ -242,6 +253,7 @@ pub(super) fn cmd_otio(
     let otio = kagari_vfx::core::integration::OtioTimeline::from_composition(&comp);
     let json = otio.to_json()?;
     ensure_output_does_not_replace_source(project_path, output)?;
+    ensure_output_parent_dir(output)?;
     write_text_atomically(output, &json)?;
     eprintln!(
         "OpenTimelineIO exported: \"{}\" → {} ({} bytes)",
@@ -279,6 +291,12 @@ pub(super) fn cmd_edl(
         );
         return Ok(());
     }
+    // Export path: anchor relative media paths at the project file so
+    // timeline references resolve the same way render/QC resolve them
+    // (they become absolute file:// URLs etc.).
+    if let Some(base) = std::path::Path::new(project_path).parent() {
+        kagari_vfx::core::media_paths::resolve_relative_media_paths(&mut project, base);
+    }
 
     let comp = if let Some(ref_name) = comp_ref {
         if let Ok(idx) = ref_name.parse::<usize>() {
@@ -308,6 +326,7 @@ pub(super) fn cmd_edl(
 
     let edl = kagari_vfx::core::edl::export_composition_to_edl(&comp);
     ensure_output_does_not_replace_source(project_path, output)?;
+    ensure_output_parent_dir(output)?;
     write_text_atomically(output, &edl)?;
     eprintln!(
         "CMX 3600 EDL exported: \"{}\" → {} ({} bytes)",
@@ -338,6 +357,12 @@ pub(super) fn cmd_fcpxml(
             comp_name, output, project_path, project.active_composition_idx
         );
         return Ok(());
+    }
+    // Export path: anchor relative media paths at the project file so
+    // timeline references resolve the same way render/QC resolve them
+    // (they become absolute file:// URLs etc.).
+    if let Some(base) = std::path::Path::new(project_path).parent() {
+        kagari_vfx::core::media_paths::resolve_relative_media_paths(&mut project, base);
     }
     let comp = if let Some(ref_name) = comp_ref {
         if let Ok(idx) = ref_name.parse::<usize>() {
@@ -431,15 +456,39 @@ pub(super) fn ensure_output_does_not_replace_sources(
         let file_name = output_path
             .file_name()
             .ok_or("output path has no filename")?;
-        output_path
+        let parent = output_path
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| std::path::Path::new("."))
-            .canonicalize()?
-            .join(file_name)
+            .unwrap_or_else(|| std::path::Path::new("."));
+        // The parent may not exist yet (auto-created later); canonicalize only
+        // what is actually on disk so this guard never blocks fresh paths.
+        let parent_identity = if parent.exists() {
+            parent.canonicalize()?
+        } else {
+            std::path::absolute(parent)?
+        };
+        parent_identity.join(file_name)
     };
     if sources.iter().any(|source| source == &output_identity) {
         return Err("output path resolves to an input file; choose a different file".into());
+    }
+    Ok(())
+}
+
+/// Create the parent directory of an output path when missing (AE-style:
+/// renders into freshly typed folder paths just work). Fails before any
+/// heavy work when creation is impossible.
+pub(super) fn ensure_output_parent_dir(output: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let Some(parent) = std::path::Path::new(output).parent() else {
+        return Ok(());
+    };
+    if !parent.as_os_str().is_empty() && !parent.exists() {
+        std::fs::create_dir_all(parent).map_err(|e| {
+            format!(
+                "Failed to create output directory '{}': {e}",
+                parent.display()
+            )
+        })?;
     }
     Ok(())
 }

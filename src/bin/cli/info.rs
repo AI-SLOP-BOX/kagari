@@ -21,10 +21,8 @@ pub(super) fn command_to_schema_json(cmd: &clap::Command) -> serde_json::Value {
             })
         })
         .collect();
-    let subcommands: Vec<serde_json::Value> = cmd
-        .get_subcommands()
-        .map(command_to_schema_json)
-        .collect();
+    let subcommands: Vec<serde_json::Value> =
+        cmd.get_subcommands().map(command_to_schema_json).collect();
     serde_json::json!({
         "name": cmd.get_name(),
         "about": cmd.get_about().map(|a| a.to_string()),

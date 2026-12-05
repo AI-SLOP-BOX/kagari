@@ -115,6 +115,19 @@ pub fn cmd_mv(
     eprintln!("  Audio: {}", audio_path);
     eprintln!("  Style: {}", style);
     eprintln!("  Format: {}x{} @ {}fps", width, height, fps);
+    if !std::path::Path::new(audio_path).is_file() {
+        return Err(format!(
+            "Audio file not found: '{}' (beat analysis would silently produce zero beats)",
+            audio_path
+        )
+        .into());
+    }
+    if fps == 0 {
+        return Err("--fps must be at least 1".into());
+    }
+    if width == 0 || height == 0 {
+        return Err("--width/--height must be at least 1 pixel".into());
+    }
 
     // 1. Analyze Audio Beats & Transients
     let max_frames = duration_sec.unwrap_or(30) * fps.max(1);
@@ -135,7 +148,9 @@ pub fn cmd_mv(
     let mut raw_phrases: Vec<String> = Vec::new();
 
     if let Some(f_path) = lyrics_file_opt {
-        if let Ok(content) = std::fs::read_to_string(f_path) {
+        let content = std::fs::read_to_string(f_path)
+            .map_err(|error| format!("Failed to read lyrics file '{}': {}", f_path, error))?;
+        {
             let is_timed = f_path.ends_with(".srt")
                 || f_path.ends_with(".lrc")
                 || content.contains("-->")
@@ -412,9 +427,10 @@ pub fn cmd_mv(
             height as f32 * 0.48,
         ]);
 
-        // Scale Kick on Beat: quick pop zoom
+        // Scale Kick on Beat: quick pop zoom. Sort + dedup keeps frames
+        // strictly ordered even when the phrase is shorter than the pop.
         let beat_pop_end = p_start + (fps / 4).min(p_dur);
-        text_layer.transform.scale = kagari_vfx::core::property::Animatable::Animated(vec![
+        let mut scale_kfs = vec![
             kagari_vfx::core::keyframe::Keyframe::new(
                 p_start,
                 [1.4, 1.4],
@@ -430,10 +446,13 @@ pub fn cmd_mv(
                 [1.05, 1.05],
                 kagari_vfx::core::keyframe::InterpolationType::Linear,
             ),
-        ]);
+        ];
+        scale_kfs.sort_by_key(|k| k.frame);
+        scale_kfs.dedup_by_key(|k| k.frame);
+        text_layer.transform.scale = kagari_vfx::core::property::Animatable::Animated(scale_kfs);
 
         // Per-character Text Animator (Typewriter & Rise)
-        let sweep_frames = (fps / 2).min(p_dur);
+        let sweep_frames = ((fps / 2).max(1)).min(p_dur);
         text_layer.text_animator = Some(kagari_vfx::core::text_animator::TextAnimatorSettings {
             enabled: true,
             selector: kagari_vfx::core::text_animator::RangeSelector {
@@ -590,11 +609,30 @@ pub fn cmd_mv(
     project.compositions.push(comp);
     project.active_composition_idx = 0;
 
+    // Derive the project file from the output stem: a fixed "./mv_project.json"
+    // would silently overwrite unrelated files in the CWD and clobber previous
+    // generations of the same MV.
     let project_json_path = if output_path.ends_with(".json") {
         output_path.to_string()
     } else {
-        "./mv_project.json".to_string()
+        let out = std::path::Path::new(output_path);
+        let stem = out
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or("mv_project");
+        out.parent()
+            .unwrap_or(std::path::Path::new("."))
+            .join(format!("{stem}.json"))
+            .to_string_lossy()
+            .into_owned()
     };
+
+    if !project_only && !output_path.ends_with(".mp4") && !output_path.ends_with(".json") {
+        eprintln!(
+            "⚠ Output '{}' is neither .mp4 nor .json; generated the project file only",
+            output_path
+        );
+    }
 
     save_cli_project(&project_json_path, &project)?;
     eprintln!("\n✅ Generated Music Video Project: {}", project_json_path);

@@ -167,7 +167,8 @@ pub(super) fn render_to_png_sequence_with_bindings(
         let comp = document
             .composition_for_frame_with_sources(composition_index, frame, spec.bindings)
             .ok_or("composition index out of range")?;
-        let pixels = frame_renderer.render_rgba8(&comp, frame, spec.w, spec.h, spec.exposure, spec.lut);
+        let pixels =
+            frame_renderer.render_rgba8(&comp, frame, spec.w, spec.h, spec.exposure, spec.lut);
         write_png(&path, &pixels, spec.w, spec.h)?;
         let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
         let progress = idx + 1;
@@ -281,7 +282,8 @@ pub(super) fn render_to_png_sequence(
             continue;
         }
         let t0 = std::time::Instant::now();
-        let pixels = frame_renderer.render_rgba8(comp, frame, spec.w, spec.h, spec.exposure, spec.lut);
+        let pixels =
+            frame_renderer.render_rgba8(comp, frame, spec.w, spec.h, spec.exposure, spec.lut);
         write_png(&path, &pixels, spec.w, spec.h)?;
 
         let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
@@ -383,15 +385,19 @@ pub(super) fn render_to_mp4(
                             res.path, in_lufs, target_lufs, gain_db, spec.true_peak_dbtp
                         );
                     } else {
-                        eprintln!("  Mixed master audio track (auto-ducking enabled): {:?}", res.path);
+                        eprintln!(
+                            "  Mixed master audio track (auto-ducking enabled): {:?}",
+                            res.path
+                        );
                     }
                     Some(res.path.to_string_lossy().into_owned())
                 }
                 Ok(None) => None,
                 Err(e) => {
-                    return Err(
-                        format!("Audio mix failed; refusing to export a silent video: {e}").into(),
-                    );
+                    return Err(format!(
+                        "Audio mix failed; refusing to export a silent video: {e}"
+                    )
+                    .into());
                 }
             }
         } else {
@@ -409,9 +415,10 @@ pub(super) fn render_to_mp4(
                 }
                 Ok(None) => None,
                 Err(e) => {
-                    return Err(
-                        format!("Audio mix failed; refusing to export a silent video: {e}").into(),
-                    );
+                    return Err(format!(
+                        "Audio mix failed; refusing to export a silent video: {e}"
+                    )
+                    .into());
                 }
             }
         }

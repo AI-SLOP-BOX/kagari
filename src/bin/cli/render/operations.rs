@@ -10,6 +10,12 @@ pub fn cmd_beats(
     if !path.is_file() {
         return Err(format!("Audio file '{}' not found", file).into());
     }
+    if !fps.is_finite() || fps <= 0.0 {
+        return Err(format!("--fps must be a finite positive value (got {fps})").into());
+    }
+    if duration == 0 {
+        return Err("--duration must be greater than 0".into());
+    }
 
     let beats = kagari_vfx::core::audio_engine::detect_beat_frames(path, duration, fps);
     if json {

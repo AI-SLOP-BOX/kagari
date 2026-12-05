@@ -141,7 +141,7 @@ pub fn cmd_particle(
         );
     } else {
         let mut new_layer = kagari_vfx::core::timeline::Layer::new(
-            format!("particle_{}", comp.layers.len() + 1),
+            comp.next_layer_id("particle"),
             layer_name.to_string(),
             kagari_vfx::core::timeline::LayerType::Particle { emitter },
             comp.duration_frames,
@@ -228,7 +228,7 @@ pub fn cmd_audio_spectrum(
         eprintln!("Added AudioSpectrum effect to layer '{}'", layer.name);
     } else {
         let mut solid = kagari_vfx::core::timeline::Layer::new(
-            format!("audio_vis_{}", comp.layers.len() + 1),
+            comp.next_layer_id("audio_vis"),
             layer_name.to_string(),
             kagari_vfx::core::timeline::LayerType::Solid {
                 color: [0.0, 0.0, 0.0, 0.0],
@@ -253,7 +253,7 @@ pub fn cmd_audio_spectrum(
 
     if !audio_layer_exists {
         let audio_layer = kagari_vfx::core::timeline::Layer::new(
-            format!("audio_src_{}", comp.layers.len() + 1),
+            comp.next_layer_id("audio_src"),
             "BGM Source".to_string(),
             kagari_vfx::core::timeline::LayerType::Audio {
                 path: audio_file.to_string(),

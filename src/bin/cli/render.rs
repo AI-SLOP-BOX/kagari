@@ -227,6 +227,15 @@ fn parse_frame_list(s: &str, max_frame: u32, step: u32) -> Result<Vec<u32>, Stri
 }
 
 pub(super) fn cmd_render(args: RenderArgs) -> Result<(), Box<dyn std::error::Error>> {
+    // Single-file outputs (MP4/GIF) need their parent directory to exist;
+    // otherwise the source-guard below and ffmpeg fail with a bare "No such
+    // file or directory". PNG/EXR outputs are directories created by the
+    // sequence writer itself. Must run before the guard canonicalizes paths.
+    if matches!(args.format, OutputFormat::Mp4 | OutputFormat::Gif) {
+        if let Some(parent) = std::path::Path::new(&args.output).parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
     super::frame::ensure_output_does_not_replace_source(&args.project_path, &args.output)?;
 
     let json = kagari_vfx::core::project_migration::read_project_json_file(std::path::Path::new(
@@ -429,6 +438,14 @@ pub(super) fn cmd_render(args: RenderArgs) -> Result<(), Box<dyn std::error::Err
             )
             .into());
         }
+    }
+
+    // Read-only media-consuming command: anchor relative media paths at the
+    // project file so rendering works from any working directory (Collect
+    // Files writes project-relative `footage/...` paths, and template
+    // overrides may supply project-relative paths too).
+    if let Some(base) = std::path::Path::new(&args.project_path).parent() {
+        kagari_vfx::core::media_paths::resolve_relative_media_paths(&mut project, base);
     }
 
     // Apply dynamic expressions (e.g. Logo.rotation=wiggle(3.0, 25.0) or Camera.position=wiggle(2.0, 50.0))
@@ -658,9 +675,9 @@ pub(super) fn cmd_render(args: RenderArgs) -> Result<(), Box<dyn std::error::Err
             return Err("--gpu currently renders at the composition's native resolution".into());
         }
     }
-        if !args.true_peak_dbtp.is_finite() || !(-12.0..=0.0).contains(&args.true_peak_dbtp) {
-            return Err("--true-peak must be a finite value between -12.0 and 0.0 dBTP".into());
-        }
+    if !args.true_peak_dbtp.is_finite() || !(-12.0..=0.0).contains(&args.true_peak_dbtp) {
+        return Err("--true-peak must be a finite value between -12.0 and 0.0 dBTP".into());
+    }
     if let Some(target_lufs) = args.normalize_lufs {
         if !target_lufs.is_finite() || !(-60.0..=-1.0).contains(&target_lufs) {
             return Err(

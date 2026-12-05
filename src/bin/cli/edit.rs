@@ -1,6 +1,16 @@
 #[path = "edit/mask.rs"]
 mod mask;
 pub(crate) use mask::cmd_mask;
+#[path = "edit/animate.rs"]
+mod animate;
+pub(crate) use animate::cmd_animate;
+#[path = "edit/structure.rs"]
+mod structure;
+pub(crate) use structure::{cmd_delete_layer, cmd_duplicate_layer, cmd_marker};
+
+#[path = "edit/transition.rs"]
+mod transition;
+pub(crate) use transition::cmd_transition;
 
 use super::*;
 use kagari_vfx::core::timeline::{Composition, Layer, LayerType, Project};
@@ -43,6 +53,20 @@ pub(super) fn cmd_init(
     fps: u32,
     duration: u32,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    const MAX_DIMENSION: u32 = kagari_vfx::core::software_renderer::MAX_RENDER_DIMENSION;
+    if width == 0 || height == 0 || width > MAX_DIMENSION || height > MAX_DIMENSION {
+        return Err(format!("--width/--height must be between 1 and {MAX_DIMENSION}").into());
+    }
+    if fps == 0 {
+        return Err("--fps must be at least 1".into());
+    }
+    if duration == 0 {
+        return Err("--duration must be at least 1 frame".into());
+    }
+    if let Some(parent) = std::path::Path::new(project_path).parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|error| format!("Cannot create project directory: {error}"))?;
+    }
     let mut project = Project {
         compositions: vec![Composition::new(
             "comp_0".to_string(),
@@ -82,6 +106,64 @@ pub(super) fn cmd_init(
     Ok(())
 }
 
+pub(crate) fn cmd_add_comp(
+    project_path: &str,
+    name: &str,
+    width: u32,
+    height: u32,
+    fps: u32,
+    duration: u32,
+) -> Result<(), Box<dyn std::error::Error>> {
+    const MAX_DIMENSION: u32 = kagari_vfx::core::software_renderer::MAX_RENDER_DIMENSION;
+    if name.trim().is_empty() {
+        return Err("--name must not be empty".into());
+    }
+    if width == 0 || height == 0 || width > MAX_DIMENSION || height > MAX_DIMENSION {
+        return Err(format!("--width/--height must be between 1 and {MAX_DIMENSION}").into());
+    }
+    if fps == 0 {
+        return Err("--fps must be at least 1".into());
+    }
+    if duration == 0 {
+        return Err("--duration must be at least 1 frame".into());
+    }
+    if kagari_vfx::core::production_document::ProductionDocument::MAX_COMPOSITION_FRAMES < duration
+    {
+        return Err(format!(
+            "--duration exceeds the supported maximum of {} frames",
+            kagari_vfx::core::production_document::ProductionDocument::MAX_COMPOSITION_FRAMES
+        )
+        .into());
+    }
+    let mut project = load_project(project_path)?;
+    if project.compositions.iter().any(|c| c.name == name) {
+        return Err(format!("Composition '{name}' already exists").into());
+    }
+    let mut comp = kagari_vfx::core::timeline::Composition::new(
+        project.next_composition_id("comp"),
+        name.to_string(),
+        width,
+        height,
+        fps,
+        duration,
+    );
+    comp.background_color = project
+        .compositions
+        .first()
+        .map(|first| first.background_color)
+        .unwrap_or([0.05, 0.05, 0.08, 1.0]);
+    let index = project.compositions.len();
+    project.compositions.push(comp);
+    // AE activates the freshly created composition.
+    project.active_composition_idx = index;
+    save_project(project_path, &project)?;
+    eprintln!(
+        "Created composition '{name}' (index {index}) in {}: {}x{} @ {}fps, {} frames",
+        project_path, width, height, fps, duration
+    );
+    Ok(())
+}
+
 pub(super) fn cmd_add_layer(
     project_path: &str,
     name: &str,
@@ -91,10 +173,39 @@ pub(super) fn cmd_add_layer(
     in_frame: u32,
     out_frame: Option<u32>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    // PreComp existence is checked before the mutable comp borrow below.
+    // A valid name is rewritten to the target's id: save-time validation only
+    // matches ids, and stable ids survive renames (AE behaves the same).
+    let is_precomp = kind.eq_ignore_ascii_case("precomp") || kind.eq_ignore_ascii_case("comp");
     let mut project = load_project(project_path)?;
+    let mut content_owned = content.map(str::to_owned);
+    if is_precomp {
+        let target = content_owned
+            .clone()
+            .ok_or("PreComp layer requires --content <comp_name_or_id>")?;
+        // AE と同様に、存在しない precomp 参照は作らせない（validate で後から
+        // 見付かるより、作った瞬間に気付けた方が良い）。
+        let target_comp = project
+            .compositions
+            .iter()
+            .find(|c| c.id == target || c.name == target)
+            .ok_or_else(|| {
+                format!("PreComp target '{target}' not found in project compositions")
+            })?;
+        if Some(target_comp.id.as_str()) == comp_ref {
+            return Err("A composition cannot contain a precomp layer of itself".into());
+        }
+        content_owned = Some(target_comp.id.clone());
+    }
     let comp = find_comp_mut(&mut project, comp_ref)?;
+    if is_precomp && content_owned.as_deref() == Some(comp.id.as_str()) {
+        // comp_ref may have addressed the composition by name.
+        return Err("A composition cannot contain a precomp layer of itself".into());
+    }
     let dur = out_frame.unwrap_or(comp.duration_frames);
-    let layer_id = format!("layer_{}", comp.layers.len());
+    // Unique even after layers were removed (a bare layers.len() index would
+    // collide with existing ids and break parents/precomp targeting).
+    let layer_id = comp.next_layer_id("layer");
 
     let layer_type = match kind.to_lowercase().as_str() {
         "text" => {
@@ -143,10 +254,11 @@ pub(super) fn cmd_add_layer(
         }
         "null" => LayerType::Null,
         "precomp" | "comp" => {
-            let target_comp =
-                content.ok_or("PreComp layer requires --content <comp_name_or_id>")?;
+            // Existence validated and name→id rewritten before the borrow.
             LayerType::PreComp {
-                comp_id: target_comp.to_string(),
+                comp_id: content_owned
+                    .clone()
+                    .ok_or("PreComp layer requires --content <comp_name_or_id>")?,
             }
         }
         "audio" => {
@@ -165,6 +277,19 @@ pub(super) fn cmd_add_layer(
         }
     };
 
+    // Keep invariants the document validation enforces on save.
+    if out_frame.is_some_and(|out| out > comp.duration_frames) {
+        return Err(format!(
+            "Out-frame {} is beyond the composition duration ({} frames)",
+            out_frame.unwrap(),
+            comp.duration_frames
+        )
+        .into());
+    }
+    if in_frame >= dur {
+        return Err(format!("In-frame {in_frame} must be before out-frame {dur}").into());
+    }
+
     let mut layer = Layer::new(layer_id, name.to_string(), layer_type, dur);
     layer.in_frame = in_frame;
     layer.out_frame = dur;
@@ -172,6 +297,28 @@ pub(super) fn cmd_add_layer(
         comp.width as f32 * 0.5,
         comp.height as f32 * 0.5,
     ]);
+
+    // Warn (don't block — offline media is legal) when the referenced media
+    // does not exist next to the project or in the current directory.
+    let media_path = match &layer.layer_type {
+        LayerType::Image { path } | LayerType::Audio { path, .. } => Some(path),
+        LayerType::Video { source, .. } => Some(source),
+        _ => None,
+    };
+    if let Some(media_path) = media_path {
+        let raw = std::path::Path::new(media_path);
+        let resolved = if raw.is_absolute() {
+            raw.to_path_buf()
+        } else {
+            std::path::Path::new(project_path)
+                .parent()
+                .map(|base| base.join(raw))
+                .unwrap_or_else(|| raw.to_path_buf())
+        };
+        if !resolved.exists() {
+            eprintln!("Warning: media file not found: {media_path}");
+        }
+    }
 
     let comp_name = comp.name.clone();
     comp.add_layer(layer);
@@ -213,183 +360,6 @@ pub(crate) fn find_comp_mut<'a>(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn cmd_animate(
-    project_path: &str,
-    layer_ref: &str,
-    comp_ref: Option<&str>,
-    property: &str,
-    keyframes_raw: &[String],
-    ease_name: &str,
-    custom_bezier_str: Option<&str>,
-    influence_opt: Option<f32>,
-) -> Result<(), Box<dyn std::error::Error>> {
-    use kagari_vfx::core::keyframe::{BezierControlPoint, InterpolationType, Keyframe};
-    use kagari_vfx::core::property::Animatable;
-
-    if keyframes_raw.is_empty() {
-        return Err("No keyframes provided. Use --keyframe frame=value".into());
-    }
-
-    let custom_bezier = if let Some(b_str) = custom_bezier_str {
-        let parts = parse_finite_components(b_str, "Custom bezier")?;
-        if parts.len() == 4 {
-            Some([parts[0], parts[1], parts[2], parts[3]])
-        } else {
-            return Err("Custom bezier must be specified as 'x1,y1,x2,y2' with 4 numbers".into());
-        }
-    } else {
-        None
-    };
-
-    let influence = influence_opt.unwrap_or(0.333).clamp(0.0, 1.0);
-
-    let interp = if let Some(bezier) = custom_bezier {
-        InterpolationType::Bezier {
-            outgoing: BezierControlPoint {
-                influence,
-                speed: 0.0,
-            },
-            incoming: BezierControlPoint {
-                influence,
-                speed: 0.0,
-            },
-            custom_bezier: Some(bezier),
-        }
-    } else {
-        match ease_name.to_lowercase().as_str() {
-            "linear" => InterpolationType::Linear,
-            "hold" => InterpolationType::Hold,
-            "ease-in" => InterpolationType::Bezier {
-                outgoing: BezierControlPoint {
-                    influence,
-                    speed: 0.0,
-                },
-                incoming: BezierControlPoint {
-                    influence: 1.0,
-                    speed: 0.0,
-                },
-                custom_bezier: Some([0.42, 0.0, 1.0, 1.0]),
-            },
-            "ease-out" => InterpolationType::Bezier {
-                outgoing: BezierControlPoint {
-                    influence: 0.0,
-                    speed: 0.0,
-                },
-                incoming: BezierControlPoint {
-                    influence,
-                    speed: 0.0,
-                },
-                custom_bezier: Some([0.0, 0.0, 0.58, 1.0]),
-            },
-            _ => InterpolationType::Bezier {
-                // Default ease-in-out (AE Easy Ease)
-                outgoing: BezierControlPoint {
-                    influence,
-                    speed: 0.0,
-                },
-                incoming: BezierControlPoint {
-                    influence,
-                    speed: 0.0,
-                },
-                custom_bezier: Some([0.42, 0.0, 0.58, 1.0]),
-            },
-        }
-    };
-
-    let mut project = load_project(project_path)?;
-    let comp = find_comp_mut(&mut project, comp_ref)?;
-    let layer = comp
-        .layers
-        .iter_mut()
-        .find(|l| l.name == layer_ref || l.id == layer_ref)
-        .ok_or_else(|| {
-            format!(
-                "Layer '{layer_ref}' not found in composition '{}'",
-                comp.name
-            )
-        })?;
-
-    match property.to_lowercase().as_str() {
-        "position" => {
-            let mut kfs = Vec::new();
-            for raw in keyframes_raw {
-                let (f_str, v_str) = raw.split_once('=').ok_or("Keyframe must use frame=x,y")?;
-                let frame: u32 = f_str.trim().parse().map_err(|_| "Invalid frame number")?;
-                let coords = parse_finite_components(v_str, "Position keyframe")?;
-                if coords.len() != 2 {
-                    return Err(format!("Position keyframe requires x,y coords: '{raw}'").into());
-                }
-                kfs.push(Keyframe::new(frame, [coords[0], coords[1]], interp));
-            }
-            kfs.sort_by_key(|k| k.frame);
-            layer.transform.position = Animatable::Animated(kfs);
-        }
-        "scale" => {
-            let mut kfs = Vec::new();
-            for raw in keyframes_raw {
-                let (f_str, v_str) = raw
-                    .split_once('=')
-                    .ok_or("Keyframe must use frame=x,y or frame=uniform")?;
-                let frame: u32 = f_str.trim().parse().map_err(|_| "Invalid frame number")?;
-                let coords = parse_finite_components(v_str, "Scale keyframe")?;
-                let scale = if coords.len() == 1 {
-                    [coords[0], coords[0]]
-                } else if coords.len() == 2 {
-                    [coords[0], coords[1]]
-                } else {
-                    return Err(format!("Invalid scale keyframe: '{raw}'").into());
-                };
-                kfs.push(Keyframe::new(frame, scale, interp));
-            }
-            kfs.sort_by_key(|k| k.frame);
-            layer.transform.scale = Animatable::Animated(kfs);
-        }
-        "opacity" => {
-            let mut kfs = Vec::new();
-            for raw in keyframes_raw {
-                let (f_str, v_str) = raw
-                    .split_once('=')
-                    .ok_or("Keyframe must use frame=opacity")?;
-                let frame: u32 = f_str.trim().parse().map_err(|_| "Invalid frame number")?;
-                let val: f32 = v_str.trim().parse().map_err(|_| "Invalid opacity value")?;
-                kfs.push(Keyframe::new(frame, val, interp));
-            }
-            kfs.sort_by_key(|k| k.frame);
-            layer.transform.opacity = Animatable::Animated(kfs);
-        }
-        "rotation" => {
-            let mut kfs = Vec::new();
-            for raw in keyframes_raw {
-                let (f_str, v_str) = raw
-                    .split_once('=')
-                    .ok_or("Keyframe must use frame=degrees")?;
-                let frame: u32 = f_str.trim().parse().map_err(|_| "Invalid frame number")?;
-                let val: f32 = v_str.trim().parse().map_err(|_| "Invalid rotation angle")?;
-                kfs.push(Keyframe::new(frame, val, interp));
-            }
-            kfs.sort_by_key(|k| k.frame);
-            layer.transform.rotation = Animatable::Animated(kfs);
-        }
-        other => {
-            return Err(format!(
-                "Unsupported animated property '{}'. Use position, scale, opacity, or rotation.",
-                other
-            )
-            .into())
-        }
-    }
-
-    save_project(project_path, &project)?;
-    eprintln!(
-        "Animated '{}.{}' with {} keyframes (easing: {}) in {}",
-        layer_ref,
-        property,
-        keyframes_raw.len(),
-        ease_name,
-        project_path
-    );
-    Ok(())
-}
 
 pub(super) fn cmd_add_effect(
     project_path: &str,
@@ -416,12 +386,16 @@ pub(super) fn cmd_add_effect(
 
     let effect_id = format!("eff_{}_{}", layer.effects.len(), kind);
     let val = param.unwrap_or(10.0);
+    if !val.is_finite() {
+        return Err("--param must be a finite number".into());
+    }
 
     let (name, effect_type) = match kind.to_lowercase().replace(['-', '_'], "").as_str() {
         "blur" | "gaussianblur" => (
             "Gaussian Blur".to_string(),
             EffectType::GaussianBlur {
-                blur_radius: Animatable::new_constant(val),
+                // A negative radius is meaningless and can poison the renderer.
+                blur_radius: Animatable::new_constant(val.max(0.0)),
             },
         ),
         "glow" => (
@@ -439,7 +413,7 @@ pub(super) fn cmd_add_effect(
                 color: Animatable::new_constant([0.0, 0.0, 0.0, 1.0]),
                 opacity: Animatable::new_constant(75.0),
                 direction: Animatable::new_constant(135.0),
-                distance: Animatable::new_constant(val),
+                distance: Animatable::new_constant(val.max(0.0)),
                 softness: Animatable::new_constant(10.0),
             },
         ),
@@ -518,6 +492,23 @@ pub(super) fn cmd_trim(
         layer.out_frame = outf;
     }
 
+    // Keep invariants the document validation enforces on save, so a bad trim
+    // fails here with a clear message instead of bricking the project file.
+    if layer.in_frame >= layer.out_frame {
+        return Err(format!(
+            "Trim would leave an empty span ({}..={}); in-frame must be before out-frame",
+            layer.in_frame, layer.out_frame
+        )
+        .into());
+    }
+    if layer.out_frame > comp.duration_frames {
+        return Err(format!(
+            "Out-frame {} is beyond the composition duration ({} frames)",
+            layer.out_frame, comp.duration_frames
+        )
+        .into());
+    }
+
     let layer_name = layer.name.clone();
     let in_f = layer.in_frame;
     let out_f = layer.out_frame;
@@ -526,108 +517,6 @@ pub(super) fn cmd_trim(
     eprintln!(
         "Trimmed layer '{}' span to {}..={} in {}",
         layer_name, in_f, out_f, project_path
-    );
-    Ok(())
-}
-
-pub(super) fn cmd_transition(
-    project_path: &str,
-    layer_ref: &str,
-    comp_ref: Option<&str>,
-    kind: &str,
-    duration: u32,
-) -> Result<(), Box<dyn std::error::Error>> {
-    use kagari_vfx::core::keyframe::{BezierControlPoint, InterpolationType, Keyframe};
-    use kagari_vfx::core::property::Animatable;
-
-    let mut project = load_project(project_path)?;
-    let comp = find_comp_mut(&mut project, comp_ref)?;
-    let comp_w = comp.width as f32;
-    let layer = comp
-        .layers
-        .iter_mut()
-        .find(|l| l.name == layer_ref || l.id == layer_ref)
-        .ok_or_else(|| {
-            format!(
-                "Layer '{layer_ref}' not found in composition '{}'",
-                comp.name
-            )
-        })?;
-
-    let dur = duration.max(1);
-    let ease = InterpolationType::Bezier {
-        outgoing: BezierControlPoint {
-            influence: 0.333,
-            speed: 0.0,
-        },
-        incoming: BezierControlPoint {
-            influence: 0.333,
-            speed: 0.0,
-        },
-        custom_bezier: Some([0.42, 0.0, 0.58, 1.0]),
-    };
-
-    match kind.to_lowercase().replace(['-', '_'], "").as_str() {
-        "fadein" => {
-            let start = layer.in_frame;
-            let end = (start + dur).min(layer.out_frame);
-            let kfs = vec![
-                Keyframe::new(start, 0.0, ease),
-                Keyframe::new(end, 100.0, ease),
-            ];
-            layer.transform.opacity = Animatable::Animated(kfs);
-        }
-        "fadeout" => {
-            let end = layer.out_frame;
-            let start = end.saturating_sub(dur).max(layer.in_frame);
-            let kfs = vec![
-                Keyframe::new(start, 100.0, ease),
-                Keyframe::new(end, 0.0, ease),
-            ];
-            layer.transform.opacity = Animatable::Animated(kfs);
-        }
-        "zoomout" => {
-            let end = layer.out_frame;
-            let start = end.saturating_sub(dur).max(layer.in_frame);
-            let base_s = layer.transform.scale.evaluate(start);
-            let target_s = [base_s[0] * 1.8, base_s[1] * 1.8];
-            layer.transform.scale = Animatable::Animated(vec![
-                Keyframe::new(start, base_s, ease),
-                Keyframe::new(end, target_s, ease),
-            ]);
-            layer.transform.opacity = Animatable::Animated(vec![
-                Keyframe::new(start, 100.0, ease),
-                Keyframe::new(end, 0.0, ease),
-            ]);
-        }
-        "slideout" => {
-            let end = layer.out_frame;
-            let start = end.saturating_sub(dur).max(layer.in_frame);
-            let base_p = layer.transform.position.evaluate(start);
-            let target_p = [base_p[0] + comp_w * 0.6, base_p[1]];
-            layer.transform.position = Animatable::Animated(vec![
-                Keyframe::new(start, base_p, ease),
-                Keyframe::new(end, target_p, ease),
-            ]);
-            layer.transform.opacity = Animatable::Animated(vec![
-                Keyframe::new(start, 100.0, ease),
-                Keyframe::new(end, 0.0, ease),
-            ]);
-        }
-        other => {
-            return Err(format!(
-                "Unknown transition '{}'. Valid options: fade-in, fade-out, zoom-out, slide-out",
-                other
-            )
-            .into());
-        }
-    }
-
-    let layer_name = layer.name.clone();
-    save_project(project_path, &project)?;
-    eprintln!(
-        "Applied transition '{}' ({} frames) to layer '{}' in {}",
-        kind, dur, layer_name, project_path
     );
     Ok(())
 }
@@ -674,9 +563,36 @@ pub(super) fn cmd_parent(
 
     let parent_id = parent_layer.id.clone();
     let parent_name = parent_layer.name.clone();
+    let child_id = comp.layers[child_idx].id.clone();
 
-    if parent_id == comp.layers[child_idx].id {
+    if parent_id == child_id {
         return Err("A layer cannot be parented to itself".into());
+    }
+
+    // Reject cycles: walking the parent chain from the new parent must never
+    // reach the child, otherwise transforms would recurse forever.
+    {
+        let mut visited = std::collections::HashSet::new();
+        let mut current_id = parent_id.clone();
+        loop {
+            if current_id == child_id {
+                return Err(format!(
+                    "Parenting '{}' to '{}' would create a parent cycle",
+                    child_name, parent_name
+                )
+                .into());
+            }
+            if !visited.insert(current_id.clone()) {
+                break; // already-cyclic chain in a corrupt project; stop here
+            }
+            match comp.layers.iter().find(|l| l.id == current_id) {
+                Some(layer) => match &layer.parent_id {
+                    Some(next) => current_id = next.clone(),
+                    None => break,
+                },
+                None => break,
+            }
+        }
     }
 
     comp.layers[child_idx].parent_id = Some(parent_id);
@@ -740,6 +656,17 @@ pub(super) fn cmd_matte(
     } else {
         None
     };
+
+    // Invariants: a matte mode needs a source, and a layer cannot be its own
+    // matte source (the renderer would read its own alpha/luma recursively).
+    if mode != TrackMatteMode::None && source_id.is_none() {
+        return Err(
+            "Track matte mode requires --source <layer> (use 'none' to clear the matte)".into(),
+        );
+    }
+    if source_id.as_deref() == Some(comp.layers[layer_idx].id.as_str()) {
+        return Err("A layer cannot use itself as its track matte source".into());
+    }
 
     let layer_name = comp.layers[layer_idx].name.clone();
     comp.layers[layer_idx].track_matte = mode;
