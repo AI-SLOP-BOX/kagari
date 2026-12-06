@@ -463,7 +463,7 @@ pub fn trace_contour_to_polygon(
     };
     const MAX_CONTOUR_VERTICES: usize = 512;
     if polygon.len() > MAX_CONTOUR_VERTICES {
-        super::flow_bake::resample_closed_polygon(&polygon, MAX_CONTOUR_VERTICES)
+        super::warp_helpers::resample_closed_polygon(&polygon, MAX_CONTOUR_VERTICES)
     } else {
         polygon
     }

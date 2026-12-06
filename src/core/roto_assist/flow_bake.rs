@@ -5,6 +5,11 @@ pub(super) use super::motion_prior::{
     constrain_matte_to_dilated_boundary_cancellable, roto_motion_prior_margin,
 };
 use super::segmentation::*;
+use super::warp_helpers::{
+    downsample_rgba, is_plausible_resegment_area, is_plausible_resegment_area_with_limit,
+    latest_foreground_seed, resegment_propagated_boundary, resample_closed_polygon,
+    sample_dense_flow, seed_strokes_from_palette, warp_roto_strokes,
+};
 use crate::core::keyframe::{InterpolationType, Keyframe};
 use crate::core::mask::Mask;
 use crate::core::property::Animatable;
@@ -17,10 +22,10 @@ const ROTO_FLOW_MAX_DIMENSION: f32 = 320.0;
 const ROTO_FLOW_SEARCH_RADIUS: i32 = 8;
 // A single-frame color re-segmentation can absorb nearby people or background
 // regions. Keep those jumps from replacing the motion-warped matte wholesale.
-const ROTO_MAX_RESEGMENT_AREA_RATIO: f32 = 1.35;
+pub(super) const ROTO_MAX_RESEGMENT_AREA_RATIO: f32 = 1.35;
 // Corrections may intentionally reshape the matte, while still requiring a
 // finite limit so one ambiguous set of strokes cannot select the whole scene.
-const ROTO_MAX_CORRECTED_AREA_RATIO: f32 = 2.0;
+pub(super) const ROTO_MAX_CORRECTED_AREA_RATIO: f32 = 2.0;
 
 pub fn bake_tracked_mask(
     base_mask: &Mask,
@@ -254,6 +259,12 @@ where
         boundary = anchor_boundary.clone();
         let mut propagated_strokes = anchor_strokes.clone();
         let mut last_subject_velocity: Option<[f32; 2]> = None;
+        // Occlusion riding state: how many frames the matte has coasted on
+        // the subject velocity without an accepted refinement, and whether a
+        // widened-margin acquisition attempt has been made since the last
+        // accepted refinement.
+        let mut riding_frames = 0usize;
+        let mut recovery_attempted = false;
         loop {
             if is_cancelled() {
                 return Err("Roto optical-flow propagation cancelled".into());
@@ -350,15 +361,63 @@ where
                 );
             // If an opposite-moving occluder hijacked the consensus flow, fall back to
             // the subject's established velocity rather than dragging the matte backward.
+            // Occlusion-safe velocity handling: while the subject has an
+            // established velocity, a crossing occluder's motion must never
+            // capture it. Consensus that opposes the established motion is a
+            // hijack (ride the velocity); consensus that agrees but is far
+            // weaker signals occlusion coverage of the boundary interior
+            // (ride the velocity); only agreeing, comparable-strength
+            // consensus updates the estimate. Without an established
+            // velocity, adopt the consensus as the initial estimate.
+            let mut rode_velocity = false;
             let effective_consensus = match (boundary_consensus, last_subject_velocity) {
-                (Some(c), Some(v)) if (v[0] * v[0] + v[1] * v[1]) >= 0.25 && (c[0] * v[0] + c[1] * v[1]) < 0.0 => {
-                    warped_boundary =
-                        super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
-                    Some(v)
+                (Some(c), Some(v)) => {
+                    let speed_sq = v[0] * v[0] + v[1] * v[1];
+                    let consensus_sq = c[0] * c[0] + c[1] * c[1];
+                    let dot = c[0] * v[0] + c[1] * v[1];
+                    if speed_sq >= 0.25 && dot < 0.0 {
+                        // Hijack: an opposite-moving occluder owns the
+                        // interior consensus. Ride the established velocity.
+                        warped_boundary =
+                            super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
+                        rode_velocity = true;
+                        Some(v)
+                    } else if speed_sq >= 0.25 && consensus_sq < 0.75 * speed_sq {
+                        // Occlusion stall (or heavily diluted consensus): keep
+                        // translating by the established velocity so the
+                        // boundary stays with the subject through the occlusion.
+                        warped_boundary =
+                            super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
+                        rode_velocity = true;
+                        Some(v)
+                    } else if speed_sq >= 0.25
+                        && consensus_sq > 1.25 * speed_sq
+                    {
+                        // Sudden large acceleration of the consensus is more
+                        // likely a partial-occlusion mixture than real subject
+                        // acceleration; hold the established velocity.
+                        warped_boundary =
+                            super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
+                        rode_velocity = true;
+                        Some(v)
+                    } else {
+                        last_subject_velocity = Some(c);
+                        Some(c)
+                    }
                 }
-                (c, _) => c.or(last_subject_velocity),
+                (Some(c), None) => {
+                    last_subject_velocity = Some(c);
+                    Some(c)
+                }
+                (None, v) => v,
             };
             boundary = warped_boundary;
+            if rode_velocity {
+                riding_frames += 1;
+            } else if boundary_consensus.is_some() {
+                riding_frames = 0;
+                recovery_attempted = false;
+            }
             propagated_strokes = warp_roto_strokes(
                 &propagated_strokes,
                 &flow,
@@ -381,6 +440,23 @@ where
                 &anchor_palette,
                 85.0,
             );
+            // If palette filtering dropped every foreground stroke (warp drift
+            // can carry points off the subject), the re-segmentation loses its
+            // seed and silently returns None forever. Reseed from the warped
+            // boundary centroid so refinement can recover after occlusions.
+            if latest_foreground_seed(&active_strokes).is_none() {
+                if let Some([cx, cy]) = super::motion_prior::polygon_centroid(&boundary) {
+                            active_strokes.push(
+                        crate::core::roto_brush_engine::RotoStroke {
+                            stroke_type: crate::core::roto_brush_engine::RotoStrokeType::Foreground,
+                            points: vec![[cx, cy]],
+                            pressures: Vec::new(),
+                            radius: 4.0,
+                            frame: None,
+                        },
+                    );
+                }
+            }
             active_strokes.extend(frame_corrections.iter().cloned().map(|mut stroke| {
                 stroke.frame = None;
                 stroke
@@ -399,6 +475,7 @@ where
                 &frame_corrections,
                 settings,
                 &mut is_cancelled,
+                1,
             );
             if is_cancelled() {
                 return Err("Roto optical-flow propagation cancelled".into());
@@ -418,12 +495,8 @@ where
                     max_area_ratio,
                     has_user_correction,
                 ) {
-                    if let (Some(prev_c), Some(next_c)) = (
-                        super::motion_prior::polygon_centroid(&pre_warp_boundary),
-                        super::motion_prior::polygon_centroid(&refined_boundary),
-                    ) {
-                        last_subject_velocity = Some([next_c[0] - prev_c[0], next_c[1] - prev_c[1]]);
-                    }
+                    // Subject velocity is maintained from the warp consensus
+                    // above; accepted refinements no longer need to update it.
                     boundary = refined_boundary;
                     super::motion_prior::ensure_foreground_seed_in_boundary(
                         &mut propagated_strokes,
@@ -434,10 +507,70 @@ where
                         &anchor_palette,
                         85.0,
                     );
-                } else if has_user_correction {
-                    return Err(format!(
-                        "Roto Brush correction at frame {next_frame} could not be applied safely"
-                    ));
+                } else {
+                    if has_user_correction {
+                        return Err(format!(
+                            "Roto Brush correction at frame {next_frame} could not be applied safely"
+                        ));
+                    }
+                    // After riding an occlusion on the subject velocity, the
+                    // rigid boundary lags the subject and the normal
+                    // dilation-constrained re-segmentation can never expand
+                    // back onto it. Widen the constraint once to re-acquire.
+                    if riding_frames >= 3 && riding_frames % 4 == 0 {
+                        recovery_attempted = true;
+                        // Rebuild the foreground seeds from the anchor palette
+                        // over the drifted boundary: a single centroid seed no
+                        // longer covers the full body after an occlusion.
+                        let mut recovery_strokes = active_strokes
+                            .iter()
+                            .filter(|stroke| {
+                                stroke.stroke_type
+                                    != crate::core::roto_brush_engine::RotoStrokeType::Foreground
+                            })
+                            .cloned()
+                            .collect::<Vec<_>>();
+                        recovery_strokes.extend(seed_strokes_from_palette(
+                            &boundary,
+                            &pixels,
+                            width,
+                            height,
+                            &anchor_palette,
+                            85.0,
+                        ));
+                        let recovery_candidate = resegment_propagated_boundary(
+                            &pixels,
+                            width,
+                            height,
+                            &boundary,
+                            &recovery_strokes,
+                            &frame_corrections,
+                            settings,
+                            &mut is_cancelled,
+                            8,
+                        );
+                        if let Some(candidate) = recovery_candidate {
+                            let max_area_ratio = ROTO_MAX_RESEGMENT_AREA_RATIO;
+                            if is_plausible_resegment_area_with_limit(
+                                &anchor_boundary,
+                                &candidate,
+                                max_area_ratio,
+                                false,
+                            ) {
+                                boundary = candidate;
+                                super::motion_prior::ensure_foreground_seed_in_boundary(
+                                    &mut propagated_strokes,
+                                    &boundary,
+                                    &pixels,
+                                    width,
+                                    height,
+                                    &anchor_palette,
+                                    85.0,
+                                );
+                                riding_frames = 0;
+                            }
+                        }
+                    }
                 }
             } else if has_user_correction {
                 return Err(format!(
@@ -458,288 +591,3 @@ where
     Ok(Animatable::Animated(keyframes))
 }
 
-pub(crate) fn warp_roto_strokes(
-    strokes: &[crate::core::roto_brush_engine::RotoStroke],
-    flow: &crate::core::optical_flow_timewarp::DenseFlowField,
-    reverse_flow: &crate::core::optical_flow_timewarp::DenseFlowField,
-    width: u32,
-    height: u32,
-    foreground_consensus: Option<[f32; 2]>,
-) -> Vec<crate::core::roto_brush_engine::RotoStroke> {
-    strokes
-        .iter()
-        .cloned()
-        .map(|mut stroke| {
-            let fallback = match stroke.stroke_type {
-                crate::core::roto_brush_engine::RotoStrokeType::Foreground => foreground_consensus,
-                crate::core::roto_brush_engine::RotoStrokeType::Background => None,
-            };
-            stroke.points = super::motion_prior::warp_points_with_flow_consensus(
-                &stroke.points,
-                flow,
-                reverse_flow,
-                width,
-                height,
-                fallback,
-            )
-            .0;
-            stroke.frame = None;
-            stroke
-        })
-        .collect()
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn resegment_propagated_boundary(
-    pixels: &[u8],
-    width: u32,
-    height: u32,
-    previous_boundary: &[[f32; 2]],
-    strokes: &[crate::core::roto_brush_engine::RotoStroke],
-    correction_strokes: &[crate::core::roto_brush_engine::RotoStroke],
-    settings: &crate::core::roto_brush_engine::RotoBrushSettings,
-    is_cancelled: &mut impl FnMut() -> bool,
-) -> Option<Vec<[f32; 2]>> {
-    if is_cancelled() {
-        return None;
-    }
-    let has_user_correction = !correction_strokes.is_empty();
-    let mut geometry_settings = settings.clone();
-    geometry_settings.feather_radius = 0.0;
-    let foreground_seed = latest_foreground_seed(strokes)?;
-    let alpha = crate::core::roto_brush_engine::generate_rotobrush_matte_cancellable(
-        pixels,
-        width,
-        height,
-        strokes,
-        &geometry_settings,
-        &mut *is_cancelled,
-    )?;
-    if is_cancelled() {
-        return None;
-    }
-    if width == 0 || height == 0 || alpha.len() != (width as usize).checked_mul(height as usize)? {
-        return None;
-    }
-    let mut binary = alpha;
-    for row in binary.chunks_exact_mut(width as usize) {
-        if is_cancelled() {
-            return None;
-        }
-        for value in row {
-            *value = if *value >= 128 { 255 } else { 0 };
-        }
-    }
-    if !constrain_matte_to_dilated_boundary_cancellable(
-        &mut binary,
-        width,
-        height,
-        previous_boundary,
-        roto_motion_prior_margin(width, height),
-        correction_strokes,
-        &mut *is_cancelled,
-    ) {
-        return None;
-    }
-    if is_cancelled() {
-        return None;
-    }
-    retain_component_at_seed(&mut binary, width, height, foreground_seed)?;
-    let polygon = trace_contour_to_polygon(&binary, width, height, 1.5);
-    if polygon.len() < 3 {
-        return None;
-    }
-    let max_area_ratio = if has_user_correction {
-        ROTO_MAX_CORRECTED_AREA_RATIO
-    } else {
-        ROTO_MAX_RESEGMENT_AREA_RATIO
-    };
-    if !is_plausible_resegment_area_with_limit(
-        previous_boundary,
-        &polygon,
-        max_area_ratio,
-        true,
-    ) {
-        return None;
-    }
-    Some(resample_closed_polygon(
-        &polygon,
-        previous_boundary.len().max(3),
-    ))
-}
-
-pub(super) fn latest_foreground_seed(
-    strokes: &[crate::core::roto_brush_engine::RotoStroke],
-) -> Option<[f32; 2]> {
-    strokes
-        .iter()
-        .rev()
-        .filter(|stroke| {
-            stroke.stroke_type == crate::core::roto_brush_engine::RotoStrokeType::Foreground
-        })
-        .find_map(|stroke| {
-            stroke
-                .points
-                .iter()
-                .copied()
-                .find(|point| point.iter().all(|coordinate| coordinate.is_finite()))
-        })
-}
-
-#[cfg(test)]
-pub(super) fn is_plausible_resegment_area(previous: &[[f32; 2]], candidate: &[[f32; 2]]) -> bool {
-    is_plausible_resegment_area_with_limit(
-        previous,
-        candidate,
-        ROTO_MAX_RESEGMENT_AREA_RATIO,
-        false,
-    )
-}
-
-fn is_plausible_resegment_area_with_limit(
-    previous: &[[f32; 2]],
-    candidate: &[[f32; 2]],
-    max_ratio: f32,
-    allow_shrink: bool,
-) -> bool {
-    let previous_area = polygon_area(previous);
-    let candidate_area = polygon_area(candidate);
-    if !previous_area.is_finite()
-        || !candidate_area.is_finite()
-        || previous_area <= f32::EPSILON
-        || candidate_area <= f32::EPSILON
-    {
-        return false;
-    }
-    let ratio = candidate_area / previous_area;
-    ratio <= max_ratio && (allow_shrink || ratio >= 1.0 / max_ratio)
-}
-
-fn polygon_area(points: &[[f32; 2]]) -> f32 {
-    if points.len() < 3 {
-        return 0.0;
-    }
-    let twice_area: f32 = points
-        .iter()
-        .enumerate()
-        .map(|(index, point)| {
-            let next = points[(index + 1) % points.len()];
-            point[0] * next[1] - next[0] * point[1]
-        })
-        .sum();
-    twice_area.abs() * 0.5
-}
-
-pub(crate) fn resample_closed_polygon(points: &[[f32; 2]], count: usize) -> Vec<[f32; 2]> {
-    if points.len() < 3 || count < 3 {
-        return points.to_vec();
-    }
-    let lengths: Vec<f32> = (0..points.len())
-        .map(|index| {
-            let next = points[(index + 1) % points.len()];
-            (next[0] - points[index][0]).hypot(next[1] - points[index][1])
-        })
-        .collect();
-    let perimeter: f32 = lengths.iter().sum();
-    if !perimeter.is_finite() || perimeter <= f32::EPSILON {
-        return points[..count.min(points.len())].to_vec();
-    }
-    let mut output = Vec::with_capacity(count);
-    let mut edge = 0;
-    let mut edge_start = 0.0;
-    for sample in 0..count {
-        let distance = perimeter * sample as f32 / count as f32;
-        while edge + 1 < lengths.len() && edge_start + lengths[edge] < distance {
-            edge_start += lengths[edge];
-            edge += 1;
-        }
-        let length = lengths[edge].max(f32::EPSILON);
-        let amount = ((distance - edge_start) / length).clamp(0.0, 1.0);
-        let a = points[edge];
-        let b = points[(edge + 1) % points.len()];
-        output.push([a[0] + (b[0] - a[0]) * amount, a[1] + (b[1] - a[1]) * amount]);
-    }
-    output
-}
-
-fn downsample_rgba(
-    source: &[u8],
-    width: u32,
-    height: u32,
-    out_w: u32,
-    out_h: u32,
-    is_cancelled: &mut impl FnMut() -> bool,
-) -> Option<Vec<u8>> {
-    let source_len = (width as usize)
-        .checked_mul(height as usize)
-        .and_then(|pixels| pixels.checked_mul(4))?;
-    let output_len = (out_w as usize)
-        .checked_mul(out_h as usize)
-        .and_then(|pixels| pixels.checked_mul(4))?;
-    if width == 0 || height == 0 || out_w == 0 || out_h == 0 || source.len() != source_len {
-        return None;
-    }
-
-    let mut output = try_filled_vec(output_len, 0u8)?;
-    let scale_x = width as f64 / out_w as f64;
-    let scale_y = height as f64 / out_h as f64;
-    for y in 0..out_h {
-        if is_cancelled() {
-            return None;
-        }
-        let top = y as f64 * scale_y;
-        let bottom = (y + 1) as f64 * scale_y;
-        let first_y = top.floor() as u32;
-        let last_y = bottom.ceil().min(height as f64) as u32;
-        for x in 0..out_w {
-            let left = x as f64 * scale_x;
-            let right = (x + 1) as f64 * scale_x;
-            let first_x = left.floor() as u32;
-            let last_x = right.ceil().min(width as f64) as u32;
-            let area = (right - left) * (bottom - top);
-            let mut sums = [0.0f64; 4];
-            for sy in first_y..last_y {
-                let weight_y = (bottom.min(sy as f64 + 1.0) - top.max(sy as f64)).max(0.0);
-                for sx in first_x..last_x {
-                    let weight_x = (right.min(sx as f64 + 1.0) - left.max(sx as f64)).max(0.0);
-                    let weight = weight_x * weight_y;
-                    let src = (sy as usize * width as usize + sx as usize) * 4;
-                    for channel in 0..4 {
-                        sums[channel] += source[src + channel] as f64 * weight;
-                    }
-                }
-            }
-            let dst = ((y * out_w + x) * 4) as usize;
-            for (channel, sum) in sums.into_iter().enumerate() {
-                output[dst + channel] = (sum / area).round().clamp(0.0, 255.0) as u8;
-            }
-        }
-    }
-    Some(output)
-}
-
-pub(crate) fn sample_dense_flow(
-    flow: &crate::core::optical_flow_timewarp::DenseFlowField,
-    x: f32,
-    y: f32,
-    width: u32,
-    height: u32,
-) -> [f32; 2] {
-    let fx = (x * flow.width as f32 / width as f32).clamp(0.0, flow.width.saturating_sub(1) as f32);
-    let fy =
-        (y * flow.height as f32 / height as f32).clamp(0.0, flow.height.saturating_sub(1) as f32);
-    let x0 = fx.floor() as u32;
-    let y0 = fy.floor() as u32;
-    let x1 = (x0 + 1).min(flow.width - 1);
-    let y1 = (y0 + 1).min(flow.height - 1);
-    let tx = fx - x0 as f32;
-    let ty = fy - y0 as f32;
-    let a = flow.get(x0, y0);
-    let b = flow.get(x1, y0);
-    let c = flow.get(x0, y1);
-    let d = flow.get(x1, y1);
-    [
-        (a[0] * (1.0 - tx) + b[0] * tx) * (1.0 - ty) + (c[0] * (1.0 - tx) + d[0] * tx) * ty,
-        (a[1] * (1.0 - tx) + b[1] * tx) * (1.0 - ty) + (c[1] * (1.0 - tx) + d[1] * tx) * ty,
-    ]
-}

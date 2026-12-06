@@ -237,12 +237,12 @@ pub(super) fn warp_points_with_flow_consensus(
     let mut reliable_dy = Vec::new();
     let mut candidates = Vec::with_capacity(points.len());
     for point in points {
-        let forward = super::flow_bake::sample_dense_flow(flow, point[0], point[1], width, height);
+        let forward = super::warp_helpers::sample_dense_flow(flow, point[0], point[1], width, height);
         let dx = forward[0] * scale_x;
         let dy = forward[1] * scale_y;
         let mapped = [point[0] + dx, point[1] + dy];
         let backward =
-            super::flow_bake::sample_dense_flow(reverse_flow, mapped[0], mapped[1], width, height);
+            super::warp_helpers::sample_dense_flow(reverse_flow, mapped[0], mapped[1], width, height);
         let round_trip_error = (forward[0] + backward[0]).hypot(forward[1] + backward[1]);
         let tolerance = 1.5 + forward[0].hypot(forward[1]) * 0.5;
         let reliable = round_trip_error.is_finite()
@@ -257,10 +257,43 @@ pub(super) fn warp_points_with_flow_consensus(
             candidates.push(None);
         }
     }
-    let consensus = match (median_f32(&mut reliable_dx), median_f32(&mut reliable_dy)) {
-        (Some(dx), Some(dy)) => Some([dx, dy]),
-        _ => fallback_flow,
-    };
+    // Vertex samples sit on the boundary, which often straddles the subject
+    // edge or open background; their median under-reports the subject's own
+    // motion (a small moving subject against a dominant static background can
+    // collapse the consensus to ~0 and strand the matte). Sample the flow over
+    // the polygon interior instead: interior cells move with the subject, so
+    // their median is a much stronger rigid-motion consensus.
+    let interior_consensus = polygon_interior_flow_consensus(
+        points,
+        flow,
+        reverse_flow,
+        width,
+        height,
+        scale_x,
+        scale_y,
+        fallback_flow,
+    );
+    let consensus = interior_consensus
+        .or_else(|| match (median_f32(&mut reliable_dx), median_f32(&mut reliable_dy)) {
+            (Some(dx), Some(dy)) => Some([dx, dy]),
+            _ => fallback_flow,
+        });
+    if let Some([cdx, cdy]) = interior_consensus {
+        // Rigid consensus warp: the re-segmentation pass reshapes the boundary
+        // every frame anyway, so translating the whole polygon by the
+        // subject-interior motion is more robust than trusting per-vertex
+        // flow on edge vertices.
+        let warped = points
+            .iter()
+            .map(|point| {
+                [
+                    (point[0] + cdx).clamp(0.0, width as f32),
+                    (point[1] + cdy).clamp(0.0, height as f32),
+                ]
+            })
+            .collect();
+        return (warped, consensus);
+    }
     let warped = points
         .iter()
         .zip(candidates)
@@ -274,6 +307,75 @@ pub(super) fn warp_points_with_flow_consensus(
         })
         .collect();
     (warped, consensus)
+}
+
+/// Median forward flow over reliable samples inside the polygon interior.
+/// Returns `None` when too few interior samples are reliable (tiny or
+/// degenerate polygons keep the previous behaviour).
+fn polygon_interior_flow_consensus(
+    points: &[[f32; 2]],
+    flow: &crate::core::optical_flow_timewarp::DenseFlowField,
+    reverse_flow: &crate::core::optical_flow_timewarp::DenseFlowField,
+    width: u32,
+    height: u32,
+    scale_x: f32,
+    scale_y: f32,
+    preferred_velocity: Option<[f32; 2]>,
+) -> Option<[f32; 2]> {
+    if points.len() < 3 || flow.width == 0 || flow.height != flow.height {
+        return None;
+    }
+    let mut samples_x = Vec::new();
+    let mut samples_y = Vec::new();
+    for gy in 0..flow.height {
+        let py = (gy as f32 + 0.5) * height as f32 / flow.height as f32;
+        for gx in 0..flow.width {
+            let px = (gx as f32 + 0.5) * width as f32 / flow.width as f32;
+            if !point_in_polygon(points, px, py) {
+                continue;
+            }
+            let forward = flow.get(gx, gy);
+            let backward = reverse_flow.get(gx, gy);
+            let round_trip_error = (forward[0] + backward[0]).hypot(forward[1] + backward[1]);
+            let tolerance = 1.5 + forward[0].hypot(forward[1]) * 0.5;
+            if round_trip_error.is_finite() && round_trip_error <= tolerance {
+                // Flow vectors are in flow-grid pixels; convert to full-res.
+                samples_x.push(forward[0] * scale_x);
+                samples_y.push(forward[1] * scale_y);
+            }
+        }
+    }
+    if samples_x.len() < 8 {
+        return None;
+    }
+    // During a crossing the interior mixture contains two motion clusters
+    // (subject and occluder). Prefer the cluster that agrees with the
+    // subject's established velocity; a raw median over both is meaningless.
+    if let Some([vx, vy]) = preferred_velocity {
+        let speed_sq = vx * vx + vy * vy;
+        if speed_sq >= 0.25 {
+            let mut agreeing_x = Vec::new();
+            let mut agreeing_y = Vec::new();
+            for (&fx, &fy) in samples_x.iter().zip(&samples_y) {
+                if fx * vx + fy * vy > 0.0 {
+                    agreeing_x.push(fx);
+                    agreeing_y.push(fy);
+                }
+            }
+            if agreeing_x.len() >= 8 {
+                samples_x = agreeing_x;
+                samples_y = agreeing_y;
+            }
+        }
+    }
+    match (median_f32(&mut samples_x), median_f32(&mut samples_y)) {
+        (Some(dx), Some(dy)) if dx.is_finite() && dy.is_finite() => Some([dx, dy]),
+        _ => None,
+    }
+}
+
+pub(super) fn point_in_polygon_pub(polygon: &[[f32; 2]], x: f32, y: f32) -> bool {
+        point_in_polygon(polygon, x, y)
 }
 
 fn point_in_polygon(polygon: &[[f32; 2]], x: f32, y: f32) -> bool {
@@ -291,6 +393,10 @@ fn point_in_polygon(polygon: &[[f32; 2]], x: f32, y: f32) -> bool {
         prev = curr;
     }
     inside
+}
+
+pub(super) fn rgb_at_public(pixels: &[u8], width: u32, height: u32, x: f32, y: f32) -> Option<[u8; 3]> {
+    rgb_at(pixels, width, height, x, y)
 }
 
 fn rgb_at(pixels: &[u8], width: u32, height: u32, x: f32, y: f32) -> Option<[u8; 3]> {

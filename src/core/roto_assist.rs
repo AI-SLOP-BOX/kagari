@@ -4,6 +4,7 @@
 
 mod flow_bake;
 mod motion_prior;
+mod warp_helpers;
 mod segmentation;
 mod source;
 #[cfg(test)]
