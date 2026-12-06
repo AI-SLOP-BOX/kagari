@@ -324,6 +324,39 @@ fn preview_resolution_contract_and_cost() {
     // Class 6 — non-normal blend mode plus partial layer opacity.
     let comp = comp_with_blend_and_alpha();
     run_case("blend_alpha", &comp, 2.0, 0.015);
+
+    // Class 7 — velocity-based motion blur: the comp-space smear must stay
+    // the same length at reduced preview resolutions.
+    let comp = comp_with_motion_blur();
+    run_case("motionblur", &comp, 2.0, 0.02);
+}
+
+fn comp_with_motion_blur() -> Composition {
+    use kagari_vfx::core::keyframe::types::{InterpolationType, Keyframe};
+    let mut comp = base_comp();
+    let mut layer = solid_layer(
+        "mb",
+        [0.85, 0.35, 0.2, 1.0],
+        COMP_W as f32 * 0.3,
+        900.0,
+        1200.0,
+    );
+    layer.motion_blur = true;
+    layer.transform.position = Animatable::Animated(vec![
+        Keyframe::new(
+            0,
+            [COMP_W as f32 * 0.2, COMP_H as f32 * 0.5],
+            InterpolationType::Linear,
+        ),
+        Keyframe::new(
+            2,
+            [COMP_W as f32 * 0.55, COMP_H as f32 * 0.5],
+            InterpolationType::Linear,
+        ),
+    ]);
+    comp.motion_blur_shutter_angle = 180.0;
+    comp.layers.push(layer);
+    comp
 }
 
 /// Compositions far larger than any preview target must still preview through

@@ -298,10 +298,16 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
         let f_next = frame.saturating_add(1);
         let (p_prev, _, _, _) = comp.resolve_world_transform(layer, f_prev);
         let (p_next, _, _, _) = comp.resolve_world_transform(layer, f_next);
-        let vel_x = (p_next[0] - p_prev[0]) * 0.5;
-        let vel_y = (p_next[1] - p_prev[1]) * 0.5;
+        // Velocity is resolved in composition pixels per frame, but the smear
+        // displaces pixels of the render-space layer buffer. Scale it so
+        // reduced-resolution previews keep the same composition-space smear
+        // length as the full render (the factor is 1 in full renders).
+        let render_scale_x = width as f32 / comp.width.max(1) as f32;
+        let render_scale_y = height as f32 / comp.height.max(1) as f32;
+        let vel_x = (p_next[0] - p_prev[0]) * 0.5 * render_scale_x;
+        let vel_y = (p_next[1] - p_prev[1]) * 0.5 * render_scale_y;
         let speed = (vel_x * vel_x + vel_y * vel_y).sqrt();
-        if speed > 0.05 {
+        if speed > 0.05 * render_scale_x.max(render_scale_y) {
             let shutter = (comp.motion_blur_shutter_angle / 360.0).clamp(0.0, 2.0);
             let samples = ((speed * shutter).ceil() as u32).clamp(2, 32);
             // Shutter phase shifts the sampling window along the smear.
