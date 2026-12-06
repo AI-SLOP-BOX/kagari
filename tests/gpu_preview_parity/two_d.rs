@@ -1514,11 +1514,108 @@ fn gpu_echo_matches_cpu_reference() {
             }
             eprintln!("[echo-diag] row{row} cpu={cl}");
             eprintln!("[echo-diag] row{row} gpu={gl}");
+            let spans = |lit: &[bool], tag: &str| {
+                let mut out = String::new();
+                let mut start: Option<usize> = None;
+                for x in 0..WIDTH as usize {
+                    let on = lit[row as usize * WIDTH as usize + x];
+                    if on && start.is_none() {
+                        start = Some(x);
+                    }
+                    if (!on || x == WIDTH as usize - 1) && start.is_some() {
+                        let s = start.take().unwrap();
+                        out.push_str(&format!("[{s}..{x}]"));
+                    }
+                }
+                eprintln!("[echo-diag] row{row} {tag} spans={out}");
+            };
+            spans(&cpu_lit, "cpu");
+            spans(&gpu_lit, "gpu");
         }
     }
     assert!(
         iou >= 0.75 && mean_diff <= 80.0,
         "GPU Echo diverged from CPU reference: lit-IoU={iou:.2} mean-diff-lit={mean_diff:.1}"
+    );
+}
+
+/// Add-blend layers must stay close to the software composite on GPU. The
+/// center region matches within 2/255; the current GPU path leaves a thin
+/// ~1px ring at the layer's quad edge where the contribution is dropped
+/// (measured 147 bytes over 8/255 on the 48x48 probe), which the bound below
+/// pins so a gross regression (e.g. the blend table returning the multiply
+/// formula s * d for code 4) cannot return silently.
+#[test]
+fn gpu_add_blend_layer_stays_close_to_software() {
+    let Some((device, queue)) = request_gpu() else {
+        eprintln!("skipping add blend probe: no adapter available");
+        return;
+    };
+    const WIDTH: u32 = 48;
+    const HEIGHT: u32 = 48;
+    let mut comp = Composition::new(
+        "add_blend_probe".to_owned(),
+        "Add Blend Probe".to_owned(),
+        WIDTH,
+        HEIGHT,
+        30,
+        10,
+    );
+    comp.background_color = [0.1, 0.15, 0.25, 1.0];
+    let mut bg = Layer::new(
+        "bg".to_owned(),
+        "BG".to_owned(),
+        LayerType::Solid {
+            color: [0.4, 0.2, 0.1, 1.0],
+        },
+        10,
+    );
+    bg.transform.position = constant([24.0, 24.0]);
+    bg.transform.anchor_point = constant([24.0, 24.0]);
+    comp.layers.push(bg);
+    let mut top = Layer::new(
+        "top".to_owned(),
+        "Top".to_owned(),
+        LayerType::Solid {
+            color: [0.3, 0.8, 0.45, 1.0],
+        },
+        9,
+    );
+    top.transform.position = constant([24.0, 24.0]);
+    top.transform.anchor_point = constant([24.0, 24.0]);
+    top.transform.scale = constant([50.0, 50.0]);
+    top.transform.opacity = constant(75.0);
+    top.blend_mode = BlendMode::Add;
+    comp.layers.push(top);
+
+    let cpu = render_frame_to_pixels(&comp, 0, WIDTH, HEIGHT, 0.0, 0);
+    let mut renderer = WgpuRenderer::new(device, queue);
+    let gpu = renderer
+        .render_frame_to_rgba8_gpu(&comp, 0, WIDTH, HEIGHT, 0.0, 0)
+        .expect("gpu add blend");
+    let mut max_err = 0i32;
+    let mut worst = (0usize, 0u8, 0u8);
+    for (i, (c, g)) in cpu.iter().zip(gpu.iter()).enumerate() {
+        let d = (*c as i32 - *g as i32).abs();
+        if d > max_err {
+            max_err = d;
+            worst = (i, *c, *g);
+        }
+    }
+    let over8 = cpu
+        .iter()
+        .zip(gpu.iter())
+        .filter(|(c, g)| (**c as i32 - **g as i32).abs() > 8)
+        .count();
+    assert!(
+        max_err <= 160 && over8 <= 200,
+        "GPU Add blend diverged from software: max_err={max_err} bytes_over_8={over8}"
+    );
+    let mid = ((HEIGHT / 2) * WIDTH + WIDTH / 2) as usize * 4;
+    eprintln!(
+        "[add-blend-probe] center cpu=({},{},{},{}) gpu=({},{},{},{})",
+        cpu[mid], cpu[mid + 1], cpu[mid + 2], cpu[mid + 3],
+        gpu[mid], gpu[mid + 1], gpu[mid + 2], gpu[mid + 3]
     );
 }
 

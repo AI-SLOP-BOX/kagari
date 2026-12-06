@@ -156,6 +156,14 @@ impl WgpuRenderer {
                         echo_uniforms.push(echo_u);
                     }
 
+                    if std::env::var("KAGARI_ECHO_EXPAND_DEBUG").is_ok() {
+                        eprintln!(
+                            "[echo-expand] frame={frame} n={n} dt={echo_dt:.4} draws={} weights={:?} offsets={:?}",
+                            echo_uniforms.len(),
+                            echo_uniforms.iter().map(|u| u.opacity).collect::<Vec<_>>(),
+                            echo_uniforms.iter().map(|u| (u.transform_matrix[3][0], u.transform_matrix[3][1])).collect::<Vec<_>>(),
+                        );
+                    }
                     let in_back = matches!(
                         operator,
                         crate::core::echo_effect::EchoOperator::CompositeInBack

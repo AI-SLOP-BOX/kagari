@@ -603,7 +603,10 @@ fn eval_programmable_blend(mode: u32, s: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     if (mode == 3u) {
         return vec3<f32>(blend_overlay_ch(s.r, d.r), blend_overlay_ch(s.g, d.g), blend_overlay_ch(s.b, d.b));
     } else if (mode == 4u) {
-        return s * d;
+        // Add: linear add of straight-alpha colors. The previous s * d was the
+        // multiply formula, darkening every Add-blended draw (including Echo
+        // Add copies) wherever the backdrop had content.
+        return s + d;
     } else if (mode == 5u) {
         return min(s, d);
     } else if (mode == 6u) {
