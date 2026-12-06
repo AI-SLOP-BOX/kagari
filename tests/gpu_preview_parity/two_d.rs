@@ -1539,7 +1539,7 @@ fn gpu_echo_matches_cpu_reference() {
     }
     eprintln!("[echo-metric] lit-IoU={iou:.4} mean-diff-lit={mean_diff:.2}");
     assert!(
-        iou >= 0.95 && mean_diff <= 12.0,
+        iou >= 0.99 && mean_diff <= 4.0,
         "GPU Echo diverged from CPU reference: lit-IoU={iou:.2} mean-diff-lit={mean_diff:.1}"
     );
 }
