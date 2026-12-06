@@ -23,6 +23,7 @@ pub(super) fn apply(
         frame,
         fps,
         light_screen,
+        ..
     } = context;
     let _ = (comp, layer_idx, width, height, frame, fps, light_screen);
     use crate::core::ae_effects_pack as pack;

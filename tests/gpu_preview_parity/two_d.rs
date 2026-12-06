@@ -1412,6 +1412,117 @@ fn gpu_echo_effect_renders_multi_frame_echoes_on_gpu() {
 }
 
 #[test]
+fn gpu_echo_matches_cpu_reference() {
+    let Some((device, queue)) = request_gpu() else {
+        eprintln!("skipping Echo CPU-parity test: no adapter available");
+        return;
+    };
+
+    const WIDTH: u32 = 64;
+    const HEIGHT: u32 = 32;
+    let mut comp = Composition::new(
+        "gpu_echo_parity".to_owned(),
+        "GPU Echo Parity".to_owned(),
+        WIDTH,
+        HEIGHT,
+        30,
+        10,
+    );
+    comp.background_color = [0.0, 0.0, 0.0, 1.0];
+
+    let mut layer = Layer::new(
+        "moving_solid".to_owned(),
+        "Moving Solid".to_owned(),
+        LayerType::Solid {
+            color: [0.2, 0.8, 1.0, 1.0],
+        },
+        10,
+    );
+    layer.transform.anchor_point = constant([WIDTH as f32 * 0.5, HEIGHT as f32 * 0.5]);
+    layer.transform.scale = constant([20.0, 40.0]);
+    layer.transform.position = kagari_vfx::core::property::Animatable::new_animated(vec![
+        kagari_vfx::core::keyframe::types::Keyframe::new(
+            0,
+            [16.0, 16.0],
+            kagari_vfx::core::keyframe::types::InterpolationType::Linear,
+        ),
+        kagari_vfx::core::keyframe::types::Keyframe::new(
+            5,
+            [48.0, 16.0],
+            kagari_vfx::core::keyframe::types::InterpolationType::Linear,
+        ),
+    ]);
+    layer.effects = vec![Effect {
+        id: "echo".to_owned(),
+        name: "Echo".to_owned(),
+        effect_type: EffectType::Echo {
+            echo_time_seconds: constant(-1.0 / 30.0),
+            num_echoes: 3,
+            starting_intensity: constant(0.8),
+            decay: constant(0.6),
+            operator: kagari_vfx::core::echo_effect::EchoOperator::Add,
+        },
+        enabled: true,
+    }];
+    comp.layers.push(layer);
+
+    let cpu = render_frame_to_pixels(&comp, 5, WIDTH, HEIGHT, 0.0, 0);
+    let mut renderer = WgpuRenderer::new(device, queue);
+    let gpu = renderer
+        .render_frame_to_rgba8_gpu(&comp, 5, WIDTH, HEIGHT, 0.0, 0)
+        .expect("GPU Echo should render");
+
+    // Echo is a DedicatedPath effect (multi-draw GPU expansion vs the CPU's
+    // in-layer additive accumulation), so the contract is spatial agreement of
+    // echo energy rather than exact pixel equality.
+    let n = (WIDTH * HEIGHT * 4) as usize;
+    let lit = |buf: &[u8]| -> Vec<bool> {
+        (0..n / 4)
+            .map(|p| buf[p * 4] > 40 || buf[p * 4 + 1] > 40 || buf[p * 4 + 2] > 40)
+            .collect()
+    };
+    let cpu_lit = lit(&cpu);
+    let gpu_lit = lit(&gpu);
+    let mut inter = 0usize;
+    let mut union = 0usize;
+    let mut diff_sum = 0f64;
+    let mut diff_count = 0usize;
+    for p in 0..n / 4 {
+        match (cpu_lit[p], gpu_lit[p]) {
+            (true, true) => {
+                inter += 1;
+                union += 1;
+                for c in 0..3 {
+                    diff_sum += (cpu[p * 4 + c] as f64 - gpu[p * 4 + c] as f64).abs();
+                    diff_count += 1;
+                }
+            }
+            (true, false) | (false, true) => union += 1,
+            (false, false) => {}
+        }
+    }
+    let iou = inter as f64 / union.max(1) as f64;
+    let mean_diff = diff_sum / diff_count.max(1) as f64;
+    if std::env::var("KAGARI_ECHO_DIAG").is_ok() {
+        for row in [8, 16] {
+            let mut cl = String::new();
+            let mut gl = String::new();
+            for x in 0..WIDTH {
+                let p = (row * WIDTH + x) as usize;
+                cl.push(if cpu_lit[p] { '#' } else { '.' });
+                gl.push(if gpu_lit[p] { '#' } else { '.' });
+            }
+            eprintln!("[echo-diag] row{row} cpu={cl}");
+            eprintln!("[echo-diag] row{row} gpu={gl}");
+        }
+    }
+    assert!(
+        iou >= 0.75 && mean_diff <= 80.0,
+        "GPU Echo diverged from CPU reference: lit-IoU={iou:.2} mean-diff-lit={mean_diff:.1}"
+    );
+}
+
+#[test]
 fn gpu_custom_shader_compiles_and_renders_arbitrary_wgsl_on_gpu() {
     let Some((device, queue)) = request_gpu() else {
         eprintln!("skipping CustomShader GPU test: no adapter available");

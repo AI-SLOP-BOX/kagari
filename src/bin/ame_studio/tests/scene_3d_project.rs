@@ -224,8 +224,14 @@ fn ui_authored_3d_project_save_reopen_and_nested_render() {
         reopened_cameras += sub.cameras.len();
         reopened_lights += sub.lights.len();
     }
-    assert!(reopened_cameras >= 1, "scene camera must survive the round trip");
-    assert!(reopened_lights >= 1, "scene light must survive the round trip");
+    assert_eq!(reopened_cameras, 1, "scene camera must survive the round trip");
+    // The parent keeps its default key light; the nested comp must hold
+    // exactly the authored light (the moved-in placeholder is deduplicated).
+    assert_eq!(reopened_comp.lights.len(), 1);
+    assert_eq!(
+        reopened_lights, 2,
+        "the authored light must survive without placeholder duplication"
+    );
     assert!(
         camera_keyframes >= 2,
         "the animated camera keyframes must survive the round trip"

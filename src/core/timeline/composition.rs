@@ -13,7 +13,7 @@ pub struct TimelineMarker {
 
 // ─── 3D Light System ───────────────────────────────────────────────────────
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum LightType {
     Ambient,
     Point,
@@ -24,7 +24,7 @@ pub enum LightType {
     Parallel,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Light3D {
     pub id: String,
     pub name: String,
@@ -488,7 +488,18 @@ impl Composition {
         }
 
         let moved_layers = new_sub_comp.layers.clone();
+        let lights_before_move = new_sub_comp.lights.len();
         self.move_scene_objects_to(&mut new_sub_comp, &moved_layers);
+
+        // A freshly created sub comp carries the default key-light
+        // placeholder. When authored lights were moved in, the placeholder is
+        // redundant double lighting — drop it unless the user customized it.
+        if new_sub_comp.lights.len() > lights_before_move {
+            let default_light = Light3D::default();
+            new_sub_comp
+                .lights
+                .retain(|light| *light != default_light);
+        }
 
         let insert_idx = min_idx.min(self.layers.len());
         self.layers.insert(insert_idx, precomp_layer);

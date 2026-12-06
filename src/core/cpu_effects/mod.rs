@@ -65,6 +65,7 @@ pub fn apply_layer_effects(
             frame,
             fps,
             light_screen: None,
+            crop_geometry: None,
         },
     );
 }
@@ -82,6 +83,7 @@ pub fn apply_layer_effects_ctx(
     frame: u32,
     fps: u32,
     light_screen: Option<[f32; 2]>,
+    crop_geometry: Option<CropGeometry>,
 ) {
     apply_layer_effects_with_context(
         pixels,
@@ -94,6 +96,7 @@ pub fn apply_layer_effects_ctx(
             frame,
             fps,
             light_screen,
+            crop_geometry,
         },
     );
 }
@@ -107,6 +110,43 @@ pub struct LayerEffectRenderContext<'a> {
     pub frame: u32,
     pub fps: u32,
     pub light_screen: Option<[f32; 2]>,
+    /// Geometry of the buffer when it is a crop of a larger rendered frame:
+    /// `origin` is the crop offset inside `size` (the full render dimensions).
+    /// `None` means the buffer already covers the whole frame.
+    pub crop_geometry: Option<CropGeometry>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct CropGeometry {
+    pub origin: [u32; 2],
+    pub size: [u32; 2],
+}
+
+/// While an Echo sample is being rendered, nested effect application must not
+/// re-enter Echo: each echo renders the layer again, which would multiply into
+/// an exponential recursion. Echo samples deliberately exclude Echo itself
+/// (AE samples the layer content, not the echo of the echo).
+thread_local! {
+    static ECHO_SUPPRESSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub struct EchoSampleGuard;
+
+impl EchoSampleGuard {
+    pub fn enter() -> Self {
+        ECHO_SUPPRESSED.with(|flag| flag.set(true));
+        EchoSampleGuard
+    }
+}
+
+impl Drop for EchoSampleGuard {
+    fn drop(&mut self) {
+        ECHO_SUPPRESSED.with(|flag| flag.set(false));
+    }
+}
+
+pub fn echo_suppressed() -> bool {
+    ECHO_SUPPRESSED.with(|flag| flag.get())
 }
 
 pub fn apply_layer_effects_with_context(
@@ -115,6 +155,20 @@ pub fn apply_layer_effects_with_context(
     context: LayerEffectRenderContext<'_>,
 ) {
     let LayerEffectRenderContext { width, height, .. } = context;
+    let effects: std::borrow::Cow<[Effect]> = if echo_suppressed() {
+        std::borrow::Cow::Owned(
+            effects
+                .iter()
+                .filter(|effect| {
+                    !matches!(effect.effect_type, EffectType::Echo { .. })
+                })
+                .cloned()
+                .collect(),
+        )
+    } else {
+        std::borrow::Cow::Borrowed(effects)
+    };
+    let effects = effects.as_ref();
     let Some(expected_len) = (width as usize)
         .checked_mul(height as usize)
         .and_then(|pixels| pixels.checked_mul(4))
@@ -166,6 +220,7 @@ fn apply_one_ctx(
         frame,
         fps: _,
         light_screen: _,
+        crop_geometry: _,
     } = context;
     use crate::core::ae_effects_pack as pack;
 

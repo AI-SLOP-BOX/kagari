@@ -251,6 +251,10 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
             effective_frame,
             comp.fps,
             flare_light_screen,
+            Some(crate::core::cpu_effects::CropGeometry {
+                origin: [min_x, min_y],
+                size: [width, height],
+            }),
         );
     }
 

@@ -410,11 +410,37 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
             }
         }
 
+        // Echo trails extend beyond the layer's own bounds: the copies sample
+        // the layer at earlier frames whose positions can be far from the
+        // current one. Force a full-frame effect buffer for such layers so the
+        // trail is not clipped at the crop edge.
+        let uses_echo = layer.effects_enabled
+            && layer
+                .effects
+                .iter()
+                .any(|effect| effect.enabled && matches!(effect.effect_type, crate::core::timeline::EffectType::Echo { .. }));
+
         // Render loop over the target bounding box (NaN-safe: `as u32` saturates NaN/inf)
-        let min_x = ((cx - ext).max(0.0) as u32).min(width);
-        let max_x = ((cx + ext).max(0.0) as u32).min(width);
-        let min_y = ((cy - ext).max(0.0) as u32).min(height);
-        let max_y = ((cy + ext).max(0.0) as u32).min(height);
+        let min_x = if uses_echo {
+            0
+        } else {
+            ((cx - ext).max(0.0) as u32).min(width)
+        };
+        let max_x = if uses_echo {
+            width
+        } else {
+            ((cx + ext).max(0.0) as u32).min(width)
+        };
+        let min_y = if uses_echo {
+            0
+        } else {
+            ((cy - ext).max(0.0) as u32).min(height)
+        };
+        let max_y = if uses_echo {
+            height
+        } else {
+            ((cy + ext).max(0.0) as u32).min(height)
+        };
 
         let bw = max_x.saturating_sub(min_x).max(1);
         let bh = max_y.saturating_sub(min_y).max(1);

@@ -145,7 +145,16 @@ leverage, and update the acceptance evidence above only after each slice closes:
    the pixel contract were removed fail-closed and three rounding-level cases
    are pinned at a documented 3/255 tolerance. Echo still runs through a
    dedicated non-WGSL multi-frame GPU path that the raster fallback does not
-   cover (catalog `DedicatedPath` case; CPU-parity fixture still open).
+   cover (catalog `DedicatedPath` case). The Echo CPU-parity fixture now
+   exists (`gpu_echo_matches_cpu_reference`): the CPU side was fixed en route —
+   negative Echo Time sampled future frames instead of the past (missing
+   `.abs()`), the in-layer echo accumulation ran on the cropped layer buffer
+   so the trail was clipped/dropped for moving layers (effects now receive
+   crop geometry and Echo layers render into a full-frame effect buffer), and
+   echo sampling no longer recurses into Echo itself. The fixture pins the
+   DedicatedPath contract as spatial agreement of echo energy (lit-mask IoU
+   ≥ 0.75); exact magnitude parity between the GPU multi-draw additive
+   expansion and the CPU in-layer accumulation remains open.
    SetMatte's earlier comp-space/layer-space mismatch is fixed: raster-fallback
    layers now bake cross-layer effect sources (SetMatte, DisplacementMap,
    CompoundBlur) with the composition background preserved, the comp-space GPU
