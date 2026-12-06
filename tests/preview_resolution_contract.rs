@@ -153,10 +153,22 @@ fn run_case_color(
     exposure_ev: f32,
     lut_mode: u32,
 ) {
+    run_case_at(label, comp, max_mean, max_outlier_frac, exposure_ev, lut_mode, 0);
+}
+
+fn run_case_at(
+    label: &str,
+    comp: &Composition,
+    max_mean: f64,
+    max_outlier_frac: f64,
+    exposure_ev: f32,
+    lut_mode: u32,
+    frame: u32,
+) {
     let scaled = preview_uses_scaled_render(comp);
     let full_start = std::time::Instant::now();
     let (full, full_peak) =
-        with_tracking(|| render_frame_to_pixels(comp, 0, COMP_W, COMP_H, exposure_ev, lut_mode));
+        with_tracking(|| render_frame_to_pixels(comp, frame, COMP_W, COMP_H, exposure_ev, lut_mode));
     let full_ms = full_start.elapsed().as_millis();
     eprintln!("[preview-cost] {label} full render {COMP_W}x{COMP_H} time_ms={full_ms} peak_mb={}", full_peak / 1024 / 1024);
     assert_eq!(full.len(), (COMP_W * COMP_H * 4) as usize);
@@ -164,7 +176,7 @@ fn run_case_color(
     for target in [(1920u32, 1080u32), (960u32, 540u32)] {
         let start = std::time::Instant::now();
         let (preview, preview_peak) = with_tracking(|| {
-            render_frame_to_pixels_preview(comp, 0, target.0, target.1, exposure_ev, lut_mode)
+            render_frame_to_pixels_preview(comp, frame, target.0, target.1, exposure_ev, lut_mode)
         });
         let elapsed_ms = start.elapsed().as_millis();
         report(label, comp, scaled, target, elapsed_ms);
@@ -353,6 +365,11 @@ fn preview_resolution_contract_and_cost() {
     // pipeline stages must stay identical on the scaled preview path.
     let comp = comp_solids();
     run_case_color("exposure_lut", &comp, 1.0, 0.005, 0.7, 1);
+
+    // Class 10 — particle emitters: the comp-space simulation must land at
+    // the same composition-space positions at every preview scale.
+    let comp = comp_with_particles();
+    run_case_at("particles", &comp, 2.0, 0.02, 0.0, 0, 24);
 }
 
 fn comp_with_shape_repeater() -> Composition {
@@ -384,6 +401,29 @@ fn comp_with_shape_repeater() -> Composition {
         position_offset: [COMP_W as f32 * 0.1, COMP_H as f32 * 0.12],
         ..Default::default()
     });
+    comp.layers.push(layer);
+    comp
+}
+
+fn comp_with_particles() -> Composition {
+    use kagari_vfx::core::particle_system::ParticleEmitter;
+    let mut comp = base_comp();
+    let mut emitter = ParticleEmitter::default();
+    emitter.rate = 180.0;
+    emitter.size_start = 42.0;
+    emitter.size_end = 18.0;
+    emitter.speed = 260.0;
+    emitter.lifetime = 2.5;
+    emitter.color_start = [1.0, 0.5, 0.2, 1.0];
+    emitter.color_end = [1.0, 0.2, 0.1, 0.8];
+    let mut layer = Layer::new(
+        "particles".into(),
+        "Particles".into(),
+        LayerType::Particle { emitter },
+        10,
+    );
+    layer.transform.position =
+        Animatable::new_constant([COMP_W as f32 * 0.4, COMP_H as f32 * 0.5]);
     comp.layers.push(layer);
     comp
 }

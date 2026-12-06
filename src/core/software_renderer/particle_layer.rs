@@ -388,6 +388,21 @@ pub(crate) fn render_particle_layer(
             source_transform,
             (pos, scale, rotation, l_opacity),
         );
+        // The simulation, emitter geometry and collision bounds all run in
+        // composition space, while the raster below draws into the render
+        // buffer. Convert the particle output coordinates into render space
+        // here so reduced-resolution previews keep the same composition-space
+        // layout as the full render (a no-op at full resolution). The
+        // simulation cache stays resolution-independent because this runs
+        // after the cached system is cloned.
+        let render_scale = super::resolution::RenderScale::from_dimensions(
+            [comp.width, comp.height],
+            [width, height],
+        )
+        .unwrap_or(super::resolution::RenderScale::FULL);
+        if (render_scale.x - 1.0).abs() > 1e-4 || (render_scale.y - 1.0).abs() > 1e-4 {
+            scale_particle_output(&mut ps, render_scale.x, render_scale.y);
+        }
         let Some(layer_size) = super::rgba_buffer_size(width, height) else {
             log::error!("[Renderer] Invalid particle layer dimensions {width}x{height}");
             return Err(());
@@ -407,10 +422,13 @@ pub(crate) fn render_particle_layer(
             let crot = cam.transform.rotation.evaluate(frame);
             let rad = crot[2].to_radians();
             let fov = cam.fov_at(frame).max(1.0).to_radians();
+            // Focal is derived from the output height, so projected offsets
+            // already scale with the render resolution; only the camera's
+            // world (composition-space) anchor needs the conversion.
             let focal = (height as f32 * 0.5) / (fov * 0.5).tan();
             let proj = crate::core::particle_system::CameraProjection {
-                cam_x: cpos[0],
-                cam_y: cpos[1],
+                cam_x: cpos[0] * render_scale.x,
+                cam_y: cpos[1] * render_scale.y,
                 cam_z: cpos[2],
                 focal,
                 cos_rz: rad.cos(),
@@ -538,6 +556,26 @@ pub(crate) fn render_particle_layer(
         return Ok(true);
     }
     Ok(false)
+}
+
+/// Convert particle output coordinates from composition space to render
+/// space: per-axis position scaling with a uniform (geometric-mean) size
+/// scale, mirroring how the CPU particle pass already handles layer scale.
+fn scale_particle_output(
+    system: &mut crate::core::particle_system::ParticleSystem,
+    scale_x: f32,
+    scale_y: f32,
+) {
+    let size_scale = (scale_x.abs() * scale_y.abs()).sqrt().max(f32::EPSILON);
+    for particle in &mut system.particles {
+        particle.x *= scale_x;
+        particle.y *= scale_y;
+        particle.size *= size_scale;
+        for trail in particle.trail.iter_mut().take(particle.trail_len as usize) {
+            trail.0 *= scale_x;
+            trail.1 *= scale_y;
+        }
+    }
 }
 
 fn transform_particle_system_between_layer_transforms(
