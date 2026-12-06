@@ -19,6 +19,7 @@ use kagari_vfx::core::shape_repeater::ShapeRepeaterOptions;
 use kagari_vfx::core::timeline::{
     BlendMode, Composition, Effect, EffectType, Layer, LayerType, ShapeFillType, ShapeType,
 };
+use kagari_vfx::core::mask::Mask;
 
 const COMP_W: u32 = 3840;
 const COMP_H: u32 = 2160;
@@ -370,6 +371,17 @@ fn preview_resolution_contract_and_cost() {
     // the same composition-space positions at every preview scale.
     let comp = comp_with_particles();
     run_case_at("particles", &comp, 2.0, 0.02, 0.0, 0, 24);
+
+    // Class 11 — paint strokes: brush geometry flows through the layer
+    // transform, which is already render-scaled.
+    let comp = comp_with_paint_strokes();
+    run_case("paint", &comp, 2.0, 0.02);
+
+    // Class 12 — roto-brush layers: strokes are the analysis engine's
+    // authoring record and the rendered output is the derived mask, so the
+    // gate no longer needs to exclude them.
+    let comp = comp_with_roto_strokes_and_mask();
+    run_case("roto", &comp, 2.0, 0.02);
 }
 
 fn comp_with_shape_repeater() -> Composition {
@@ -400,6 +412,69 @@ fn comp_with_shape_repeater() -> Composition {
         copies: 4,
         position_offset: [COMP_W as f32 * 0.1, COMP_H as f32 * 0.12],
         ..Default::default()
+    });
+    comp.layers.push(layer);
+    comp
+}
+
+fn comp_with_roto_strokes_and_mask() -> Composition {
+    use kagari_vfx::core::mask::Mask;
+    use kagari_vfx::core::roto_brush_engine::{RotoStroke, RotoStrokeType};
+    let mut comp = base_comp();
+    let mut layer = solid_layer(
+        "roto",
+        [0.15, 0.3, 0.6, 1.0],
+        COMP_W as f32 * 0.5,
+        COMP_W as f32 * 0.5,
+        COMP_H as f32 * 0.7,
+    );
+    // Roto strokes are the analysis engine's authoring record; the rendered
+    // output consumes the resulting mask polygons, which rasterize in render
+    // space.
+    layer.roto_brush_strokes.push(RotoStroke {
+        stroke_type: RotoStrokeType::Foreground,
+        points: vec![[100.0, 100.0], [140.0, 110.0]],
+        pressures: Vec::new(),
+        radius: 24.0,
+        frame: Some(0),
+    });
+    layer.masks.push(Mask::new_rect(
+        "roto_matte".into(),
+        "Roto Matte".into(),
+        COMP_W as f32 * 0.3,
+        COMP_H as f32 * 0.2,
+        COMP_W as f32 * 0.35,
+        COMP_H as f32 * 0.55,
+    ));
+    comp.layers.push(layer);
+    comp
+}
+
+fn comp_with_paint_strokes() -> Composition {
+    use kagari_vfx::core::timeline::{PaintStroke, PaintStrokeMode};
+    let mut comp = base_comp();
+    let mut layer = solid_layer(
+        "painted",
+        [0.1, 0.1, 0.12, 1.0],
+        COMP_W as f32 * 0.5,
+        COMP_W as f32 * 0.4,
+        COMP_H as f32 * 0.6,
+    );
+    layer.paint_strokes.push(PaintStroke {
+        color: [0.0, 1.0, 0.4, 1.0],
+        size: 96.0,
+        mode: PaintStrokeMode::Brush,
+        clone_offset: [0.0, 0.0],
+        hardness: 0.9,
+        opacity: 1.0,
+        flow: 1.0,
+        points: vec![
+            [-500.0, -200.0],
+            [0.0, 100.0],
+            [500.0, -150.0],
+        ],
+        start_frame: 0,
+        end_frame: 0,
     });
     comp.layers.push(layer);
     comp
