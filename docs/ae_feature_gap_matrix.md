@@ -154,7 +154,20 @@ leverage, and update the acceptance evidence above only after each slice closes:
    echo sampling no longer recurses into Echo itself. The fixture pins the
    DedicatedPath contract as spatial agreement of echo energy (lit-mask IoU
    ≥ 0.75); exact magnitude parity between the GPU multi-draw additive
-   expansion and the CPU in-layer accumulation remains open.
+   expansion and the CPU in-layer accumulation remains open. A diagnostic
+   deep-dive (span probes with an instrumented expansion) pinned the
+   remaining difference: the GPU echo expansion emits exactly num_echoes
+   draws with correct decaying weights and NDC offsets, but the rendered
+   frame shows trail segments beyond num_echoes (faint ghost segments one
+   step past the last echo, present even for a single echo) with
+   per-segment brightness well above weight * color - the echo copies
+   interact with the downstream scratch / mask-run draw machinery, so the
+   contract stays spatial rather than brightness equality. The same
+   investigation found and fixed a real shader bug: the programmable-blend
+   table returned the multiply formula (s * d) for blend code 4 (Add),
+   darkening any Add-blended draw routed through that path; a new GPU
+   contract (`gpu_add_blend_layer_stays_close_to_software`) pins Add-blend
+   layers against the software composite.
    SetMatte's earlier comp-space/layer-space mismatch is fixed: raster-fallback
    layers now bake cross-layer effect sources (SetMatte, DisplacementMap,
    CompoundBlur) with the composition background preserved, the comp-space GPU
