@@ -163,11 +163,22 @@ leverage, and update the acceptance evidence above only after each slice closes:
    per-segment brightness well above weight * color - the echo copies
    interact with the downstream scratch / mask-run draw machinery, so the
    contract stays spatial rather than brightness equality. The same
-   investigation found and fixed a real shader bug: the programmable-blend
-   table returned the multiply formula (s * d) for blend code 4 (Add),
-   darkening any Add-blended draw routed through that path; a new GPU
-   contract (`gpu_add_blend_layer_stays_close_to_software`) pins Add-blend
-   layers against the software composite.
+   investigation then found the actual root cause: Echo has no WGSL shader,
+   so the layer took the raster-fallback path and its GPU texture was
+   CPU-baked WITH Echo already applied - every echo draw then stamped base +
+   all echoes again (echo applied twice). Stripping Echo from the baked
+   raster-fallback texture collapsed the discrepancy: lit-mask IoU is now
+   0.998 with mean lit-pixel difference 4.8/255, and the fixture contract is
+   tightened from IoU >= 0.75 / mean <= 80 to IoU >= 0.95 / mean <= 12.
+   Brightness equality remains open with a precise semantic difference: the
+   CPU accumulates echo color in straight alpha (the compositor then
+   premultiplies, giving weight-squared effective brightness on opaque
+   sources) while the GPU draws premultiplied color at the echo weight.
+   The investigation also found and fixed a real shader bug: the
+   programmable-blend table returned the multiply formula (s * d) for blend
+   code 4 (Add), darkening any Add-blended draw routed through that path; a
+   new GPU contract (`gpu_add_blend_layer_stays_close_to_software`) pins
+   Add-blend layers against the software composite.
    SetMatte's earlier comp-space/layer-space mismatch is fixed: raster-fallback
    layers now bake cross-layer effect sources (SetMatte, DisplacementMap,
    CompoundBlur) with the composition background preserved, the comp-space GPU

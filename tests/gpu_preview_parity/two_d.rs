@@ -1473,8 +1473,12 @@ fn gpu_echo_matches_cpu_reference() {
         .expect("GPU Echo should render");
 
     // Echo is a DedicatedPath effect (multi-draw GPU expansion vs the CPU's
-    // in-layer additive accumulation), so the contract is spatial agreement of
-    // echo energy rather than exact pixel equality.
+    // in-layer additive accumulation). The expansion's draws are correct, but
+    // the CPU accumulates in straight alpha (composite then premultiplies,
+    // giving weight-squared effective brightness on opaque sources) while the
+    // GPU draws premultiplied color at the echo weight - so the contract pins
+    // tight spatial agreement plus a bounded brightness delta rather than
+    // exact pixel equality.
     let n = (WIDTH * HEIGHT * 4) as usize;
     let lit = |buf: &[u8]| -> Vec<bool> {
         (0..n / 4)
@@ -1533,8 +1537,9 @@ fn gpu_echo_matches_cpu_reference() {
             spans(&gpu_lit, "gpu");
         }
     }
+    eprintln!("[echo-metric] lit-IoU={iou:.4} mean-diff-lit={mean_diff:.2}");
     assert!(
-        iou >= 0.75 && mean_diff <= 80.0,
+        iou >= 0.95 && mean_diff <= 12.0,
         "GPU Echo diverged from CPU reference: lit-IoU={iou:.2} mean-diff-lit={mean_diff:.1}"
     );
 }

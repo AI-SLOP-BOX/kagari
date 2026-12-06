@@ -334,6 +334,32 @@ impl WgpuRenderer {
             item.blend_mode = crate::core::timeline::BlendMode::Normal;
             item.transform.opacity = crate::core::property::Animatable::new_constant(100.0);
             item.transform.opacity_expression = None;
+            // Echo has no WGSL shader, so an Echo layer takes this raster
+            // fallback - but the Echo expansion in expand_layer_modifiers
+            // re-draws this texture at the echo offsets with decaying weights.
+            // If Echo stayed baked into the texture, every echo draw would
+            // stamp base + all echoes again (echo applied twice: trail
+            // segments beyond num_echoes with compounded brightness). Strip
+            // it here; the expansion owns the effect on the GPU path.
+            item.effects_enabled = item.effects_enabled
+                && item
+                    .effects
+                    .iter()
+                    .any(|effect| {
+                        effect.enabled
+                            && !matches!(
+                                effect.effect_type,
+                                crate::core::timeline::EffectType::Echo { .. }
+                            )
+                    });
+            for effect in &mut item.effects {
+                if matches!(
+                    effect.effect_type,
+                    crate::core::timeline::EffectType::Echo { .. }
+                ) {
+                    effect.enabled = false;
+                }
+            }
         }
         let pixels = crate::core::software_renderer::render_frame_to_pixels_filtered(
             &single_comp,
