@@ -36,6 +36,9 @@ fn repeated_comp(options: ShapeRepeaterOptions) -> Composition {
         30,
     );
     layer.transform.position = Animatable::new_constant([16.0, 32.0]);
+    // Shape layers use a square composition-width source space. Center the
+    // layer anchor so the requested position is the shape's visible center.
+    layer.transform.anchor_point = Animatable::new_constant([64.0, 64.0]);
     layer.shape_repeater = Some(options);
     comp.layers.push(layer);
     comp
@@ -229,6 +232,7 @@ fn versioned_project_roundtrip_preserves_repeater_render() {
         active_composition_idx: 0,
         assets: Vec::new(),
         use_gpu_compute: false,
+        active_subcomp_path: Vec::new(),
     };
     let before = render_frame_to_pixels(&project.compositions[0], 0, 128, 64, 0.0, 0);
     let json = save_project_versioned(&project).expect("project serializes");

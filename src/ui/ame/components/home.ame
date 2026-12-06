@@ -1,0 +1,354 @@
+component HomeHeader() {
+    If(ui_locale != "") {
+    VStack(spacing: 14) {
+      VStack(spacing: 4) {
+        Text("{t.home_title}", size: 26).weight(bold)
+        Text("{t.home_subtitle}", size: 14)
+      }
+      If(narrow) {
+        VStack(spacing: 10) {
+          HomeActionNewCard()
+          HomeActionOpenCard()
+          HomeActionDemoCard()
+        }
+      } else {
+        HStack(spacing: 14) {
+          Grow(1) { HomeActionNewCard() }
+          Grow(1) { HomeActionOpenCard() }
+          Grow(1) { HomeActionDemoCard() }
+        }
+      }
+    }
+    }
+  }
+
+component HomeActionNewCard() {
+    If(ui_locale != "") {
+    HitArea("new_project", action: new_project) { Card(padding: 12, spacing: 6) {
+        HStack(spacing: 10, align_items: center) {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect width='44' height='44' rx='10' fill='#282e39'/><path d='M22 15v14M15 22h14' stroke='#e2e8f0' stroke-width='2.2' stroke-linecap='round'/></svg>", 44, 44)
+          Grow(1) {
+            VStack(spacing: 3) {
+              Text("{t.home_new_project}", size: 16).weight(semibold)
+              Text("{t.home_new_project_sub}", size: 13)
+            }
+          }
+          Button("{t.home_create_btn}", action: new_project, tone: ghost, size: small)
+        }
+      } }
+    }
+  }
+
+component HomeActionOpenCard() {
+    If(ui_locale != "") {
+    HitArea("open_project", action: open_project) { Card(padding: 12, spacing: 6) {
+        HStack(spacing: 10, align_items: center) {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect width='44' height='44' rx='10' fill='#282e39'/><path d='M14 17a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2z' fill='none' stroke='#e2e8f0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>", 44, 44)
+          Grow(1) {
+            VStack(spacing: 3) {
+              Text("{t.home_open_project}", size: 16).weight(semibold)
+              Text("{t.home_open_project_sub}", size: 13)
+            }
+          }
+          Button("{t.home_browse_btn}", action: open_project, tone: ghost, size: small)
+        }
+      } }
+    }
+  }
+
+component HomeActionDemoCard() {
+    If(ui_locale != "") {
+    HitArea("load_demo_vfx_scene", action: load_demo_vfx_scene) { Card(padding: 12, spacing: 6) {
+        HStack(spacing: 10, align_items: center) {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect width='44' height='44' rx='10' fill='#282018' stroke='#ff8a2a' stroke-width='1.4'/><path d='M22 11l2.8 7.2L32 21l-7.2 2.8L22 31l-2.8-7.2L12 21l7.2-2.8z' fill='#ff8a2a'/></svg>", 44, 44)
+          Grow(1) {
+            VStack(spacing: 3) {
+              Text("{t.home_vfx_demo}", size: 16).weight(semibold)
+              Text("{t.home_vfx_demo_sub}")
+            }
+          }
+          Button("{t.home_try_btn}", action: load_demo_vfx_scene, tone: primary, size: small)
+        }
+      }.material(GlassCard) }
+    }
+  }
+
+component RecentCardsGrid() {
+    If(ui_locale != "") {
+    VStack(spacing: 12) {
+      Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#14181f") {
+        HStack(spacing: 8, align_items: center) {
+          Text("{t.home_recent_title}", size: 15).weight(semibold)
+          Spacer
+          Button("{t.home_view_all}", action: go_projects, tone: ghost, size: small)
+        }
+      }
+      If(has_recent_1) {
+        Card(padding: 12, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
+          HStack(spacing: 14, align_items: center) {
+            ZStack {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='144' height='81' viewBox='0 0 144 81'><defs><linearGradient id='rg' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#212734'/><stop offset='100%' stop-color='#131720'/></linearGradient></defs><rect x='0.5' y='0.5' width='143' height='80' rx='6' fill='url(#rg)' stroke='#343b48'/><g transform='translate(58,27)' fill='none' stroke='#7c8798' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='4' width='24' height='18' rx='2.5'/><path d='M8 4v18M20 4v18M2 10h6M2 16h6M20 10h6M20 16h6'/></g></svg>", 144, 81)
+              AssetImage("kagari.home.recent.1", 1, 144, 81)
+            }
+            Grow(1) {
+              VStack(spacing: 4) {
+                Text("{recent_1_name}", size: 16).weight(semibold)
+                Text("{recent_1_res} · {recent_1_layers}{t.layers_suffix}", size: 13)
+                Caption("{t.home_last_updated} {recent_1_date}")
+              }
+            }
+            Button("{t.resume_editing}", action: open_recent_1, tone: primary, size: small)
+          }
+        }
+      } else {
+        Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(14) { Wrap(item_spacing: 10, line_spacing: 6) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#646d7a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/></svg>", 16, 16) Text("{t.home_no_recent}", size: 14) Button("{t.home_open_project}", action: open_project, tone: secondary, size: small) } } }
+      }
+    }
+    }
+  }
+
+component QuickStartTemplates() {
+    If(ui_locale != "") {
+    VStack(spacing: 12) {
+      Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#14181f") {
+        HStack(spacing: 8, align_items: center) {
+          Text("{t.home_presets_title}", size: 15).weight(semibold)
+          Spacer
+          Button("{t.home_custom_setup}", action: new_project, tone: ghost, size: small)
+        }
+      }
+      If(narrow) {
+        Wrap(item_spacing: 12, line_spacing: 12) {
+          QuickStartCard1080()
+          QuickStartCard4K()
+          QuickStartCardVertical()
+          QuickStartCardSquare()
+        }
+      } else {
+        HStack(spacing: 12) {
+          Grow(1) { QuickStartCard1080() }
+          Grow(1) { QuickStartCard4K() }
+          Grow(1) { QuickStartCardVertical() }
+          Grow(1) { QuickStartCardSquare() }
+        }
+      }
+    }
+    }
+  }
+
+component QuickStartCard1080() {
+    If(ui_locale != "") {
+    HitArea("quick_start_1080p60", action: quick_start_1080p60) { Card(padding: 14, spacing: 6) {
+        Padding(vertical: 4) {
+          HStack(spacing: 10, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#d8dee4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='4' width='20' height='14' rx='2.5'/><polygon points='10 8 15 11 10 14'/><line x1='8' y1='21' x2='16' y2='21'/></svg>", 20, 20)
+            Grow(1) {
+              VStack(spacing: 6) {
+                Text("{t.preset_fhd}", size: 15).weight(semibold)
+                Text("1920×1080", size: 13)
+                Caption("{t.preset_60fps_10s}")
+              }
+            }
+          }
+        }
+      } }
+    }
+  }
+
+component QuickStartCard4K() {
+    If(ui_locale != "") {
+    HitArea("quick_start_4k24", action: quick_start_4k24) { Card(padding: 14, spacing: 6) {
+        Padding(vertical: 4) {
+          HStack(spacing: 10, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#d8dee4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='4' width='20' height='14' rx='2.5'/><line x1='8' y1='21' x2='16' y2='21'/></svg>", 20, 20)
+            Grow(1) {
+              VStack(spacing: 6) {
+                Text("{t.preset_4k}", size: 15).weight(semibold)
+                Text("3840×2160", size: 13)
+                Caption("{t.preset_24fps_10s}")
+              }
+            }
+          }
+        }
+      } }
+    }
+  }
+
+component QuickStartCardVertical() {
+    If(ui_locale != "") {
+    HitArea("quick_start_vertical", action: quick_start_vertical) { Card(padding: 14, spacing: 6) {
+        Padding(vertical: 4) {
+          HStack(spacing: 10, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#d8dee4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='6' y='2' width='12' height='20' rx='2.5'/><line x1='10' y1='18' x2='14' y2='18'/></svg>", 20, 20)
+            Grow(1) {
+              VStack(spacing: 6) {
+                Text("{t.preset_vertical}", size: 15).weight(semibold)
+                Text("1080×1920", size: 13)
+                Caption("{t.preset_60fps_10s}")
+              }
+            }
+          }
+        }
+      } }
+    }
+  }
+
+component QuickStartCardSquare() {
+    If(ui_locale != "") {
+    HitArea("quick_start_square", action: quick_start_square) { Card(padding: 14, spacing: 6) {
+        Padding(vertical: 4) {
+          HStack(spacing: 10, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#d8dee4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='4' width='16' height='16' rx='2.5'/></svg>", 20, 20)
+            Grow(1) {
+              VStack(spacing: 6) {
+                Text("{t.preset_square}", size: 15).weight(semibold)
+                Text("1080×1080", size: 13)
+                Caption("{t.preset_30fps_10s}")
+              }
+            }
+          }
+        }
+      } }
+    }
+  }
+
+component HomeShowcaseSection() {
+    If(ui_locale != "") {
+    VStack(spacing: 12) {
+      Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#14181f") {
+        HStack(spacing: 8, align_items: center) {
+          Text("{t.home_showcase_title}", size: 15).weight(semibold)
+          Spacer
+          Button("{t.home_open_docs}", action: go_documents, tone: ghost, size: small)
+        }
+      }
+      If(narrow) {
+        VStack(spacing: 12) {
+          ShowcaseCardNodes()
+          ShowcaseCardTimeline()
+          ShowcaseCardDocs()
+        }
+      } else {
+        HStack(spacing: 14) {
+          Grow(1) { ShowcaseCardNodes() }
+          Grow(1) { ShowcaseCardTimeline() }
+          Grow(1) { ShowcaseCardDocs() }
+        }
+      }
+    }
+    }
+  }
+
+component ShowcaseCardNodes() {
+    If(ui_locale != "") {
+    HitArea("ノードグラフ体験", action: load_demo_vfx_scene) {
+      Card(padding: 14, spacing: 8) {
+        Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='152' height='44' viewBox='0 0 320 108'><defs><linearGradient id='g1' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#1d2330'/><stop offset='100%' stop-color='#12161f'/></linearGradient></defs><rect width='320' height='108' rx='8' fill='url(#g1)' stroke='#2d3442'/><path d='M78 54 C112 54, 118 36, 152 36 M78 54 C112 54, 118 72, 152 72 M212 36 C236 36, 236 54, 260 54 M212 72 C236 72, 236 54, 260 54' fill='none' stroke='#ff8a2a' stroke-width='2' stroke-opacity='0.85'/><rect x='24' y='38' width='54' height='32' rx='6' fill='#262d3b' stroke='#475569'/><rect x='152' y='22' width='60' height='28' rx='6' fill='#282018' stroke='#ff8a2a'/><rect x='152' y='58' width='60' height='28' rx='6' fill='#262d3b' stroke='#38bdf8'/><rect x='260' y='38' width='38' height='32' rx='6' fill='#262d3b' stroke='#94a3b8'/></svg>", 152, 44) }
+        VStack(spacing: 3) {
+          Text("{t.home_sc_nodes_title}", size: 15).weight(semibold)
+          Caption("{t.home_sc_nodes_sub}")
+        }
+        HStack(spacing: 8, align_items: center) {
+          Spacer
+          Button("{t.home_sc_nodes_btn}", action: load_demo_vfx_scene, tone: primary, size: small)
+        }
+      }
+    }
+    }
+  }
+
+component ShowcaseCardTimeline() {
+    If(ui_locale != "") {
+    HitArea("FHDタイムライン開始", action: quick_start_1080p60) {
+      Card(padding: 14, spacing: 8) {
+        Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='152' height='44' viewBox='0 0 320 108'><defs><linearGradient id='g2' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#1b222e'/><stop offset='100%' stop-color='#12161f'/></linearGradient></defs><rect width='320' height='108' rx='8' fill='url(#g2)' stroke='#2d3442'/><rect x='22' y='24' width='170' height='14' rx='4' fill='#293548' stroke='#38bdf8' stroke-width='1.2'/><rect x='64' y='47' width='196' height='14' rx='4' fill='#282018' stroke='#ff8a2a' stroke-width='1.2'/><rect x='42' y='70' width='140' height='14' rx='4' fill='#2a263b' stroke='#a78bfa' stroke-width='1.2'/><line x1='138' y1='14' x2='138' y2='96' stroke='#ff8a2a' stroke-width='1.8'/><polygon points='133,14 143,14 138,21' fill='#ff8a2a'/></svg>", 152, 44) }
+        VStack(spacing: 3) {
+          Text("{t.home_sc_timeline_title}", size: 15).weight(semibold)
+          Caption("{t.home_sc_timeline_sub}")
+        }
+        HStack(spacing: 8, align_items: center) {
+          Spacer
+          Button("{t.home_sc_timeline_btn}", action: quick_start_1080p60, tone: secondary, size: small)
+        }
+      }
+    }
+    }
+  }
+
+component ShowcaseCardDocs() {
+    If(ui_locale != "") {
+    HitArea("ドキュメントを開く", action: go_documents) {
+      Card(padding: 14, spacing: 8) {
+        Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='152' height='44' viewBox='0 0 320 108'><defs><linearGradient id='g3' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#1d222b'/><stop offset='100%' stop-color='#12161f'/></linearGradient></defs><rect width='320' height='108' rx='8' fill='url(#g3)' stroke='#2d3442'/><rect x='36' y='22' width='112' height='64' rx='6' fill='#232936' stroke='#475569'/><line x1='52' y1='38' x2='128' y2='38' stroke='#94a3b8' stroke-width='2.5' stroke-linecap='round'/><line x1='52' y1='52' x2='118' y2='52' stroke='#64748b' stroke-width='2' stroke-linecap='round'/><line x1='52' y1='64' x2='104' y2='64' stroke='#64748b' stroke-width='2' stroke-linecap='round'/><rect x='172' y='22' width='112' height='64' rx='6' fill='#232936' stroke='#475569'/><rect x='188' y='36' width='42' height='18' rx='4' fill='#2a303c' stroke='#64748b'/><rect x='236' y='36' width='24' height='18' rx='4' fill='#282018' stroke='#ff8a2a'/><line x1='188' y1='68' x2='266' y2='68' stroke='#64748b' stroke-width='2' stroke-linecap='round'/></svg>", 152, 44) }
+        VStack(spacing: 3) {
+          Text("{t.home_sc_docs_title}", size: 15).weight(semibold)
+          Caption("{t.home_sc_docs_sub}")
+        }
+        HStack(spacing: 8, align_items: center) {
+          Spacer
+          Button("{t.home_sc_docs_btn}", action: go_documents, tone: secondary, size: small)
+        }
+      }
+    }
+    }
+  }
+
+component HomeMainColumn() {
+    Align(stretch) {
+      VStack(spacing: 0) {
+        If(!narrow) {
+          Padding(horizontal: 24, vertical: 10) {
+            HStack(spacing: 8) {
+              Spacer
+              CommandSearchButton()
+            }
+          }
+        }
+        Grow(1) {
+          ScrollView(840) {
+            Padding(horizontal: 16, vertical: 12) {
+              VStack(spacing: 16) {
+                HomeHeader()
+                RecentCardsGrid()
+                QuickStartTemplates()
+                HomeShowcaseSection()
+              }
+            }
+          }
+        }
+        If(!narrow) {
+          Padding(horizontal: 24, vertical: 10) {
+            HomeFooter()
+          }
+        }
+      }
+    }
+  }
+
+component HomePanel() {
+    If(narrow) {
+      HStack(spacing: 0, align_items: stretch) {
+        MinWidth(72) { HomeNavRail() }
+        Grow(1) { HomeMainColumn() }
+      }
+    } else {
+      HStack(spacing: 0, align_items: stretch) {
+        MinWidth(208) { HomeNavRail() }
+        Grow(1) { HomeMainColumn() }
+      }
+    }
+  }
+
+component HomeFooter() {
+    If(ui_locale != "") {
+    Card(hover_strength: 0.0, hover_elevation: 0.0) {
+      Padding(horizontal: 12, vertical: 8) {
+        HStack(spacing: 12, align_items: center) {
+          Caption("{t.home_footer_left}")
+          Spacer
+          Caption("{t.home_footer_right}")
+        }
+      }
+    }
+    }
+  }

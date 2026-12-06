@@ -1,0 +1,71 @@
+component SettingsPerformancePage() {
+  VStack(spacing: 12) {
+    VStack(spacing: 4) { Title("{t.sec_performance}") Caption("{t.settings_perf_hint}") }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.effect_compute}", size: 13)
+      SettingsRow("{t.perf_gpu}", label_width: 170) {
+        Select(renderer, action: setting_renderer_changed) {
+          Option("gpu", "{t.gpu_effects_only}")
+          Option("cpu", "{t.perf_cpu_std}")
+        }
+      }
+      Caption("{t.gpu_hint}")
+      SettingsRow("{t.perf_mem_limit}", label_width: 170) {
+        HStack(spacing: 6, align_items: center) { DragValue(memory_limit_gb, min: 1.0, max: 64.0, action: setting_memory_changed) Caption("GB") }
+      }
+      Checkbox("{t.adaptive_preview_lbl}", adaptive_preview, action: setting_adaptive_preview_changed)
+      Caption("{t.mem_hint}")
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.sec_cache}", size: 13)
+      VStack(spacing: 4) {
+        Caption("{t.disk_cache_path}")
+        AttachedButton("{t.browse_btn}", action: setting_cache_path_browse) {
+          TextField(cache_path, "{t.cache_location}", action: setting_cache_path_changed)
+        }
+      }
+      If(cache_path_status != "") { Caption("{cache_path_status}") }
+      HStack(spacing: 8) {
+        Caption("{t.perf_usage}")
+        Spacer
+        Card(padding: 4, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) { Caption("{cache_usage_text} / {cache_limit} GB") }
+      }
+      ProgressBar(cache_usage_progress)
+      VStack(spacing: 6) {
+        HStack(spacing: 8, align_items: center) {
+          Caption("{t.max_size_gb}")
+          Spacer
+          Button("{t.clear_cache_btn2}", action: clear_cache, tone: secondary, size: small)
+        }
+        HStack(spacing: 6, align_items: center) {
+          Grow(1) { TextField(cache_limit, "GB", action: setting_cache_limit_changed) }
+          Caption("GB")
+        }
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.history_recovery}", size: 13)
+      SettingsRow("{t.perf_undo}", label_width: 170) {
+        HStack(spacing: 6, align_items: center) { DragValue(undo_steps, min: 10.0, max: 500.0, action: setting_undo_changed) Caption("{t.perf_count}") }
+      }
+      SettingsRow("{t.perf_recovery}", label_width: 170) {
+        HStack(spacing: 6, align_items: center) { DragValue(recovery_slots, min: 1.0, max: 50.0, action: setting_recovery_changed) Caption("{t.perf_slots}") }
+      }
+    }
+
+    If(clear_cache_confirm) {
+      Card(padding: 14, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+        Text("{t.clear_cache_q}", size: 17)
+        Caption("{t.clear_cache_hint}")
+        HStack(spacing: 8, align_items: center) {
+          Spacer
+          Button("{t.btn_cancel}", action: dismiss_clear_cache, tone: secondary)
+          Button("{t.perf_clear}", action: confirm_clear_cache, tone: destructive)
+        }
+      }
+    }
+  }
+}

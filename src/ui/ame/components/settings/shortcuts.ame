@@ -1,0 +1,61 @@
+component SettingsShortcutsPage() {
+  VStack(spacing: 12) {
+    VStack(spacing: 4) { Title("{t.shortcut_col}") Caption("{t.settings_shortcuts_hint}") }
+
+    Card(padding: 12, spacing: 8, hover_strength: 0.0, hover_elevation: 0.0) {
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.preset_col}", size: 13)
+        Spacer
+        Button("{t.reset_keys}", action: setting_shortcuts_reset, tone: secondary, size: small)
+      }
+      SettingsRow("{t.keymap_lbl}", label_width: 120) {
+        Select(shortcut_preset, action: setting_shortcut_preset_changed) {
+          Option("default", "{t.keymap_default}")
+          Option("after_effects", "{t.sc_ae_compat}")
+          Option("custom", "{t.cat_custom}")
+        }
+      }
+      Caption("{t.shortcuts_hint}")
+    }
+
+    Card(padding: 12, spacing: 8, hover_strength: 0.0, hover_elevation: 0.0) {
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.command_col}", size: 13)
+        Spacer
+        Select(shortcut_filter, action: setting_shortcut_filter_changed) {
+          Option("all", "{t.cat_all}")
+          Option("file", "{t.cat_file}")
+          Option("edit", "{t.menu_edit}")
+          Option("playback", "{t.menu_playback}")
+          Option("timeline", "{t.cat_timeline}")
+          Option("view", "{t.menu_view}")
+          Option("tools", "{t.cat_tools}")
+        }
+      }
+
+      If(has_shortcut_items) {
+        VStack(spacing: 4) {
+          ForEach(shortcut_items, item, key: id) {
+            Padding(horizontal: 4, vertical: 3) {
+              HStack(spacing: 8, align_items: center) {
+                Grow(1) {
+                  VStack(spacing: 1) {
+                    Text("{item.label}", size: 13)
+                    Caption("{item.category}")
+                  }
+                }
+                MinWidth(120) {
+                  MaxWidth(156) {
+                    TextField(item.keys, "Ctrl+...", action: setting_shortcut_changed)
+                  }
+                }
+              }
+            }
+          }
+        }
+      } else {
+        Caption("{t.no_shortcuts}")
+      }
+    }
+  }
+}

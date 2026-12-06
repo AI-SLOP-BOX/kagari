@@ -1,0 +1,70 @@
+component SettingsMediaPage() {
+  VStack(spacing: 12) {
+    VStack(spacing: 4) { Title("{t.sec_media}") Caption("{t.settings_media_hint}") }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.import_lbl}", size: 13)
+      SettingsRow("{t.med_still_duration}", label_width: 180) {
+        HStack(spacing: 6, align_items: center) {
+          DragValue(still_duration_secs, min: 0.1, max: 600.0, action: setting_still_duration_changed)
+          Caption("{t.unit_secs}")
+        }
+      }
+      SettingsRow("{t.med_sequence}", label_width: 180) {
+        Checkbox("{t.seq_single_clip}", image_sequence_detect, action: setting_image_sequence_changed)
+      }
+      SettingsRow("{t.auto_proxy_gen}", label_width: 180) {
+        Checkbox("{t.auto_proxy_hint}", proxy_auto_generate, action: setting_proxy_auto_changed)
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.decode_lbl}", size: 13)
+      SettingsRow("{t.med_hw_decode}", label_width: 180) {
+        Checkbox("{t.hw_decode_hint}", hardware_decode, action: setting_hardware_decode_changed)
+      }
+      SettingsRow("{t.med_pref_decoder}", label_width: 180) {
+        Select(preferred_decoder, action: setting_preferred_decoder_changed) {
+          Option("auto", "{t.med_auto_recommended}")
+          Option("ffmpeg", "FFmpeg")
+          Option("software", "{t.decoder_software}")
+        }
+      }
+      SettingsRow("{t.med_color_space}", label_width: 180) {
+        Select(media_color_space, action: setting_media_color_space_changed) {
+          Option("project", "{t.follow_project_lbl}")
+          Option("srgb", "sRGB")
+          Option("rec709", "Rec. 709")
+        }
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.cache_media_title}", size: 13)
+      VStack(spacing: 4) {
+        Caption("{t.media_cache_path}")
+        AttachedButton("{t.browse_btn}", action: setting_cache_path_browse) {
+          TextField(cache_path, "{t.media_cache_lbl}", action: setting_cache_path_changed)
+        }
+      }
+      If(cache_path_status != "") { Caption("{cache_path_status}") }
+      HStack(spacing: 8) {
+        Caption("{t.perf_usage}")
+        Spacer
+        Caption("{cache_usage_text} / {cache_limit} GB")
+      }
+      ProgressBar(cache_usage_progress)
+      VStack(spacing: 6) {
+        HStack(spacing: 8, align_items: center) {
+          Caption("{t.max_cache_size}")
+          Spacer
+          Button("{t.clear_cache_btn2}", action: clear_cache, tone: secondary, size: small)
+        }
+        HStack(spacing: 6, align_items: center) {
+          Grow(1) { TextField(cache_limit, "GB", action: setting_cache_limit_changed) }
+          Caption("GB")
+        }
+      }
+    }
+  }
+}

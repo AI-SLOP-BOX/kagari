@@ -1,0 +1,147 @@
+component LayerCompositeProperties() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    Caption("{t.pa_composite}")
+    Wrap(item_spacing: 5, line_spacing: 2) {
+      MinWidth(78) { Caption("{t.blend_lbl}") }
+      If(selected_layer_locked) {
+        Caption("{selected_blend_mode_label}")
+      } else {
+        Select(selected_blend_mode, action: select_layer_blend_mode) {
+          Option("Normal", "{t.bmv_normal}")
+          Option("Multiply", "{t.bmv_multiply}")
+          Option("Screen", "{t.bm_screen}")
+          Option("Overlay", "{t.bm_overlay}")
+          Option("Add", "{t.bmv_add}")
+          Option("LinearDodge", "{t.bm_dodge_linear}")
+          Option("Darken", "{t.bmv_darken}")
+          Option("Lighten", "{t.bmv_lighten}")
+          Option("SoftLight", "{t.bm_soft_light}")
+          Option("HardLight", "{t.bm_hard_light}")
+          Option("Difference", "{t.bm_difference}")
+          Option("Exclusion", "{t.bmv_exclusion}")
+          Option("Subtract", "{t.mask_mode_subtract}")
+          Option("Divide", "{t.bmv_divide}")
+          Option("ColorBurn", "{t.bm_burn_color}")
+          Option("LinearBurn", "{t.bm_burn_linear}")
+          Option("ColorDodge", "{t.bm_dodge_color}")
+          Option("VividLight", "{t.bm_vivid_light}")
+          Option("LinearLight", "{t.bm_linear_light}")
+          Option("Color", "{t.bm_color}")
+          Option("Hue", "{t.bmv_hue}")
+          Option("Saturation", "{t.bmv_saturation}")
+          Option("Luminosity", "{t.bmv_luminosity}")
+          Option("StencilAlpha", "{t.bm_silhouette_alpha}")
+          Option("StencilLuma", "{t.bm_stencil_luma}")
+          Option("SilhouetteAlpha", "{t.bm_silhouette}")
+          Option("SilhouetteLuma", "{t.bm_silhouette_luma}")
+          Option("Behind", "{t.bmv_behind}")
+          Option("AlphaAdd", "{t.bm_alpha_add}")
+        }
+      }
+    }
+    Wrap(item_spacing: 5, line_spacing: 2) {
+      MinWidth(78) { Caption("{t.track_matte_lbl}") }
+      If(selected_layer_locked) {
+        Caption("{selected_track_matte_label}")
+      } else {
+        Select(selected_track_matte, action: select_layer_track_matte) {
+          Option("None", "{t.none_lbl}")
+          Option("AlphaMatte", "{t.bm_alpha_matte}")
+          Option("AlphaMatteInverted", "{t.bm_alpha_inv_matte}")
+          Option("LumaMatte", "{t.bm_luma_matte}")
+          Option("LumaMatteInverted", "{t.bm_luma_inv_matte}")
+        }
+      }
+    }
+    If(selected_has_track_matte) {
+      Caption("{t.matte_source_layer}")
+      Button("{t.use_layer_above}", action: clear_track_matte_source, tone: ghost, size: small, disabled: selected_layer_locked)
+      ForEach(matte_source_layers, source, key: id, height: 180, row_height: 52, overscan: 4) {
+        Button("{source.name}", action: select_track_matte_source, tone: ghost, size: small, disabled: selected_layer_locked)
+      }
+    }
+  } } }
+}
+
+component MotionTrackerProperties() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    Caption("{t.sec_motion_tracking}")
+    HStack(spacing: 5) {
+      Button("{t.add_tracker}", action: add_motion_tracker, tone: primary, size: small, disabled: selected_layer_locked)
+      If(has_tracker_items) {
+        Button("{t.pa_track_fwd}", action: analyze_motion_track_forward, tone: ghost, size: small, disabled: selected_layer_locked)
+      }
+    }
+    If(has_tracker_items) {
+      Caption("{t.active_tracker}")
+      ForEach(tracker_items, item, key: id, height: 150, row_height: 52, overscan: 4) {
+        HStack(spacing: 4, align_items: center) {
+          If(item.selected) {
+            Button("{item.name}", action: select_motion_tracker, tone: primary, size: small)
+          } else {
+            Button("{item.name}", action: select_motion_tracker, tone: ghost, size: small)
+          }
+          Caption("{item.points_count} pts")
+        }
+      }
+      Caption("{t.apply_to_target}")
+      ForEach(tracker_target_layers, target, key: id, height: 180, row_height: 52, overscan: 4) {
+        HStack(spacing: 4) {
+          If(target.selected) {
+            Button("{target.name}", action: select_motion_tracker_target, tone: primary, size: small)
+          } else {
+            Button("{target.name}", action: select_motion_tracker_target, tone: ghost, size: small)
+          }
+        }
+      }
+      HStack(spacing: 4) {
+        Button("{t.apply_pos_rot}", action: apply_motion_track_to_target, tone: primary, size: small, disabled: selected_layer_locked)
+        Button("{t.stabilize_invert}", action: apply_motion_track_stabilize, tone: ghost, size: small, disabled: selected_layer_locked)
+      }
+      HStack(spacing: 4) {
+        Button("{t.apply_corner_pin}", action: apply_planar_track_corner_pin, tone: primary, size: small, disabled: selected_layer_locked)
+      }
+    }
+    Caption("{tracker_status}")
+  } } }
+}
+
+component LayerStylesProperties() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    Caption("{t.sec_layer_style}")
+    Wrap(item_spacing: 4, line_spacing: 4) {
+      ForEach(layer_style_items, style, key: id) {
+        If(style.enabled) { Button("{style.label}  ON", action: toggle_layer_style, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{style.label}  OFF", action: toggle_layer_style, tone: ghost, size: small, disabled: selected_layer_locked) }
+      }
+    }
+    If(has_layer_style_parameters) {
+      VStack(spacing: 6) {
+        ForEach(layer_style_parameters, parameter, key: id) {
+          HStack(spacing: 6, align_items: center) {
+            MinWidth(76) { Caption("{parameter.label}") }
+            If(!selected_layer_locked && parameter.is_numeric) {
+              If(narrow) {
+                Grow(1) {
+                  VStack(spacing: 2) {
+                    Slider(parameter.normalized, min: 0.0, max: 1.0, action: layer_style_parameter_slider_changed)
+                    MaxWidth(64) { TextField(parameter.value, "0", action: layer_style_parameter_changed) }
+                  }
+                }
+              } else {
+                Grow(1) { Slider(parameter.normalized, min: 0.0, max: 1.0, action: layer_style_parameter_slider_changed) }
+                MaxWidth(64) { TextField(parameter.value, "0", action: layer_style_parameter_changed) }
+              }
+            } else {
+              If(selected_layer_locked) {
+                Caption("{parameter.value}")
+              } else {
+                ColorPicker(parameter.value, action: layer_style_parameter_changed)
+              }
+            }
+            Caption("{parameter.unit}")
+          }
+        }
+      }
+    }
+  } } }
+}

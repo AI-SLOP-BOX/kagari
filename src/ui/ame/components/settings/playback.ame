@@ -1,0 +1,69 @@
+component SettingsPlaybackPage() {
+  VStack(spacing: 12) {
+    VStack(spacing: 4) { Title("{t.menu_playback}") Caption("{t.settings_playback_hint}") }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.playback_basics}", size: 13)
+      SettingsRow("{t.pb_quality}", label_width: 180) {
+        Select(playback_quality, action: setting_playback_quality_changed) {
+          Option("auto", "{t.auto_balanced}")
+          Option("performance", "{t.play_perf_first}")
+          Option("quality", "{t.pb_quality_first}")
+          Option("full", "Full")
+          Option("high", "{t.pb_high_quality}")
+          Option("balanced", "{t.audio_balance}")
+        }
+      }
+      SettingsRow("{t.pb_fps}", label_width: 180) {
+        Caption("{t.follow_project_lbl}")
+      }
+      SettingsRow("{t.pb_start_pos}", label_width: 180) {
+        Select(playback_start_mode, action: setting_playback_start_changed) {
+          Option("current", "{t.play_from_here}")
+          Option("beginning", "{t.play_from_start}")
+        }
+      }
+      SettingsRow("{t.pb_loop}", label_width: 180) {
+        Checkbox("{t.loop_workarea}", playback_loop, action: setting_loop_changed)
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.preview_behavior}", size: 13)
+      SettingsRow("{t.pb_preroll}", label_width: 180) {
+        HStack(spacing: 6, align_items: center) { DragValue(pre_roll_secs, min: 0.0, max: 10.0, action: setting_pre_roll_changed) Caption("{t.pb_secs_before}") }
+      }
+      SettingsRow("{t.pb_postroll}", label_width: 180) {
+        HStack(spacing: 6, align_items: center) { DragValue(post_roll_secs, min: 0.0, max: 10.0, action: setting_post_roll_changed) Caption("{t.pb_secs_after}") }
+      }
+      SettingsRow("{t.pb_cache}", label_width: 180) {
+        Checkbox("{t.cache_during_playback}", playback_cache, action: setting_playback_cache_changed)
+      }
+      SettingsRow("{t.pb_scrub_audio}", label_width: 180) {
+        Checkbox("{t.audio_scrub_on}", scrub_audio, action: setting_scrub_audio_changed)
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.filter_audio}", size: 13)
+      SettingsRow("{t.pb_audio_device}", label_width: 180) {
+        Caption("{t.audio_sys_default}")
+      }
+      SettingsRow("{t.pb_channels}", label_width: 180) {
+        Caption("{t.audio_stereo}")
+      }
+      SettingsRow("{t.pb_volume}", label_width: 180) {
+        HStack(spacing: 8, align_items: center) {
+          Grow(1) { Slider(playback_volume, min: 0.0, max: 100.0, action: setting_volume_changed) }
+          Card(padding: 4, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) { Text("{playback_volume:.0f} %", size: 12) }
+        }
+      }
+      SettingsRow("{t.pb_peaks}", label_width: 180) {
+        Checkbox("{t.audio_peaks_on}", show_audio_peaks, action: setting_show_peaks_changed)
+      }
+      SettingsRow("{t.pb_audio_preview}", label_width: 180) {
+        Checkbox("{t.audio_playback_hint}", audio_preview, action: setting_audio_preview_changed)
+      }
+    }
+  }
+}

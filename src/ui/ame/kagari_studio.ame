@@ -1,0 +1,455 @@
+app AfterEffectsStudio {
+  window {
+    title: "KAGARI VFX"
+    size: 1600, 1000
+    min_size: 640, 480
+  }
+  theme dark;
+  accessibility {
+    exit_retention: true
+    layout_motion: true
+  }
+
+  menu "Kagari Studio" {
+    item "{t.menu_settings}" action go_settings;
+    item "{t.menu_quit}" action exit_app;
+  }
+  menu "{t.menu_file}" {
+    item "{t.menu_new_project}" action new_project;
+    item "{t.menu_open_project}" action open_project;
+    item "{t.menu_save}" action save_project;
+    item "{t.menu_export}" action go_export;
+  }
+  menu "{t.menu_edit}" {
+    item "{t.menu_undo}" action undo_project;
+    item "{t.menu_redo}" action redo_project;
+    item "{t.menu_palette}" action toggle_command_palette;
+  }
+  menu "{t.menu_view}" {
+    item "{t.nav_home}" action go_home;
+    item "{t.menu_edit_ws}" action workspace_default;
+    item "{t.menu_color_ws}" action workspace_color;
+    item "{t.menu_effects_ws}" action workspace_effects;
+    item "{t.menu_swap_docks}" action dock_toggle_swap_sides;
+    item "{t.menu_swap_timeline}" action dock_toggle_timeline_top;
+    item "{t.menu_reset_docks}" action dock_reset_layout;
+  }
+  menu "{t.menu_playback}" {
+    item "{t.menu_play_pause}" action play_toggle;
+    item "{t.menu_stop}" action play_stop;
+    item "{t.menu_prev_frame}" action step_frame_backward;
+    item "{t.menu_next_frame}" action step_frame_forward;
+  }
+  menu "{t.menu_help}" {
+    item "{t.menu_documents}" action go_documents;
+  }
+
+  material GlassCard {
+    kind: liquid_glass
+    specular_border: 24
+    elevation: 16
+  }
+  material HeroBloom {
+    kind: bloom
+  }
+  material AccentBorder {
+    kind: gradient_border
+  }
+  material HomeMeshBg {
+    kind: mesh_gradient
+  }
+  material FilmGrain {
+    kind: grain
+  }
+
+  import "state/records.ame";
+  import "state/bindings.ame";
+  import "state/actions.ame";
+  import "state/pro_actions.ame";
+  import "state/strings.ame";
+  bind modal_scrim_opacity: Float = 0.78;
+
+
+  import "components/navigation.ame";
+  import "components/home.ame";
+  import "components/projects.ame";
+  import "components/activity.ame";
+  import "components/documents.ame";
+  import "components/project_setup.ame";
+  import "components/settings.ame";
+  import "components/export.ame";
+  import "components/asset_panel.ame";
+  import "components/git_panel.ame";
+  import "components/scene_panel.ame";
+  import "components/project_panel.ame";
+  import "components/composition_panel.ame";
+  import "components/properties_transform.ame";
+  import "components/properties_content.ame";
+  import "components/properties_appearance.ame";
+  import "components/properties_advanced.ame";
+  import "components/properties_panel.ame";
+  import "components/effect_panel.ame";
+  import "components/animation_panel.ame";
+  import "components/audio_mixer_panel.ame";
+  import "components/time_remap_panel.ame";
+  import "components/graph_editor_panel.ame";
+  import "components/timeline_markers.ame";
+  import "components/flowchart_panel.ame";
+  import "components/timeline.ame";
+  import "components/topbar.ame";
+  import "components/toolbar.ame";
+  import "components/status_bar.ame";
+  import "components/workspace_layout.ame";
+
+  component CommandPaletteList() {
+    CommandPalette(action: execute_command, placeholder: "{t.palette_placeholder}") {
+      Command("go_home", "{t.cmd_go_home}")
+      Command("go_projects", "{t.cmd_go_projects}")
+      Command("go_settings", "{t.cmd_go_settings}", hint: "⌘,")
+      // <generated-locale-commands>
+      Command("switch_locale_ja", "言語 / Language: 日本語 (Japanese)")
+      Command("switch_locale_en", "言語 / Language: English (英語)")
+      // </generated-locale-commands>
+      Command("go_documents", "{t.cmd_go_docs}")
+      Command("new_project", "{t.cmd_new_project}", hint: "⌘N")
+      Command("load_demo_vfx_scene", "{t.cmd_tutorial}")
+      Command("open_project", "{t.cmd_open_project}")
+      Command("quick_start_1080p60", "{t.cmd_preset_fhd}")
+      Command("quick_start_4k24", "{t.cmd_preset_4k}")
+      Command("quick_start_vertical", "{t.cmd_preset_vert}")
+      Command("quick_start_square", "{t.cmd_preset_sq}")
+      Command("tool_select", "{t.cmd_tool_select}", hint: "V")
+      Command("tool_hand", "{t.cmd_tool_hand}", hint: "H")
+      Command("tool_zoom", "{t.cmd_tool_zoom}", hint: "Z")
+      Command("tool_text", "{t.cmd_tool_text}", hint: "T")
+      Command("tool_shape", "{t.cmd_tool_shape}", hint: "Q")
+      Command("tool_pen", "{t.cmd_tool_pen}", hint: "G")
+      Command("tool_roto", "{t.cmd_tool_roto}", hint: "R")
+      Command("tool_puppet", "{t.cmd_tool_puppet}", hint: "P")
+      Command("graph_smooth_keyframes", "{t.cmd_graph_smooth}")
+      Command("graph_wiggle_keyframes", "{t.cmd_graph_wiggle}")
+      Command("toggle_motion_sketch", "{t.cmd_motion_sketch}")
+      Command("auto_trace_mask", "{t.cmd_auto_trace}")
+      Command("content_aware_fill_mask", "{t.cmd_caf}")
+      Command("create_shapes_from_text", "{t.cmd_text_shapes}")
+      Command("smart_reframe_9x16", "{t.cmd_reframe_916}")
+      Command("smart_reframe_1x1", "{t.cmd_reframe_11}")
+      Command("smart_reframe_4x5", "{t.cmd_reframe_45}")
+      Command("workspace_default", "{t.cmd_ws_default}")
+      Command("workspace_composition", "{t.cmd_ws_comp}")
+      Command("workspace_timeline", "{t.cmd_ws_timeline}")
+      Command("workspace_animation", "{t.cmd_ws_anim}")
+      Command("workspace_graph", "{t.cmd_ws_graph}")
+      Command("dock_toggle_swap_sides", "{t.cmd_dock_swap}")
+      Command("dock_toggle_timeline_top", "{t.cmd_dock_timeline}")
+      Command("dock_reset_layout", "{t.cmd_dock_reset}")
+      Command("add_chroma_key", "{t.cmd_fx_chroma}")
+      Command("add_curves", "{t.cmd_fx_curves}")
+      Command("add_chromatic_aberration", "{t.cmd_fx_ca}")
+      Command("add_lens_correction", "{t.cmd_fx_lens_corr}")
+      Command("add_fractal_noise", "{t.cmd_fx_fractal}")
+      Command("add_glitch_displacement", "{t.cmd_fx_glitch}")
+      Command("add_glow_pro", "{t.cmd_fx_glowpro}")
+      Command("add_white_balance", "{t.cmd_fx_wb}")
+      Command("add_turbulent_displace", "{t.cmd_fx_turbulent}")
+      Command("add_cc_lens", "{t.cmd_fx_cc_lens}")
+      Command("add_vortex", "{t.cmd_fx_vortex}")
+      Command("add_light_sweep", "{t.cmd_fx_sweep}")
+      Command("add_luma_key_range", "{t.cmd_fx_luma_key}")
+      Command("add_tritone", "{t.cmd_fx_tritone}")
+      Command("docs_roto_brush", "{t.cmd_doc_roto}")
+      Command("docs_pro_keyer", "{t.cmd_doc_keying}")
+      Command("docs_aces_color", "{t.cmd_doc_aces}")
+      Command("docs_node_graph", "{t.cmd_doc_node}")
+      Command("engine_analyze_color_scopes", "{t.cmd_eng_scopes}")
+      Command("engine_analyze_film_grain", "{t.cmd_eng_grain}")
+      Command("engine_run_pro_keyer", "{t.cmd_eng_prokeyer}")
+      Command("engine_run_deep_and_node_graph", "{t.cmd_eng_deep}")
+      Command("engine_run_roto_refine", "{t.cmd_eng_roto}")
+      Command("engine_run_mograph_cloner", "{t.cmd_eng_mograph}")
+      Command("engine_run_sfm_and_lens", "{t.cmd_eng_sfm}")
+      Command("engine_run_temporal_cleanplate", "{t.cmd_eng_cleanplate}")
+      Command("engine_apply_composer_preset", "{t.cmd_eng_composer}")
+      Command("engine_apply_shape_pucker_twist", "{t.cmd_eng_pucker}")
+      Command("engine_auto_proxy_step", "{t.cmd_eng_proxy}")
+      Command("engine_run_cryptomatte", "{t.cmd_eng_cryptomatte}")
+      Command("engine_run_aces_check", "{t.cmd_eng_aces}")
+      Command("node_graph_evaluate", "{t.cmd_ng_evaluate}")
+      Command("add_generator_smpte", "{t.cmd_gen_smpte}")
+      Command("add_generator_grid", "{t.cmd_gen_grid}")
+      Command("add_generator_gradient", "{t.cmd_gen_4color}")
+      Command("add_generator_cells", "{t.cmd_gen_cells}")
+      Command("add_generator_light_leak", "{t.cmd_gen_light_leak}")
+      Command("add_generator_film_grain", "{t.cmd_gen_grain}")
+      Command("add_generator_anamorphic_flare", "{t.cmd_gen_flare}")
+      Command("time_remap_optical_flow", "{t.cmd_optical_flow}")
+      Command("add_saber_beam_layer", "{t.cmd_gen_saber}")
+      Command("add_3d_extruded_shape", "{t.cmd_gen_3d_extrude}")
+      Command("add_tracked_3d_camera", "{t.cmd_sfm_camera}")
+      Command("node_graph_add_sapphire", "{t.cmd_ng_sapphire}")
+      Command("node_graph_add_saber", "{t.cmd_ng_saber}")
+      Command("node_graph_add_deep_merge", "{t.cmd_ng_deepmerge}")
+      Command("node_graph_add_openfx", "{t.cmd_ng_ofx}")
+      Command("node_graph_add_over_merge", "{t.cmd_ng_overmerge}")
+      Command("node_graph_auto_layout", "{t.cmd_ng_arrange}")
+      Command("toggle_node_graph_preview", "{t.cmd_ng_live}")
+      Command("add_3d_studio_rig", "{t.cmd_3d_set}")
+      Command("apply_wiggle_keyframes", "{t.cmd_animate_wiggle}")
+      Command("mograph_clone_selected_layer", "{t.cmd_mograph_clone}")
+      Command("apply_matte_choker", "{t.cmd_fx_matte_choker}")
+      Command("add_mesh_warp", "{t.cmd_fx_mesh_warp}")
+      Command("add_displacement_map", "{t.cmd_fx_disp_map}")
+      Command("add_compound_blur", "{t.cmd_fx_compound_blur}")
+      Command("node_graph_bake_to_layer", "{t.cmd_ng_bake}")
+      Command("bake_cleanplate_layer", "{t.cmd_gen_cleanplate}")
+      Command("add_crt_scanlines", "{t.cmd_fx_crt}")
+      Command("add_polar_coordinates", "{t.cmd_fx_polar}")
+      Command("add_wave_warp", "{t.cmd_fx_wave_warp}")
+      Command("add_mosaic", "{t.cmd_fx_mosaic}")
+      Command("add_emboss", "{t.cmd_fx_emboss}")
+      Command("add_bevel_alpha", "{t.cmd_fx_alpha_bevel}")
+      Command("add_median_filter", "{t.cmd_fx_median}")
+      Command("add_sobel_edges", "{t.cmd_fx_sobel}")
+      Command("add_corner_pin", "{t.cmd_fx_corner_pin}")
+      Command("add_colorama", "{t.cmd_fx_colorama}")
+      Command("export_run_qc", "{t.cmd_qc}")
+    }
+  }
+
+  component CommandPaletteModal() {
+    VStack(spacing: 0) {
+      Spacer
+      HStack(spacing: 0) {
+        Spacer
+        If(narrow) {
+          Padding(horizontal: 12, vertical: 0) {
+            MaxWidth(600) {
+              Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#181d25", border_color: "#2b3240") {
+                VStack(spacing: 10) {
+                  HStack(spacing: 8, align_items: center) {
+                    If(ui_locale != "") {
+                      Text("{t.cmd_palette_title}")
+                        .font_size(14)
+                        .weight(semibold)
+                    }
+                    Spacer
+                    Button("Esc", action: toggle_command_palette, tone: secondary, size: small)
+                  }
+                  Grow(1) {
+                    ScrollView(280) {
+                      CommandPaletteList()
+                    }.frame(height: 280)
+                  }
+                }
+                .padding(12)
+              }
+              .material(GlassCard)
+              .frame(height: 380)
+            }
+          }
+        } else {
+          Padding(horizontal: 24, vertical: 0) {
+            MinWidth(560) {
+              MaxWidth(620) {
+                Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#181d25", border_color: "#2b3240") {
+                  VStack(spacing: 12) {
+                    HStack(spacing: 8, align_items: center) {
+                      If(ui_locale != "") {
+                        Text("{t.cmd_palette_title}")
+                          .font_size(14)
+                          .weight(semibold)
+                      }
+                      Spacer
+                      Button("Esc", action: toggle_command_palette, tone: secondary, size: small)
+                    }
+                    Grow(1) {
+                      ScrollView(360) {
+                        CommandPaletteList()
+                      }.frame(height: 360)
+                    }
+                  }
+                  .padding(16)
+                }
+                .material(GlassCard)
+                .frame(height: 480)
+              }
+            }
+          }
+        }
+        Spacer
+      }
+      Spacer
+    }
+  }
+
+  component TutorialTourCard(arrow: String, next_label: String) {
+    MinWidth(340) {
+      MaxWidth(390) {
+        Card(padding: 16, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+          HStack(spacing: 8, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='#ff8a2a'><path d='M12 2l2.6 6.8L21 11.5l-6.4 2.7L12 21l-2.6-6.8L3 11.5l6.4-2.7z'/></svg>", 18, 18)
+            Text("{t.tut_title}", size: 15).weight(bold)
+            Surface(padding: 4, spacing: 0, radius: 6, border: false, background: "#232933") {
+              Text("{tutorial_step_label}", size: 11).weight(semibold)
+            }
+            Spacer
+            Text("{arrow}", size: 18).weight(bold)
+          }
+          HStack(spacing: 4, align_items: center) {
+            Grow(1) { If(tutorial_step_1 || tutorial_step_2 || tutorial_step_3 || tutorial_step_4) { Surface(padding: 0, radius: 2, border: false, background: "#ff8a2a") { Spacer }.frame(height: 4) } else { Surface(padding: 0, radius: 2, border: false, background: "#2a3140") { Spacer }.frame(height: 4) } }
+            Grow(1) { If(tutorial_step_2 || tutorial_step_3 || tutorial_step_4) { Surface(padding: 0, radius: 2, border: false, background: "#ff8a2a") { Spacer }.frame(height: 4) } else { Surface(padding: 0, radius: 2, border: false, background: "#2a3140") { Spacer }.frame(height: 4) } }
+            Grow(1) { If(tutorial_step_3 || tutorial_step_4) { Surface(padding: 0, radius: 2, border: false, background: "#ff8a2a") { Spacer }.frame(height: 4) } else { Surface(padding: 0, radius: 2, border: false, background: "#2a3140") { Spacer }.frame(height: 4) } }
+            Grow(1) { If(tutorial_step_4) { Surface(padding: 0, radius: 2, border: false, background: "#ff8a2a") { Spacer }.frame(height: 4) } else { Surface(padding: 0, radius: 2, border: false, background: "#2a3140") { Spacer }.frame(height: 4) } }
+          }
+          Text("{tutorial_text}", size: 13)
+          Surface(padding: 8, spacing: 4, radius: 6, border: true, background: "#14181f") {
+            VStack(spacing: 4) {
+              If(tutorial_step_1) { Text("{t.tut_s1}", size: 11).weight(semibold) } else { Caption("{t.tut_d1}") }
+              If(tutorial_step_2) { Text("{t.tut_s2}", size: 11).weight(semibold) } else { If(tutorial_step_3 || tutorial_step_4) { Caption("{t.tut_d2}") } else { Caption("{t.tut_o2}") } }
+              If(tutorial_step_3) { Text("{t.tut_s3}", size: 11).weight(semibold) } else { If(tutorial_step_4) { Caption("{t.tut_d3}") } else { Caption("{t.tut_o3}") } }
+              If(tutorial_step_4) { Text("{t.tut_s4}", size: 11).weight(semibold) } else { Caption("{t.tut_o4}") }
+            }
+          }
+          HStack(spacing: 8, align_items: center) {
+            Button("{t.tut_skip}", action: tutorial_close, tone: ghost, size: small)
+            Spacer
+            Button("{next_label}", action: tutorial_next, tone: primary, size: small)
+          }
+        }
+        .material(GlassCard)
+      }
+    }
+  }
+
+  view {
+    If(settings_page) {
+      ZStack {
+        MainContent()
+        ZStack {
+          Positioned(left: 0, right: 0, top: 0, bottom: 0) {
+  HStack(spacing: 0, align_items: stretch) {
+    Grow(1) {
+      Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#06090f") { Spacer }.opacity(modal_scrim_opacity)
+    }
+  }
+}
+          SettingsPanel()
+        }
+      }
+    } else {
+      If(command_palette_open) {
+        ZStack {
+          MainContent()
+          ZStack {
+            Positioned(left: 0, right: 0, top: 0, bottom: 0) {
+  HStack(spacing: 0, align_items: stretch) {
+    Grow(1) {
+      Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#06090f") { Spacer }.opacity(modal_scrim_opacity)
+    }
+  }
+}
+            CommandPaletteModal()
+          }
+        }
+      } else {
+        If(project_switch_confirm_open) {
+            ZStack {
+              MainContent()
+              ZStack {
+                Positioned(left: 0, right: 0, top: 0, bottom: 0) {
+  HStack(spacing: 0, align_items: stretch) {
+    Grow(1) {
+      Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#06090f") { Spacer }.opacity(modal_scrim_opacity)
+    }
+  }
+}
+                VStack(spacing: 0) {
+                  Spacer
+                  HStack(spacing: 0) {
+                    Spacer
+                    Padding(horizontal: 16, vertical: 0) { ProjectSwitchConfirmModal() }
+                    Spacer
+                  }
+                  Spacer
+                }
+              }
+            }
+          } else {
+            If(composition_remove_confirm_open) {
+              ZStack {
+                MainContent()
+                ZStack {
+                  Positioned(left: 0, right: 0, top: 0, bottom: 0) {
+  HStack(spacing: 0, align_items: stretch) {
+    Grow(1) {
+      Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#06090f") { Spacer }.opacity(modal_scrim_opacity)
+    }
+  }
+}
+                  VStack(spacing: 0) {
+                    Spacer
+                    HStack(spacing: 0) {
+                      Spacer
+                      Padding(horizontal: 16, vertical: 0) { CompositionRemoveConfirmModal() }
+                      Spacer
+                    }
+                    Spacer
+                  }
+                }
+              }
+            } else {
+              If(layer_remove_confirm_open) {
+                ZStack {
+                  MainContent()
+                  ZStack {
+                    Positioned(left: 0, right: 0, top: 0, bottom: 0) {
+  HStack(spacing: 0, align_items: stretch) {
+    Grow(1) {
+      Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#06090f") { Spacer }.opacity(modal_scrim_opacity)
+    }
+  }
+}
+                    VStack(spacing: 0) {
+                      Spacer
+                      HStack(spacing: 0) {
+                        Spacer
+                        Padding(horizontal: 16, vertical: 0) { LayerRemoveConfirmModal() }
+                        Spacer
+                      }
+                      Spacer
+                    }
+                  }
+                }
+              } else {
+                If(exit_confirm_open) {
+                  ZStack {
+                    MainContent()
+                    ZStack {
+                      Positioned(left: 0, right: 0, top: 0, bottom: 0) {
+  HStack(spacing: 0, align_items: stretch) {
+    Grow(1) {
+      Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#06090f") { Spacer }.opacity(modal_scrim_opacity)
+    }
+  }
+}
+                      VStack(spacing: 0) {
+                        Spacer
+                        HStack(spacing: 0) {
+                          Spacer
+                          Padding(horizontal: 16, vertical: 0) { ExitConfirmModal() }
+                          Spacer
+                        }
+                        Spacer
+                      }
+                    }
+                  }
+                } else {
+                  MainContent()
+                }
+              }
+            }
+          }
+      }
+    }
+  }
+}
