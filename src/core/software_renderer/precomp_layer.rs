@@ -18,6 +18,10 @@ pub(crate) struct PreCompLayerCtx<'a> {
     pub masks: &'a [CpuMaskEntry],
     pub blend_linear: bool,
     pub sorted_idx: usize,
+    /// Render scale applied by the layer-preparation pass. Positions arrive
+    /// in render space; the precomp geometry works in composition space, so
+    /// the position is unscaled here (see the `pc_cx` setup below).
+    pub render_scale: super::resolution::RenderScale,
 }
 
 pub(crate) fn render_precomp_layer(
@@ -38,6 +42,7 @@ pub(crate) fn render_precomp_layer(
         masks,
         blend_linear,
         sorted_idx,
+        render_scale,
     } = ctx;
     // through the layer's transform (position / scale / rotation / opacity).
     if let LayerType::PreComp { comp_id } = &layer.layer_type {
@@ -107,13 +112,21 @@ pub(crate) fn render_precomp_layer(
                 // render-space → comp-space factor (px_render * to_comp = px_comp)
                 let to_comp_w = comp.width.max(1) as f32 / width.max(1) as f32;
                 let to_comp_h = comp.height.max(1) as f32 / height.max(1) as f32;
-                let pc_cx = pos[0];
-                let pc_cy = pos[1];
+                let pos_comp = [
+                    pos[0] / render_scale.x.max(f32::EPSILON),
+                    pos[1] / render_scale.y.max(f32::EPSILON),
+                ];
+                let pc_cx = pos_comp[0];
+                let pc_cy = pos_comp[1];
 
                 let pc_base_w = comp.width as f32;
                 let pc_base_h = comp.height as f32;
-                let pc_w = (scale[0].abs() / 100.0) * pc_base_w;
-                let pc_h = (scale[1].abs() / 100.0) * pc_base_h;
+                let scale_comp = [
+                    scale[0].abs() / render_scale.x.max(f32::EPSILON),
+                    scale[1].abs() / render_scale.y.max(f32::EPSILON),
+                ];
+                let pc_w = (scale_comp[0] / 100.0) * pc_base_w;
+                let pc_h = (scale_comp[1] / 100.0) * pc_base_h;
                 let pc_bx = pc_w * 0.5;
                 let pc_by = pc_h * 0.5;
 

@@ -75,9 +75,40 @@ pub(crate) fn scale_effect_for_preview(
             *shift_r = scale_anim_f32(shift_r, scale_r);
             *shift_b = scale_anim_f32(shift_b, scale_r);
         }
+        // Pixel-domain geometry of distortion/pixelation kernels scales with
+        // the render resolution so reduced-resolution previews keep the same
+        // composition-space appearance as the full render.
+        EffectType::Mosaic { block_w, block_h } => {
+            *block_w = scale_anim_f32(block_w, scale_r);
+            *block_h = scale_anim_f32(block_h, scale_r);
+        }
+        EffectType::Twirl { radius, .. } => {
+            *radius = scale_anim_f32(radius, scale_r);
+        }
+        EffectType::Bulge { radius, .. } => {
+            *radius = scale_anim_f32(radius, scale_r);
+        }
         _ => {}
     }
     cloned
+}
+
+/// Effects whose pixel-domain parameters are fully covered by
+/// [`scale_effect_for_preview`]: safe to render at reduced preview
+/// resolution once their parameters are scaled.
+pub(crate) fn is_scaler_covered_effect(effect: &crate::core::timeline::EffectType) -> bool {
+    use crate::core::timeline::EffectType;
+    matches!(
+        effect,
+        EffectType::GaussianBlur { .. }
+            | EffectType::DropShadow { .. }
+            | EffectType::Glow { .. }
+            | EffectType::DirectionalBlur { .. }
+            | EffectType::ChromaticAberration { .. }
+            | EffectType::Mosaic { .. }
+            | EffectType::Twirl { .. }
+            | EffectType::Bulge { .. }
+    )
 }
 
 /// Match the software renderer's flat-plane material lighting in the GPU

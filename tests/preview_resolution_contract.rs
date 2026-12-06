@@ -1,0 +1,221 @@
+//! Slice-2 acceptance: preview resolution contract and workload evidence.
+//!
+//! For representative 4K compositions this test renders the preview at
+//! Full/Half/Quarter through the production preview entry point and compares
+//! it against the reference pipeline (full-resolution render followed by the
+//! production box downscale). It documents which compositions take the scaled
+//! path today, pins pixel tolerances per class, and prints the render cost at
+//! each preview scale as workload evidence for docs/ae_feature_gap_matrix.md.
+
+use kagari_vfx::core::property::Animatable;
+use kagari_vfx::core::software_renderer::{
+    preview_uses_scaled_render, render_frame_to_pixels, render_frame_to_pixels_preview,
+    resize_preview_rgba_for_test,
+};
+use kagari_vfx::core::timeline::{Composition, Effect, EffectType, Layer, LayerType};
+
+const COMP_W: u32 = 3840;
+const COMP_H: u32 = 2160;
+
+fn solid_layer(name: &str, color: [f32; 4], x: f32, w: f32, h: f32) -> Layer {
+    let mut layer = Layer::new(
+        format!("layer_{name}"),
+        name.to_owned(),
+        LayerType::Solid { color },
+        10,
+    );
+    layer.transform.anchor_point = Animatable::new_constant([0.0, 0.0]);
+    layer.transform.position = Animatable::new_constant([x, COMP_H as f32 * 0.5]);
+    layer.transform.scale = Animatable::new_constant([w / (COMP_W as f32) * 100.0, h / (COMP_H as f32) * 100.0]);
+    layer
+}
+
+fn base_comp() -> Composition {
+    let mut comp = Composition::new("contract".into(), "Contract".into(), COMP_W, COMP_H, 30, 10);
+    comp.background_color = [0.05, 0.06, 0.08, 1.0];
+    comp
+}
+
+fn comp_solids() -> Composition {
+    let mut comp = base_comp();
+    comp.layers.push(solid_layer(
+        "a",
+        [0.85, 0.35, 0.2, 1.0],
+        COMP_W as f32 * 0.3,
+        900.0,
+        1200.0,
+    ));
+    comp.layers.push(solid_layer(
+        "b",
+        [0.2, 0.75, 0.4, 1.0],
+        COMP_W as f32 * 0.62,
+        700.0,
+        900.0,
+    ));
+    comp
+}
+
+fn with_effect(mut comp: Composition, effect: Effect) -> Composition {
+    if let Some(layer) = comp.layers.first_mut() {
+        layer.effects_enabled = true;
+        layer.effects.push(effect);
+    }
+    comp
+}
+
+fn report(label: &str, comp: &Composition, scaled: bool, target: (u32, u32), elapsed_ms: u128) {
+    eprintln!(
+        "[preview-cost] {label} target={}x{} path={} scaled={scaled} time_ms={elapsed_ms} raster_px={}",
+        target.0,
+        target.1,
+        if scaled { "scaled" } else { "full+resize" },
+        if scaled {
+            target.0 as u64 * target.1 as u64
+        } else {
+            COMP_W as u64 * COMP_H as u64
+        }
+    );
+}
+
+/// (mean abs diff, fraction of bytes differing by more than 32)
+fn diff_stats(reference: &[u8], actual: &[u8]) -> (f64, f64) {
+    assert_eq!(reference.len(), actual.len(), "buffer sizes must match");
+    let n = reference.len();
+    let mut sum = 0f64;
+    let mut outliers = 0usize;
+    for i in 0..n {
+        let d = (reference[i] as i32 - actual[i] as i32).unsigned_abs();
+        sum += d as f64;
+        if d > 32 {
+            outliers += 1;
+        }
+    }
+    (sum / n as f64, outliers as f64 / n as f64)
+}
+
+fn run_case(label: &str, comp: &Composition, max_mean: f64, max_outlier_frac: f64) {
+    let scaled = preview_uses_scaled_render(comp);
+    let full_start = std::time::Instant::now();
+    let full = render_frame_to_pixels(comp, 0, COMP_W, COMP_H, 0.0, 0);
+    let full_ms = full_start.elapsed().as_millis();
+    eprintln!("[preview-cost] {label} full render {COMP_W}x{COMP_H} time_ms={full_ms}");
+    assert_eq!(full.len(), (COMP_W * COMP_H * 4) as usize);
+
+    for target in [(1920u32, 1080u32), (960u32, 540u32)] {
+        let start = std::time::Instant::now();
+        let preview = render_frame_to_pixels_preview(comp, 0, target.0, target.1, 0.0, 0);
+        let elapsed_ms = start.elapsed().as_millis();
+        report(label, comp, scaled, target, elapsed_ms);
+        assert_eq!(preview.len(), (target.0 * target.1 * 4) as usize);
+        let reference = resize_preview_rgba_for_test(
+            full.clone(),
+            COMP_W,
+            COMP_H,
+            target.0,
+            target.1,
+        )
+        .expect("downscale reference");
+        if std::env::var("KAGARI_PC_DIAG").is_ok() && label == "precomp" {
+            let bbox = |buf: &[u8]| {
+                let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
+                let mut sum = 0u64;
+                for y in 0..target.1 {
+                    for x in 0..target.0 {
+                        let idx = ((y * target.0 + x) * 4) as usize;
+                        let lit = buf[idx] > 60 || buf[idx + 1] > 60;
+                        sum += buf[idx] as u64;
+                        if lit {
+                            x0 = x0.min(x);
+                            y0 = y0.min(y);
+                            x1 = x1.max(x);
+                            y1 = y1.max(y);
+                        }
+                    }
+                }
+                (x0, y0, x1, y1, sum / (target.0 * target.1) as u64)
+            };
+            eprintln!("[pc-diag] t={}x{} preview bbox+avg={:?}", target.0, target.1, bbox(&preview));
+            eprintln!("[pc-diag] t={}x{} refer  bbox+avg={:?}", target.0, target.1, bbox(&reference));
+        }
+        let (mean, outlier_frac) = diff_stats(&reference, &preview);
+        assert!(
+            mean <= max_mean && outlier_frac <= max_outlier_frac,
+            "{label} preview at {}x{} diverged from the downscaled full render: mean={mean:.2} outliers>32={:.3}%",
+            target.0,
+            target.1,
+            outlier_frac * 100.0
+        );
+    }
+}
+
+fn comp_with_precomp() -> Composition {
+    let mut comp = base_comp();
+    let mut inner = Composition::new("inner".into(), "Inner".into(), COMP_W, COMP_H, 30, 10);
+    inner.background_color = [0.05, 0.06, 0.08, 1.0];
+    inner.layers.push(solid_layer(
+        "in",
+        [0.85, 0.35, 0.2, 1.0],
+        COMP_W as f32 * 0.4,
+        900.0,
+        1200.0,
+    ));
+    comp.layers.push(Layer::new(
+        "layer_pre".into(),
+        "Pre".into(),
+        LayerType::PreComp {
+            comp_id: "inner".into(),
+        },
+        10,
+    ));
+    comp.sub_compositions.push(inner);
+    comp
+}
+
+#[test]
+fn preview_resolution_contract_and_cost() {
+    // Class 1 — plain 2D layers: scaled path, tight tolerance.
+    let comp = comp_solids();
+    assert!(preview_uses_scaled_render(&comp));
+    run_case("solids", &comp, 1.0, 0.01);
+
+    // Class 2 — scaler-covered spatial effects (GaussianBlur, DropShadow):
+    // currently on the scaled path via the resolution-invariant allowlist.
+    let comp = with_effect(
+        comp_solids(),
+        Effect {
+            id: "blur".into(),
+            name: "Gaussian Blur".into(),
+            effect_type: EffectType::GaussianBlur {
+                blur_radius: Animatable::new_constant(24.0),
+            },
+            enabled: true,
+        },
+    );
+    assert!(preview_uses_scaled_render(&comp));
+    run_case("blur", &comp, 6.0, 0.02);
+
+    // Class 3 — resolution-variant effect not covered by the parameter
+    // scaler (Mosaic): today this forces the whole composition onto the
+    // full-resolution + resize fallback.
+    let comp = with_effect(
+        comp_solids(),
+        Effect {
+            id: "mosaic".into(),
+            name: "Mosaic".into(),
+            effect_type: EffectType::Mosaic {
+                block_w: Animatable::new_constant(48.0),
+                block_h: Animatable::new_constant(48.0),
+            },
+            enabled: true,
+        },
+    );
+    let scaled_before = preview_uses_scaled_render(&comp);
+    run_case("mosaic", &comp, 1.0, 0.01);
+    eprintln!("[preview-cost] mosaic scaled_before={scaled_before}");
+
+    // Class 4 — nested PreComp: geometry conversions must stay consistent at
+    // reduced preview resolutions (slice-3 regression coverage extended to
+    // the scaled preview path).
+    let comp = comp_with_precomp();
+    run_case("precomp", &comp, 3.0, 0.02);
+}

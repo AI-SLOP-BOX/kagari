@@ -279,6 +279,7 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
                 masks,
                 blend_linear,
                 sorted_idx,
+                render_scale,
             },
         ) {
             Ok(true) => continue,

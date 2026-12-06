@@ -66,6 +66,18 @@ pub fn render_precomp_layers_inner(
 
         let source_frame = layer.effective_render_frame(frame, precomp_comp.fps);
         let (pos, scale, rotation, opacity) = precomp_comp.resolve_world_transform(layer, frame);
+        // The sub buffer is `width` x `height` and represents the full
+        // sub-composition, so layer geometry must be converted from
+        // composition space to this render space exactly like the top-level
+        // layer-preparation pass does. At full resolution the factor is 1 and
+        // this is a no-op; at reduced preview resolutions it keeps nested
+        // content aligned with the parent's scaled preview.
+        let render_scale = super::super::resolution::RenderScale {
+            x: width as f32 / precomp_comp.width.max(1) as f32,
+            y: height as f32 / precomp_comp.height.max(1) as f32,
+        };
+        let pos = render_scale.point(pos);
+        let scale = [scale[0] * render_scale.x, scale[1] * render_scale.y];
         let l_opacity = (opacity / 100.0).clamp(0.0, 1.0);
         if l_opacity < 0.001 {
             continue;

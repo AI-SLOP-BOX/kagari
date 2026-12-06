@@ -305,7 +305,16 @@ fn matte_source_supports_target_resolution(comp: &Composition, layer: &Layer) ->
     })
 }
 
+/// Test/audit hook: reports whether the preview entry renders directly at the
+/// requested target resolution (`true`) or falls back to a full-resolution
+/// render followed by a resize (`false`).
+#[doc(hidden)]
+pub fn preview_uses_scaled_render(comp: &Composition) -> bool {
+    preview_can_render_at_target_resolution(comp)
+}
+
 fn preview_can_render_at_target_resolution(comp: &Composition) -> bool {
+    use postfx::is_scaler_covered_effect;
     !comp.layers.iter().any(|layer| {
         !layer.paint_strokes.is_empty()
             || !layer.roto_brush_strokes.is_empty()
@@ -314,18 +323,29 @@ fn preview_can_render_at_target_resolution(comp: &Composition) -> bool {
             || layer.shape_repeater.is_some()
             || !matte_source_supports_target_resolution(comp, layer)
             || (layer.effects_enabled
-                && layer
-                    .effects
-                    .iter()
-                    .any(|effect| effect.enabled && !is_resolution_invariant_effect(&effect.effect_type)))
+                && layer.effects.iter().any(|effect| {
+                    effect.enabled
+                        && !is_resolution_invariant_effect(&effect.effect_type)
+                        && !is_scaler_covered_effect(&effect.effect_type)
+                }))
             || matches!(
                 layer.layer_type,
-                LayerType::Particle { .. }
-                    | LayerType::PreComp { .. }
-                    | LayerType::Model3D { .. }
+                LayerType::Particle { .. } | LayerType::Model3D { .. }
             )
-            || (layer.is_collapsed && matches!(layer.layer_type, LayerType::PreComp { .. }))
     })
+}
+
+/// Test/audit hook: box-downscale used by the preview fallback path, exposed
+/// so parity tests build references with the same resampling as production.
+#[doc(hidden)]
+pub fn resize_preview_rgba_for_test(
+    pixels: Vec<u8>,
+    source_width: u32,
+    source_height: u32,
+    target_width: u32,
+    target_height: u32,
+) -> Option<Vec<u8>> {
+    resize_preview_rgba(pixels, source_width, source_height, target_width, target_height)
 }
 
 fn resize_preview_rgba(
@@ -343,11 +363,77 @@ fn resize_preview_rgba(
 
     // Filter in premultiplied-alpha space so RGB in transparent pixels cannot
     // bleed into visible edge pixels during downsampling.
-    for pixel in pixels.as_chunks_mut::<4>().0 {
-        let alpha = u16::from(pixel[3]);
-        for channel in &mut pixel[..3] {
-            *channel = ((u16::from(*channel) * alpha + 127) / 255) as u8;
-        }
+    {
+        use rayon::prelude::*;
+        pixels
+            .par_chunks_exact_mut(4)
+            .for_each(|pixel| {
+                let alpha = u16::from(pixel[3]);
+                for channel in &mut pixel[..3] {
+                    *channel = ((u16::from(*channel) * alpha + 127) / 255) as u8;
+                }
+            });
+    }
+    // Integer-factor downscales use a parallel box average: exactly aligned
+    // blocks reproduce the Triangle filter's low-pass behaviour for preview
+    // purposes at a fraction of the single-threaded cost, and preview scales
+    // (Full/Half/Quarter viewport presets) hit this path far more often than
+    // arbitrary ratios.
+    let exact_x = source_width % target_width == 0;
+    let exact_y = source_height % target_height == 0;
+    let factor_x = if exact_x {
+        (source_width / target_width) as usize
+    } else {
+        0
+    };
+    let factor_y = if exact_y {
+        (source_height / target_height) as usize
+    } else {
+        0
+    };
+    if factor_x > 1 && factor_y > 1 {
+        use rayon::prelude::*;
+        let src_stride = source_width as usize * 4;
+        let block = factor_x * factor_y;
+        let mut resized: Vec<u8> = Vec::new();
+        resized
+            .try_reserve_exact(target_width as usize * target_height as usize * 4)
+            .ok()?;
+        resized.resize(target_width as usize * target_height as usize * 4, 0);
+        let target_stride = target_width as usize * 4;
+        resized
+            .par_chunks_exact_mut(target_stride)
+            .enumerate()
+            .for_each(|(ty, dst_row)| {
+                let base_src_y = ty * factor_y * src_stride;
+                for tx in 0..target_width as usize {
+                    let mut acc = [0u32; 4];
+                    for sy in 0..factor_y {
+                        let row_start = base_src_y + sy * src_stride + tx * factor_x * 4;
+                        for sx in 0..factor_x {
+                            let px = &pixels[row_start + sx * 4..row_start + sx * 4 + 4];
+                            acc[0] += u32::from(px[0]);
+                            acc[1] += u32::from(px[1]);
+                            acc[2] += u32::from(px[2]);
+                            acc[3] += u32::from(px[3]);
+                        }
+                    }
+                    let dst = &mut dst_row[tx * 4..tx * 4 + 4];
+                    for (channel, value) in dst.iter_mut().zip(acc) {
+                        *channel = ((value + block as u32 / 2) / block as u32).min(255) as u8;
+                    }
+                    let alpha = u16::from(dst[3]);
+                    if alpha == 0 {
+                        dst[..3].fill(0);
+                    } else {
+                        for channel in &mut dst[..3] {
+                            *channel = ((u16::from(*channel) * 255 + alpha / 2) / alpha)
+                                .min(255) as u8;
+                        }
+                    }
+                }
+            });
+        return Some(resized);
     }
     let image = image::RgbaImage::from_raw(source_width, source_height, pixels)?;
     let mut resized = image::imageops::resize(
@@ -357,15 +443,18 @@ fn resize_preview_rgba(
         image::imageops::FilterType::Triangle,
     )
     .into_raw();
-    for pixel in resized.as_chunks_mut::<4>().0 {
-        let alpha = u16::from(pixel[3]);
-        if alpha == 0 {
-            pixel[..3].fill(0);
-            continue;
-        }
-        for channel in &mut pixel[..3] {
-            *channel = ((u16::from(*channel) * 255 + alpha / 2) / alpha).min(255) as u8;
-        }
+    {
+        use rayon::prelude::*;
+        resized.par_chunks_exact_mut(4).for_each(|pixel| {
+            let alpha = u16::from(pixel[3]);
+            if alpha == 0 {
+                pixel[..3].fill(0);
+                return;
+            }
+            for channel in &mut pixel[..3] {
+                *channel = ((u16::from(*channel) * 255 + alpha / 2) / alpha).min(255) as u8;
+            }
+        });
     }
     Some(resized)
 }
