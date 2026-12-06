@@ -10,9 +10,11 @@
 use kagari_vfx::core::property::Animatable;
 use kagari_vfx::core::software_renderer::{
     preview_uses_scaled_render, render_frame_to_pixels, render_frame_to_pixels_preview,
-    resize_preview_rgba_for_test,
+    resize_preview_rgba_for_test, rgba_buffer_size,
 };
-use kagari_vfx::core::timeline::{Composition, Effect, EffectType, Layer, LayerType};
+use kagari_vfx::core::timeline::{
+    BlendMode, Composition, Effect, EffectType, Layer, LayerType,
+};
 
 const COMP_W: u32 = 3840;
 const COMP_H: u32 = 2160;
@@ -171,6 +173,49 @@ fn comp_with_precomp() -> Composition {
     comp
 }
 
+fn comp_with_color_transforms() -> Composition {
+    let mut comp = comp_solids();
+    let fx = |v: f32| Animatable::new_constant(v);
+    if let Some(layer) = comp.layers.first_mut() {
+        layer.effects_enabled = true;
+        layer.effects.push(Effect {
+            id: "fx_levels".into(),
+            name: "Levels".into(),
+            enabled: true,
+            effect_type: EffectType::Levels {
+                input_black: fx(0.05),
+                input_white: fx(0.95),
+                gamma: fx(1.1),
+                output_black: fx(0.02),
+                output_white: fx(0.98),
+            },
+        });
+    }
+    if let Some(layer) = comp.layers.get_mut(1) {
+        layer.effects_enabled = true;
+        layer.effects.push(Effect {
+            id: "fx_huesat".into(),
+            name: "HueSaturation".into(),
+            enabled: true,
+            effect_type: EffectType::HueSaturation {
+                hue_shift: fx(30.0),
+                saturation: fx(20.0),
+                lightness: fx(5.0),
+            },
+        });
+    }
+    comp
+}
+
+fn comp_with_blend_and_alpha() -> Composition {
+    let mut comp = comp_solids();
+    if let Some(layer) = comp.layers.get_mut(1) {
+        layer.blend_mode = BlendMode::Screen;
+        layer.transform.opacity = Animatable::new_constant(60.0);
+    }
+    comp
+}
+
 #[test]
 fn preview_resolution_contract_and_cost() {
     // Class 1 — plain 2D layers: scaled path, tight tolerance.
@@ -218,4 +263,79 @@ fn preview_resolution_contract_and_cost() {
     // the scaled preview path).
     let comp = comp_with_precomp();
     run_case("precomp", &comp, 3.0, 0.02);
+
+    // Class 5 — resolution-invariant color transforms (Levels / HueSaturation).
+    let comp = comp_with_color_transforms();
+    run_case("colortransform", &comp, 1.5, 0.01);
+
+    // Class 6 — non-normal blend mode plus partial layer opacity.
+    let comp = comp_with_blend_and_alpha();
+    run_case("blend_alpha", &comp, 2.0, 0.015);
+}
+
+/// Compositions far larger than any preview target must still preview through
+/// the scaled path: the preview must neither allocate a full-resolution
+/// composition buffer nor give up because the full buffer would exceed the
+/// raster byte limit.
+#[test]
+fn oversize_comp_preview_limits() {
+    // 8K UHD: 7680x4320 (132 MB full buffer, within the 512 MB limit).
+    let mut comp = Composition::new(
+        "eightk".into(),
+        "8K".into(),
+        7680,
+        4320,
+        30,
+        10,
+    );
+    comp.background_color = [0.05, 0.06, 0.08, 1.0];
+    let mut layer = Layer::new(
+        "layer_big".into(),
+        "Big".into(),
+        LayerType::Solid {
+            color: [0.85, 0.35, 0.2, 1.0],
+        },
+        10,
+    );
+    layer.transform.anchor_point = Animatable::new_constant([0.0, 0.0]);
+    layer.transform.position = Animatable::new_constant([7680.0 * 0.5, 4320.0 * 0.5]);
+    layer.transform.scale = Animatable::new_constant([25.0, 30.0]);
+    comp.layers.push(layer);
+
+    assert!(preview_uses_scaled_render(&comp));
+    let preview = render_frame_to_pixels_preview(&comp, 0, 1920, 1080, 0.0, 0);
+    assert_eq!(preview.len(), (1920 * 1080 * 4) as usize, "8K comp must preview at 1920x1080");
+    let lit = preview.chunks_exact(4).filter(|p| p[0] > 60).count();
+    assert!(lit > 10_000, "8K preview should show the solid, lit={lit}");
+
+    // Beyond the 512 MB full-frame buffer limit: the fallback path would
+    // return no preview at all; the scaled path must still deliver one.
+    let mut comp = Composition::new(
+        "huge".into(),
+        "Huge".into(),
+        11500,
+        11500,
+        30,
+        10,
+    );
+    comp.background_color = [0.05, 0.06, 0.08, 1.0];
+    let mut layer = Layer::new(
+        "layer_huge".into(),
+        "Huge".into(),
+        LayerType::Solid {
+            color: [0.85, 0.35, 0.2, 1.0],
+        },
+        10,
+    );
+    layer.transform.anchor_point = Animatable::new_constant([0.0, 0.0]);
+    layer.transform.position = Animatable::new_constant([12000.0 * 0.5, 12000.0 * 0.5]);
+    layer.transform.scale = Animatable::new_constant([20.0, 20.0]);
+    comp.layers.push(layer);
+
+    assert!(rgba_buffer_size(12000, 12000).is_none(), "12000^2 must exceed the buffer limit");
+    assert!(preview_uses_scaled_render(&comp));
+    let preview = render_frame_to_pixels_preview(&comp, 0, 1920, 1080, 0.0, 0);
+    assert_eq!(preview.len(), (1920 * 1080 * 4) as usize, "beyond-limit comp must still preview at 1920x1080");
+    let lit = preview.chunks_exact(4).filter(|p| p[0] > 60).count();
+    assert!(lit > 10_000, "beyond-limit preview should show the solid, lit={lit}");
 }
