@@ -142,17 +142,30 @@ fn diff_stats(reference: &[u8], actual: &[u8]) -> (f64, f64) {
 }
 
 fn run_case(label: &str, comp: &Composition, max_mean: f64, max_outlier_frac: f64) {
+    run_case_color(label, comp, max_mean, max_outlier_frac, 0.0, 0);
+}
+
+fn run_case_color(
+    label: &str,
+    comp: &Composition,
+    max_mean: f64,
+    max_outlier_frac: f64,
+    exposure_ev: f32,
+    lut_mode: u32,
+) {
     let scaled = preview_uses_scaled_render(comp);
     let full_start = std::time::Instant::now();
-    let (full, full_peak) = with_tracking(|| render_frame_to_pixels(comp, 0, COMP_W, COMP_H, 0.0, 0));
+    let (full, full_peak) =
+        with_tracking(|| render_frame_to_pixels(comp, 0, COMP_W, COMP_H, exposure_ev, lut_mode));
     let full_ms = full_start.elapsed().as_millis();
     eprintln!("[preview-cost] {label} full render {COMP_W}x{COMP_H} time_ms={full_ms} peak_mb={}", full_peak / 1024 / 1024);
     assert_eq!(full.len(), (COMP_W * COMP_H * 4) as usize);
 
     for target in [(1920u32, 1080u32), (960u32, 540u32)] {
         let start = std::time::Instant::now();
-        let (preview, preview_peak) =
-            with_tracking(|| render_frame_to_pixels_preview(comp, 0, target.0, target.1, 0.0, 0));
+        let (preview, preview_peak) = with_tracking(|| {
+            render_frame_to_pixels_preview(comp, 0, target.0, target.1, exposure_ev, lut_mode)
+        });
         let elapsed_ms = start.elapsed().as_millis();
         report(label, comp, scaled, target, elapsed_ms);
         eprintln!(
@@ -335,6 +348,11 @@ fn preview_resolution_contract_and_cost() {
     // render resolution so the copy layout matches the full render.
     let comp = comp_with_shape_repeater();
     run_case("repeater", &comp, 2.0, 0.02);
+
+    // Class 9 — viewer exposure and LUT color transform: per-pixel color
+    // pipeline stages must stay identical on the scaled preview path.
+    let comp = comp_solids();
+    run_case_color("exposure_lut", &comp, 1.0, 0.005, 0.7, 1);
 }
 
 fn comp_with_shape_repeater() -> Composition {
