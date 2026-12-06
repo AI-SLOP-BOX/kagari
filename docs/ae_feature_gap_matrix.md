@@ -170,10 +170,14 @@ leverage, and update the acceptance evidence above only after each slice closes:
    raster-fallback texture collapsed the discrepancy: lit-mask IoU is now
    0.998 with mean lit-pixel difference 4.8/255, and the fixture contract is
    tightened from IoU >= 0.75 / mean <= 80 to IoU >= 0.95 / mean <= 12.
-   Brightness equality remains open with a precise semantic difference: the
-   CPU accumulates echo color in straight alpha (the compositor then
-   premultiplies, giving weight-squared effective brightness on opaque
-   sources) while the GPU draws premultiplied color at the echo weight.
+   The CPU side then received the matching semantic fix: blend_echo_frame's
+   Add operator accumulated the weighted color into straight RGB, which the
+   compositor premultiplied again (opaque echoes rendered at weight-squared
+   brightness); it now accumulates in premultiplied space and recovers the
+   straight color, matching AE and the GPU. Measured parity is lit-mask IoU
+   0.998 with mean lit-pixel difference 2.2/255 (contract tightened to
+   IoU >= 0.99 / mean <= 4); the residual is overlap-region alpha-over vs
+   premul-add ordering plus the ~1px edge ring.
    The investigation also found and fixed a real shader bug: the
    programmable-blend table returned the multiply formula (s * d) for blend
    code 4 (Add), darkening any Add-blended draw routed through that path; a
