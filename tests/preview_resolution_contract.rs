@@ -15,8 +15,9 @@ use kagari_vfx::core::software_renderer::{
     preview_uses_scaled_render, render_frame_to_pixels, render_frame_to_pixels_preview,
     resize_preview_rgba_for_test, rgba_buffer_size,
 };
+use kagari_vfx::core::shape_repeater::ShapeRepeaterOptions;
 use kagari_vfx::core::timeline::{
-    BlendMode, Composition, Effect, EffectType, Layer, LayerType,
+    BlendMode, Composition, Effect, EffectType, Layer, LayerType, ShapeFillType, ShapeType,
 };
 
 const COMP_W: u32 = 3840;
@@ -329,6 +330,44 @@ fn preview_resolution_contract_and_cost() {
     // the same length at reduced preview resolutions.
     let comp = comp_with_motion_blur();
     run_case("motionblur", &comp, 2.0, 0.02);
+
+    // Class 8 — shape repeater: comp-space copy offsets must scale with the
+    // render resolution so the copy layout matches the full render.
+    let comp = comp_with_shape_repeater();
+    run_case("repeater", &comp, 2.0, 0.02);
+}
+
+fn comp_with_shape_repeater() -> Composition {
+    let mut comp = base_comp();
+    let mut layer = Layer::new(
+        "shape".into(),
+        "Repeated Shape".into(),
+        LayerType::Shape {
+            shape_type: ShapeType::Rectangle {
+                width: Animatable::new_constant(480.0),
+                height: Animatable::new_constant(480.0),
+                corner_radius: Animatable::new_constant(0.0),
+            },
+            color: [0.85, 0.35, 0.2, 1.0],
+            stroke_color: [0.0; 4],
+            stroke_width: 0.0,
+            fill_type: ShapeFillType::Solid,
+            extrusion_depth: 0.0,
+            bevel_depth: 0.0,
+        },
+        10,
+    );
+    layer.transform.position = Animatable::new_constant([COMP_W as f32 * 0.25, COMP_H as f32 * 0.5]);
+    // Shape layers use a square composition-width source space.
+    layer.transform.anchor_point =
+        Animatable::new_constant([COMP_W as f32 * 0.5, COMP_W as f32 * 0.5]);
+    layer.shape_repeater = Some(ShapeRepeaterOptions {
+        copies: 4,
+        position_offset: [COMP_W as f32 * 0.1, COMP_H as f32 * 0.12],
+        ..Default::default()
+    });
+    comp.layers.push(layer);
+    comp
 }
 
 fn comp_with_motion_blur() -> Composition {

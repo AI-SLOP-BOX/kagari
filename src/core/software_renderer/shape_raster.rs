@@ -149,10 +149,18 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
             if super::render_cancelled() {
                 return;
             }
-            // Apply repeater transform to center position
+            // Apply repeater transform to center position. The matrix
+            // translation is authored in composition pixels while cx/cy are
+            // render-space, so the translation is scaled into render space
+            // (the factor is 1 in full renders, keeping legacy output).
             let m = &instance.transform_matrix;
-            let rx = cx * m[0][0] + cy * m[0][1] + m[0][2];
-            let ry = cx * m[1][0] + cy * m[1][1] + m[1][2];
+            let (tsx, tsy) = super::resolution::RenderScale::from_dimensions(
+                [ctx.comp.width, ctx.comp.height],
+                [ctx.width, ctx.height],
+            )
+            .map_or((m[0][2], m[1][2]), |rs| (m[0][2] * rs.x, m[1][2] * rs.y));
+            let rx = cx * m[0][0] + cy * m[0][1] + tsx;
+            let ry = cx * m[1][0] + cy * m[1][1] + tsy;
             let copy_bounds_x = bounds_x * (m[0][0].hypot(m[1][0]).max(0.0001));
             let copy_bounds_y = bounds_y * (m[0][1].hypot(m[1][1]).max(0.0001));
             let mut copy_color = base_color;

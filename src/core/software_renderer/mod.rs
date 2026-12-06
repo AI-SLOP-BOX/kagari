@@ -319,7 +319,6 @@ fn preview_can_render_at_target_resolution(comp: &Composition) -> bool {
         !layer.paint_strokes.is_empty()
             || !layer.roto_brush_strokes.is_empty()
             || layer.is_3d
-            || layer.shape_repeater.is_some()
             || !matte_source_supports_target_resolution(comp, layer)
             || (layer.effects_enabled
                 && layer.effects.iter().any(|effect| {
