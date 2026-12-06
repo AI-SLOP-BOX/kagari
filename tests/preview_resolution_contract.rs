@@ -426,6 +426,11 @@ fn preview_resolution_contract_and_cost() {
     // the projection is resolution-invariant by construction.
     let comp = comp_with_3d_card();
     run_case("card3d", &comp, 2.0, 0.02);
+
+    // Class 14 — imported OBJ model: mesh normalization is comp-space and the
+    // near-plane clip no longer depends on the output height.
+    let comp = comp_with_model3d();
+    run_case("model3d", &comp, 2.5, 0.02);
 }
 
 fn comp_with_shape_repeater() -> Composition {
@@ -478,6 +483,29 @@ fn comp_with_3d_card() -> Composition {
     ]);
     layer.transform_3d.rotation =
         Animatable::new_constant([0.0, 28.0, 0.0]);
+    comp.layers.push(layer);
+    comp
+}
+
+fn comp_with_model3d() -> Composition {
+    let obj_path = std::env::temp_dir().join("kagari_preview_contract_model.obj");
+    std::fs::write(
+        &obj_path,
+        "v -1.0 -1.0 0.0\nv 1.0 -1.0 0.0\nv 0.0 1.2 0.0\nv 0.0 0.0 1.0\nf 1 2 3\nf 1 2 4\nf 2 3 4\nf 3 1 4\n",
+    )
+    .expect("write test obj");
+    let mut comp = base_comp();
+    let mut layer = Layer::new(
+        "model".into(),
+        "Model".into(),
+        LayerType::Model3D {
+            path: obj_path.to_string_lossy().to_string(),
+        },
+        10,
+    );
+    layer.transform_3d.position =
+        Animatable::new_constant([COMP_W as f32 * 0.05, 0.0, 300.0]);
+    layer.transform_3d.rotation = Animatable::new_constant([0.0, 35.0, 0.0]);
     comp.layers.push(layer);
     comp
 }

@@ -173,7 +173,12 @@ pub(crate) fn rasterize_model3d_layer(ctx: RasterCtx<'_>) {
         .max(mesh.bbox_max[1] - mesh.bbox_min[1])
         .max(mesh.bbox_max[2] - mesh.bbox_min[2])
         .max(1.0e-4);
-    let scale = (width.min(height) as f32 * 0.72 / extent).max(0.001);
+    // The mesh is normalized into composition-space world units so the model
+    // occupies the same composition-space footprint at every render
+    // resolution; the projection then maps world space onto the output dims.
+    // Sizing from the output dimensions made the model's world size (and with
+    // it the framing) depend on the render resolution.
+    let scale = (comp.width.min(comp.height) as f32 * 0.72 / extent).max(0.001);
     let position = layer.transform_3d.position.evaluate(frame);
     let rotation = layer.transform_3d.rotation.evaluate(frame);
     let model_scale = layer
@@ -384,7 +389,7 @@ pub(crate) fn rasterize_model3d_layer(ctx: RasterCtx<'_>) {
                     has_normal: has_normals,
                 },
             ];
-            let near_depth = (height as f32 * 0.05 + 0.101).max(0.101);
+            let near_depth = (comp.height as f32 * 0.05 + 0.101).max(0.101);
             let (clipped_triangles, clipped_count) =
                 clip_triangle_to_near_plane(model_triangle, near_depth);
             for clipped_triangle in clipped_triangles.into_iter().take(clipped_count) {
@@ -392,8 +397,8 @@ pub(crate) fn rasterize_model3d_layer(ctx: RasterCtx<'_>) {
                     crate::core::timeline::project_point_to_screen_at_frame(
                         &camera,
                         vertex.world,
-                        width as f32,
-                        height as f32,
+                        comp.width as f32,
+                        comp.height as f32,
                         frame,
                     )
                     .filter(|point| point.iter().all(|value| value.is_finite()))

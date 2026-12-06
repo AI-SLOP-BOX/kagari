@@ -323,7 +323,6 @@ fn preview_can_render_at_target_resolution(comp: &Composition) -> bool {
                         && !is_resolution_invariant_effect(&effect.effect_type)
                         && !is_scaler_covered_effect(&effect.effect_type)
                 }))
-            || matches!(layer.layer_type, LayerType::Model3D { .. })
     })
 }
 
