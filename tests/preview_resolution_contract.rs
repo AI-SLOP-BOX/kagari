@@ -7,6 +7,9 @@
 //! path today, pins pixel tolerances per class, and prints the render cost at
 //! each preview scale as workload evidence for docs/ae_feature_gap_matrix.md.
 
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
 use kagari_vfx::core::property::Animatable;
 use kagari_vfx::core::software_renderer::{
     preview_uses_scaled_render, render_frame_to_pixels, render_frame_to_pixels_preview,
@@ -18,6 +21,48 @@ use kagari_vfx::core::timeline::{
 
 const COMP_W: u32 = 3840;
 const COMP_H: u32 = 2160;
+
+/// Peak-outstanding allocation tracking so the workload evidence can show
+/// that the scaled preview path avoids the full-resolution composition
+/// buffer. Only meaningful with --test-threads=1 (the counters are global).
+struct TrackingAllocator;
+static LIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
+static PEAK_BYTES: AtomicUsize = AtomicUsize::new(0);
+static TRACKING_ENABLED: AtomicBool = AtomicBool::new(false);
+
+unsafe impl GlobalAlloc for TrackingAllocator {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let ptr = System.alloc(layout);
+        if !ptr.is_null() && TRACKING_ENABLED.load(Ordering::Relaxed) {
+            let live = LIVE_BYTES.fetch_add(layout.size(), Ordering::Relaxed) + layout.size();
+            PEAK_BYTES.fetch_max(live, Ordering::Relaxed);
+        }
+        ptr
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        if TRACKING_ENABLED.load(Ordering::Relaxed) {
+            LIVE_BYTES.fetch_sub(layout.size(), Ordering::Relaxed);
+        }
+        System.dealloc(ptr, layout)
+    }
+}
+
+#[global_allocator]
+static GLOBAL_ALLOCATOR: TrackingAllocator = TrackingAllocator;
+
+fn with_tracking<T>(f: impl FnOnce() -> T) -> (T, usize) {
+    TRACKING_ENABLED.store(true, Ordering::Relaxed);
+    PEAK_BYTES.store(0, Ordering::Relaxed);
+    // Counters are process-global and earlier renders may retain cached
+    // buffers, so report the peak growth during this window only.
+    let live_start = LIVE_BYTES.load(Ordering::Relaxed);
+    let result = f();
+    let peak = PEAK_BYTES
+        .load(Ordering::Relaxed)
+        .saturating_sub(live_start);
+    TRACKING_ENABLED.store(false, Ordering::Relaxed);
+    (result, peak)
+}
 
 fn solid_layer(name: &str, color: [f32; 4], x: f32, w: f32, h: f32) -> Layer {
     let mut layer = Layer::new(
@@ -98,16 +143,24 @@ fn diff_stats(reference: &[u8], actual: &[u8]) -> (f64, f64) {
 fn run_case(label: &str, comp: &Composition, max_mean: f64, max_outlier_frac: f64) {
     let scaled = preview_uses_scaled_render(comp);
     let full_start = std::time::Instant::now();
-    let full = render_frame_to_pixels(comp, 0, COMP_W, COMP_H, 0.0, 0);
+    let (full, full_peak) = with_tracking(|| render_frame_to_pixels(comp, 0, COMP_W, COMP_H, 0.0, 0));
     let full_ms = full_start.elapsed().as_millis();
-    eprintln!("[preview-cost] {label} full render {COMP_W}x{COMP_H} time_ms={full_ms}");
+    eprintln!("[preview-cost] {label} full render {COMP_W}x{COMP_H} time_ms={full_ms} peak_mb={}", full_peak / 1024 / 1024);
     assert_eq!(full.len(), (COMP_W * COMP_H * 4) as usize);
 
     for target in [(1920u32, 1080u32), (960u32, 540u32)] {
         let start = std::time::Instant::now();
-        let preview = render_frame_to_pixels_preview(comp, 0, target.0, target.1, 0.0, 0);
+        let (preview, preview_peak) =
+            with_tracking(|| render_frame_to_pixels_preview(comp, 0, target.0, target.1, 0.0, 0));
         let elapsed_ms = start.elapsed().as_millis();
         report(label, comp, scaled, target, elapsed_ms);
+        eprintln!(
+            "[preview-mem] {label} target={}x{} peak_mb={} (full-frame buffer would be {} MB)",
+            target.0,
+            target.1,
+            preview_peak / 1024 / 1024,
+            COMP_W as usize * COMP_H as usize * 4 / 1024 / 1024
+        );
         assert_eq!(preview.len(), (target.0 * target.1 * 4) as usize);
         let reference = resize_preview_rgba_for_test(
             full.clone(),
@@ -303,7 +356,11 @@ fn oversize_comp_preview_limits() {
     comp.layers.push(layer);
 
     assert!(preview_uses_scaled_render(&comp));
-    let preview = render_frame_to_pixels_preview(&comp, 0, 1920, 1080, 0.0, 0);
+    let (preview, peak) = with_tracking(|| render_frame_to_pixels_preview(&comp, 0, 1920, 1080, 0.0, 0));
+    eprintln!(
+        "[preview-mem] eightk target=1920x1080 peak_mb={} (full-frame buffer would be 132 MB)",
+        peak / 1024 / 1024
+    );
     assert_eq!(preview.len(), (1920 * 1080 * 4) as usize, "8K comp must preview at 1920x1080");
     let lit = preview.chunks_exact(4).filter(|p| p[0] > 60).count();
     assert!(lit > 10_000, "8K preview should show the solid, lit={lit}");
@@ -334,7 +391,15 @@ fn oversize_comp_preview_limits() {
 
     assert!(rgba_buffer_size(12000, 12000).is_none(), "12000^2 must exceed the buffer limit");
     assert!(preview_uses_scaled_render(&comp));
-    let preview = render_frame_to_pixels_preview(&comp, 0, 1920, 1080, 0.0, 0);
+    let (preview, peak) = with_tracking(|| render_frame_to_pixels_preview(&comp, 0, 1920, 1080, 0.0, 0));
+    eprintln!(
+        "[preview-mem] huge target=1920x1080 peak_mb={} (full-frame buffer would exceed the 512 MB limit)",
+        peak / 1024 / 1024
+    );
+    assert!(
+        peak < 400 * 1024 * 1024,
+        "beyond-limit preview must not allocate a full-resolution buffer, peak={peak}"
+    );
     assert_eq!(preview.len(), (1920 * 1080 * 4) as usize, "beyond-limit comp must still preview at 1920x1080");
     let lit = preview.chunks_exact(4).filter(|p| p[0] > 60).count();
     assert!(lit > 10_000, "beyond-limit preview should show the solid, lit={lit}");
