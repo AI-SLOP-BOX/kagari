@@ -340,8 +340,20 @@ pub(crate) fn apply_post_fx(ctx: PostFxCtx<'_>) {
             comp.height as f32,
             frame,
         )
-        .map(|[x, y]| [x * width as f32, y * height as f32])
-        .unwrap_or([cx, cy]);
+        // Light attenuation distances are measured against light positions in
+        // composition pixels, so the shading center must be expressed in the
+        // same space (this matches the GPU uniform builder and keeps 3D
+        // shading resolution-invariant; it used to mix render-space screen
+        // coordinates with composition-space light positions, changing the
+        // attenuation at every non-native render resolution).
+        .map(|[x, y]| [x * comp.width as f32, y * comp.height as f32])
+        // When the projection is undefined (camera coplanar with the layer),
+        // fall back to the layer center expressed in the same composition
+        // space as the light positions, not the render-space crop center.
+        .unwrap_or([
+            cx * comp.width as f32 / width.max(1) as f32,
+            cy * comp.height as f32 / height.max(1) as f32,
+        ]);
         let shade = layer_3d_shading(comp, layer, frame, shade_center[0], shade_center[1]);
         let shade_avg = ((shade[0] + shade[1] + shade[2]) / 3.0).clamp(0.0, 3.0);
         if (shade_avg - 1.0).abs() > 0.01 {

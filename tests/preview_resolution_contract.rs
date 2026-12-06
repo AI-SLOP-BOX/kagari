@@ -197,6 +197,45 @@ fn run_case_at(
             target.1,
         )
         .expect("downscale reference");
+        if std::env::var("KAGARI_PC_DIAG").is_ok() && label == "card3d" {
+            let bbox = |buf: &[u8]| {
+                let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
+                let mut sum = 0u64;
+                for y in 0..target.1 {
+                    for x in 0..target.0 {
+                        let idx = ((y * target.0 + x) * 4) as usize;
+                        let lit = buf[idx] > 60;
+                        sum += buf[idx] as u64;
+                        if lit {
+                            x0 = x0.min(x);
+                            y0 = y0.min(y);
+                            x1 = x1.max(x);
+                            y1 = y1.max(y);
+                        }
+                    }
+                }
+                (x0, y0, x1, y1, sum / (target.0 * target.1) as u64)
+            };
+            eprintln!("[3d-diag] t={}x{} preview bbox+avg={:?}", target.0, target.1, bbox(&preview));
+            eprintln!("[3d-diag] t={}x{} refer  bbox+avg={:?}", target.0, target.1, bbox(&reference));
+            let direct = render_frame_to_pixels(comp, 0, target.0, target.1, 0.0, 0);
+            let (dm, _df) = diff_stats(&reference, &direct);
+            eprintln!("[3d-diag] t={}x{} direct-render mean_vs_reference={dm:.2}", target.0, target.1);
+            if let Ok(dir) = std::env::var("KAGARI_PC_DUMP") {
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = image::RgbaImage::from_raw(target.0, target.1, preview.clone())
+                    .unwrap()
+                    .save(format!("{dir}/card3d_preview_{}x{}.png", target.0, target.1));
+                let _ = image::RgbaImage::from_raw(target.0, target.1, reference.clone())
+                    .unwrap()
+                    .save(format!("{dir}/card3d_refer_{}x{}.png", target.0, target.1));
+                let _ = image::RgbaImage::from_raw(target.0, target.1, direct.clone())
+                    .unwrap()
+                    .save(format!("{dir}/card3d_direct_{}x{}.png", target.0, target.1));
+                let full_img = image::RgbaImage::from_raw(COMP_W, COMP_H, full.clone()).unwrap();
+                let _ = full_img.save(format!("{dir}/card3d_full.png"));
+            }
+        }
         if std::env::var("KAGARI_PC_DIAG").is_ok() && label == "precomp" {
             let bbox = |buf: &[u8]| {
                 let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
@@ -382,6 +421,11 @@ fn preview_resolution_contract_and_cost() {
     // gate no longer needs to exclude them.
     let comp = comp_with_roto_strokes_and_mask();
     run_case("roto", &comp, 2.0, 0.02);
+
+    // Class 13 — 3D card: the projective pipeline resolves through NDC, so
+    // the projection is resolution-invariant by construction.
+    let comp = comp_with_3d_card();
+    run_case("card3d", &comp, 2.0, 0.02);
 }
 
 fn comp_with_shape_repeater() -> Composition {
@@ -413,6 +457,27 @@ fn comp_with_shape_repeater() -> Composition {
         position_offset: [COMP_W as f32 * 0.1, COMP_H as f32 * 0.12],
         ..Default::default()
     });
+    comp.layers.push(layer);
+    comp
+}
+
+fn comp_with_3d_card() -> Composition {
+    let mut comp = base_comp();
+    let mut layer = solid_layer(
+        "card3d",
+        [0.85, 0.35, 0.2, 1.0],
+        COMP_W as f32 * 0.5,
+        COMP_W as f32 * 0.3,
+        COMP_H as f32 * 0.45,
+    );
+    layer.is_3d = true;
+    layer.transform_3d.position = Animatable::new_constant([
+        COMP_W as f32 * 0.1,
+        -(COMP_H as f32) * 0.05,
+        0.0,
+    ]);
+    layer.transform_3d.rotation =
+        Animatable::new_constant([0.0, 28.0, 0.0]);
     comp.layers.push(layer);
     comp
 }

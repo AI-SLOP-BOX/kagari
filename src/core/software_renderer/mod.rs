@@ -316,8 +316,7 @@ pub fn preview_uses_scaled_render(comp: &Composition) -> bool {
 fn preview_can_render_at_target_resolution(comp: &Composition) -> bool {
     use postfx::is_scaler_covered_effect;
     !comp.layers.iter().any(|layer| {
-        layer.is_3d
-            || !matte_source_supports_target_resolution(comp, layer)
+        !matte_source_supports_target_resolution(comp, layer)
             || (layer.effects_enabled
                 && layer.effects.iter().any(|effect| {
                     effect.enabled
