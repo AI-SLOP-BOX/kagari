@@ -20,6 +20,12 @@ use crate::core::timeline::TrackerPoint;
 // bounded analysis size for 4K and larger compositions.
 const ROTO_FLOW_MAX_DIMENSION: f32 = 320.0;
 const ROTO_FLOW_SEARCH_RADIUS: i32 = 8;
+
+/// Enables `[roto-flow-diag]` instrumentation for optical-flow propagation
+/// diagnostics (same pattern as `KAGARI_ECHO_DIAG`).
+fn roto_flow_diag_enabled() -> bool {
+    std::env::var("KAGARI_ROTO_FLOW_DIAG").is_ok()
+}
 // A single-frame color re-segmentation can absorb nearby people or background
 // regions. Keep those jumps from replacing the motion-warped matte wholesale.
 pub(super) const ROTO_MAX_RESEGMENT_AREA_RATIO: f32 = 1.35;
@@ -259,6 +265,14 @@ where
         boundary = anchor_boundary.clone();
         let mut propagated_strokes = anchor_strokes.clone();
         let mut last_subject_velocity: Option<[f32; 2]> = None;
+        // Short window of recent interior-consensus samples. Block-matching
+        // flow quantizes sub-pixel motion to the neighbouring integer offsets
+        // (true 2.4px/frame alternates between 2.0 and 3.0), so the raw
+        // per-frame consensus makes the velocity guard lock onto whichever
+        // integer the anchor frame happened to produce. Averaging the window
+        // recovers the sub-pixel mean without letting a brief occlusion
+        // mixture dominate (robust for <=2 outlier frames in 5).
+        let mut consensus_history: Vec<[f32; 2]> = Vec::new();
         // Occlusion riding state: how many frames the matte has coasted on
         // the subject velocity without an accepted refinement, and whether a
         // widened-margin acquisition attempt has been made since the last
@@ -359,6 +373,36 @@ where
                     height,
                     last_subject_velocity,
                 );
+            // Window-smooth the raw consensus before the velocity guards see
+            // it. A hijacked (opposite-moving occluder) sample never enters
+            // the window, so the mean stays owned by the subject's motion.
+            let smoothed_consensus: Option<[f32; 2]> = match boundary_consensus {
+                Some(c) => {
+                    let hijacked = match last_subject_velocity {
+                        Some(v) => {
+                            let speed_sq = v[0] * v[0] + v[1] * v[1];
+                            speed_sq >= 0.25 && c[0] * v[0] + c[1] * v[1] < 0.0
+                        }
+                        None => false,
+                    };
+                    if !hijacked {
+                        if consensus_history.len() >= 5 {
+                            consensus_history.remove(0);
+                        }
+                        consensus_history.push(c);
+                    }
+                    if consensus_history.is_empty() {
+                        Some(c)
+                    } else {
+                        let n = consensus_history.len() as f32;
+                        let sum = consensus_history
+                            .iter()
+                            .fold([0.0f32; 2], |acc, s| [acc[0] + s[0], acc[1] + s[1]]);
+                        Some([sum[0] / n, sum[1] / n])
+                    }
+                }
+                None => None,
+            };
             // If an opposite-moving occluder hijacked the consensus flow, fall back to
             // the subject's established velocity rather than dragging the matte backward.
             // Occlusion-safe velocity handling: while the subject has an
@@ -370,13 +414,15 @@ where
             // consensus updates the estimate. Without an established
             // velocity, adopt the consensus as the initial estimate.
             let mut rode_velocity = false;
-            let effective_consensus = match (boundary_consensus, last_subject_velocity) {
+            let effective_consensus = match (smoothed_consensus, last_subject_velocity) {
                 (Some(c), Some(v)) => {
                     let speed_sq = v[0] * v[0] + v[1] * v[1];
                     let consensus_sq = c[0] * c[0] + c[1] * c[1];
-                    let dot = c[0] * v[0] + c[1] * v[1];
-                    if speed_sq >= 0.25 && dot < 0.0 {
-                        // Hijack: an opposite-moving occluder owns the
+                    let raw_hijacked = boundary_consensus
+                        .map(|r| r[0] * v[0] + r[1] * v[1] < 0.0)
+                        .unwrap_or(false);
+                    if speed_sq >= 0.25 && raw_hijacked {
+                        // Hijack: an opposite-moving occluder owns the raw
                         // interior consensus. Ride the established velocity.
                         warped_boundary =
                             super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
@@ -386,31 +432,52 @@ where
                         // Occlusion stall (or heavily diluted consensus): keep
                         // translating by the established velocity so the
                         // boundary stays with the subject through the occlusion.
+                        // Decay the stored velocity gently toward the smoothed
+                        // consensus so a *sustained* stall (real deceleration,
+                        // or a stale velocity left over from a crossing) can
+                        // recover, while a brief occlusion barely moves it.
                         warped_boundary =
                             super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
                         rode_velocity = true;
+                        last_subject_velocity =
+                            Some([0.8 * v[0] + 0.2 * c[0], 0.8 * v[1] + 0.2 * c[1]]);
                         Some(v)
-                    } else if speed_sq >= 0.25
-                        && consensus_sq > 1.25 * speed_sq
-                    {
-                        // Sudden large acceleration of the consensus is more
-                        // likely a partial-occlusion mixture than real subject
-                        // acceleration; hold the established velocity.
+                    } else if speed_sq >= 0.25 && consensus_sq > 1.25 * speed_sq {
+                        // Sustained speed-up beyond the established velocity.
+                        // Hold the established velocity for this frame but
+                        // blend toward the smoothed consensus so real walking
+                        // acceleration re-arms the guard instead of locking
+                        // the matte at the first frame's estimate.
                         warped_boundary =
                             super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
                         rode_velocity = true;
+                        last_subject_velocity =
+                            Some([0.5 * v[0] + 0.5 * c[0], 0.5 * v[1] + 0.5 * c[1]]);
                         Some(v)
                     } else {
+                        // Comparable consensus: trust the smoothed motion.
                         last_subject_velocity = Some(c);
+                        warped_boundary =
+                            super::motion_prior::translate_polygon(&pre_warp_boundary, c, width, height);
                         Some(c)
                     }
                 }
                 (Some(c), None) => {
                     last_subject_velocity = Some(c);
+                    warped_boundary =
+                        super::motion_prior::translate_polygon(&pre_warp_boundary, c, width, height);
                     Some(c)
                 }
                 (None, v) => v,
             };
+            if roto_flow_diag_enabled() {
+                let cdx = boundary_consensus.map(|c| c[0]).unwrap_or(f32::NAN);
+                let wcx =
+                    warped_boundary.iter().map(|p| p[0]).sum::<f32>() / warped_boundary.len().max(1) as f32;
+                eprintln!(
+                    "[roto-flow-diag] f={next_frame} consensus_dx={cdx:.3} rode={rode_velocity} warped_centroid_x={wcx:.2}",
+                );
+            }
             boundary = warped_boundary;
             if rode_velocity {
                 riding_frames += 1;
@@ -489,6 +556,14 @@ where
                 } else {
                     ROTO_MAX_RESEGMENT_AREA_RATIO
                 };
+                if roto_flow_diag_enabled() {
+                    let rcx = refined_boundary
+                        .iter()
+                        .map(|p| p[0])
+                        .sum::<f32>()
+                        / refined_boundary.len().max(1) as f32;
+                    eprintln!("[roto-flow-diag] f={next_frame} resegment_centroid_x={rcx:.2}");
+                }
                 if is_plausible_resegment_area_with_limit(
                     &anchor_boundary,
                     &refined_boundary,
