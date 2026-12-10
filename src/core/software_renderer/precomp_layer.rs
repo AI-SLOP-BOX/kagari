@@ -131,9 +131,13 @@ pub(crate) fn render_precomp_layer(
                 let pc_by = pc_h * 0.5;
 
                 let lo_x = ((pc_cx - pc_bx) * inv_w - 2.0).floor().max(0.0) as u32;
-                let hi_x = ((pc_cx + pc_bx) * inv_w + 2.0).ceil().min(width as f32 - 1.0) as u32;
+                let hi_x = ((pc_cx + pc_bx) * inv_w + 2.0)
+                    .ceil()
+                    .min(width as f32 - 1.0) as u32;
                 let lo_y = ((pc_cy - pc_by) * inv_h - 2.0).floor().max(0.0) as u32;
-                let hi_y = ((pc_cy + pc_by) * inv_h + 2.0).ceil().min(height as f32 - 1.0) as u32;
+                let hi_y = ((pc_cy + pc_by) * inv_h + 2.0)
+                    .ceil()
+                    .min(height as f32 - 1.0) as u32;
                 if pc_bx > 0.0 && pc_by > 0.0 && lo_x <= hi_x && lo_y <= hi_y {
                     let precomp_width = hi_x - lo_x + 1;
                     let precomp_height = hi_y - lo_y + 1;
@@ -203,8 +207,14 @@ pub(crate) fn render_precomp_layer(
                         }
                     }
 
-                    let matte_pixels = match render_matte_buffer(comp, layer, frame, width, height, super::resolution::RenderScale::FULL)
-                    {
+                    let matte_pixels = match render_matte_buffer(
+                        comp,
+                        layer,
+                        frame,
+                        width,
+                        height,
+                        super::resolution::RenderScale::FULL,
+                    ) {
                         Ok(matte) => matte,
                         Err(()) => return Err(()),
                     };

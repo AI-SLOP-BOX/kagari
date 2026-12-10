@@ -2201,7 +2201,7 @@ Validation: remote Linux `cargo clippy --offline --all-features --bin kagari-stu
 
 ## Media import maintainability follow-up: import, proxies, and asset placement separated
 
-Split the 1,094-line Studio media module into media import/relinking (755 lines), proxy management (259 lines), and project-asset placement (86 lines). This keeps background import lifecycle separate from proxy lifecycle, while preserving the existing `AfterEffectsStudio` method entry points used by the action router.
+Split the 1,094-line Studio media module into media import/relinking (755 lines), proxy management (259 lines), and project-asset placement (86 lines). This keeps background import lifecycle separate from proxy lifecycle, while preserving the existing `KagariStudio` method entry points used by the action router.
 
 Validation: remote Linux `cargo clippy --offline --all-features --bin kagari-studio -- -D warnings` passed; `cargo fmt --all -- --check` and `git diff --check` passed. This is a structural refactor, so no tests were added or run. Additional oversized modules remain; the repository-wide 800-line rule is still in progress.
 
@@ -2213,7 +2213,7 @@ Validation: remote Linux `cargo clippy --offline --all-features --bin kagari-stu
 
 ## Shape and effect operation maintainability follow-up
 
-Brought two near-limit editor modules under the 800-line cap by separating effect creation from parameter/order/keyframe editing (`effect_ops.rs`: 457 lines; `effect_edit_ops.rs`: 378) and shape editing from shape-layer creation (`shape_ops.rs`: 695; `shape_creation.rs`: 142). Existing `AfterEffectsStudio` method names and action call sites are unchanged.
+Brought two near-limit editor modules under the 800-line cap by separating effect creation from parameter/order/keyframe editing (`effect_ops.rs`: 457 lines; `effect_edit_ops.rs`: 378) and shape editing from shape-layer creation (`shape_ops.rs`: 695; `shape_creation.rs`: 142). Existing `KagariStudio` method names and action call sites are unchanged.
 
 Validation: remote Linux `cargo clippy --offline --all-features --bin kagari-studio -- -D warnings` passed; `cargo fmt --all -- --check` and `git diff --check` passed. This is a structural-only change. Larger event routing and binding modules still exceed 800 lines and remain the next refactor targets.
 
@@ -2255,7 +2255,7 @@ Validation: `cargo fmt --all -- --check`, `git diff --check`, and `cargo clippy 
 
 ## Studio layer operations maintainability follow-up
 
-Split the 1,579-line `layer_ops.rs` implementation into style, scene arrangement, keyframe, layer structure, transform, and layer creation modules. Each operation keeps its existing `AfterEffectsStudio` method name and call sites; the largest extracted module is 399 lines.
+Split the 1,579-line `layer_ops.rs` implementation into style, scene arrangement, keyframe, layer structure, transform, and layer creation modules. Each operation keeps its existing `KagariStudio` method name and call sites; the largest extracted module is 399 lines.
 
 Validation: `cargo fmt --all -- --check`, `git diff --check`, and `cargo clippy --offline --all-features --bin kagari-studio -- -D warnings` pass. No tests were run for this behavior-preserving refactor.
 
@@ -2285,7 +2285,7 @@ Validation: `cargo clippy --offline --all-features --all-targets -- -D warnings`
 
 ## Project I/O module split
 
-Split the 1,019-line AmeUI Studio project I/O module by responsibility: preferences and settings (`project_io/settings.rs`, 447 lines), project open/save/autosave (`project_io/save.rs`, 400 lines), and asset relinking plus AmeUI reload (`project_io/assets.rs`, 178 lines). The entry module is now 8 lines. Existing `AfterEffectsStudio` method names and call sites are preserved.
+Split the 1,019-line AmeUI Studio project I/O module by responsibility: preferences and settings (`project_io/settings.rs`, 447 lines), project open/save/autosave (`project_io/save.rs`, 400 lines), and asset relinking plus AmeUI reload (`project_io/assets.rs`, 178 lines). The entry module is now 8 lines. Existing `KagariStudio` method names and call sites are preserved.
 
 Review finding follow-up: autosave backup copying/pruning, project serialization, directory creation, and atomic file writing now run on a joined background worker. The canvas path only takes an immutable project snapshot, launches one worker, and polls completion. Manual save, project replacement, and orderly shutdown join a pending save so an older snapshot cannot write after those operations. Completion compares both project generation/path and preview revision; newer edits keep the project dirty. Failed jobs retry after approximately five seconds instead of waiting the configured full interval. Project cloning still occurs on the UI thread to create a safe immutable snapshot and may remain noticeable for exceptionally large projects; a copy-on-write or immutable project model would be needed to move that cost safely.
 
@@ -3165,7 +3165,7 @@ Kagari permits up to 10,000,000 frames per composition, and the FFmpeg exporter 
 
 Validation: AmeUI Studio offline `cargo check`, `rustfmt --check src/bin/ame_studio/export_video.rs`, `git diff --check`, and the 800-line source audit passed. The existing `block 0.1.6` future-incompatibility notice remains. Automated tests were not run.
 
-Video-export shutdown follow-up: blocking on a full progress channel while delivering the terminal event could deadlock `AfterEffectsStudio::drop`, which cancels and joins the worker after the UI stops polling. Progress remains bounded and nonblocking; terminal success/error now uses a separate single-slot shared handoff polled by the UI. This preserves terminal status during normal operation without allowing shutdown to block on a full notification queue. Validation: AmeUI Studio offline check, `rustfmt --check`, `git diff --check`, and the 800-line source audit passed. Automated tests were not run.
+Video-export shutdown follow-up: blocking on a full progress channel while delivering the terminal event could deadlock `KagariStudio::drop`, which cancels and joins the worker after the UI stops polling. Progress remains bounded and nonblocking; terminal success/error now uses a separate single-slot shared handoff polled by the UI. This preserves terminal status during normal operation without allowing shutdown to block on a full notification queue. Validation: AmeUI Studio offline check, `rustfmt --check`, `git diff --check`, and the 800-line source audit passed. Automated tests were not run.
 
 ## PNG and EXR sequence progress events stay bounded
 
@@ -3554,7 +3554,7 @@ AmeUI integration review found the primary Audio Mixer emitted one full componen
 
 Follow-up on the Audio Mixer virtualization: the public AmeUI API reports visible ranges to the runtime but does not expose a range-backed binding provider to app hosts. Full `List<Record>` construction and selection/key scans therefore remain for large data sources even when the ViewTree is windowed. Added AmeUI **REQ-355** with the 100,000-layer reproduction, API contract, owner split, and measurable acceptance criteria to `/Users/dev/Desktop/AI-SLOP-Family/AmeUI/リクエスト.md`; Kagari tracks only the host migration after that API lands. AmeUI ledger `git diff --check` passed.
 
-AmeUI host API audit found Kagari's `AfterEffectsStudio` implemented only `shared_view_tree()`, which calls `AmeRuntime::view_tree()` and clones the cached `ViewTree` on each host request. AmeUI exposes `try_shared_view_tree_arc()` specifically so the native event loop can retain the runtime's cached `Arc<ViewTree>`. Kagari now forwards that method to its `AmeRuntime`, avoiding the full tree clone on the primary host path while preserving the owned-tree fallback. Validation: AmeUI Studio `cargo check`, strict AmeUI-bin Clippy, source size (318 lines), and `git diff --check` passed; no large-tree allocation benchmark was run.
+AmeUI host API audit found Kagari's `KagariStudio` implemented only `shared_view_tree()`, which calls `AmeRuntime::view_tree()` and clones the cached `ViewTree` on each host request. AmeUI exposes `try_shared_view_tree_arc()` specifically so the native event loop can retain the runtime's cached `Arc<ViewTree>`. Kagari now forwards that method to its `AmeRuntime`, avoiding the full tree clone on the primary host path while preserving the owned-tree fallback. Validation: AmeUI Studio `cargo check`, strict AmeUI-bin Clippy, source size (318 lines), and `git diff --check` passed; no large-tree allocation benchmark was run.
 
 Large-list UI audit found more Ame components expanding candidate/target rows without a window: track-matte source layers and motion-tracker source/target layers can each approach the 100,000-layer composition limit; masks and per-layer effects have 10,000-item validation ceilings. These vertical lists now use bounded windowed `ForEach` viewports with stable keys and row estimates. Validation: `amec check` of the complete Kagari app passed, AmeUI Studio `cargo check` passed, all edited components are under 120 lines, and `git diff --check` passed. No long-list UI was opened, so nested-scroll usability and row-height estimates still need application-level inspection.
 

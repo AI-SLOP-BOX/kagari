@@ -4,6 +4,7 @@ mod prepare;
 
 #[derive(Clone)]
 pub(super) struct LayerMultipassPlan {
+    #[allow(clippy::type_complexity)]
     pub(super) steps: Vec<(
         LayerUniform,
         Option<usize>,

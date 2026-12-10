@@ -1,9 +1,12 @@
 component AssetImportPanel() {
   DropTarget(action: import_dropped_file) {
     Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(10) { VStack(spacing: 6) {
-      HStack(spacing: 6, align_items: center) {
-        Svg("<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg>", 14, 14)
-        Text("{t.panel_import_assets}", size: 14).weight(semibold)
+      Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
+        HStack(spacing: 6, align_items: center) {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg>", 14, 14)
+          Text("{t.panel_import_assets}", size: 14).weight(semibold)
+          Spacer
+        }
       }
       Wrap(item_spacing: 4, line_spacing: 4) {
         Button("{t.import_image}", action: import_image_layer, tone: secondary, size: small)
@@ -20,11 +23,14 @@ component AssetImportPanel() {
 }
 
 component ProjectAssetPanel() {
-  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(10) { VStack(spacing: 8) {
-    HStack(spacing: 5, align_items: center) {
-      If(asset_folder_has_parent) { Text("{t.proj_assets_title} / {asset_folder_name}", size: 14) } else { Text("{t.proj_assets_title}", size: 14) }
-      If(asset_folder_has_parent) { IconButton("arrow_up", action: leave_project_asset_folder, tone: ghost, size: small) }
-      Spacer
+  Card(padding: 6, spacing: 5, hover_strength: 0.0, hover_elevation: 0.0) { VStack(spacing: 6) {
+    Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 5, align_items: center) {
+        Icon("folder_open", 14)
+        If(asset_folder_has_parent) { Text("{t.proj_assets_title} / {asset_folder_name}", size: 14).weight(semibold) } else { Text("{t.proj_assets_title}", size: 14).weight(semibold) }
+        If(asset_folder_has_parent) { IconButton("arrow_up", action: leave_project_asset_folder, tone: ghost, size: small).tooltip("Up One Folder") }
+        Spacer
+      }
     }
     Accordion("{t.new_folder_acc}") {
       HStack(spacing: 5) {
@@ -66,7 +72,9 @@ component ProjectAssetPanel() {
     }
     If(has_project_assets) {
       If(project_asset_grid_mode) {
-        Canvas("kagari.asset_grid").frame(height: 180)
+        Surface(padding: 2, spacing: 0, radius: 6, border: true, background: "#090b0f") {
+          Canvas("kagari.asset_grid").frame(height: 180)
+        }
       } else {
         VirtualList(project_assets, asset, key: id, height: 150, row_height: 76, overscan: 5, variable_height: true) {
             HStack(spacing: 5, align_items: center) {
@@ -113,7 +121,7 @@ component ProjectAssetPanel() {
         If(asset_folder_has_parent) { Caption("{t.folder_empty}") } else { Caption("{t.no_project_assets}") }
       }
     }
-  } } }
+  } }
 }
 
 component ProjectAssetBrowser() {
@@ -130,11 +138,23 @@ component SceneAssetBrowser() {
 }
 
 component AssetPreviewPanel() {
-  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 5) {
-    Text("{t.asset_preview_title}", size: 14)
-    Canvas("kagari.asset_preview").frame(height: 230)
+  Card(padding: 6, spacing: 5, hover_strength: 0.0, hover_elevation: 0.0) { VStack(spacing: 5) {
+    Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 5, align_items: center) {
+        Text("{t.asset_preview_title}", size: 14).weight(semibold)
+        Spacer
+      }
+    }
+    Surface(padding: 2, spacing: 0, radius: 6, border: true, background: "#090b0f") {
+      Canvas("kagari.asset_preview").frame(height: 230)
+    }
     Caption("{selected_project_asset_preview_status}")
-  } } }
+    If(ui_locale != "" && has_selected_project_asset) {
+      Wrap(item_spacing: 4, line_spacing: 4) {
+        Button("{t.insert_at_playhead}", action: place_selected_project_asset_at_playhead, tone: secondary, size: small)
+      }
+    }
+  } }
 }
 
 component AssetPanel() {

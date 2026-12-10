@@ -233,7 +233,7 @@ pub(super) fn collect_missing_composition_assets(
                         if !resolve(lut_path).exists() {
                             missing.push(format!("{} (LUT): {lut_path}", layer.name));
                         } else if let Err(err) =
-                            kagari_vfx::core::ocio_color::Lut3D::load_lut_file(&resolve(lut_path))
+                            kagari_vfx::core::ocio_color::Lut3D::load_lut_file(resolve(lut_path))
                         {
                             missing
                                 .push(format!("{} (invalid LUT): {lut_path} ({err})", layer.name));

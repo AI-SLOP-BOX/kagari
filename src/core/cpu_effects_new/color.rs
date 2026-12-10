@@ -196,9 +196,9 @@ pub fn apply_color_space_convert(pixels: &mut [u8], _width: u32, _height: u32, m
                 }
                 // 2: Sony S-Log3 to Linear
                 2 => {
-                    const CUT: f32 = 171.210_294_692_9 / 1023.0;
+                    const CUT: f32 = 171.210_3 / 1023.0;
                     if v <= CUT {
-                        (v * 1023.0 - 95.0) * 0.01125 / (171.210_294_692_9 - 95.0)
+                        (v * 1023.0 - 95.0) * 0.01125 / (171.210_3 - 95.0)
                     } else {
                         10.0f32.powf((v * 1023.0 - 420.0) / 261.5) * 0.19 - 0.01
                     }
@@ -206,7 +206,7 @@ pub fn apply_color_space_convert(pixels: &mut [u8], _width: u32, _height: u32, m
                 // 3: Linear to Sony S-Log3
                 3 => {
                     if v < 0.01125 {
-                        (v * (171.210_294_692_9 - 95.0) / 0.01125 + 95.0) / 1023.0
+                        (v * (171.210_3 - 95.0) / 0.01125 + 95.0) / 1023.0
                     } else {
                         (420.0 + ((v + 0.01) / 0.19).max(0.0001).log10() * 261.5) / 1023.0
                     }

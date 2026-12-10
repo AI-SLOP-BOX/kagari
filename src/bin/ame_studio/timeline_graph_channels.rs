@@ -420,7 +420,7 @@ pub(crate) fn graph_value_range(keys: &[(u32, f32)]) -> (f32, f32) {
     (low - padding, high + padding)
 }
 
-pub(crate) fn graph_interpolation_label(
+pub(crate) fn graph_interpolation_kind(
     layer: &kagari_vfx::core::timeline::Layer,
     camera: Option<&kagari_vfx::core::timeline::Camera3D>,
     light: Option<&kagari_vfx::core::timeline::Light3D>,
@@ -429,8 +429,7 @@ pub(crate) fn graph_interpolation_label(
     effect_parameter_id: Option<&str>,
     channel: GraphChannel,
     frame: u32,
-) -> Option<String> {
-    use kagari_vfx::core::keyframe::InterpolationType;
+) -> Option<kagari_vfx::core::keyframe::InterpolationType> {
     let kind = match channel {
         GraphChannel::PositionX | GraphChannel::PositionY => {
             layer.transform.position.keyframes().and_then(|keys| {
@@ -626,6 +625,30 @@ pub(crate) fn graph_interpolation_label(
             })
         }
     }?;
+    Some(kind)
+}
+
+pub(crate) fn graph_interpolation_label(
+    layer: &kagari_vfx::core::timeline::Layer,
+    camera: Option<&kagari_vfx::core::timeline::Camera3D>,
+    light: Option<&kagari_vfx::core::timeline::Light3D>,
+    mask_id: Option<&str>,
+    effect_id: Option<&str>,
+    effect_parameter_id: Option<&str>,
+    channel: GraphChannel,
+    frame: u32,
+) -> Option<String> {
+    use kagari_vfx::core::keyframe::InterpolationType;
+    let kind = graph_interpolation_kind(
+        layer,
+        camera,
+        light,
+        mask_id,
+        effect_id,
+        effect_parameter_id,
+        channel,
+        frame,
+    )?;
     Some(
         match kind {
             InterpolationType::Linear => "直線",

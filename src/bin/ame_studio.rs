@@ -34,8 +34,6 @@ pub(crate) use ame_studio_parallel_preview::*;
 mod ame_studio_effect_edit_ops;
 #[path = "ame_studio/effect_ops.rs"]
 mod ame_studio_effect_ops;
-#[path = "ame_studio/rust_i18n.rs"]
-mod ame_studio_rust_i18n;
 #[path = "ame_studio/engine_hub_handlers/mod.rs"]
 mod ame_studio_engine_hub_handlers;
 #[path = "ame_studio/event_editor_workspace_handlers.rs"]
@@ -79,6 +77,8 @@ mod ame_studio_layer_controls;
 mod ame_studio_media_import;
 #[path = "ame_studio/media_proxy.rs"]
 mod ame_studio_media_proxy;
+#[path = "ame_studio/studio_prefs_runtime.rs"]
+mod ame_studio_prefs_runtime;
 #[path = "ame_studio/preset_ops.rs"]
 mod ame_studio_preset_ops;
 #[path = "ame_studio/pro_trim_shuttle.rs"]
@@ -89,8 +89,8 @@ mod ame_studio_project_io;
 mod ame_studio_roto_brush;
 #[path = "ame_studio/roto_brush_messages.rs"]
 mod ame_studio_roto_brush_messages;
-#[path = "ame_studio/studio_prefs_runtime.rs"]
-mod ame_studio_prefs_runtime;
+#[path = "ame_studio/rust_i18n.rs"]
+mod ame_studio_rust_i18n;
 #[path = "ame_studio/sync_assets.rs"]
 mod ame_studio_sync_assets;
 #[path = "ame_studio/sync_bindings.rs"]
@@ -122,10 +122,12 @@ mod ame_studio_viewport;
 #[path = "ame_studio/viewport_gizmos.rs"]
 mod ame_studio_viewport_gizmos;
 pub(crate) use ame_studio_viewport_gizmos::*;
+#[path = "ame_studio/viewport_hud.rs"]
+mod ame_studio_viewport_hud;
 #[path = "ame_studio/viewport_overlays.rs"]
 mod ame_studio_viewport_overlays;
 
-pub struct AfterEffectsStudio {
+pub struct KagariStudio {
     ui: AmeRuntime,
     app_event_sender: Option<ame_ui::app::AppEventSender>,
     assets: AssetStore,
@@ -159,8 +161,20 @@ pub struct AfterEffectsStudio {
     flowchart_zoom: f64,
     node_graph_pan: [f64; 2],
     node_graph_zoom: f64,
+    #[allow(clippy::type_complexity)]
     node_graph_drag_wire: Option<(u64, (f64, f64), (f64, f64))>,
     node_graph_live_preview: bool,
+    node_graph_viewer_1: Option<u64>,
+    node_graph_viewer_2: Option<u64>,
+    node_graph_bypassed_ids: std::collections::HashSet<u64>,
+    node_graph_groups: Vec<(String, Vec<u64>)>,
+    audio_console_bounds: Option<(f64, f64, f64, f64)>,
+    audio_console_drag_layer_id: Option<String>,
+    audio_console_scroll: f64,
+    audio_plugin_status: String,
+    detected_audio_plugins: Vec<kagari_vfx::core::hirari_plugin_bridge::DetectedAudioPlugin>,
+    local_ai_status: String,
+    local_ai_models: Vec<kagari_vfx::core::local_ai_models::LocalAiModel>,
     engine_hub_expanded: bool,
     corner_pin_drag: Option<usize>,
     tutorial_step: usize,
@@ -221,6 +235,8 @@ pub struct AfterEffectsStudio {
     grid_visible: bool,
     grid_spacing: f64,
     safe_area_visible: bool,
+    thirds_guide_visible: bool,
+    checkerboard_visible: bool,
     color_management: String,
     gamma: String,
     hdr_enabled: bool,
@@ -285,9 +301,10 @@ pub struct AfterEffectsStudio {
     timeline_start_frame: f64,
     timeline_vertical_scroll: f64,
     virtual_list_ranges: std::collections::HashMap<String, std::ops::Range<usize>>,
-    workspace_left_ratios: [f64; 15],
-    workspace_center_ratios: [f64; 15],
-    workspace_vertical_ratios: [f64; 15],
+    workspace_left_ratios: [f64; 16],
+    workspace_center_ratios: [f64; 16],
+    workspace_vertical_ratios: [f64; 16],
+    dock_workspace_layout: String,
     dock_swap_sides: bool,
     dock_timeline_top: bool,
     dock_left_panel: String,
@@ -304,9 +321,12 @@ pub struct AfterEffectsStudio {
     graph_smoother_tolerance: f64,
     graph_wiggle_freq: f64,
     graph_wiggle_amp: f64,
+    pub(crate) graph_speed_mode: bool,
     mask_auto_trace_threshold: f64,
     mask_caf_mode: String,
+    #[allow(clippy::type_complexity)]
     viewport_scale_drag: Option<(String, [f32; 2], [f32; 2], [f64; 2])>,
+    viewport_scale_axis: ScaleGizmoAxis,
     viewport_rotation_drag: Option<ViewportRotationDrag>,
     viewport_hover_pos: Option<[f64; 2]>,
     timeline_hover_pos: Option<[f64; 2]>,
@@ -339,6 +359,7 @@ pub struct AfterEffectsStudio {
     timeline_work_area_drag: Option<TimelineWorkAreaDragMode>,
     timeline_snap_frame: Option<u32>,
     expanded_timeline_layers: std::collections::HashSet<String>,
+    timeline_prop_filter: TimelinePropFilter,
     timeline_prop_drag: Option<(String, TimelinePropKind, u32)>,
     copied_layer: Option<kagari_vfx::core::timeline::Layer>,
     copied_layers: Vec<kagari_vfx::core::timeline::Layer>,
@@ -353,6 +374,11 @@ pub struct AfterEffectsStudio {
     timeline_snap_enabled: bool,
     graph_channel: GraphChannel,
     graph_key_drag: Option<GraphKeyDrag>,
+    graph_bezier_drag: Option<GraphBezierDrag>,
+    copied_graph_keyframe: Option<CopiedGraphKeyframe>,
+    copied_layer_transform: Option<ame_studio_layer_ops::CopiedLayerTransform>,
+    copied_layer_effects: Vec<kagari_vfx::core::timeline::Effect>,
+    copied_layer_masks: Vec<kagari_vfx::core::mask::Mask>,
     flowchart_wire_drag: Option<FlowchartWireDrag>,
     color_scope_mode: ColorScopeMode,
     color_wheel_drag: Option<ColorWheelDrag>,
@@ -472,10 +498,10 @@ pub(crate) use ame_studio_preferences_storage::*;
 #[path = "ame_studio/preferences.rs"]
 mod ame_studio_preferences;
 
-#[path = "ame_studio/app_init.rs"]
-mod ame_studio_app_init;
 #[path = "ame_studio/app_icon_assets.rs"]
 mod ame_studio_app_icon_assets;
+#[path = "ame_studio/app_init.rs"]
+mod ame_studio_app_init;
 
 #[path = "ame_studio/methods.rs"]
 mod ame_studio_methods;
@@ -527,7 +553,7 @@ mod ame_studio_playback_ops;
 #[path = "ame_studio/viewport_text_edit.rs"]
 mod ame_studio_viewport_text_edit;
 
-impl Drop for AfterEffectsStudio {
+impl Drop for KagariStudio {
     fn drop(&mut self) {
         self.audio_playback.stop();
         if let Some(cancel) = &self.render_cancel {
@@ -562,22 +588,13 @@ impl Drop for AfterEffectsStudio {
             "workspace_vertical_ratios",
             serde_json::json!(self.workspace_vertical_ratios),
         );
-        let _ = write_preference(
-            "dock_swap_sides",
-            serde_json::json!(self.dock_swap_sides),
-        );
+        let _ = write_preference("dock_swap_sides", serde_json::json!(self.dock_swap_sides));
         let _ = write_preference(
             "dock_timeline_top",
             serde_json::json!(self.dock_timeline_top),
         );
-        let _ = write_preference(
-            "dock_left_panel",
-            serde_json::json!(self.dock_left_panel),
-        );
-        let _ = write_preference(
-            "dock_right_panel",
-            serde_json::json!(self.dock_right_panel),
-        );
+        let _ = write_preference("dock_left_panel", serde_json::json!(self.dock_left_panel));
+        let _ = write_preference("dock_right_panel", serde_json::json!(self.dock_right_panel));
         if let Some(job) = self.video_import.take() {
             if let Some(worker) = job.worker {
                 let _ = worker.join();
@@ -619,6 +636,10 @@ mod ame_studio_app_canvas_draw;
 mod ame_studio_app_canvas_pointer_graph_viewport;
 #[path = "ame_studio/app_canvas_pointer_timeline_flowchart.rs"]
 mod ame_studio_app_canvas_pointer_timeline_flowchart;
+#[path = "ame_studio/app_menus.rs"]
+mod ame_studio_app_menus;
+#[path = "ame_studio/app_shortcuts.rs"]
+mod ame_studio_app_shortcuts;
 pub(crate) use ame_studio_roto_brush::*;
 
 #[path = "ame_studio/timeline_asset_preview.rs"]
@@ -639,6 +660,9 @@ pub(crate) use ame_studio_timeline_graph_interpolation::*;
 #[path = "ame_studio/timeline_graph_tools.rs"]
 mod ame_studio_timeline_graph_tools;
 pub(crate) use ame_studio_timeline_graph_tools::*;
+#[path = "ame_studio/timeline_graph_clipboard.rs"]
+mod ame_studio_timeline_graph_clipboard;
+pub(crate) use ame_studio_timeline_graph_clipboard::*;
 #[path = "ame_studio/timeline_graph_keyframes.rs"]
 mod ame_studio_timeline_graph_keyframes;
 pub(crate) use ame_studio_timeline_graph_keyframes::*;
@@ -722,7 +746,7 @@ fn project_asset_can_move_to_folder(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    app::run(AfterEffectsStudio::new()?)?;
+    app::run(KagariStudio::new()?)?;
     Ok(())
 }
 

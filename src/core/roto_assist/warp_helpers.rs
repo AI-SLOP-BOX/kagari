@@ -7,7 +7,6 @@ use super::motion_prior::{
     constrain_matte_to_dilated_boundary_cancellable, roto_motion_prior_margin, try_filled_vec,
 };
 use super::segmentation::{retain_component_at_seed, trace_contour_to_polygon};
-use crate::core::roto_brush_engine::RotoStrokeType;
 
 /// Builds foreground seed strokes from a grid of boundary-interior points
 /// whose color matches the anchor foreground palette. Used after occlusion
@@ -24,8 +23,12 @@ pub(super) fn seed_strokes_from_palette(
     if palette.is_empty() || boundary.len() < 3 {
         return Vec::new();
     }
-    let (mut min_x, mut max_x, mut min_y, mut max_y) =
-        (f32::INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::NEG_INFINITY);
+    let (mut min_x, mut max_x, mut min_y, mut max_y) = (
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+    );
     for p in boundary {
         min_x = min_x.min(p[0]);
         max_x = max_x.max(p[0]);
@@ -187,14 +190,7 @@ pub(crate) fn resegment_propagated_boundary(
     } else {
         ROTO_MAX_RESEGMENT_AREA_RATIO
     };
-    if !is_plausible_resegment_area_with_limit(
-        previous_boundary,
-        &polygon,
-        max_area_ratio,
-        true,
-    ) {
-        let pa = polygon_area(previous_boundary);
-        let ca = polygon_area(&polygon);
+    if !is_plausible_resegment_area_with_limit(previous_boundary, &polygon, max_area_ratio, true) {
         return None;
     }
     Some(resample_closed_polygon(
@@ -221,6 +217,7 @@ pub(super) fn latest_foreground_seed(
         })
 }
 
+#[cfg(test)]
 pub(super) fn is_plausible_resegment_area(previous: &[[f32; 2]], candidate: &[[f32; 2]]) -> bool {
     is_plausible_resegment_area_with_limit(
         previous,

@@ -424,6 +424,23 @@ pub(super) struct GraphKeyDrag {
 }
 
 #[derive(Clone)]
+pub(super) struct GraphBezierDrag {
+    pub(super) layer_id: String,
+    pub(super) channel: GraphChannel,
+    pub(super) segment_start_frame: u32,
+    pub(super) is_outgoing: bool,
+    pub(super) start_frame: u32,
+    pub(super) end_frame: u32,
+    pub(super) start_val: f32,
+    pub(super) end_val: f32,
+    pub(super) min_value: f32,
+    pub(super) max_value: f32,
+    pub(super) mask_id: Option<String>,
+    pub(super) effect_id: Option<String>,
+    pub(super) effect_parameter_id: Option<String>,
+}
+
+#[derive(Clone)]
 pub(super) struct MaskVertexDrag {
     pub(super) layer_id: String,
     pub(super) mask_id: String,
@@ -580,15 +597,17 @@ pub(super) enum Workspace {
     LayerStyle,
     Color,
     CameraLight,
+    Dock,
 }
 
-pub(super) const WORKSPACE_LEFT_DEFAULTS: [f64; 15] = [
-    0.22, 0.22, 0.30, 0.20, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.34, 0.22, 0.22, 0.22, 0.22,
+pub(super) const WORKSPACE_LEFT_DEFAULTS: [f64; 16] = [
+    0.22, 0.22, 0.30, 0.20, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.34, 0.22, 0.22, 0.22, 0.22, 0.22,
 ];
-pub(super) const WORKSPACE_CENTER_DEFAULTS: [f64; 15] = [
-    0.70, 0.62, 0.72, 0.70, 0.70, 0.70, 0.62, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70,
+pub(super) const WORKSPACE_CENTER_DEFAULTS: [f64; 16] = [
+    0.70, 0.62, 0.72, 0.70, 0.70, 0.70, 0.62, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70,
 ];
 pub(super) const WORKSPACE_VERTICAL_DEFAULT: f64 = 0.54;
+pub(super) const DEFAULT_DOCK_WORKSPACE_LAYOUT: &str = r#"{"root":{"type":"split","id":"root","axis":"horizontal","ratio":0.22,"first":{"type":"tabs","id":"left_dock","panels":["project","assets","scene"],"active":"project"},"second":{"type":"split","id":"main_split","axis":"horizontal","ratio":0.72,"first":{"type":"split","id":"center_split","axis":"vertical","ratio":0.56,"first":{"type":"tabs","id":"viewer_dock","panels":["viewer"],"active":"viewer"},"second":{"type":"tabs","id":"timeline_dock","panels":["timeline","graph"],"active":"timeline"}},"second":{"type":"tabs","id":"right_dock","panels":["properties","effects","color"],"active":"properties"}}}}"#;
 
 impl Workspace {
     pub(super) fn index(self) -> usize {
@@ -608,6 +627,7 @@ impl Workspace {
             Self::LayerStyle => 12,
             Self::Color => 13,
             Self::CameraLight => 14,
+            Self::Dock => 15,
         }
     }
 }

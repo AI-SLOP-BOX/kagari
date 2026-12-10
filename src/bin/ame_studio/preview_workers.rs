@@ -43,16 +43,14 @@ impl SharedGpuRendererSlot {
         f: impl FnOnce(&mut kagari_vfx::core::renderer::WgpuRenderer) -> Option<T>,
     ) -> Option<T> {
         let should_init = self.renderer.is_none()
-            && (self.init_failures == 0 || self.init_failures % GPU_INIT_RETRY_EVERY == 0);
+            && (self.init_failures == 0 || self.init_failures.is_multiple_of(GPU_INIT_RETRY_EVERY));
         if should_init {
             self.renderer = Self::create_renderer();
             if self.renderer.is_none() {
                 self.init_failures += 1;
             }
         }
-        let Some(renderer) = self.renderer.as_mut() else {
-            return None;
-        };
+        let renderer = self.renderer.as_mut()?;
         match f(renderer) {
             Some(value) => {
                 self.render_failures = 0;
@@ -178,6 +176,15 @@ pub(super) fn render_export_pixels_gpu_or_cpu(
             .saturating_mul(height as usize)
             .saturating_mul(4);
         if pixels.len() == expected {
+            if let Some(doc) = composition.node_graph.as_ref() {
+                return doc.evaluate_rgba8(
+                    width,
+                    height,
+                    pixels,
+                    composition.fps,
+                    composition.pixel_aspect,
+                );
+            }
             return pixels;
         }
     }
@@ -419,7 +426,7 @@ pub(crate) fn spawn_waveform_decoder() -> (
     (request_tx, result_rx)
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     fn audio_waveform_file_revision(path: &str) -> u64 {
         kagari_vfx::core::media_revision::media_file_revision(std::path::Path::new(path))
     }

@@ -123,7 +123,7 @@ pub(super) fn cmd_frame(
         let flat = render_f32_flat(&mut None)?;
         let mut hdr_over_white = 0usize;
         let mut peak_luma = 0.0f32;
-        for px in flat.chunks_exact(4) {
+        for px in flat.as_chunks::<4>().0 {
             if px[0] > 1.0 || px[1] > 1.0 || px[2] > 1.0 {
                 hdr_over_white += 1;
             }

@@ -79,7 +79,7 @@ pub(crate) fn viewport_preview_cache_eviction_key(
         })
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn viewport_preview_limit(&self) -> f64 {
         let mut preview_limit: f64 = match self.playback_quality.as_str() {
             "full" => 1920.0,
@@ -495,6 +495,12 @@ impl AfterEffectsStudio {
                     None
                 };
             let draw_img = filtered_image.as_ref().unwrap_or(&image);
+            if self.checkerboard_visible {
+                self.draw_checkerboard_background(
+                    scene,
+                    Rect::new(left, top, left + draw_width, top + draw_height),
+                );
+            }
             if self.viewport_wipe_enabled {
                 let split_x =
                     (left + draw_width * self.viewport_wipe_split.clamp(0.05, 0.95)).round() + 0.5;
@@ -679,6 +685,23 @@ impl AfterEffectsStudio {
                     None,
                     &Line::new((cx, cy - 10.0), (cx, cy + 10.0)),
                 );
+                for (p0, p1) in [
+                    ((cx, frame.y0), (cx, frame.y0 + 8.0)),
+                    ((cx, frame.y1 - 8.0), (cx, frame.y1)),
+                    ((frame.x0, cy), (frame.x0 + 8.0, cy)),
+                    ((frame.x1 - 8.0, cy), (frame.x1, cy)),
+                ] {
+                    scene.stroke(
+                        &Stroke::new(1.0),
+                        Affine::IDENTITY,
+                        cross_color,
+                        None,
+                        &Line::new(p0, p1),
+                    );
+                }
+            }
+            if self.thirds_guide_visible && draw_width > 12.0 && draw_height > 12.0 {
+                self.draw_thirds_guide_overlay(scene, frame, draw_width, draw_height);
             }
             if self.grid_visible && draw_width > 8.0 && draw_height > 8.0 {
                 let spacing = self.grid_spacing.clamp(8.0, 512.0);

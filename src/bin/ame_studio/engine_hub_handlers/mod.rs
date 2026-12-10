@@ -7,7 +7,7 @@ mod node_graph_canvas;
 mod tests;
 mod tests_preview;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(super) fn render_small_rgba_f32(&self) -> (u32, u32, Vec<f32>) {
         let comp = self.project_model.active_composition();
         let w = 64u32;
@@ -25,7 +25,7 @@ impl AfterEffectsStudio {
     }
 
     pub(crate) fn handle_engine_hub_action(&mut self, action_name: &str) -> bool {
-        match action_name {
+        let handled = match action_name {
             "engine_analyze_color_scopes" => {
                 let (w, h, rgba) = self.render_small_rgba_f32();
                 let picked = kagari_vfx::core::color_scopes::pick_hdr_color_region(
@@ -75,7 +75,12 @@ impl AfterEffectsStudio {
                     &mut rgba,
                     &kagari_vfx::core::pro_keyer::ProKeyerParams::default(),
                 );
-                let opaque = rgba.chunks_exact(4).filter(|px| px[3] > 0.5).count();
+                let opaque = rgba
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .filter(|px| px[3] > 0.5)
+                    .count();
                 self.engine_hub_status = format!(
                     "ProKeyer 実行完了: 残存不透明ピクセル {opaque} / {}",
                     rgba.len() / 4
@@ -90,7 +95,7 @@ impl AfterEffectsStudio {
                     kagari_vfx::core::premult_guard::AlphaMode::Premultiplied,
                 );
                 tagged.with_safe_color_grade(|px| {
-                    for ch in px.chunks_exact_mut(4) {
+                    for ch in px.as_chunks_mut::<4>().0 {
                         ch[0] = (ch[0] * 1.05).min(1.0);
                     }
                 });
@@ -142,7 +147,7 @@ impl AfterEffectsStudio {
             }
             "engine_run_roto_refine" => {
                 let (w, h, rgba) = self.render_small_rgba_f32();
-                let matte: Vec<f32> = rgba.chunks_exact(4).map(|px| px[3]).collect();
+                let matte: Vec<f32> = rgba.as_chunks::<4>().0.iter().map(|px| px[3]).collect();
                 let refined = kagari_vfx::core::roto_refine::refine_roto_matte(
                     &rgba,
                     &matte,
@@ -278,13 +283,13 @@ impl AfterEffectsStudio {
                             custom_bezier: Some([0.22, 1.0, 0.36, 1.0]),
                         };
                         layer.transform.scale.add_keyframe(
-                            kagari_vfx::core::keyframe::Keyframe::new(f0, [0.0, 0.0], ease.clone()),
+                            kagari_vfx::core::keyframe::Keyframe::new(f0, [0.0, 0.0], ease),
                         );
                         layer.transform.scale.add_keyframe(
                             kagari_vfx::core::keyframe::Keyframe::new(
                                 f0 + 10,
                                 [112.0, 112.0],
-                                ease.clone(),
+                                ease,
                             ),
                         );
                         layer.transform.scale.add_keyframe(
@@ -482,6 +487,42 @@ impl AfterEffectsStudio {
                 }
                 true
             }
+            "node_graph_preset_key_grade" => {
+                self.node_graph_insert_before_out(
+                    "ProKeyer",
+                    kagari_vfx::core::compositor_node_graph::NodeKind::ProKeyer(Default::default()),
+                );
+                self.node_graph_insert_before_out(
+                    "ColorGrade",
+                    kagari_vfx::core::compositor_node_graph::NodeKind::ColorWheelGrade(
+                        Default::default(),
+                    ),
+                );
+                self.node_graph_status = "Key & Grade チェーンを追加しました".to_owned();
+                true
+            }
+            "node_graph_preset_cinematic_glow" => {
+                self.node_graph_insert_before_out(
+                    "ColorGrade",
+                    kagari_vfx::core::compositor_node_graph::NodeKind::ColorWheelGrade(
+                        Default::default(),
+                    ),
+                );
+                #[cfg(feature = "wgpu")]
+                self.node_graph_insert_before_out(
+                    "OpticalGlow",
+                    kagari_vfx::core::compositor_node_graph::NodeKind::SapphireOptical(
+                        Default::default(),
+                    ),
+                );
+                #[cfg(not(feature = "wgpu"))]
+                self.node_graph_insert_before_out(
+                    "GlowBlur",
+                    kagari_vfx::core::compositor_node_graph::NodeKind::GaussianBlur { sigma: 8.0 },
+                );
+                self.node_graph_status = "Cinematic Glow チェーンを追加しました".to_owned();
+                true
+            }
             "node_graph_add_saber" => {
                 #[cfg(feature = "wgpu")]
                 self.node_graph_insert_before_out(
@@ -631,6 +672,12 @@ impl AfterEffectsStudio {
                 );
                 true
             }
+            "node_graph_fit_view" => {
+                self.node_graph_pan = [0.0, 0.0];
+                self.node_graph_zoom = 1.0;
+                self.node_graph_status = "DAGビューを全体フィットしました".to_owned();
+                true
+            }
             "toggle_node_graph_preview" => {
                 self.node_graph_live_preview = !self.node_graph_live_preview;
                 self.preview_revision = self.preview_revision.wrapping_add(1);
@@ -640,6 +687,66 @@ impl AfterEffectsStudio {
                 } else {
                     "DAGライブ合成モード: OFF".to_owned()
                 };
+                true
+            }
+            "node_graph_assign_viewer_1" => {
+                if let Some(id) = self.node_graph_selected_id {
+                    self.node_graph_viewer_1 = if self.node_graph_viewer_1 == Some(id) {
+                        None
+                    } else {
+                        Some(id)
+                    };
+                    self.node_graph_status =
+                        format!("Viewer 1 割り当て: {:?}", self.node_graph_viewer_1);
+                }
+                true
+            }
+            "node_graph_assign_viewer_2" => {
+                if let Some(id) = self.node_graph_selected_id {
+                    self.node_graph_viewer_2 = if self.node_graph_viewer_2 == Some(id) {
+                        None
+                    } else {
+                        Some(id)
+                    };
+                    self.node_graph_status =
+                        format!("Viewer 2 割り当て: {:?}", self.node_graph_viewer_2);
+                }
+                true
+            }
+            "node_graph_toggle_bypass" => {
+                if let Some(id) = self.node_graph_selected_id {
+                    if !self.node_graph_bypassed_ids.remove(&id) {
+                        self.node_graph_bypassed_ids.insert(id);
+                        self.node_graph_status = format!("ノード #{id} をバイパスしました");
+                    } else {
+                        self.node_graph_status = format!("ノード #{id} のバイパスを解除しました");
+                    }
+                    self.preview_revision = self.preview_revision.wrapping_add(1);
+                    self.preview_cache.clear();
+                }
+                true
+            }
+            "node_graph_group_selected" => {
+                if let Some(id) = self.node_graph_selected_id {
+                    if let Some(pos) = self
+                        .node_graph_groups
+                        .iter()
+                        .position(|(_, ids)| ids.contains(&id))
+                    {
+                        self.node_graph_groups.remove(pos);
+                        self.node_graph_status = format!("ノード #{id} のグループを解除しました");
+                    } else {
+                        let mut members = vec![id];
+                        for edge in &self.compositor_graph.edges {
+                            if edge.from == id && !members.contains(&edge.to) {
+                                members.push(edge.to);
+                            }
+                        }
+                        let group_name = format!("Group {}", self.node_graph_groups.len() + 1);
+                        self.node_graph_groups.push((group_name.clone(), members));
+                        self.node_graph_status = format!("{group_name} を作成しました");
+                    }
+                }
                 true
             }
             "engine_hub_toggle" => {
@@ -663,6 +770,13 @@ impl AfterEffectsStudio {
                 true
             }
             _ => false,
+        };
+        if handled
+            && (action_name.starts_with("node_graph_")
+                || action_name == "toggle_node_graph_preview")
+        {
+            self.sync_node_graph_to_composition();
         }
+        handled
     }
 }

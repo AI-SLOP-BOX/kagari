@@ -178,7 +178,8 @@ mod tests {
         );
 
         let mut out = vec![0.0_f32; 16 * 16 * 4];
-        let processed = evaluate_scanline_roi(&mut out, 16, 16, bbox, |_, _| [0.25, 0.5, 0.75, 1.0]);
+        let processed =
+            evaluate_scanline_roi(&mut out, 16, 16, bbox, |_, _| [0.25, 0.5, 0.75, 1.0]);
         assert_eq!(processed, 12); // Only 4x3 = 12 pixels evaluated out of 256!
     }
 }

@@ -441,13 +441,16 @@ pub fn apply_simple_choker(pixels: &mut [u8], choke_amount: f32) {
     use rayon::prelude::*;
     let k = 1.0 - (choke_amount * 0.01).clamp(-1.0, 1.0);
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
-        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
-            return;
-        }
-        let a = px[3] as f32 / 255.0;
-        px[3] = (a * k * 255.0).round().clamp(0.0, 255.0) as u8;
-    });
+    pixels
+        .par_chunks_exact_mut(4)
+        .enumerate()
+        .for_each(|(i, px)| {
+            if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
+                return;
+            }
+            let a = px[3] as f32 / 255.0;
+            px[3] = (a * k * 255.0).round().clamp(0.0, 255.0) as u8;
+        });
 }
 
 // 10. Matte Choker
@@ -471,37 +474,43 @@ pub fn apply_tint(pixels: &mut [u8], black_to: [u8; 3], white_to: [u8; 3], amoun
     use rayon::prelude::*;
     let k = amount.clamp(0.0, 1.0);
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
-        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
-            return;
-        }
-        let luma = (px[0] as f32 * 0.299 + px[1] as f32 * 0.587 + px[2] as f32 * 0.114) / 255.0;
-        for c in 0..3 {
-            let tinted = black_to[c] as f32 + (white_to[c] as f32 - black_to[c] as f32) * luma;
-            let orig = px[c] as f32;
-            px[c] = (orig + (tinted - orig) * k).round() as u8;
-        }
-    });
+    pixels
+        .par_chunks_exact_mut(4)
+        .enumerate()
+        .for_each(|(i, px)| {
+            if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
+                return;
+            }
+            let luma = (px[0] as f32 * 0.299 + px[1] as f32 * 0.587 + px[2] as f32 * 0.114) / 255.0;
+            for c in 0..3 {
+                let tinted = black_to[c] as f32 + (white_to[c] as f32 - black_to[c] as f32) * luma;
+                let orig = px[c] as f32;
+                px[c] = (orig + (tinted - orig) * k).round() as u8;
+            }
+        });
 }
 
 // 12. Tritone
 pub fn apply_tritone(pixels: &mut [u8], shadow_c: [u8; 3], mid_c: [u8; 3], high_c: [u8; 3]) {
     use rayon::prelude::*;
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
-        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
-            return;
-        }
-        let luma = (px[0] as f32 * 0.299 + px[1] as f32 * 0.587 + px[2] as f32 * 0.114) / 255.0;
-        for c in 0..3 {
-            let val = if luma < 0.5 {
-                shadow_c[c] as f32 + (mid_c[c] as f32 - shadow_c[c] as f32) * (luma * 2.0)
-            } else {
-                mid_c[c] as f32 + (high_c[c] as f32 - mid_c[c] as f32) * ((luma - 0.5) * 2.0)
-            };
-            px[c] = val.round() as u8;
-        }
-    });
+    pixels
+        .par_chunks_exact_mut(4)
+        .enumerate()
+        .for_each(|(i, px)| {
+            if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
+                return;
+            }
+            let luma = (px[0] as f32 * 0.299 + px[1] as f32 * 0.587 + px[2] as f32 * 0.114) / 255.0;
+            for c in 0..3 {
+                let val = if luma < 0.5 {
+                    shadow_c[c] as f32 + (mid_c[c] as f32 - shadow_c[c] as f32) * (luma * 2.0)
+                } else {
+                    mid_c[c] as f32 + (high_c[c] as f32 - mid_c[c] as f32) * ((luma - 0.5) * 2.0)
+                };
+                px[c] = val.round() as u8;
+            }
+        });
 }
 
 // 13. Posterize
@@ -509,48 +518,57 @@ pub fn apply_posterize(pixels: &mut [u8], levels: u32) {
     use rayon::prelude::*;
     let l = levels.max(2) as f32;
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
-        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
-            return;
-        }
-        for c in 0..3 {
-            let norm = px[c] as f32 / 255.0;
-            px[c] = ((norm * l).floor() / l * 255.0).round() as u8;
-        }
-    });
+    pixels
+        .par_chunks_exact_mut(4)
+        .enumerate()
+        .for_each(|(i, px)| {
+            if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
+                return;
+            }
+            for ch in &mut px[..3] {
+                let norm = *ch as f32 / 255.0;
+                *ch = ((norm * l).floor() / l * 255.0).round() as u8;
+            }
+        });
 }
 
 // 14. Invert
 pub fn apply_invert(pixels: &mut [u8], invert_alpha: bool) {
     use rayon::prelude::*;
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
-        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
-            return;
-        }
-        px[0] = 255 - px[0];
-        px[1] = 255 - px[1];
-        px[2] = 255 - px[2];
-        if invert_alpha {
-            px[3] = 255 - px[3];
-        }
-    });
+    pixels
+        .par_chunks_exact_mut(4)
+        .enumerate()
+        .for_each(|(i, px)| {
+            if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
+                return;
+            }
+            px[0] = 255 - px[0];
+            px[1] = 255 - px[1];
+            px[2] = 255 - px[2];
+            if invert_alpha {
+                px[3] = 255 - px[3];
+            }
+        });
 }
 
 // 15. Threshold
 pub fn apply_threshold(pixels: &mut [u8], threshold: u8) {
     use rayon::prelude::*;
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
-    pixels.par_chunks_exact_mut(4).enumerate().for_each(|(i, px)| {
-        if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
-            return;
-        }
-        let luma = (px[0] as u32 * 299 + px[1] as u32 * 587 + px[2] as u32 * 114) / 1000;
-        let val = if luma as u8 >= threshold { 255 } else { 0 };
-        px[0] = val;
-        px[1] = val;
-        px[2] = val;
-    });
+    pixels
+        .par_chunks_exact_mut(4)
+        .enumerate()
+        .for_each(|(i, px)| {
+            if i.is_multiple_of(4096) && render_cancelled(&cancel_flag) {
+                return;
+            }
+            let luma = (px[0] as u32 * 299 + px[1] as u32 * 587 + px[2] as u32 * 114) / 1000;
+            let val = if luma as u8 >= threshold { 255 } else { 0 };
+            px[0] = val;
+            px[1] = val;
+            px[2] = val;
+        });
 }
 
 #[cfg(test)]

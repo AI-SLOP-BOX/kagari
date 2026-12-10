@@ -22,7 +22,7 @@ fn ame_ui_virtualization_motion_and_app_delegation_e2e() {
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
-            let mut app = AfterEffectsStudio::new().unwrap();
+            let mut app = KagariStudio::new().unwrap();
 
             // 1. Accessibility motion flags & App delegation
             let adaptation = App::accessibility_adaptation(&app);
@@ -112,10 +112,11 @@ fn ame_ui_virtualization_motion_and_app_delegation_e2e() {
             let find_first_row_target = |action_name: &str| {
                 let list_nodes = list_with_action(action_name);
                 let first_child = &list_nodes[0].children[0];
-                assert!(first_child.identity.segments.iter().any(|segment| matches!(
-                    segment,
-                    NodePathSegment::Key(StableKey::String(_))
-                )));
+                assert!(first_child
+                    .identity
+                    .segments
+                    .iter()
+                    .any(|segment| matches!(segment, NodePathSegment::Key(StableKey::String(_)))));
                 first_child.identity.clone()
             };
 
@@ -154,7 +155,10 @@ fn ame_ui_virtualization_motion_and_app_delegation_e2e() {
                 .iter()
                 .find(|layer| layer.id == child_layer_id)
                 .unwrap();
-            assert_eq!(child_layer.parent_id.as_deref(), Some(parent_layer_id.as_str()));
+            assert_eq!(
+                child_layer.parent_id.as_deref(),
+                Some(parent_layer_id.as_str())
+            );
 
             // 4. AudioMixerPanel host-windowed VirtualList + App::set_virtual_list_ranges
             {
@@ -261,7 +265,7 @@ fn quick_start_templates_wire_project_setup_presets_e2e() {
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
-            let mut app = AfterEffectsStudio::new().unwrap();
+            let mut app = KagariStudio::new().unwrap();
             for (action, expected_w, expected_h, expected_fps) in [
                 ("quick_start_1080p60", 1920, 1080, 60),
                 ("quick_start_4k24", 3840, 2160, 24),
@@ -287,7 +291,7 @@ fn settings_search_filters_categories_and_selects_match() {
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
-            let mut app = AfterEffectsStudio::new().unwrap();
+            let mut app = KagariStudio::new().unwrap();
             invoke(&mut app, "go_settings", None);
             assert_eq!(app.settings_category, 0);
             invoke(
@@ -326,7 +330,7 @@ fn locale_switch_updates_home_translations_between_ja_and_en() {
                 .is_empty()
             };
 
-            let mut app = AfterEffectsStudio::new().unwrap();
+            let mut app = KagariStudio::new().unwrap();
             invoke(&mut app, "switch_locale_en", None);
             assert_eq!(app.ui_locale, "en");
             assert_eq!(
@@ -391,7 +395,7 @@ fn editor_dock_tabs_and_timeline_empty_state_switch_between_ja_and_en() {
                 })
                 .is_empty()
             };
-            let mut app = AfterEffectsStudio::new().unwrap();
+            let mut app = KagariStudio::new().unwrap();
             invoke(&mut app, "switch_locale_ja", None);
             invoke(&mut app, "back_to_editor", None);
             let ja_tree = app.shared_view_tree().unwrap();
@@ -419,7 +423,7 @@ fn canvas_accessibility_items_expose_composition_and_playhead() {
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
-            let app = AfterEffectsStudio::new().unwrap();
+            let app = KagariStudio::new().unwrap();
             let viewport_items = App::canvas_accessibility_items(&app, "kagari.viewport");
             assert!(
                 !viewport_items.is_empty(),
@@ -437,4 +441,3 @@ fn canvas_accessibility_items_expose_composition_and_playhead() {
         .join()
         .unwrap();
 }
-

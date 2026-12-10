@@ -514,10 +514,10 @@ pub(crate) fn read_workspace_ratios(
     saved: &serde_json::Value,
     key: &str,
     legacy_key: Option<&str>,
-    defaults: [f64; 15],
+    defaults: [f64; 16],
     minimum: f64,
     maximum: f64,
-) -> [f64; 15] {
+) -> [f64; 16] {
     let ratios = saved.get(key).and_then(serde_json::Value::as_array);
     let legacy = legacy_key
         .and_then(|key| saved.get(key))
@@ -548,41 +548,44 @@ pub(crate) fn preferences_path() -> std::path::PathBuf {
             let _ = std::fs::create_dir_all(&dir);
             dir
         });
-        return sandbox.join("prefs.json");
+        sandbox.join("prefs.json")
     }
-    #[cfg(target_os = "windows")]
-    if let Some(app_data) = std::env::var_os("APPDATA") {
-        return std::path::PathBuf::from(app_data)
-            .join("Kagari")
-            .join("prefs.json");
-    }
-    #[cfg(target_os = "macos")]
-    if let Some(home) = std::env::var_os("HOME") {
-        return std::path::PathBuf::from(home)
-            .join("Library")
-            .join("Application Support")
-            .join("Kagari")
-            .join("prefs.json");
-    }
-    #[cfg(target_os = "linux")]
-    if let Some(config_home) = std::env::var_os("XDG_CONFIG_HOME") {
-        let path = std::path::PathBuf::from(config_home);
-        if path.is_absolute() {
-            return path.join("kagari").join("prefs.json");
+    #[cfg(not(test))]
+    {
+        #[cfg(target_os = "windows")]
+        if let Some(app_data) = std::env::var_os("APPDATA") {
+            return std::path::PathBuf::from(app_data)
+                .join("Kagari")
+                .join("prefs.json");
         }
-    }
-    if let Some(home) = std::env::var_os("HOME") {
+        #[cfg(target_os = "macos")]
+        if let Some(home) = std::env::var_os("HOME") {
+            return std::path::PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("Kagari")
+                .join("prefs.json");
+        }
         #[cfg(target_os = "linux")]
-        return std::path::PathBuf::from(home)
-            .join(".config")
-            .join("kagari")
-            .join("prefs.json");
-        #[cfg(not(target_os = "linux"))]
-        return std::path::PathBuf::from(home).join(".kagari_prefs.json");
+        if let Some(config_home) = std::env::var_os("XDG_CONFIG_HOME") {
+            let path = std::path::PathBuf::from(config_home);
+            if path.is_absolute() {
+                return path.join("kagari").join("prefs.json");
+            }
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            #[cfg(target_os = "linux")]
+            return std::path::PathBuf::from(home)
+                .join(".config")
+                .join("kagari")
+                .join("prefs.json");
+            #[cfg(not(target_os = "linux"))]
+            return std::path::PathBuf::from(home).join(".kagari_prefs.json");
+        }
+        std::env::current_dir()
+            .unwrap_or_else(|_| std::env::temp_dir())
+            .join(".kagari_prefs.json")
     }
-    std::env::current_dir()
-        .unwrap_or_else(|_| std::env::temp_dir())
-        .join(".kagari_prefs.json")
 }
 
 pub(crate) fn recent_preview(path: Option<&std::path::Path>, index: usize) -> (AssetMime, Vec<u8>) {

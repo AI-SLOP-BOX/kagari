@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_effect_action(
         &mut self,
         action_name: &str,
@@ -270,9 +270,10 @@ impl AfterEffectsStudio {
                 true
             }
             ("paste_effect_to_layer", _) => {
-                if let (Some(layer_id), Some(template)) =
-                    (self.selected_layer_id.clone(), self.effect_clipboard.clone())
-                {
+                if let (Some(layer_id), Some(template)) = (
+                    self.selected_layer_id.clone(),
+                    self.effect_clipboard.clone(),
+                ) {
                     if let Some(layer) = self
                         .project_model
                         .active_composition_mut()
@@ -292,8 +293,7 @@ impl AfterEffectsStudio {
                         layer.effects.push(cloned);
                         self.selected_effect_id = Some(new_id);
                         self.mark_project_changed();
-                        self.asset_status =
-                            format!("エフェクト「{}」を貼り付けました。", name);
+                        self.asset_status = format!("エフェクト「{}」を貼り付けました。", name);
                     }
                 }
                 true

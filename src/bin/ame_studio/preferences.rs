@@ -26,7 +26,7 @@ pub(crate) fn settings_category_matches(category: usize, query: &str) -> bool {
             .contains(&q)
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     fn set_ui_locale(&mut self, locale: &str) {
         if ame_sources::i18n::is_supported_locale(locale) {
             self.ui_locale = locale.to_owned();
@@ -57,7 +57,8 @@ impl AfterEffectsStudio {
                 self.settings_search = value.clone();
                 let query = self.settings_search.trim().to_ascii_lowercase();
                 if !query.is_empty() && !settings_category_matches(self.settings_category, &query) {
-                    if let Some(first) = (0..9).find(|&idx| settings_category_matches(idx, &query)) {
+                    if let Some(first) = (0..9).find(|&idx| settings_category_matches(idx, &query))
+                    {
                         self.settings_category = first;
                     }
                 }
@@ -355,7 +356,8 @@ impl AfterEffectsStudio {
                     if trimmed.is_empty() {
                         self.custom_shortcuts.remove(id);
                     } else {
-                        self.custom_shortcuts.insert(id.to_owned(), trimmed.to_owned());
+                        self.custom_shortcuts
+                            .insert(id.to_owned(), trimmed.to_owned());
                     }
                     self.shortcut_preset = "custom".to_owned();
                 }

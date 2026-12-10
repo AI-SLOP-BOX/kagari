@@ -153,14 +153,7 @@ fn gpu_renders_multiply_stroked_shape_expanded_mask_and_dither() {
     let Ok(mut gpu) = crate::core::headless_gpu::HeadlessGpuRenderer::new() else {
         return;
     };
-    let mut comp = Composition::new(
-        "gpu-parity".into(),
-        "GPU Parity".into(),
-        64,
-        64,
-        30,
-        10,
-    );
+    let mut comp = Composition::new("gpu-parity".into(), "GPU Parity".into(), 64, 64, 30, 10);
     comp.background_color = [0.5, 0.5, 0.5, 1.0];
     comp.dither_output = true;
     comp.working_color_space = crate::core::color_science::WorkingColorSpace::DisplayP3;
@@ -195,14 +188,8 @@ fn gpu_renders_multiply_stroked_shape_expanded_mask_and_dither() {
         10,
     );
     shape.transform.position = crate::core::property::Animatable::new_constant([32.0, 32.0]);
-    let mut mask = crate::core::mask::Mask::new_rect(
-        "m1".into(),
-        "Mask 1".into(),
-        8.0,
-        8.0,
-        48.0,
-        48.0,
-    );
+    let mut mask =
+        crate::core::mask::Mask::new_rect("m1".into(), "Mask 1".into(), 8.0, 8.0, 48.0, 48.0);
     mask.expansion = crate::core::property::Animatable::new_constant(2.0);
     shape.masks.push(mask);
     comp.layers.push(shape);
@@ -328,8 +315,7 @@ fn gpu_renders_adjustment_layer_with_cpu_parity() {
     let gpu_rgba = gpu
         .render_rgba8(&comp, 0, 0.0, 0)
         .expect("GPU adjustment layer render should succeed");
-    let cpu_rgba =
-        crate::core::software_renderer::render_frame_to_pixels(&comp, 0, 32, 32, 0.0, 0);
+    let cpu_rgba = crate::core::software_renderer::render_frame_to_pixels(&comp, 0, 32, 32, 0.0, 0);
     let center = (16 * 32 + 16) * 4;
     for ch in 0..4 {
         let diff = (gpu_rgba[center + ch] as i32 - cpu_rgba[center + ch] as i32).abs();

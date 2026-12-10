@@ -210,8 +210,7 @@ pub(crate) const SHORTCUT_DEFS: &[ShortcutDef] = &[
 ];
 
 pub(crate) fn build_studio_theme(ui_theme: &str, ui_scale: &str, accent_hex: &str) -> Theme {
-    let accent =
-        parse_hex_color(accent_hex).unwrap_or_else(|| Color::from_rgb8(245, 140, 75));
+    let accent = parse_hex_color(accent_hex).unwrap_or_else(|| Color::from_rgb8(245, 140, 75));
     let (scale, density) = match ui_scale {
         "85" => (0.85f32, ame_ui::theme::UiDensity::Compact),
         "115" => (1.15f32, ame_ui::theme::UiDensity::Comfortable),
@@ -340,7 +339,7 @@ pub(crate) fn apply_display_color_management(
     }
 
     let inv_gamma = 1.0 / target_gamma.max(0.1);
-    for px in pixels.chunks_exact_mut(4) {
+    for px in pixels.as_chunks_mut::<4>().0 {
         let mut lin = [
             srgb_u8_to_linear(px[0]),
             srgb_u8_to_linear(px[1]),
@@ -404,7 +403,9 @@ pub(crate) fn action_has_custom_override(
     SHORTCUT_DEFS
         .iter()
         .filter(|d| d.action == action)
-        .any(|d| custom.contains_key(d.id) || (preset == "after_effects" && d.ae_keys != d.default_keys))
+        .any(|d| {
+            custom.contains_key(d.id) || (preset == "after_effects" && d.ae_keys != d.default_keys)
+        })
 }
 
 fn parse_shortcut_spec(spec: &str) -> Option<(bool, bool, bool, String)> {
@@ -464,7 +465,8 @@ pub(crate) fn match_custom_shortcut_action(
             continue;
         }
         let spec = resolve_shortcut_keys(def, preset, custom);
-        let Some((need_primary, need_shift, need_alt, spec_key)) = parse_shortcut_spec(&spec) else {
+        let Some((need_primary, need_shift, need_alt, spec_key)) = parse_shortcut_spec(&spec)
+        else {
             continue;
         };
         if modifiers.is_primary() == need_primary
@@ -496,13 +498,17 @@ unsafe extern "C" fn aegp_selftest_entry(
     out.height = ind.height;
     let total = usize::try_from(world.rowbytes)
         .ok()
-        .and_then(|r| usize::try_from(world.height).ok().and_then(|h| r.checked_mul(h)))
+        .and_then(|r| {
+            usize::try_from(world.height)
+                .ok()
+                .and_then(|h| r.checked_mul(h))
+        })
         .unwrap_or(0);
     if world.data.is_null() || total < 4 {
         return 2;
     }
     let slice = unsafe { std::slice::from_raw_parts_mut(world.data, total) };
-    for px in slice.chunks_exact_mut(4) {
+    for px in slice.as_chunks_mut::<4>().0 {
         px[1] = px[1].saturating_add(16);
     }
     0
@@ -513,7 +519,7 @@ unsafe extern "C" fn aegp_selftest_entry(
 pub(crate) fn run_aegp_host_self_test() -> Result<String, String> {
     let ctx = AePluginHostContext::new("Kagari.AegpSelfTest", Some(aegp_selftest_entry));
     let mut pixels = vec![255u8; 4 * 4 * 4];
-    for px in pixels.chunks_exact_mut(4) {
+    for px in pixels.as_chunks_mut::<4>().0 {
         px.copy_from_slice(&[255, 100, 120, 140]);
     }
     ctx.render_frame(&mut pixels, 4, 4, 0, 24)?;
@@ -558,13 +564,8 @@ mod tests {
     fn custom_shortcut_matcher_resolves_overrides_and_presets() {
         let mut custom = HashMap::new();
         custom.insert("play_toggle".to_owned(), "P".to_owned());
-        let act = match_custom_shortcut_action(
-            "p",
-            KeyModifiers::default(),
-            "custom",
-            &custom,
-            true,
-        );
+        let act =
+            match_custom_shortcut_action("p", KeyModifiers::default(), "custom", &custom, true);
         assert_eq!(act, Some("play_toggle"));
 
         let ae_new = match_custom_shortcut_action(

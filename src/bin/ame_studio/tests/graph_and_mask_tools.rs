@@ -3,7 +3,7 @@ use kagari_vfx::core::timeline::LayerType;
 
 #[test]
 fn graph_wiggle_and_smooth_pipeline_works_via_actions() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     app.project_model.active_composition_mut().duration_frames = 150;
     app.project_model.active_composition_mut().fps = 30;
     invoke(&mut app, "add_shape_layer", None);
@@ -37,7 +37,13 @@ fn graph_wiggle_and_smooth_pipeline_works_via_actions() {
         use kagari_vfx::core::keyframe::{InterpolationType, Keyframe};
         use kagari_vfx::core::property::Animatable;
         let dense: Vec<Keyframe<[f32; 2]>> = (0..=20)
-            .map(|i| Keyframe::new(i * 2, [100.0 + i as f32 * 5.0, 200.0], InterpolationType::Linear))
+            .map(|i| {
+                Keyframe::new(
+                    i * 2,
+                    [100.0 + i as f32 * 5.0, 200.0],
+                    InterpolationType::Linear,
+                )
+            })
             .collect();
         layer.transform.position = Animatable::new_animated(dense);
     }
@@ -60,7 +66,7 @@ fn graph_wiggle_and_smooth_pipeline_works_via_actions() {
 
 #[test]
 fn auto_trace_mask_generates_vector_mask_from_shape_layer() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     {
         let comp = app.project_model.active_composition_mut();
         comp.width = 128;
@@ -104,7 +110,7 @@ fn auto_trace_mask_generates_vector_mask_from_shape_layer() {
 
 #[test]
 fn motion_sketch_records_drag_trajectory_into_position_keyframes() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     app.project_model.active_composition_mut().duration_frames = 30;
     app.current_frame = 0;
     invoke(&mut app, "add_shape_layer", None);
@@ -115,7 +121,7 @@ fn motion_sketch_records_drag_trajectory_into_position_keyframes() {
     invoke(&mut app, "toggle_motion_sketch", None);
     assert!(app.motion_sketch_armed);
 
-    let send_ptr = |app: &mut AfterEffectsStudio, phase: CanvasPointerPhase, x: f64, y: f64| {
+    let send_ptr = |app: &mut KagariStudio, phase: CanvasPointerPhase, x: f64, y: f64| {
         app.handle_viewport_canvas_pointer(CanvasPointerEvent {
             phase,
             kind: ame_ui::CanvasPointerKind::Mouse,
@@ -160,7 +166,11 @@ fn motion_sketch_records_drag_trajectory_into_position_keyframes() {
         .position
         .keyframes()
         .expect("motion sketch should bake position keyframes");
-    assert!(kfs.len() >= 2, "expected >= 2 baked keyframes, got {}", kfs.len());
+    assert!(
+        kfs.len() >= 2,
+        "expected >= 2 baked keyframes, got {}",
+        kfs.len()
+    );
     assert!(
         kfs.first().unwrap().value[0] < 140.0 && kfs.last().unwrap().value[0] > 200.0,
         "expected trajectory from ~100 toward ~250, got {:?} -> {:?}",
@@ -171,7 +181,7 @@ fn motion_sketch_records_drag_trajectory_into_position_keyframes() {
 
 #[test]
 fn content_aware_fill_mask_generates_fill_layer() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     {
         let comp = app.project_model.active_composition_mut();
         comp.width = 64;
@@ -208,7 +218,7 @@ fn content_aware_fill_mask_generates_fill_layer() {
 
 #[test]
 fn create_shapes_from_text_converts_text_layer_to_shape_layer() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     invoke(&mut app, "add_text_layer", None);
     let text_id = app.project_model.active_composition().layers[0].id.clone();
     app.selected_layer_id = Some(text_id.clone());
@@ -218,19 +228,25 @@ fn create_shapes_from_text_converts_text_layer_to_shape_layer() {
     let comp = app.project_model.active_composition();
     assert_eq!(comp.layers.len(), 2);
     let text_layer = comp.layers.iter().find(|l| l.id == text_id).unwrap();
-    assert!(!text_layer.visible, "original text layer should be muted/hidden");
+    assert!(
+        !text_layer.visible,
+        "original text layer should be muted/hidden"
+    );
     let shape_layer = comp
         .layers
         .iter()
         .find(|l| l.id != text_id)
         .expect("converted shape layer should exist");
     assert!(matches!(shape_layer.layer_type, LayerType::Shape { .. }));
-    assert!(!shape_layer.masks.is_empty(), "converted shape layer should have glyph outline masks");
+    assert!(
+        !shape_layer.masks.is_empty(),
+        "converted shape layer should have glyph outline masks"
+    );
 }
 
 #[test]
 fn puppet_tool_places_drags_keyframes_and_removes_pins() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     app.project_model.active_composition_mut().duration_frames = 30;
     app.current_frame = 0;
     invoke(&mut app, "add_shape_layer", None);
@@ -241,28 +257,29 @@ fn puppet_tool_places_drags_keyframes_and_removes_pins() {
     invoke(&mut app, "tool_puppet", None);
     assert_eq!(app.selected_tool, "Puppet");
 
-    let send_ptr = |app: &mut AfterEffectsStudio, phase: CanvasPointerPhase, x: f64, y: f64, alt: bool| {
-        app.handle_viewport_canvas_pointer(CanvasPointerEvent {
-            phase,
-            kind: ame_ui::CanvasPointerKind::Mouse,
-            pointer_id: Some(1),
-            click_count: 1,
-            x,
-            y,
-            button: Some(ame_ui::event::PointerButton::Primary),
-            pressure: None,
-            tilt: None,
-            coalesced_samples: Vec::new(),
-            modifiers: ame_ui::event::KeyModifiers {
-                alt,
-                ..ame_ui::event::KeyModifiers::default()
-            },
-            space_pressed: false,
-            delta_x: 0.0,
-            delta_y: 0.0,
-            locked: false,
-        });
-    };
+    let send_ptr =
+        |app: &mut KagariStudio, phase: CanvasPointerPhase, x: f64, y: f64, alt: bool| {
+            app.handle_viewport_canvas_pointer(CanvasPointerEvent {
+                phase,
+                kind: ame_ui::CanvasPointerKind::Mouse,
+                pointer_id: Some(1),
+                click_count: 1,
+                x,
+                y,
+                button: Some(ame_ui::event::PointerButton::Primary),
+                pressure: None,
+                tilt: None,
+                coalesced_samples: Vec::new(),
+                modifiers: ame_ui::event::KeyModifiers {
+                    alt,
+                    ..ame_ui::event::KeyModifiers::default()
+                },
+                space_pressed: false,
+                delta_x: 0.0,
+                delta_y: 0.0,
+                locked: false,
+            });
+        };
 
     // Place pin at (100, 100) on frame 0
     send_ptr(&mut app, CanvasPointerPhase::Down, 100.0, 100.0, false);
@@ -294,7 +311,7 @@ fn puppet_tool_places_drags_keyframes_and_removes_pins() {
 
 #[test]
 fn smoother_wiggler_and_mask_parameter_controls_update_state() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     invoke(
         &mut app,
         "graph_smoother_tolerance_changed",
@@ -329,7 +346,7 @@ fn smoother_wiggler_and_mask_parameter_controls_update_state() {
 
 #[test]
 fn puppet_shortcut_p_selects_puppet_tool() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     app.screen = Screen::Editor;
     app.on_shortcut("p", ame_ui::event::KeyModifiers::default());
     assert_eq!(app.selected_tool, "Puppet");
@@ -337,7 +354,7 @@ fn puppet_shortcut_p_selects_puppet_tool() {
 
 #[test]
 fn smart_reframe_1x1_and_4x5_resize_composition() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     invoke(&mut app, "smart_reframe_1x1", None);
     {
         let comp = app.project_model.active_composition();
@@ -348,4 +365,399 @@ fn smart_reframe_1x1_and_4x5_resize_composition() {
         let comp = app.project_model.active_composition();
         assert_eq!((comp.width, comp.height), (1080, 1350));
     }
+}
+
+#[test]
+fn graph_bezier_handles_render_and_drag_updates_custom_bezier() {
+    use kagari_vfx::core::keyframe::{BezierControlPoint, InterpolationType, Keyframe};
+    use kagari_vfx::core::property::Animatable;
+
+    let mut app = KagariStudio::new().expect("studio should initialize");
+    app.project_model.active_composition_mut().duration_frames = 60;
+    app.timeline_start_frame = 0.0;
+    app.timeline_zoom = 1.0;
+    app.graph_canvas_width = 628.0;
+    app.graph_canvas_height = 224.0;
+    invoke(&mut app, "add_shape_layer", None);
+    let layer_id = app.project_model.active_composition().layers[0].id.clone();
+    app.selected_layer_id = Some(layer_id.clone());
+    app.graph_channel = GraphChannel::Opacity;
+
+    let bezier = InterpolationType::Bezier {
+        outgoing: BezierControlPoint {
+            influence: 0.25,
+            speed: 0.0,
+        },
+        incoming: BezierControlPoint {
+            influence: 0.25,
+            speed: 0.0,
+        },
+        custom_bezier: Some([0.25, 0.0, 0.75, 1.0]),
+    };
+    app.project_model.active_composition_mut().layers[0]
+        .transform
+        .opacity = Animatable::new_animated(vec![
+        Keyframe::new(0, 0.0, bezier),
+        Keyframe::new(60, 100.0, InterpolationType::Linear),
+    ]);
+
+    let keys = vec![(0u32, 0.0f32), (60u32, 100.0f32)];
+    let (min_v, max_v) = graph_value_range(&keys);
+    let handles = compute_graph_bezier_handles(
+        &keys,
+        14.0,
+        614.0,
+        12.0,
+        212.0,
+        0.0,
+        60.0,
+        min_v,
+        max_v,
+        |f| if f == 0 { Some(bezier) } else { None },
+    );
+    assert_eq!(handles.len(), 2);
+    let out_handle = handles.iter().find(|h| h.is_outgoing).unwrap();
+
+    let send_graph_ptr = |app: &mut KagariStudio, phase: CanvasPointerPhase, x: f64, y: f64| {
+        app.handle_graph_canvas_pointer(CanvasPointerEvent {
+            phase,
+            kind: ame_ui::CanvasPointerKind::Mouse,
+            pointer_id: Some(1),
+            click_count: 1,
+            x,
+            y,
+            button: Some(ame_ui::event::PointerButton::Primary),
+            pressure: None,
+            tilt: None,
+            coalesced_samples: Vec::new(),
+            modifiers: ame_ui::event::KeyModifiers::default(),
+            space_pressed: false,
+            delta_x: 0.0,
+            delta_y: 0.0,
+            locked: false,
+        });
+    };
+
+    // Grab outgoing Bezier handle and drag right + up (higher x1 and y1)
+    send_graph_ptr(
+        &mut app,
+        CanvasPointerPhase::Down,
+        out_handle.handle_xy.0,
+        out_handle.handle_xy.1,
+    );
+    assert!(app.graph_bezier_drag.is_some());
+    send_graph_ptr(
+        &mut app,
+        CanvasPointerPhase::Moved,
+        out_handle.handle_xy.0 + 120.0,
+        out_handle.handle_xy.1 - 60.0,
+    );
+    send_graph_ptr(
+        &mut app,
+        CanvasPointerPhase::Up,
+        out_handle.handle_xy.0 + 120.0,
+        out_handle.handle_xy.1 - 60.0,
+    );
+    assert!(app.graph_bezier_drag.is_none());
+
+    let updated = app.project_model.active_composition().layers[0]
+        .transform
+        .opacity
+        .keyframes()
+        .unwrap()[0]
+        .interpolation;
+    let InterpolationType::Bezier {
+        custom_bezier: Some([x1, y1, _, _]),
+        ..
+    } = updated
+    else {
+        panic!("expected updated Bezier interpolation");
+    };
+    assert!(
+        x1 > 0.35 && y1 > 0.1,
+        "expected dragged handle to increase x1/y1, got ({x1}, {y1})"
+    );
+}
+
+#[test]
+fn graph_keyframe_copy_paste_and_nudge_work_via_actions_and_alt_arrows() {
+    use kagari_vfx::core::keyframe::{BezierControlPoint, InterpolationType, Keyframe};
+    use kagari_vfx::core::property::Animatable;
+
+    let mut app = KagariStudio::new().expect("studio should initialize");
+    app.screen = Screen::Editor;
+    app.project_model.active_composition_mut().duration_frames = 60;
+    invoke(&mut app, "add_shape_layer", None);
+    let layer_id = app.project_model.active_composition().layers[0].id.clone();
+    app.selected_layer_id = Some(layer_id);
+    app.graph_channel = GraphChannel::Opacity;
+
+    let custom_interp = InterpolationType::Bezier {
+        outgoing: BezierControlPoint {
+            influence: 0.4,
+            speed: 0.2,
+        },
+        incoming: BezierControlPoint {
+            influence: 0.6,
+            speed: -0.2,
+        },
+        custom_bezier: Some([0.4, 0.2, 0.4, 0.8]),
+    };
+    app.project_model.active_composition_mut().layers[0]
+        .transform
+        .opacity = Animatable::new_animated(vec![
+        Keyframe::new(10, 42.0, custom_interp),
+        Keyframe::new(40, 100.0, InterpolationType::Linear),
+    ]);
+
+    // Copy keyframe at frame 10 and paste at frame 25
+    app.current_frame = 10;
+    invoke(&mut app, "graph_copy_keyframe", None);
+    assert!(app.copied_graph_keyframe.is_some());
+
+    app.current_frame = 25;
+    invoke(&mut app, "graph_paste_keyframe", None);
+    let kfs = app.project_model.active_composition().layers[0]
+        .transform
+        .opacity
+        .keyframes()
+        .unwrap();
+    let pasted = kfs
+        .iter()
+        .find(|k| k.frame == 25)
+        .expect("pasted keyframe at 25");
+    assert!((pasted.value - 42.0).abs() < 1e-4);
+    assert_eq!(pasted.interpolation, custom_interp);
+
+    // Nudge pasted keyframe right (+1F -> 26) via Alt+ArrowRight, then left (-1F -> 25) via action
+    assert!(app.on_shortcut(
+        "Named(ArrowRight)",
+        ame_ui::event::KeyModifiers {
+            alt: true,
+            ..ame_ui::event::KeyModifiers::default()
+        },
+    ));
+    assert_eq!(app.current_frame, 26);
+    assert!(app.project_model.active_composition().layers[0]
+        .transform
+        .opacity
+        .keyframes()
+        .unwrap()
+        .iter()
+        .any(|k| k.frame == 26));
+
+    invoke(&mut app, "graph_nudge_keyframe_left", None);
+    assert_eq!(app.current_frame, 25);
+}
+
+#[test]
+fn graph_speed_mode_toggles_and_computes_easy_ease_velocity_curve() {
+    use kagari_vfx::core::keyframe::{BezierControlPoint, InterpolationType, Keyframe};
+    use kagari_vfx::core::property::Animatable;
+
+    let mut app = KagariStudio::new().expect("studio should initialize");
+    app.screen = Screen::Editor;
+    app.project_fps = 30;
+    app.project_model.active_composition_mut().duration_frames = 60;
+    invoke(&mut app, "add_shape_layer", None);
+    let layer_id = app.project_model.active_composition().layers[0].id.clone();
+    app.selected_layer_id = Some(layer_id);
+    app.graph_channel = GraphChannel::Opacity;
+    let easy_ease = InterpolationType::Bezier {
+        outgoing: BezierControlPoint {
+            influence: 0.33,
+            speed: 0.0,
+        },
+        incoming: BezierControlPoint {
+            influence: 0.33,
+            speed: 0.0,
+        },
+        custom_bezier: Some([0.33, 0.0, 0.67, 1.0]),
+    };
+    app.project_model.active_composition_mut().layers[0]
+        .transform
+        .opacity = Animatable::new_animated(vec![
+        Keyframe::new(0, 0.0, easy_ease),
+        Keyframe::new(30, 100.0, easy_ease),
+    ]);
+
+    assert!(!app.graph_speed_mode);
+    invoke(&mut app, "graph_toggle_speed_mode", None);
+    assert!(app.graph_speed_mode);
+
+    let layer = &app.project_model.active_composition().layers[0];
+    let samples = compute_graph_speed_samples(
+        layer,
+        None,
+        None,
+        None,
+        None,
+        None,
+        GraphChannel::Opacity,
+        0,
+        30,
+        30.0,
+    );
+    let start_speed = samples.first().unwrap().1;
+    let mid_speed = samples[samples.len() / 2].1;
+    let end_speed = samples.last().unwrap().1;
+    // EaseOut -> EaseIn bell curve: peak velocity at midpoint > both endpoints.
+    assert!(
+        mid_speed > start_speed,
+        "mid={mid_speed}, start={start_speed}"
+    );
+    assert!(mid_speed > end_speed, "mid={mid_speed}, end={end_speed}");
+
+    let mut scene = vello::Scene::new();
+    draw_speed_graph(
+        &mut scene,
+        0.0,
+        0.0,
+        800.0,
+        260.0,
+        15,
+        60,
+        0.0,
+        60.0,
+        30.0,
+        GraphChannel::Opacity,
+        Some(layer),
+        None,
+        None,
+        None,
+        None,
+        None,
+        &[(0, 0.0), (30, 100.0)],
+    );
+    assert!(!scene.encoding().is_empty());
+
+    invoke(&mut app, "graph_toggle_speed_mode", None);
+    assert!(!app.graph_speed_mode);
+}
+
+#[test]
+fn graph_time_reverse_keyframes_flips_frames_values_and_bezier() {
+    use kagari_vfx::core::keyframe::{BezierControlPoint, InterpolationType, Keyframe};
+    use kagari_vfx::core::property::Animatable;
+
+    let mut app = KagariStudio::new().expect("studio should initialize");
+    app.screen = Screen::Editor;
+    app.project_model.active_composition_mut().duration_frames = 80;
+    invoke(&mut app, "add_shape_layer", None);
+    let layer_id = app.project_model.active_composition().layers[0].id.clone();
+    app.selected_layer_id = Some(layer_id);
+    app.graph_channel = GraphChannel::Opacity;
+
+    let asym_bezier = InterpolationType::Bezier {
+        outgoing: BezierControlPoint {
+            influence: 0.1,
+            speed: 0.2,
+        },
+        incoming: BezierControlPoint {
+            influence: 0.3,
+            speed: 0.4,
+        },
+        custom_bezier: Some([0.1, 0.2, 0.7, 0.9]),
+    };
+    app.project_model.active_composition_mut().layers[0]
+        .transform
+        .opacity = Animatable::new_animated(vec![
+        Keyframe::new(10, 0.0, asym_bezier),
+        Keyframe::new(20, 30.0, InterpolationType::Linear),
+        Keyframe::new(50, 100.0, InterpolationType::Linear),
+    ]);
+
+    invoke(&mut app, "graph_reverse_keyframes", None);
+    let kfs = app.project_model.active_composition().layers[0]
+        .transform
+        .opacity
+        .keyframes()
+        .unwrap();
+    assert_eq!(kfs.len(), 3);
+    assert_eq!((kfs[0].frame, kfs[1].frame, kfs[2].frame), (10, 40, 50));
+    assert!((kfs[0].value - 100.0).abs() < 1e-4);
+    assert!((kfs[1].value - 30.0).abs() < 1e-4);
+    assert!((kfs[2].value - 0.0).abs() < 1e-4);
+    match kfs[2].interpolation {
+        InterpolationType::Bezier {
+            outgoing,
+            incoming,
+            custom_bezier: Some(cb),
+        } => {
+            assert!((outgoing.influence - 0.3).abs() < 1e-4);
+            assert!((incoming.influence - 0.1).abs() < 1e-4);
+            assert!((cb[0] - 0.3).abs() < 1e-4);
+            assert!((cb[1] - 0.1).abs() < 1e-4);
+            assert!((cb[2] - 0.9).abs() < 1e-4);
+            assert!((cb[3] - 0.8).abs() < 1e-4);
+        }
+        other => panic!("expected reversed Bezier, got {other:?}"),
+    }
+}
+
+#[test]
+fn graph_rove_across_time_redistributes_intermediate_keyframes_for_constant_speed() {
+    use kagari_vfx::core::keyframe::{InterpolationType, Keyframe};
+    use kagari_vfx::core::property::Animatable;
+
+    let mut app = KagariStudio::new().expect("studio should initialize");
+    app.screen = Screen::Editor;
+    app.project_model.active_composition_mut().duration_frames = 120;
+    invoke(&mut app, "add_shape_layer", None);
+    let layer_id = app.project_model.active_composition().layers[0].id.clone();
+    app.selected_layer_id = Some(layer_id);
+    app.graph_channel = GraphChannel::Opacity;
+    // Total delta = 25 + 75 = 100 over [0..=100]; middle key should move from frame 10 -> 25.
+    app.project_model.active_composition_mut().layers[0]
+        .transform
+        .opacity = Animatable::new_animated(vec![
+        Keyframe::new(0, 0.0, InterpolationType::Linear),
+        Keyframe::new(10, 25.0, InterpolationType::Linear),
+        Keyframe::new(100, 100.0, InterpolationType::Linear),
+    ]);
+
+    invoke(&mut app, "graph_rove_keyframes", None);
+    let kfs = app.project_model.active_composition().layers[0]
+        .transform
+        .opacity
+        .keyframes()
+        .unwrap();
+    assert_eq!((kfs[0].frame, kfs[1].frame, kfs[2].frame), (0, 25, 100));
+}
+
+#[test]
+fn sequence_layers_places_layers_end_to_end_and_shifts_keyframes() {
+    use kagari_vfx::core::keyframe::{InterpolationType, Keyframe};
+    use kagari_vfx::core::property::Animatable;
+
+    let mut app = KagariStudio::new().expect("studio should initialize");
+    app.screen = Screen::Editor;
+    app.project_model.active_composition_mut().duration_frames = 200;
+    invoke(&mut app, "add_shape_layer", None);
+    invoke(&mut app, "add_shape_layer", None);
+    {
+        let comp = app.project_model.active_composition_mut();
+        comp.layers[0].in_frame = 10;
+        comp.layers[0].out_frame = 40;
+        comp.layers[1].in_frame = 5;
+        comp.layers[1].out_frame = 25;
+        comp.layers[1].transform.opacity = Animatable::new_animated(vec![
+            Keyframe::new(5, 0.0, InterpolationType::Linear),
+            Keyframe::new(25, 100.0, InterpolationType::Linear),
+        ]);
+    }
+    app.align_selected_layer_ids.clear();
+    invoke(&mut app, "sequence_layers", None);
+
+    let comp = app.project_model.active_composition();
+    assert_eq!(
+        (comp.layers[0].in_frame, comp.layers[0].out_frame),
+        (10, 40)
+    );
+    assert_eq!(
+        (comp.layers[1].in_frame, comp.layers[1].out_frame),
+        (40, 60)
+    );
+    let kfs = comp.layers[1].transform.opacity.keyframes().unwrap();
+    assert_eq!((kfs[0].frame, kfs[1].frame), (40, 60));
 }

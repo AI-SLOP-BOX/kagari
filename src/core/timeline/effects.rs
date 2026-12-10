@@ -251,7 +251,7 @@ pub enum EffectType {
         scale_percent: Animatable<f32>,
         mirror: bool,
     },
-    // ── Effects from ae_effects_pack not yet wired ──
+    // ── Effects from ae_effects_pack ──
     Tritone {
         shadow_color: Animatable<[f32; 3]>,
         mid_color: Animatable<[f32; 3]>,

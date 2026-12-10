@@ -1,3 +1,6 @@
+[workspace]
+members = [".", "crates/kagari-color-math", "crates/kagari-timecode", "crates/kagari-easing"]
+
 [package]
 name = "kagari-vfx"
 version = "0.3.0"
@@ -10,6 +13,9 @@ keywords = ["vfx", "compositing", "motion-graphics", "video", "rendering"]
 categories = ["multimedia", "graphics"]
 
 [dependencies]
+kagari-color-math = { path = "crates/kagari-color-math" }
+kagari-timecode = { path = "crates/kagari-timecode" }
+kagari-easing = { path = "crates/kagari-easing" }
 winit = { version = "0.30", optional = true }
 pollster = { version = "0.3", optional = true }
 ame-ui = { path = "../AmeUI", optional = true }
@@ -74,6 +80,8 @@ libc = "=0.2.189"
 naga = { version = "0.19", features = ["wgsl-in"] }
 # cpal: cross-platform real-time OS audio output (CoreAudio / ALSA / WASAPI)
 cpal = { version = "0.15", optional = true }
+# Hirari isolated CLAP/AU audio plugin host protocol (AI-SLOP-Family, MIT)
+hirari-plugin-protocol = { path = "../Hirari/hirari-plugin-protocol", optional = true }
 
 [build-dependencies]
 serde_json = "1.0"
@@ -90,6 +98,7 @@ wgpu = ["dep:wgpu", "dep:pollster"]
 audio-output = ["dep:cpal"]
 ame = ["dep:ame-ui", "dep:vello", "dep:rfd", "wgpu", "exr-compression", "audio-output"]
 exr-compression = ["dep:flate2"]
+hirari-plugins = ["dep:hirari-plugin-protocol"]
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

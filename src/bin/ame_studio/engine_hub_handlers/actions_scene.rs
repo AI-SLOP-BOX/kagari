@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn load_demo_vfx_scene(&mut self) {
         self.screen = Screen::Editor;
         self.render_queue = false;
@@ -535,7 +535,7 @@ impl AfterEffectsStudio {
             return;
         };
         let (w, h, rgba) = self.render_small_rgba_f32();
-        let matte: Vec<f32> = rgba.chunks_exact(4).map(|px| px[3]).collect();
+        let matte: Vec<f32> = rgba.as_chunks::<4>().0.iter().map(|px| px[3]).collect();
         let refined = kagari_vfx::core::roto_refine::refine_roto_matte(
             &rgba,
             &matte,

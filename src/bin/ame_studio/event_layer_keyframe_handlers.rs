@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_layer_keyframe_action(
         &mut self,
         action_name: &str,

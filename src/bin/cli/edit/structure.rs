@@ -64,7 +64,6 @@ pub(crate) fn cmd_delete_layer(
         );
     }
 
-    drop(comp);
     save_project(project_path, &project)?;
     eprintln!("Deleted layer '{layer_name}' from '{comp_name}'");
     Ok(())
@@ -99,7 +98,6 @@ pub(crate) fn cmd_duplicate_layer(
     duplicate.track_matte = kagari_vfx::core::timeline::TrackMatteMode::None;
     let duplicate_name = duplicate.name.clone();
     comp.layers.insert(index + 1, duplicate);
-    drop(comp);
 
     save_project(project_path, &project)?;
     eprintln!("Duplicated layer '{layer_ref}' as '{duplicate_name}' in '{comp_name}'");
@@ -147,12 +145,10 @@ pub(crate) fn cmd_marker(
             .ok_or_else(|| format!("Layer '{layer_ref}' not found in composition '{comp_name}'"))?;
         let layer_name = layer_name.unwrap_or_else(|| layer.name.clone());
         layer.markers.push(marker);
-        drop(comp);
         save_project(project_path, &project)?;
         eprintln!("Added layer marker at frame {frame} to '{layer_name}' in '{comp_name}'");
     } else {
         comp.markers.push(marker);
-        drop(comp);
         save_project(project_path, &project)?;
         eprintln!("Added composition marker at frame {frame} to '{comp_name}'");
     }

@@ -1,8 +1,9 @@
 use super::*;
 
+mod ai_and_audio_plugins;
 mod secondary_actions;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn create_project_with_settings(
         &mut self,
         name: String,
@@ -27,6 +28,7 @@ impl AfterEffectsStudio {
             name.trim().to_owned()
         };
         self.project_model = kagari_vfx::core::timeline::Project::empty_for_new_project();
+        self.load_node_graph_from_composition();
         self.history = kagari_vfx::core::history::ProjectHistory::new(self.project_model.clone());
         self.history.set_max_history_entries(self.undo_steps);
         self.history_interaction_snapshot = None;
@@ -384,6 +386,15 @@ impl AfterEffectsStudio {
             }
             ("viewport_toggle_wipe", _) => {
                 self.viewport_wipe_enabled = !self.viewport_wipe_enabled;
+            }
+            ("toggle_thirds_guide", _) => {
+                self.thirds_guide_visible = !self.thirds_guide_visible;
+            }
+            ("toggle_checkerboard", _) => {
+                self.checkerboard_visible = !self.checkerboard_visible;
+            }
+            ("purge_ram_cache", _) => {
+                self.purge_ram_and_frame_cache();
             }
             _ if self.handle_composition_action(action.name.as_str(), action_val.as_ref(), selected_row_id.as_deref()) => {}
             ("add_solid_layer", _) => self.add_solid_layer(),

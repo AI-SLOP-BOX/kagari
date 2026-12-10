@@ -6,7 +6,7 @@ mod engine_hub_tests {
 
     #[test]
     fn engine_hub_actions_exercise_all_subsystems() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         for act in [
             "engine_analyze_color_scopes",
             "engine_analyze_film_grain",
@@ -38,7 +38,7 @@ mod engine_hub_tests {
 
     #[test]
     fn node_graph_add_evaluate_and_remove_works() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         let base_nodes = app.compositor_graph.nodes.len();
         app.handle_action(HostAction {
             name: "node_graph_add_blur".to_owned(),
@@ -65,7 +65,7 @@ mod engine_hub_tests {
 
     #[test]
     fn generator_layers_and_optical_flow_time_remap_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         let base_layers = app.project_model.active_composition().layers.len();
         for act in [
             "add_generator_smpte",
@@ -98,7 +98,7 @@ mod engine_hub_tests {
 
     #[test]
     fn saber_beam_and_mograph_clone_layers_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         let base_layers = app.project_model.active_composition().layers.len();
         app.handle_action(HostAction {
             name: "add_saber_beam_layer".to_owned(),
@@ -124,7 +124,7 @@ mod engine_hub_tests {
 
     #[test]
     fn extruded_3d_shape_and_matte_choker_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         app.handle_action(HostAction {
             name: "add_3d_extruded_shape".to_owned(),
             value: None,
@@ -159,7 +159,7 @@ mod engine_hub_tests {
 
     #[test]
     fn tracked_3d_camera_and_sapphire_saber_nodes_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         let base_cams = app.project_model.active_composition().cameras.len();
         app.handle_action(HostAction {
             name: "add_tracked_3d_camera".to_owned(),
@@ -201,7 +201,7 @@ mod engine_hub_tests {
 
     #[test]
     fn studio_rig_deep_merge_and_wiggle_keyframes_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         let base_layers = app.project_model.active_composition().layers.len();
         app.handle_action(HostAction {
             name: "add_3d_studio_rig".to_owned(),
@@ -246,7 +246,7 @@ mod engine_hub_tests {
 
     #[test]
     fn node_graph_param_tuning_and_mesh_warp_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         app.handle_action(HostAction {
             name: "node_graph_add_blur".to_owned(),
             value: None,
@@ -297,7 +297,7 @@ mod engine_hub_tests {
 
     #[test]
     fn node_graph_bake_and_extra_effects_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         let base_layers = app.project_model.active_composition().layers.len();
         app.handle_action(HostAction {
             name: "node_graph_bake_to_layer".to_owned(),
@@ -334,7 +334,7 @@ mod engine_hub_tests {
 
     #[test]
     fn cleanplate_bake_and_eight_effects_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         let base_layers = app.project_model.active_composition().layers.len();
         app.handle_action(HostAction {
             name: "bake_cleanplate_layer".to_owned(),
@@ -378,7 +378,7 @@ mod engine_hub_tests {
 
     #[test]
     fn effect_category_tabs_switch_cleanly() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         for (act, expected) in [
             ("effect_cat_color", "color"),
             ("effect_cat_blur", "blur"),
@@ -412,7 +412,7 @@ mod engine_hub_tests {
 
     #[test]
     fn node_graph_reorder_works() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         app.handle_action(HostAction {
             name: "node_graph_add_blur".to_owned(),
             value: None,
@@ -441,7 +441,7 @@ mod engine_hub_tests {
 
     #[test]
     fn node_graph_openfx_node_works() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         let base_nodes = app.compositor_graph.nodes.len();
         app.handle_action(HostAction {
             name: "node_graph_add_openfx".to_owned(),
@@ -455,7 +455,7 @@ mod engine_hub_tests {
 
     #[test]
     fn export_qc_and_corner_pin_colorama_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         app.handle_action(HostAction {
             name: "add_solid_layer".to_owned(),
             value: None,
@@ -497,7 +497,7 @@ mod engine_hub_tests {
 
     #[test]
     fn node_graph_drag_wire_over_merge_and_live_preview_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         let make_event = |phase, x, y| ame_ui::CanvasPointerEvent {
             phase,
             kind: ame_ui::CanvasPointerKind::Mouse,
@@ -585,7 +585,7 @@ mod engine_hub_tests {
 
     #[test]
     fn demo_vfx_scene_and_hub_toggle_work() {
-        let mut app = AfterEffectsStudio::new().expect("studio app");
+        let mut app = KagariStudio::new().expect("studio app");
         assert!(!app.engine_hub_expanded);
         app.handle_action(HostAction {
             name: "engine_hub_toggle".to_owned(),
@@ -637,7 +637,9 @@ mod engine_hub_tests {
         assert_eq!(bg_rgba.len(), 64 * 36 * 4);
         let (min_luma, max_luma) =
             bg_rgba
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .fold((u16::MAX, 0u16), |(lo, hi), px| {
                     let l = (u16::from(px[0]) * 2 + u16::from(px[1]) * 6 + u16::from(px[2])) / 9;
                     (lo.min(l), hi.max(l))

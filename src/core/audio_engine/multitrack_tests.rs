@@ -279,7 +279,10 @@ fn mix_composition_to_wav_normalized_hits_target_lufs_and_peak_ceiling() {
     let in_lufs = exported.input_lufs.expect("input LUFS recorded");
     let gain_db = exported.applied_gain_db.expect("applied gain recorded");
     assert!(in_lufs < -20.0, "expected quiet input, got {in_lufs}");
-    assert!(gain_db > 5.0, "expected positive makeup gain, got {gain_db}");
+    assert!(
+        gain_db > 5.0,
+        "expected positive makeup gain, got {gain_db}"
+    );
 
     let out_audio = AudioBuffer::load_wav(&exported.path).expect("normalized WAV readable");
     let out_lufs = crate::core::pro_loudness::measure_integrated_lufs(
@@ -347,10 +350,9 @@ fn mix_composition_to_wav_with_options_ducks_bgm_under_sidechain() {
         30,
     ));
 
-    let raw_path =
-        mix_composition_to_wav(&comp, 0, 30, 48_000, None, &MasterDspParams::bypass())
-            .expect("raw mix should succeed")
-            .expect("raw mix must produce a WAV");
+    let raw_path = mix_composition_to_wav(&comp, 0, 30, 48_000, None, &MasterDspParams::bypass())
+        .expect("raw mix should succeed")
+        .expect("raw mix must produce a WAV");
     let duck = crate::core::audio_engine::AutoDuckingConfig {
         sidechain_layer: "Dialogue".to_string(),
         threshold_db: -24.0,

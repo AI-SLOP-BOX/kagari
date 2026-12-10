@@ -146,6 +146,9 @@ pub(super) fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Erro
         Commands::Doctor { json } => {
             info::cmd_doctor(json)?;
         }
+        Commands::Ai { command } => {
+            ai::cmd_ai(command)?;
+        }
         Commands::Presets { json } => {
             info::cmd_presets(json)?;
         }

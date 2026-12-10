@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn add_transform_property_keyframe(&mut self, property: &str) {
         let Some(layer_id) = self.selected_layer_id.as_deref() else {
             return;

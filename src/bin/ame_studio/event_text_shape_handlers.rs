@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_text_shape_action(
         &mut self,
         action_name: &str,
@@ -175,11 +175,12 @@ impl AfterEffectsStudio {
                     let (min, max) =
                         crate::ame_studio_text_ops::text_animator_parameter_range(parameter);
                     let actual = min + (norm.clamp(0.0, 1.0) as f32) * (max - min);
-                    let formatted = if matches!(parameter, "selector.char_start" | "selector.char_end") {
-                        format!("{}", actual.round() as i32)
-                    } else {
-                        format!("{actual:.2}")
-                    };
+                    let formatted =
+                        if matches!(parameter, "selector.char_start" | "selector.char_end") {
+                            format!("{}", actual.round() as i32)
+                        } else {
+                            format!("{actual:.2}")
+                        };
                     self.update_selected_text_animator_parameter(parameter, &formatted);
                 };
                 true

@@ -8,7 +8,10 @@ pub const STUDIO_MODULES: &[(&str, &str)] = &[
     ("state/records.ame", include_str!("ame/state/records.ame")),
     ("state/bindings.ame", include_str!("ame/state/bindings.ame")),
     ("state/actions.ame", include_str!("ame/state/actions.ame")),
-    ("state/pro_actions.ame", include_str!("ame/state/pro_actions.ame")),
+    (
+        "state/pro_actions.ame",
+        include_str!("ame/state/pro_actions.ame"),
+    ),
     (
         "state/strings.ame",
         include_str!(concat!(env!("OUT_DIR"), "/i18n_strings.ame")),

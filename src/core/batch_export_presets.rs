@@ -31,9 +31,19 @@ pub fn build_batch_export_jobs(
     let safe_name: String = comp
         .name
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
-    let base = if safe_name.is_empty() { "kagari_export" } else { safe_name.as_str() };
+    let base = if safe_name.is_empty() {
+        "kagari_export"
+    } else {
+        safe_name.as_str()
+    };
     let fps = comp.fps.max(1);
     let comp_w = comp.width.max(16);
     let comp_h = comp.height.max(16);

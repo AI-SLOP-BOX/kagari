@@ -96,7 +96,7 @@ fn create_backup_snapshot_atomically(
     result
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn activate_project_file(&mut self, path: &std::path::Path) {
         self.wait_for_autosave();
         self.cancel_video_import();
@@ -520,6 +520,7 @@ impl AfterEffectsStudio {
         self.last_autosave_at = std::time::Instant::now();
         self.output_path = format!("~/Movies/{default_name}.png");
         self.project_model = project;
+        self.load_node_graph_from_composition();
         self.history = kagari_vfx::core::history::ProjectHistory::new(self.project_model.clone());
         self.history.set_max_history_entries(self.undo_steps);
         kagari_vfx::core::frame_cache::bump_version();

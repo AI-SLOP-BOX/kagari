@@ -24,6 +24,7 @@ CASES = {
     "home_en_1600": ["measure", STUDIO, "--width", "1600", "--height", "1000", "--bindings", "ui_locale=en", "--output", "summary"],
     "home_900x600": ["measure", STUDIO, "--width", "900", "--height", "600", "--output", "summary"],
     "editor_ja_1600": ["measure", STUDIO, "--width", "1600", "--height", "1000", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--output", "summary"],
+    "editor_perf_1600": ["measure", STUDIO, "--width", "1600", "--height", "1000", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--bench-frames", "15", "--assert-no-jitter", "--output", "summary"],
     "editor_en_1600": ["measure", STUDIO, "--width", "1600", "--height", "1000", "--bindings", "ui_locale=en", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--output", "summary"],
     "editor_1024x768": ["measure", STUDIO, "--width", "1024", "--height", "768", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--bindings", "medium=false", "--bindings", "wide=false", "--output", "summary"],
     "editor_900x600": ["measure", STUDIO, "--width", "900", "--height", "600", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--bindings", "medium=false", "--bindings", "wide=false", "--output", "summary"],
@@ -56,9 +57,9 @@ CASES = {
     "prop_shape_640": ["measure", STUDIO, "--width", "640", "--height", "480", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--bindings", "wide=false", "--bindings", "compact=true", "--bindings", "narrow=true", "--bindings", "properties_section_transform=false", "--bindings", "properties_section_content=true", "--bindings", "selected_is_shape=true", "--bindings", "selected_is_sized_shape=true", "--bindings", "selected_is_star=true", "--bindings", "shape_trim_enabled=true", "--bindings", "shape_repeater_enabled=true", "--output", "summary"],
     "prop_composite_640": ["measure", STUDIO, "--width", "640", "--height", "480", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--bindings", "wide=false", "--bindings", "compact=true", "--bindings", "narrow=true", "--bindings", "properties_section_transform=false", "--bindings", "properties_section_composite=true", "--bindings", "selected_is_3d=true", "--bindings", "has_layer_masks=true", "--output", "summary"],
     "tl_flowchart_640": ["measure", STUDIO, "--width", "640", "--height", "480", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--bindings", "wide=false", "--bindings", "compact=true", "--bindings", "narrow=true", "--bindings", "timeline_view_flowchart=true", "--bindings", "in_sub_composition=true", "--bindings", "composition_breadcrumb=Main Comp / SubComp 1", "--output", "summary"],
-    "small_480_home": ["measure", STUDIO, "--width", "480", "--height", "360", "--output", "summary"],
+    "small_480_home": ["measure", STUDIO, "--width", "480", "--height", "360", "--bindings", "narrow=true", "--bindings", "wide=false", "--output", "summary"],
     "small_480_editor_layers": ["measure", STUDIO, "--width", "480", "--height", "360", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--bindings", "wide=false", "--bindings", "compact=true", "--bindings", "narrow=true", "--bindings", "has_timeline_layers=true", "--bindings", f"timeline_layers={SCENE_LAYERS_SAMPLE}", "--bindings", f"scene_layers={SCENE_LAYERS_SAMPLE}", "--bindings", "has_scene_layers=true", "--output", "summary"],
-    "small_480_effects": ["measure", STUDIO, "--width", "480", "--height", "360", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--bindings", "wide=false", "--bindings", "is_default_workspace=false", "--bindings", "is_effects_workspace=true", "--bindings", "has_effect_items=true", "--bindings", f"effect_items={EFFECT_ITEMS_SAMPLE}", "--output", "summary"],
+    "small_480_effects": ["measure", STUDIO, "--width", "480", "--height", "360", "--bindings", "home_page=false", "--bindings", "editor_page=true", "--bindings", "compact=true", "--bindings", "narrow=true", "--bindings", "wide=false", "--bindings", "is_default_workspace=false", "--bindings", "is_effects_workspace=true", "--bindings", "has_effect_items=true", "--bindings", f"effect_items={EFFECT_ITEMS_SAMPLE}", "--output", "summary"],
     "small_480_export": ["measure", STUDIO, "--width", "480", "--height", "360", "--bindings", "home_page=false", "--bindings", "export_page=true", "--bindings", "narrow=true", "--bindings", "wide=false", "--output", "summary"],
     "aot_bytecode": ["build", STUDIO, "--target", "bytecode", "-o", "/tmp/kagari_probe_matrix.amec"],
 }
@@ -78,6 +79,10 @@ def run_case(item):
         result["clipped_text_pixels"] = vp.get("clipped_text_pixels")
         result["layout_overflows"] = vp.get("layout_overflows")
         result["missing_glyphs"] = vp.get("missing_glyphs")
+        for assertion in data.get("assertions", []):
+            if assertion.get("kind") == "frame_benchmark":
+                result["p50_ms"] = round(assertion.get("p50_ms", 0.0), 2)
+                result["p95_ms"] = round(assertion.get("p95_ms", 0.0), 2)
         if vp.get("overflow_details"):
             result["top_overflows"] = [
                 f"{d.get('label')}(+{d.get('overflow_x', 0)}x,{d.get('overflow_y', 0)}y)"

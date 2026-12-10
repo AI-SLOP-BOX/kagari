@@ -80,6 +80,7 @@ fn main() {
             stroke_color: [0.9, 0.4, 0.1, 1.0],
             stroke_width: 3.0,
             text_on_path: false,
+            vertical: false,
         },
         30,
     );
@@ -125,6 +126,7 @@ fn main() {
         use_gpu_compute: false,
         compositions: vec![comp],
         active_composition_idx: 0,
+        active_subcomp_path: Vec::new(),
         assets: Vec::new(),
     };
 

@@ -119,10 +119,7 @@ mod tests {
     fn roto_refine_decontaminates_edge_and_respects_color_boundary() {
         // 4x1 strip: [red_fg, red_fg, green_edge_spill, blue_bg]
         let rgba = vec![
-            0.9, 0.1, 0.1, 1.0,
-            0.9, 0.1, 0.1, 1.0,
-            0.2, 0.7, 0.2, 1.0,
-            0.1, 0.1, 0.9, 1.0,
+            0.9, 0.1, 0.1, 1.0, 0.9, 0.1, 0.1, 1.0, 0.2, 0.7, 0.2, 1.0, 0.1, 0.1, 0.9, 1.0,
         ];
         let matte = vec![1.0, 1.0, 0.5, 0.0];
         let (out_rgba, out_alpha) = refine_roto_matte(

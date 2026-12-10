@@ -240,6 +240,7 @@ struct FlowParams {
 ///
 /// Returns `(DenseFlowField, per_pixel_confidence)` on success, or `None` if dimensions
 /// or buffer lengths are invalid.
+#[allow(clippy::too_many_arguments)]
 pub fn compute_dense_optical_flow_gpu_on_device(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -394,7 +395,7 @@ fn run_with_pipeline(
             label: Some("optical_flow_pass"),
             timestamp_writes: None,
         });
-        pass.set_pipeline(&pipeline);
+        pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &bg, &[]);
         pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
     }
@@ -409,7 +410,7 @@ fn run_with_pipeline(
     if !field.is_complete() {
         return None;
     }
-    for (dst, chunk) in field.vectors.iter_mut().zip(raw_vecs.chunks_exact(2)) {
+    for (dst, chunk) in field.vectors.iter_mut().zip(raw_vecs.as_chunks::<2>().0) {
         *dst = [chunk[0], chunk[1]];
     }
     Some((field, conf))
@@ -509,7 +510,11 @@ mod tests {
 
         let v = flow.get(12, 14);
         assert!((v[0] - 3.0).abs() < 0.35, "expected dx ~3.0, got {}", v[0]);
-        assert!((v[1] - (-2.0)).abs() < 0.35, "expected dy ~-2.0, got {}", v[1]);
+        assert!(
+            (v[1] - (-2.0)).abs() < 0.35,
+            "expected dy ~-2.0, got {}",
+            v[1]
+        );
         assert!(conf[(14 * w + 12) as usize] > 0.25);
     }
 }

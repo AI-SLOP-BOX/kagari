@@ -50,7 +50,7 @@ pub fn apply_inner_shadow(
             if cancellation_requested() {
                 return;
             }
-            for x in 0..w_usize {
+            for (x, mask_slot) in mask_row.iter_mut().enumerate() {
                 let idx = (y * w_usize + x) * 4;
                 let a = pixels[idx + 3] as f32 / 255.0;
                 if a <= 0.003 {
@@ -59,7 +59,7 @@ pub fn apply_inner_shadow(
                 let sx = (x as i32 - dx).clamp(0, w_i32 - 1) as usize;
                 let sy = (y as i32 - dy).clamp(0, h_i32 - 1) as usize;
                 let s_a = pixels[(sy * w_usize + sx) * 4 + 3] as f32 / 255.0;
-                mask_row[x] = (a * (1.0 - s_a) * 255.0).round() as u8;
+                *mask_slot = (a * (1.0 - s_a) * 255.0).round() as u8;
             }
         });
     if cancellation_requested() {
@@ -347,7 +347,7 @@ pub fn apply_satin(pixels: &mut [u8], width: u32, height: u32, p: &SatinParams) 
             if cancellation_requested() {
                 return;
             }
-            for x in 0..w_usize {
+            for (x, mask_slot) in mask_row.iter_mut().enumerate() {
                 let idx = (y * w_usize + x) * 4;
                 let a = pixels[idx + 3] as f32 / 255.0;
                 if a <= 0.003 {
@@ -356,7 +356,7 @@ pub fn apply_satin(pixels: &mut [u8], width: u32, height: u32, p: &SatinParams) 
                 let sx = (x as i32 - dx).clamp(0, w_i32 - 1) as usize;
                 let sy = (y as i32 - dy).clamp(0, h_i32 - 1) as usize;
                 let s_a = pixels[(sy * w_usize + sx) * 4 + 3] as f32 / 255.0;
-                mask_row[x] = (a * (1.0 - s_a) * 255.0).round() as u8;
+                *mask_slot = (a * (1.0 - s_a) * 255.0).round() as u8;
             }
         });
     if cancellation_requested() {

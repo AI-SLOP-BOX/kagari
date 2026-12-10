@@ -71,6 +71,11 @@ mod registration_tests {
                 source_layer: c(),
                 max_blur: c(),
             },
+            EffectType::Tritone {
+                shadow_color: Animatable::new_constant([0.0, 0.0, 0.0]),
+                mid_color: Animatable::new_constant([0.5, 0.5, 0.5]),
+                highlight_color: Animatable::new_constant([1.0, 1.0, 1.0]),
+            },
         ];
         for effect in &mut cases {
             let rows = effect.animatable_params().len();

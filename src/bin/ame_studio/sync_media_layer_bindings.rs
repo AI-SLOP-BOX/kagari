@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_media_layer_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let selected_layer = self.selected_layer_id.as_deref().and_then(|id| {
             self.project_model
@@ -278,7 +278,11 @@ impl AfterEffectsStudio {
         )?;
         let round_ui_f64 = |v: f64| -> f64 {
             let r = (v * 100.0).round() / 100.0;
-            if r == 0.0 { 0.0 } else { r }
+            if r == 0.0 {
+                0.0
+            } else {
+                r
+            }
         };
         for (name, value) in [
             ("position_3d_x", transform_3d.map(|values| values.0[0])),

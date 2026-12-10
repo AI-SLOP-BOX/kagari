@@ -24,7 +24,7 @@ fn color_workspace_scopes_color_wheels_and_effect_sliders_e2e() {
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
-            let mut app = AfterEffectsStudio::new().unwrap();
+            let mut app = KagariStudio::new().unwrap();
             invoke(&mut app, "new_project", None);
             invoke(&mut app, "back_to_editor", None);
             invoke(&mut app, "add_solid_layer", None);
@@ -138,7 +138,10 @@ fn color_workspace_scopes_color_wheels_and_effect_sliders_e2e() {
                 }
                 other => panic!("unexpected effect type: {other:?}"),
             };
-            assert!((blur_val - 50.0).abs() < 0.1, "expected 50.0, got {blur_val}");
+            assert!(
+                (blur_val - 50.0).abs() < 0.1,
+                "expected 50.0, got {blur_val}"
+            );
 
             invoke(&mut app, "add_color_tint", None);
             app.handle_action(HostAction {

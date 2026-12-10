@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn add_shape_layer(&mut self) {
         let composition = self.project_model.active_composition();
         let position = [

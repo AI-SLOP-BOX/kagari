@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_text_layer_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let selected_layer = self.selected_layer_id.as_deref().and_then(|id| {
             self.project_model
@@ -339,8 +339,7 @@ impl AfterEffectsStudio {
                 ]
                 .into_iter()
                 .map(|(id, label, value, unit)| {
-                    let (min, max) =
-                        crate::ame_studio_text_ops::text_animator_parameter_range(id);
+                    let (min, max) = crate::ame_studio_text_ops::text_animator_parameter_range(id);
                     let span = (max - min).max(f32::EPSILON);
                     let normalized = f64::from(((value - min) / span).clamp(0.0, 1.0));
                     Value::Record(std::collections::BTreeMap::from([

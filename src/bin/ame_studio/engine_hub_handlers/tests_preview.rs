@@ -1,19 +1,24 @@
+#[cfg(test)]
 use super::*;
 
 #[test]
 fn demo_vfx_scene_renders_non_black_preview() {
-    let mut app = AfterEffectsStudio::new().expect("studio app");
+    let mut app = KagariStudio::new().expect("studio app");
     app.load_demo_vfx_scene();
     let comp = app.project_model.active_composition();
     let pixels = crate::render_preview_pixels_gpu_or_cpu(comp, 0, 320, 180, 0.0, 0);
     assert_eq!(pixels.len(), 320 * 180 * 4);
     let max_rgb = pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|p| p[0].max(p[1]).max(p[2]))
         .max()
         .unwrap_or(0);
     let non_black = pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|p| p[0] > 5 || p[1] > 5 || p[2] > 5)
         .count();
     assert!(
@@ -24,7 +29,7 @@ fn demo_vfx_scene_renders_non_black_preview() {
 
 #[test]
 fn corner_pin_viewport_gizmo_drag_and_tutorial_work() {
-    let mut app = AfterEffectsStudio::new().expect("studio app");
+    let mut app = KagariStudio::new().expect("studio app");
     app.handle_action(HostAction {
         name: "load_demo_vfx_scene".to_owned(),
         value: None,

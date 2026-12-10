@@ -160,4 +160,28 @@ pub(super) fn register(engine: &mut Engine) {
         let p = strength.max(0.001);
         1.0 - (1.0 - x).powf(p)
     });
+
+    // --- Interpolation & scalar math helpers ---
+    engine.register_fn("lerp", |a: f64, b: f64, t: f64| -> f64 { a + (b - a) * t });
+    engine.register_fn("sign", |x: f64| -> f64 {
+        if x > 0.0 {
+            1.0
+        } else if x < 0.0 {
+            -1.0
+        } else {
+            0.0
+        }
+    });
+    engine.register_fn("fract", |x: f64| -> f64 { x - x.floor() });
+    engine.register_fn(
+        "remap",
+        |val: f64, in_min: f64, in_max: f64, out_min: f64, out_max: f64| -> f64 {
+            let span = in_max - in_min;
+            if span.abs() < 1e-9 {
+                return out_min;
+            }
+            let t = ((val - in_min) / span).clamp(0.0, 1.0);
+            out_min + (out_max - out_min) * t
+        },
+    );
 }

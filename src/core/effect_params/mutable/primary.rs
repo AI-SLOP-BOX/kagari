@@ -332,7 +332,15 @@ pub fn populate_primary_params<'a>(
             push!("Bottom Offset", bottom_offset, Scalar);
         }
         EffectType::Tiler { scale_percent, .. } => push!("Scale %", scale_percent, Scalar),
-        EffectType::Tritone { .. } => {}
+        EffectType::Tritone {
+            shadow_color,
+            mid_color,
+            highlight_color,
+        } => {
+            push!("Shadow Color", shadow_color, Vec3);
+            push!("Mid Color", mid_color, Vec3);
+            push!("Highlight Color", highlight_color, Vec3);
+        }
         EffectType::MatteChoker {
             choke_amount,
             gray_level,

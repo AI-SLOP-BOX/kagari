@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_bindings_logged(&mut self) {
         if let Err(error) = self.sync_bindings() {
             log::error!("[kagari-studio] sync_bindings failed: {error}");
@@ -26,9 +26,45 @@ impl AfterEffectsStudio {
             Value::Bool(self.node_graph_live_preview),
         );
         let _ = self.ui.set_binding(
-            "engine_hub_expanded",
-            Value::Bool(self.engine_hub_expanded),
+            "audio_plugin_status",
+            Value::String(self.audio_plugin_status.clone()),
         );
+        let _ = self.ui.set_binding(
+            "local_ai_status",
+            Value::String(self.local_ai_status.clone()),
+        );
+        let rack_text = self
+            .selected_layer_id
+            .as_deref()
+            .and_then(|id| {
+                self.project_model
+                    .active_composition()
+                    .layers
+                    .iter()
+                    .find(|l| l.id == id)
+            })
+            .filter(|layer| !layer.audio_plugins.is_empty())
+            .map(|layer| {
+                layer
+                    .audio_plugins
+                    .iter()
+                    .map(|s| {
+                        if s.bypassed {
+                            format!("[BYPASS] {} ({})", s.name, s.format.label())
+                        } else {
+                            format!("{} ({})", s.name, s.format.label())
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" → ")
+            })
+            .unwrap_or_default();
+        let _ = self
+            .ui
+            .set_binding("selected_audio_plugin_rack", Value::String(rack_text));
+        let _ = self
+            .ui
+            .set_binding("engine_hub_expanded", Value::Bool(self.engine_hub_expanded));
         let _ = self
             .ui
             .set_binding("tutorial_active", Value::Bool(self.tutorial_step > 0));
@@ -64,15 +100,36 @@ impl AfterEffectsStudio {
             3 | 4 => (0.68, 1.0, 0.68, 0.68),
             _ => (1.0, 1.0, 1.0, 1.0),
         };
-        let _ = self.ui.set_binding("spotlight_left_opacity", Value::Float(sl));
-        let _ = self.ui.set_binding("spotlight_center_top_opacity", Value::Float(sct));
-        let _ = self.ui.set_binding("spotlight_bottom_opacity", Value::Float(sb));
-        let _ = self.ui.set_binding("spotlight_right_opacity", Value::Float(sr));
-        let _ = self.ui.set_binding("effect_cat_all", Value::Bool(self.effect_category == "all"));
-        let _ = self.ui.set_binding("effect_cat_color", Value::Bool(self.effect_category == "color"));
-        let _ = self.ui.set_binding("effect_cat_blur", Value::Bool(self.effect_category == "blur"));
-        let _ = self.ui.set_binding("effect_cat_distort", Value::Bool(self.effect_category == "distort"));
-        let _ = self.ui.set_binding("effect_cat_key", Value::Bool(self.effect_category == "key"));
+        let _ = self
+            .ui
+            .set_binding("spotlight_left_opacity", Value::Float(sl));
+        let _ = self
+            .ui
+            .set_binding("spotlight_center_top_opacity", Value::Float(sct));
+        let _ = self
+            .ui
+            .set_binding("spotlight_bottom_opacity", Value::Float(sb));
+        let _ = self
+            .ui
+            .set_binding("spotlight_right_opacity", Value::Float(sr));
+        let _ = self
+            .ui
+            .set_binding("effect_cat_all", Value::Bool(self.effect_category == "all"));
+        let _ = self.ui.set_binding(
+            "effect_cat_color",
+            Value::Bool(self.effect_category == "color"),
+        );
+        let _ = self.ui.set_binding(
+            "effect_cat_blur",
+            Value::Bool(self.effect_category == "blur"),
+        );
+        let _ = self.ui.set_binding(
+            "effect_cat_distort",
+            Value::Bool(self.effect_category == "distort"),
+        );
+        let _ = self
+            .ui
+            .set_binding("effect_cat_key", Value::Bool(self.effect_category == "key"));
         if self.screen == Screen::Editor {
             self.ensure_composition_project_items();
             let visible_timeline_layers = self.sync_project_timeline_bindings()?;

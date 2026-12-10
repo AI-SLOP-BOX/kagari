@@ -32,6 +32,39 @@ component PropertiesContent() {
           If(selected_is_3d) { Transform3DProperties() } else { TransformProperties() }
           LayerConstraintsProperties()
         } }
+        Surface(padding: 6, spacing: 0, radius: 6, border: true, background: "#13171f") { VStack(spacing: 4) {
+          HStack(spacing: 4, align_items: center) {
+            Caption("Quick Align & Motion")
+            Spacer
+            Button("Center", action: center_anchor_and_comp, tone: ghost, size: small, disabled: selected_layer_locked)
+          }
+          Wrap(item_spacing: 3, line_spacing: 3) {
+            Button("L", action: align_comp_left, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Align Left")
+            Button("CH", action: align_comp_center_h, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Center Horizontally")
+            Button("R", action: align_comp_right, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Align Right")
+            Button("T", action: align_comp_top, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Align Top")
+            Button("CV", action: align_comp_center_v, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Center Vertically")
+            Button("B", action: align_comp_bottom, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Align Bottom")
+            Button("Flip H", action: flip_layer_horizontal, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Flip Horizontal")
+            Button("Flip V", action: flip_layer_vertical, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Flip Vertical")
+          }
+          Wrap(item_spacing: 3, line_spacing: 3) {
+            Button("Pop", action: apply_kinetic_pop_in, tone: secondary, size: small, disabled: selected_layer_locked).tooltip("Kinetic Pop In")
+            Button("Slide", action: apply_slide_up_snap_in, tone: secondary, size: small, disabled: selected_layer_locked).tooltip("Slide Up Snap In")
+            Button("Spin", action: apply_spin_in_16f, tone: secondary, size: small, disabled: selected_layer_locked).tooltip("Spin In (16F)")
+            Button("Fade15", action: apply_auto_fade_in_out_15f, tone: secondary, size: small, disabled: selected_layer_locked).tooltip("Auto Fade In/Out (15F)")
+            Button("Pulse", action: apply_beat_scale_pulse_6f, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Beat Scale Pulse (6F)")
+            Button("Push", action: apply_slow_push_in_scale, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Slow Push-In Scale")
+          }
+          Wrap(item_spacing: 3, line_spacing: 3) {
+            If(selected_is_3d) { Button("3D", action: toggle_selected_layer_3d, tone: primary, size: small, disabled: selected_layer_locked).tooltip("Toggle 3D Layer") } else { Button("3D", action: toggle_selected_layer_3d, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Toggle 3D Layer") }
+            Button("MBlur", action: toggle_selected_layer_motion_blur, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Toggle Motion Blur")
+            Button("Adj", action: toggle_selected_layer_adjustment, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Toggle Adjustment Layer")
+            Button("Null", action: create_null_parent_for_selected_layers, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Create Null Parent")
+            Button("loopOut()", action: apply_loop_out_expression, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Apply loopOut() Expression")
+            Button("wiggle()", action: apply_wiggle_expression, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Apply wiggle() Expression")
+          }
+        } }
       } else {
         If(properties_section_content) {
           If(selected_is_precomp) { PreCompProperties() }
@@ -103,6 +136,43 @@ component LayerStyleWorkspacePanel() {
     }
   }
   .context_menu() {
+    Submenu("Transform") {
+      Item("{t.cmd_copy_transform}", action: copy_layer_transform, disabled: !selected_layer)
+      Item("{t.cmd_paste_transform}", action: paste_layer_transform, disabled: !selected_layer || selected_layer_locked)
+      Separator
+      Item("{t.cmd_center_anchor}", action: center_anchor_point, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_center_in_comp}", action: center_selected_layer_in_comp, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_reset_scale}", action: reset_selected_layer_scale, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_reset_rotation}", action: reset_selected_layer_rotation, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_reset_opacity}", action: reset_selected_layer_opacity, disabled: !selected_layer || selected_layer_locked)
+      Separator
+      Item("{t.cmd_reset_transform}", action: reset_layer_transform, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_reset_3d_transform}", action: reset_selected_layer_3d_transform, disabled: !selected_layer || selected_layer_locked)
+    }
+    Submenu("Motion Presets") {
+      Item("Overshoot Pop (Scale)", action: apply_overshoot_pop_scale, disabled: !selected_layer || selected_layer_locked)
+      Item("Slide-Up Snap In (16F)", action: apply_slide_up_snap_in, disabled: !selected_layer || selected_layer_locked)
+      Item("Gravity Bounce Landing (30F)", action: apply_gravity_bounce_landing, disabled: !selected_layer || selected_layer_locked)
+      Separator
+      Item("Rove Position 2D Across Time", action: rove_position_2d_across_time, disabled: !selected_layer || selected_layer_locked)
+    }
+    Submenu("Expressions") {
+      Item("{t.cmd_expr_loop_out}", action: apply_loop_out_expression, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_expr_pingpong}", action: apply_pingpong_expression, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_expr_wiggle}", action: apply_wiggle_expression, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_expr_time_driver}", action: apply_time_driver_expression, disabled: !selected_layer || selected_layer_locked)
+      Separator
+      Item("{t.cmd_clear_exprs}", action: clear_selected_layer_expressions, disabled: !selected_layer || selected_layer_locked)
+    }
+    Submenu("Switches") {
+      Item("{t.cmd_toggle_3d}", action: toggle_selected_layer_3d, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_toggle_adjustment}", action: toggle_selected_layer_adjustment, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_toggle_guide}", action: toggle_selected_layer_guide, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_toggle_motion_blur}", action: toggle_selected_layer_motion_blur, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_toggle_frame_blending}", action: toggle_selected_layer_frame_blending, disabled: !selected_layer || selected_layer_locked)
+      Item("{t.cmd_toggle_fx_switch}", action: toggle_selected_layer_effects_enabled, disabled: !selected_layer || selected_layer_locked)
+    }
+    Separator
     Item("{t.cmd_palette_item}", action: toggle_command_palette)
   }
 }

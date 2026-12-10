@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn update_selected_layer_timing(&mut self, input: &str, is_in_point: bool) {
         let Ok(requested) = input.trim().parse::<u32>() else {
             return;

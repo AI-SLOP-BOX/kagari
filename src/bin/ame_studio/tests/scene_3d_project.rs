@@ -2,15 +2,15 @@ use super::*;
 
 use kagari_vfx::core::keyframe::{InterpolationType, Keyframe};
 use kagari_vfx::core::property::Animatable;
-use kagari_vfx::core::timeline::{LayerType, PrecompAttributesMode};
 use kagari_vfx::core::timeline::{Composition, ProjectItem, ProjectItemType, SceneObjectRef};
+use kagari_vfx::core::timeline::{LayerType, PrecompAttributesMode};
 
 /// Gap-matrix slice 3 acceptance: a UI-authored 3D project (imported OBJ model,
 /// scene camera, scene light, animated camera) survives save/reopen and renders
 /// identically at top level and through a nested PreComp.
 #[test]
 fn ui_authored_3d_project_save_reopen_and_nested_render() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
 
     // ── 1. Author the scene through studio paths ──────────────────────────
     let obj_path = std::env::temp_dir().join("kagari_3d_e2e_model.obj");
@@ -92,16 +92,11 @@ fn ui_authored_3d_project_save_reopen_and_nested_render() {
         .map(|l| l.id.clone())
         .expect("camera layer id");
     let comp = app.project_model.active_composition_mut();
-    if let Some(camera_layer) = comp
-        .layers
-        .iter_mut()
-        .find(|l| l.id == camera_layer_id)
-    {
-        camera_layer.transform_3d.position =
-            Animatable::new_animated(vec![
-                Keyframe::new(0, [0.0, 0.0, -400.0], InterpolationType::Linear),
-                Keyframe::new(30, [0.0, 0.0, -300.0], InterpolationType::Linear),
-            ]);
+    if let Some(camera_layer) = comp.layers.iter_mut().find(|l| l.id == camera_layer_id) {
+        camera_layer.transform_3d.position = Animatable::new_animated(vec![
+            Keyframe::new(0, [0.0, 0.0, -400.0], InterpolationType::Linear),
+            Keyframe::new(30, [0.0, 0.0, -300.0], InterpolationType::Linear),
+        ]);
     }
     let comp = app.project_model.active_composition();
 
@@ -112,7 +107,13 @@ fn ui_authored_3d_project_save_reopen_and_nested_render() {
     let top_before = render(comp, 0);
     let top_moved = render(comp, 30);
     assert_eq!(top_before.len(), 160 * 120 * 4);
-    let model_visible = |pixels: &[u8]| pixels.chunks_exact(4).any(|p| p[0] > 40 && p[1] > 40);
+    let model_visible = |pixels: &[u8]| {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|p| p[0] > 40 && p[1] > 40)
+    };
     assert!(
         model_visible(&top_before),
         "the authored OBJ model must be visible in the top-level render"
@@ -168,7 +169,7 @@ fn ui_authored_3d_project_save_reopen_and_nested_render() {
         "save_current_project must write the project file"
     );
 
-    let mut reopened = AfterEffectsStudio::new().unwrap();
+    let mut reopened = KagariStudio::new().unwrap();
     reopened
         .load_project_file(&project_path, "e2e_3d")
         .expect("reopening the saved project must succeed");
@@ -224,7 +225,10 @@ fn ui_authored_3d_project_save_reopen_and_nested_render() {
         reopened_cameras += sub.cameras.len();
         reopened_lights += sub.lights.len();
     }
-    assert_eq!(reopened_cameras, 1, "scene camera must survive the round trip");
+    assert_eq!(
+        reopened_cameras, 1,
+        "scene camera must survive the round trip"
+    );
     // The parent keeps its default key light; the nested comp must hold
     // exactly the authored light (the moved-in placeholder is deduplicated).
     assert_eq!(reopened_comp.lights.len(), 1);

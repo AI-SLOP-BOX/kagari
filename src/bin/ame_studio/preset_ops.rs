@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn apply_animation_preset(&mut self, preset_id: &str) {
         let Some(layer_id) = self.selected_layer_id.clone() else {
             self.animation_preset_status =

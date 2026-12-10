@@ -11,15 +11,14 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use kagari_vfx::core::property::Animatable;
+use kagari_vfx::core::shape_repeater::ShapeRepeaterOptions;
 use kagari_vfx::core::software_renderer::{
     preview_uses_scaled_render, render_frame_to_pixels, render_frame_to_pixels_preview,
     resize_preview_rgba_for_test, rgba_buffer_size,
 };
-use kagari_vfx::core::shape_repeater::ShapeRepeaterOptions;
 use kagari_vfx::core::timeline::{
     BlendMode, Composition, Effect, EffectType, Layer, LayerType, ShapeFillType, ShapeType,
 };
-use kagari_vfx::core::mask::Mask;
 
 const COMP_W: u32 = 3840;
 const COMP_H: u32 = 2160;
@@ -75,7 +74,8 @@ fn solid_layer(name: &str, color: [f32; 4], x: f32, w: f32, h: f32) -> Layer {
     );
     layer.transform.anchor_point = Animatable::new_constant([0.0, 0.0]);
     layer.transform.position = Animatable::new_constant([x, COMP_H as f32 * 0.5]);
-    layer.transform.scale = Animatable::new_constant([w / (COMP_W as f32) * 100.0, h / (COMP_H as f32) * 100.0]);
+    layer.transform.scale =
+        Animatable::new_constant([w / (COMP_W as f32) * 100.0, h / (COMP_H as f32) * 100.0]);
     layer
 }
 
@@ -112,7 +112,7 @@ fn with_effect(mut comp: Composition, effect: Effect) -> Composition {
     comp
 }
 
-fn report(label: &str, comp: &Composition, scaled: bool, target: (u32, u32), elapsed_ms: u128) {
+fn report(label: &str, _comp: &Composition, scaled: bool, target: (u32, u32), elapsed_ms: u128) {
     eprintln!(
         "[preview-cost] {label} target={}x{} path={} scaled={scaled} time_ms={elapsed_ms} raster_px={}",
         target.0,
@@ -154,7 +154,15 @@ fn run_case_color(
     exposure_ev: f32,
     lut_mode: u32,
 ) {
-    run_case_at(label, comp, max_mean, max_outlier_frac, exposure_ev, lut_mode, 0);
+    run_case_at(
+        label,
+        comp,
+        max_mean,
+        max_outlier_frac,
+        exposure_ev,
+        lut_mode,
+        0,
+    );
 }
 
 fn run_case_at(
@@ -168,10 +176,14 @@ fn run_case_at(
 ) {
     let scaled = preview_uses_scaled_render(comp);
     let full_start = std::time::Instant::now();
-    let (full, full_peak) =
-        with_tracking(|| render_frame_to_pixels(comp, frame, COMP_W, COMP_H, exposure_ev, lut_mode));
+    let (full, full_peak) = with_tracking(|| {
+        render_frame_to_pixels(comp, frame, COMP_W, COMP_H, exposure_ev, lut_mode)
+    });
     let full_ms = full_start.elapsed().as_millis();
-    eprintln!("[preview-cost] {label} full render {COMP_W}x{COMP_H} time_ms={full_ms} peak_mb={}", full_peak / 1024 / 1024);
+    eprintln!(
+        "[preview-cost] {label} full render {COMP_W}x{COMP_H} time_ms={full_ms} peak_mb={}",
+        full_peak / 1024 / 1024
+    );
     assert_eq!(full.len(), (COMP_W * COMP_H * 4) as usize);
 
     for target in [(1920u32, 1080u32), (960u32, 540u32)] {
@@ -189,14 +201,9 @@ fn run_case_at(
             COMP_W as usize * COMP_H as usize * 4 / 1024 / 1024
         );
         assert_eq!(preview.len(), (target.0 * target.1 * 4) as usize);
-        let reference = resize_preview_rgba_for_test(
-            full.clone(),
-            COMP_W,
-            COMP_H,
-            target.0,
-            target.1,
-        )
-        .expect("downscale reference");
+        let reference =
+            resize_preview_rgba_for_test(full.clone(), COMP_W, COMP_H, target.0, target.1)
+                .expect("downscale reference");
         if std::env::var("KAGARI_PC_DIAG").is_ok() && label == "card3d" {
             let bbox = |buf: &[u8]| {
                 let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
@@ -216,16 +223,32 @@ fn run_case_at(
                 }
                 (x0, y0, x1, y1, sum / (target.0 * target.1) as u64)
             };
-            eprintln!("[3d-diag] t={}x{} preview bbox+avg={:?}", target.0, target.1, bbox(&preview));
-            eprintln!("[3d-diag] t={}x{} refer  bbox+avg={:?}", target.0, target.1, bbox(&reference));
+            eprintln!(
+                "[3d-diag] t={}x{} preview bbox+avg={:?}",
+                target.0,
+                target.1,
+                bbox(&preview)
+            );
+            eprintln!(
+                "[3d-diag] t={}x{} refer  bbox+avg={:?}",
+                target.0,
+                target.1,
+                bbox(&reference)
+            );
             let direct = render_frame_to_pixels(comp, 0, target.0, target.1, 0.0, 0);
             let (dm, _df) = diff_stats(&reference, &direct);
-            eprintln!("[3d-diag] t={}x{} direct-render mean_vs_reference={dm:.2}", target.0, target.1);
+            eprintln!(
+                "[3d-diag] t={}x{} direct-render mean_vs_reference={dm:.2}",
+                target.0, target.1
+            );
             if let Ok(dir) = std::env::var("KAGARI_PC_DUMP") {
                 let _ = std::fs::create_dir_all(&dir);
                 let _ = image::RgbaImage::from_raw(target.0, target.1, preview.clone())
                     .unwrap()
-                    .save(format!("{dir}/card3d_preview_{}x{}.png", target.0, target.1));
+                    .save(format!(
+                        "{dir}/card3d_preview_{}x{}.png",
+                        target.0, target.1
+                    ));
                 let _ = image::RgbaImage::from_raw(target.0, target.1, reference.clone())
                     .unwrap()
                     .save(format!("{dir}/card3d_refer_{}x{}.png", target.0, target.1));
@@ -255,8 +278,18 @@ fn run_case_at(
                 }
                 (x0, y0, x1, y1, sum / (target.0 * target.1) as u64)
             };
-            eprintln!("[pc-diag] t={}x{} preview bbox+avg={:?}", target.0, target.1, bbox(&preview));
-            eprintln!("[pc-diag] t={}x{} refer  bbox+avg={:?}", target.0, target.1, bbox(&reference));
+            eprintln!(
+                "[pc-diag] t={}x{} preview bbox+avg={:?}",
+                target.0,
+                target.1,
+                bbox(&preview)
+            );
+            eprintln!(
+                "[pc-diag] t={}x{} refer  bbox+avg={:?}",
+                target.0,
+                target.1,
+                bbox(&reference)
+            );
         }
         let (mean, outlier_frac) = diff_stats(&reference, &preview);
         assert!(
@@ -453,7 +486,8 @@ fn comp_with_shape_repeater() -> Composition {
         },
         10,
     );
-    layer.transform.position = Animatable::new_constant([COMP_W as f32 * 0.25, COMP_H as f32 * 0.5]);
+    layer.transform.position =
+        Animatable::new_constant([COMP_W as f32 * 0.25, COMP_H as f32 * 0.5]);
     // Shape layers use a square composition-width source space.
     layer.transform.anchor_point =
         Animatable::new_constant([COMP_W as f32 * 0.5, COMP_W as f32 * 0.5]);
@@ -476,13 +510,9 @@ fn comp_with_3d_card() -> Composition {
         COMP_H as f32 * 0.45,
     );
     layer.is_3d = true;
-    layer.transform_3d.position = Animatable::new_constant([
-        COMP_W as f32 * 0.1,
-        -(COMP_H as f32) * 0.05,
-        0.0,
-    ]);
-    layer.transform_3d.rotation =
-        Animatable::new_constant([0.0, 28.0, 0.0]);
+    layer.transform_3d.position =
+        Animatable::new_constant([COMP_W as f32 * 0.1, -(COMP_H as f32) * 0.05, 0.0]);
+    layer.transform_3d.rotation = Animatable::new_constant([0.0, 28.0, 0.0]);
     comp.layers.push(layer);
     comp
 }
@@ -503,8 +533,7 @@ fn comp_with_model3d() -> Composition {
         },
         10,
     );
-    layer.transform_3d.position =
-        Animatable::new_constant([COMP_W as f32 * 0.05, 0.0, 300.0]);
+    layer.transform_3d.position = Animatable::new_constant([COMP_W as f32 * 0.05, 0.0, 300.0]);
     layer.transform_3d.rotation = Animatable::new_constant([0.0, 35.0, 0.0]);
     comp.layers.push(layer);
     comp
@@ -561,11 +590,7 @@ fn comp_with_paint_strokes() -> Composition {
         hardness: 0.9,
         opacity: 1.0,
         flow: 1.0,
-        points: vec![
-            [-500.0, -200.0],
-            [0.0, 100.0],
-            [500.0, -150.0],
-        ],
+        points: vec![[-500.0, -200.0], [0.0, 100.0], [500.0, -150.0]],
         start_frame: 0,
         end_frame: 0,
     });
@@ -576,22 +601,23 @@ fn comp_with_paint_strokes() -> Composition {
 fn comp_with_particles() -> Composition {
     use kagari_vfx::core::particle_system::ParticleEmitter;
     let mut comp = base_comp();
-    let mut emitter = ParticleEmitter::default();
-    emitter.rate = 180.0;
-    emitter.size_start = 42.0;
-    emitter.size_end = 18.0;
-    emitter.speed = 260.0;
-    emitter.lifetime = 2.5;
-    emitter.color_start = [1.0, 0.5, 0.2, 1.0];
-    emitter.color_end = [1.0, 0.2, 0.1, 0.8];
+    let emitter = ParticleEmitter {
+        rate: 180.0,
+        size_start: 42.0,
+        size_end: 18.0,
+        speed: 260.0,
+        lifetime: 2.5,
+        color_start: [1.0, 0.5, 0.2, 1.0],
+        color_end: [1.0, 0.2, 0.1, 0.8],
+        ..Default::default()
+    };
     let mut layer = Layer::new(
         "particles".into(),
         "Particles".into(),
         LayerType::Particle { emitter },
         10,
     );
-    layer.transform.position =
-        Animatable::new_constant([COMP_W as f32 * 0.4, COMP_H as f32 * 0.5]);
+    layer.transform.position = Animatable::new_constant([COMP_W as f32 * 0.4, COMP_H as f32 * 0.5]);
     comp.layers.push(layer);
     comp
 }
@@ -631,14 +657,7 @@ fn comp_with_motion_blur() -> Composition {
 #[test]
 fn oversize_comp_preview_limits() {
     // 8K UHD: 7680x4320 (132 MB full buffer, within the 512 MB limit).
-    let mut comp = Composition::new(
-        "eightk".into(),
-        "8K".into(),
-        7680,
-        4320,
-        30,
-        10,
-    );
+    let mut comp = Composition::new("eightk".into(), "8K".into(), 7680, 4320, 30, 10);
     comp.background_color = [0.05, 0.06, 0.08, 1.0];
     let mut layer = Layer::new(
         "layer_big".into(),
@@ -654,25 +673,28 @@ fn oversize_comp_preview_limits() {
     comp.layers.push(layer);
 
     assert!(preview_uses_scaled_render(&comp));
-    let (preview, peak) = with_tracking(|| render_frame_to_pixels_preview(&comp, 0, 1920, 1080, 0.0, 0));
+    let (preview, peak) =
+        with_tracking(|| render_frame_to_pixels_preview(&comp, 0, 1920, 1080, 0.0, 0));
     eprintln!(
         "[preview-mem] eightk target=1920x1080 peak_mb={} (full-frame buffer would be 132 MB)",
         peak / 1024 / 1024
     );
-    assert_eq!(preview.len(), (1920 * 1080 * 4) as usize, "8K comp must preview at 1920x1080");
-    let lit = preview.chunks_exact(4).filter(|p| p[0] > 60).count();
+    assert_eq!(
+        preview.len(),
+        (1920 * 1080 * 4) as usize,
+        "8K comp must preview at 1920x1080"
+    );
+    let lit = preview
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p[0] > 60)
+        .count();
     assert!(lit > 10_000, "8K preview should show the solid, lit={lit}");
 
     // Beyond the 512 MB full-frame buffer limit: the fallback path would
     // return no preview at all; the scaled path must still deliver one.
-    let mut comp = Composition::new(
-        "huge".into(),
-        "Huge".into(),
-        11500,
-        11500,
-        30,
-        10,
-    );
+    let mut comp = Composition::new("huge".into(), "Huge".into(), 11500, 11500, 30, 10);
     comp.background_color = [0.05, 0.06, 0.08, 1.0];
     let mut layer = Layer::new(
         "layer_huge".into(),
@@ -687,9 +709,13 @@ fn oversize_comp_preview_limits() {
     layer.transform.scale = Animatable::new_constant([20.0, 20.0]);
     comp.layers.push(layer);
 
-    assert!(rgba_buffer_size(12000, 12000).is_none(), "12000^2 must exceed the buffer limit");
+    assert!(
+        rgba_buffer_size(12000, 12000).is_none(),
+        "12000^2 must exceed the buffer limit"
+    );
     assert!(preview_uses_scaled_render(&comp));
-    let (preview, peak) = with_tracking(|| render_frame_to_pixels_preview(&comp, 0, 1920, 1080, 0.0, 0));
+    let (preview, peak) =
+        with_tracking(|| render_frame_to_pixels_preview(&comp, 0, 1920, 1080, 0.0, 0));
     eprintln!(
         "[preview-mem] huge target=1920x1080 peak_mb={} (full-frame buffer would exceed the 512 MB limit)",
         peak / 1024 / 1024
@@ -698,7 +724,19 @@ fn oversize_comp_preview_limits() {
         peak < 400 * 1024 * 1024,
         "beyond-limit preview must not allocate a full-resolution buffer, peak={peak}"
     );
-    assert_eq!(preview.len(), (1920 * 1080 * 4) as usize, "beyond-limit comp must still preview at 1920x1080");
-    let lit = preview.chunks_exact(4).filter(|p| p[0] > 60).count();
-    assert!(lit > 10_000, "beyond-limit preview should show the solid, lit={lit}");
+    assert_eq!(
+        preview.len(),
+        (1920 * 1080 * 4) as usize,
+        "beyond-limit comp must still preview at 1920x1080"
+    );
+    let lit = preview
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p[0] > 60)
+        .count();
+    assert!(
+        lit > 10_000,
+        "beyond-limit preview should show the solid, lit={lit}"
+    );
 }

@@ -60,6 +60,7 @@ pub enum PowerWindowShape {
 }
 
 /// Attaches a Power Window mask with soft feathering (for face/subject isolation or vignette grading).
+#[allow(clippy::too_many_arguments)]
 pub fn add_power_window_mask(
     layer: &mut Layer,
     shape: PowerWindowShape,
@@ -136,12 +137,22 @@ mod tests {
 
     #[test]
     fn paste_attributes_copies_selected_fields_only() {
-        let mut src = Layer::new("src".into(), "Src".into(), LayerType::Solid { color: [1.0; 4] }, 60);
+        let mut src = Layer::new(
+            "src".into(),
+            "Src".into(),
+            LayerType::Solid { color: [1.0; 4] },
+            60,
+        );
         src.blend_mode = BlendMode::Add;
         src.transform.position = crate::core::property::Animatable::new_constant([320.0, 240.0]);
         let snap = copy_layer_attributes(&src);
 
-        let mut dst = Layer::new("dst".into(), "Dst".into(), LayerType::Solid { color: [0.0; 4] }, 60);
+        let mut dst = Layer::new(
+            "dst".into(),
+            "Dst".into(),
+            LayerType::Solid { color: [0.0; 4] },
+            60,
+        );
         paste_layer_attributes(
             &mut dst,
             &snap,
@@ -160,8 +171,22 @@ mod tests {
 
     #[test]
     fn power_window_and_camera_lut_generate_valid_data() {
-        let mut layer = Layer::new("v".into(), "V".into(), LayerType::Solid { color: [1.0; 4] }, 60);
-        let id = add_power_window_mask(&mut layer, PowerWindowShape::Ellipse, 960.0, 540.0, 200.0, 150.0, 40.0, false);
+        let mut layer = Layer::new(
+            "v".into(),
+            "V".into(),
+            LayerType::Solid { color: [1.0; 4] },
+            60,
+        );
+        let id = add_power_window_mask(
+            &mut layer,
+            PowerWindowShape::Ellipse,
+            960.0,
+            540.0,
+            200.0,
+            150.0,
+            40.0,
+            false,
+        );
         assert!(!id.is_empty());
         assert_eq!(layer.masks.len(), 1);
 

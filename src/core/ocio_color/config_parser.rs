@@ -21,7 +21,7 @@ fn unquote_yaml_value(raw: &str) -> String {
         .to_owned()
 }
 
-fn extract_flow_field<'a>(line: &'a str, key: &str) -> Option<String> {
+fn extract_flow_field(line: &str, key: &str) -> Option<String> {
     let needle = format!("{key}:");
     let (_, after) = line.split_once(&needle)?;
     let trimmed = after.trim_start();
@@ -57,6 +57,7 @@ fn resolve_lut_path(config_path: &Path, src: &str) -> Option<PathBuf> {
     })
 }
 
+#[allow(clippy::type_complexity)]
 fn parse_displays_and_colorspaces(
     config: &str,
     config_path: &Path,
@@ -176,7 +177,8 @@ impl LoadedOcioConfig {
             return Err("file does not look like an OCIO config".into());
         }
 
-        let (views, colorspace_luts, all_candidates) = parse_displays_and_colorspaces(&config, path);
+        let (views, colorspace_luts, all_candidates) =
+            parse_displays_and_colorspaces(&config, path);
 
         let mut selected_display = display.map(str::to_owned);
         let mut selected_view = view.map(str::to_owned);
@@ -270,7 +272,9 @@ colorspaces:
         assert_eq!(loaded.colorspace.as_deref(), Some("Output - Rec.709"));
         assert_eq!(loaded.lut_path, rec709_lut);
 
-        assert!(LoadedOcioConfig::load_display_view(&cfg_path, Some("ACES"), Some("Missing")).is_err());
+        assert!(
+            LoadedOcioConfig::load_display_view(&cfg_path, Some("ACES"), Some("Missing")).is_err()
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

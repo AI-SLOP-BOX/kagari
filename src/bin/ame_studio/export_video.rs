@@ -10,7 +10,7 @@ fn store_video_export_terminal_event(
     }
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn start_video_export(&mut self, overwrite_confirmed: bool) {
         if self.export_in_progress() {
             return;
@@ -480,9 +480,10 @@ mod tests {
 
     #[test]
     fn studio_collect_project_into_dir_bundles_project_and_updates_status() {
-        let dir = std::env::temp_dir().join(format!("kagari_studio_collect_{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("kagari_studio_collect_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut app = crate::AfterEffectsStudio::new().unwrap();
+        let mut app = crate::KagariStudio::new().unwrap();
         let report = app.collect_project_into_dir(&dir).unwrap();
         assert!(report.project_file.is_file());
         assert!(app.render_status.contains("プロジェクトを収集しました"));

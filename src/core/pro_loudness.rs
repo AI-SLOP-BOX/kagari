@@ -5,7 +5,7 @@
 /// the surround weight so exotic layouts never inflate loudness).
 fn channel_weight(channel: usize) -> f64 {
     match channel {
-        0 | 1 | 2 => 1.0,
+        0..=2 => 1.0,
         3 | 4 => 1.41,
         _ => 1.41,
     }
@@ -100,7 +100,7 @@ pub fn measure_integrated_lufs(samples: &[f32], sample_rate: u32, channels: usiz
             window_sum += frame_pow - window_pow[slot];
             window_pow[slot] = frame_pow;
         }
-        if window_fill == block_len && (frame + 1 - block_len) % hop == 0 {
+        if window_fill == block_len && (frame + 1 - block_len).is_multiple_of(hop) {
             block_powers.push(window_sum / (block_len as f64 * weight_sum));
         }
     }
@@ -301,6 +301,7 @@ pub fn compute_ducking_gain_envelope(
 }
 
 /// Applies BGM auto-ducking in-place using a dialogue sidechain buffer.
+#[allow(clippy::too_many_arguments)]
 pub fn apply_auto_ducking(
     bgm_samples: &mut [f32],
     dialogue_samples: &[f32],

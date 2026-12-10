@@ -408,14 +408,8 @@ mod tests {
 
     #[test]
     fn fcpxml_roundtrip_preserves_multitrack_clips() {
-        let mut comp = Composition::new(
-            "c_fcp".into(),
-            "Commercial Cut".into(),
-            1920,
-            1080,
-            24,
-            240,
-        );
+        let mut comp =
+            Composition::new("c_fcp".into(), "Commercial Cut".into(), 1920, 1080, 24, 240);
         let mut l1 = Layer::new(
             "l1".into(),
             "Hero_Shot".into(),

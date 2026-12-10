@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_project_export_action(
         &mut self,
         action_name: &str,
@@ -41,7 +41,9 @@ impl AfterEffectsStudio {
             ("video_export_quality_changed", Some(ActionValue::Number(value)))
                 if value.is_finite() =>
             {
-                if !self.export_in_progress() && matches!(self.video_export_codec_idx % 5, 0 | 1 | 4) {
+                if !self.export_in_progress()
+                    && matches!(self.video_export_codec_idx % 5, 0 | 1 | 4)
+                {
                     self.video_export_quality = value.round().clamp(0.0, 100.0) as u8;
                 }
                 true

@@ -137,6 +137,8 @@ pub struct Composition {
     /// Composition-level proxy settings for preview speed.
     #[serde(default)]
     pub comp_proxy: crate::core::proxy::CompProxy,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node_graph: Option<crate::core::node_graph_doc::CompositionNodeGraphDoc>,
 }
 
 fn default_pixel_aspect() -> f32 {
@@ -177,6 +179,7 @@ impl Composition {
             bit_depth: crate::core::color_science::BitDepth::EightBit,
             working_color_space: crate::core::color_science::WorkingColorSpace::Rec709,
             comp_proxy: crate::core::proxy::CompProxy::default(),
+            node_graph: None,
         }
     }
 
@@ -496,9 +499,7 @@ impl Composition {
         // redundant double lighting — drop it unless the user customized it.
         if new_sub_comp.lights.len() > lights_before_move {
             let default_light = Light3D::default();
-            new_sub_comp
-                .lights
-                .retain(|light| *light != default_light);
+            new_sub_comp.lights.retain(|light| *light != default_light);
         }
 
         let insert_idx = min_idx.min(self.layers.len());

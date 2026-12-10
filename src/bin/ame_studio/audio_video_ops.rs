@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn update_selected_audio_volume(&mut self, input: &str) {
         let Some(id) = self.selected_layer_id.clone() else {
             return;
@@ -207,7 +207,8 @@ impl AfterEffectsStudio {
             return;
         };
         if value <= 0.0 {
-            self.asset_status = "ポスタータイズ FPS は 0 より大きい値を指定してください。".to_owned();
+            self.asset_status =
+                "ポスタータイズ FPS は 0 より大きい値を指定してください。".to_owned();
             return;
         }
         let Some(id) = self.selected_layer_id.clone() else {

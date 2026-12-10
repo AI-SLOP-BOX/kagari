@@ -3,8 +3,8 @@
 //! image-sequence export.
 
 use kagari_vfx::core::ffmpeg_export::{start_png_sequence_export, ExportEvent};
-use kagari_vfx::core::software_renderer::{render_frame_to_pixels, render_frame_to_pixels_preview};
 use kagari_vfx::core::proxy::{generate_preview_proxy_for_layer, ProxyResolution};
+use kagari_vfx::core::software_renderer::{render_frame_to_pixels, render_frame_to_pixels_preview};
 use kagari_vfx::core::timeline::{Composition, Layer, LayerType, TrackerPoint};
 use kagari_vfx::core::tracker_engine::TrackerEngine;
 use kagari_vfx::core::video_import::import_image_sequence;
@@ -95,8 +95,7 @@ fn proxy_pixel_contract_preview_uses_proxy_and_full_render_does_not() {
     comp.layers.push(layer.clone());
 
     // Full-quality reference: proxy enabled must not change this path.
-    let full_quality =
-        render_frame_to_pixels(&comp, 0, 64, 48, 0.0, 0);
+    let full_quality = render_frame_to_pixels(&comp, 0, 64, 48, 0.0, 0);
     assert_eq!(full_quality.len(), 64 * 48 * 4);
 
     // Preview at the composition size still routes through the preview

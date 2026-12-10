@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn apply_selected_transform_controls(&mut self) {
         let Some(id) = self.selected_layer_id.clone() else {
             return;

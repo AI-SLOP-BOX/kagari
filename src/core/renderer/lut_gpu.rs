@@ -143,7 +143,7 @@ impl WgpuRenderer {
             return None;
         }
         let mut rgba16 = Vec::with_capacity((n as usize * n as usize * n as usize) * 4);
-        for rgb in lut.data.chunks_exact(3) {
+        for rgb in lut.data.as_chunks::<3>().0 {
             rgba16.push(f16::from_f32(rgb[0]).to_bits());
             rgba16.push(f16::from_f32(rgb[1]).to_bits());
             rgba16.push(f16::from_f32(rgb[2]).to_bits());

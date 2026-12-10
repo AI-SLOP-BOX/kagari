@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn roto_brush_pointer_strokes_are_persisted_and_undoable() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     let layer_id = "roto_test_layer".to_owned();
     {
         let composition = app.project_model.active_composition_mut();
@@ -88,7 +88,7 @@ fn roto_brush_pointer_strokes_are_persisted_and_undoable() {
 
 #[test]
 fn roto_brush_persists_interpolated_stylus_pressure_and_coalesced_samples() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     let layer_id = "roto_pressure_test_layer".to_owned();
     let duration = app.project_model.active_composition().duration_frames;
     app.project_model
@@ -204,7 +204,7 @@ fn roto_brush_persists_interpolated_stylus_pressure_and_coalesced_samples() {
 
 #[test]
 fn roto_brush_discards_live_stroke_when_composition_resizes() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     let layer_id = "roto_resize_test_layer".to_owned();
     let old_width = app.project_model.active_composition().width;
     let duration = app.project_model.active_composition().duration_frames;
@@ -269,7 +269,7 @@ fn roto_brush_discards_live_stroke_when_composition_resizes() {
 
 #[test]
 fn roto_clear_preserves_user_mask_with_generated_matte_name() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     let layer_id = "roto_clear_test_layer".to_owned();
     let duration = app.project_model.active_composition().duration_frames;
     let layer = kagari_vfx::core::timeline::Layer::new(

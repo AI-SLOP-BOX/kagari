@@ -4,7 +4,7 @@ use super::*;
 mod tests {
     use super::*;
 
-    fn invoke(app: &mut AfterEffectsStudio, name: &str, value: Option<ActionValue>) {
+    fn invoke(app: &mut KagariStudio, name: &str, value: Option<ActionValue>) {
         app.handle_action(HostAction {
             name: name.to_owned(),
             value,
@@ -13,6 +13,16 @@ mod tests {
         .unwrap();
     }
 
+    #[path = "ae_comp_and_work_area.rs"]
+    mod ae_comp_and_work_area;
+    #[path = "ae_keyframe_clipboard_and_range.rs"]
+    mod ae_keyframe_clipboard_and_range;
+    #[path = "ae_text_and_effects_presets.rs"]
+    mod ae_text_and_effects_presets;
+    #[path = "ae_time_and_selection.rs"]
+    mod ae_time_and_selection;
+    #[path = "ae_timeline_assistants.rs"]
+    mod ae_timeline_assistants;
     #[path = "ameui_reload.rs"]
     mod ameui_reload;
     #[path = "camera_projects.rs"]

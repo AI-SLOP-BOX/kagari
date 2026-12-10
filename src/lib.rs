@@ -6,6 +6,10 @@
 
 pub mod core;
 
+pub use kagari_color_math as color_math;
+pub use kagari_easing as easing;
+pub use kagari_timecode as timecode;
+
 pub use core::automation;
 pub use core::ffmpeg_export::ExportEvent;
 pub use core::timeline::Project;

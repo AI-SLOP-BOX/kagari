@@ -1,7 +1,7 @@
 use super::*;
 use ame_studio_helpers_effects::rgba_to_hex;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_layer_styles_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let selected_style = self.selected_layer_id.as_deref().and_then(|id| {
             self.project_model
@@ -41,7 +41,10 @@ impl AfterEffectsStudio {
                 .map(|(id, label, enabled)| {
                     Value::Record(std::collections::BTreeMap::from([
                         ("id".to_owned(), Value::String(id.to_owned())),
-                        ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(label))),
+                        (
+                            "label".to_owned(),
+                            Value::String(crate::ame_studio_rust_i18n::tr(label)),
+                        ),
                         ("enabled".to_owned(), Value::Bool(enabled)),
                     ]))
                 })
@@ -322,7 +325,10 @@ impl AfterEffectsStudio {
                 };
                 Value::Record(std::collections::BTreeMap::from([
                     ("id".to_owned(), Value::String(id)),
-                    ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(&label))),
+                    (
+                        "label".to_owned(),
+                        Value::String(crate::ame_studio_rust_i18n::tr(&label)),
+                    ),
                     ("value".to_owned(), Value::String(value)),
                     ("unit".to_owned(), Value::String(unit)),
                     ("normalized".to_owned(), Value::Float(normalized)),
@@ -413,7 +419,14 @@ impl AfterEffectsStudio {
                 .unwrap_or("None")
                 .to_owned();
 
-            (blend_label, blend_key, matte_label, matte_key, has_matte, matte_sources)
+            (
+                blend_label,
+                blend_key,
+                matte_label,
+                matte_key,
+                has_matte,
+                matte_sources,
+            )
         };
 
         self.ui.set_binding(

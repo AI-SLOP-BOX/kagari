@@ -18,7 +18,10 @@ pub(crate) fn composition_cache_key(comp: &Composition) -> u64 {
     comp.motion_blur_shutter_angle.to_bits().hash(&mut hasher);
     comp.motion_blur_shutter_phase.to_bits().hash(&mut hasher);
     comp.active_camera.dof_enabled.hash(&mut hasher);
-    comp.active_camera.focus_distance.to_bits().hash(&mut hasher);
+    comp.active_camera
+        .focus_distance
+        .to_bits()
+        .hash(&mut hasher);
     comp.active_camera.aperture.to_bits().hash(&mut hasher);
 
     comp.layers.len().hash(&mut hasher);

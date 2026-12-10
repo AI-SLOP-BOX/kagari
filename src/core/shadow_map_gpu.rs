@@ -103,6 +103,7 @@ fn fs_lit(in: VsOut) -> @location(0) vec4<f32> {
 
 /// Renders a 3D mesh list through a `Depth32Float` shadow-map pass and a 3x3 PCF lit pass,
 /// returning `RGBA8` (`width * height * 4`).
+#[allow(clippy::too_many_arguments)]
 pub fn render_shadow_mapped_scene_rgba8(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -352,7 +353,7 @@ pub fn render_shadow_mapped_scene_rgba8(
         ],
     });
 
-    let padded_bpr = ((width * 4 + 255) / 256) * 256;
+    let padded_bpr = (width * 4).div_ceil(256) * 256;
     let staging = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("shadow_lit_staging"),
         size: (padded_bpr * height) as u64,
@@ -541,15 +542,47 @@ mod tests {
         let white = [1.0, 1.0, 1.0, 1.0];
         let verts = [
             // Receiver (indices 0..4)
-            ShadowVertex { pos: [-1.0, -1.0, 0.7], normal: n, color: white },
-            ShadowVertex { pos: [ 1.0, -1.0, 0.7], normal: n, color: white },
-            ShadowVertex { pos: [ 1.0,  1.0, 0.7], normal: n, color: white },
-            ShadowVertex { pos: [-1.0,  1.0, 0.7], normal: n, color: white },
+            ShadowVertex {
+                pos: [-1.0, -1.0, 0.7],
+                normal: n,
+                color: white,
+            },
+            ShadowVertex {
+                pos: [1.0, -1.0, 0.7],
+                normal: n,
+                color: white,
+            },
+            ShadowVertex {
+                pos: [1.0, 1.0, 0.7],
+                normal: n,
+                color: white,
+            },
+            ShadowVertex {
+                pos: [-1.0, 1.0, 0.7],
+                normal: n,
+                color: white,
+            },
             // Blocker (indices 4..8) - slightly offset in X/Y to cast shadow onto receiver at (-0.25, 0)
-            ShadowVertex { pos: [-0.35, -0.2, 0.2], normal: n, color: [0.2, 0.5, 1.0, 1.0] },
-            ShadowVertex { pos: [-0.05, -0.2, 0.2], normal: n, color: [0.2, 0.5, 1.0, 1.0] },
-            ShadowVertex { pos: [-0.05,  0.2, 0.2], normal: n, color: [0.2, 0.5, 1.0, 1.0] },
-            ShadowVertex { pos: [-0.35,  0.2, 0.2], normal: n, color: [0.2, 0.5, 1.0, 1.0] },
+            ShadowVertex {
+                pos: [-0.35, -0.2, 0.2],
+                normal: n,
+                color: [0.2, 0.5, 1.0, 1.0],
+            },
+            ShadowVertex {
+                pos: [-0.05, -0.2, 0.2],
+                normal: n,
+                color: [0.2, 0.5, 1.0, 1.0],
+            },
+            ShadowVertex {
+                pos: [-0.05, 0.2, 0.2],
+                normal: n,
+                color: [0.2, 0.5, 1.0, 1.0],
+            },
+            ShadowVertex {
+                pos: [-0.35, 0.2, 0.2],
+                normal: n,
+                color: [0.2, 0.5, 1.0, 1.0],
+            },
         ];
         let indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
         let id = [
@@ -580,7 +613,15 @@ mod tests {
         let lit_px = (16 * 32 + 28) * 4;
         // Shadowed receiver pixel around x=20 (NDC x=+0.25, where blocker at x=-0.2, z=0.2 projects to x_light=-0.36, matching receiver x=+0.2, z=0.7 -> x_light=-0.36)
         let sh_px = (16 * 32 + 19) * 4;
-        assert!(img[lit_px] > 230, "expected lit pixel > 230, got {}", img[lit_px]);
-        assert!(img[sh_px] < 100, "expected shadowed pixel < 100, got {}", img[sh_px]);
+        assert!(
+            img[lit_px] > 230,
+            "expected lit pixel > 230, got {}",
+            img[lit_px]
+        );
+        assert!(
+            img[sh_px] < 100,
+            "expected shadowed pixel < 100, got {}",
+            img[sh_px]
+        );
     }
 }

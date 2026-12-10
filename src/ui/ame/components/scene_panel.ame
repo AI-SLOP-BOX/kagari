@@ -40,8 +40,10 @@ component SceneAssetPanel() {
 
 component SceneCreationPanel() {
   Padding(4) { VStack(spacing: 4) {
-    Text("{t.add_layer_title}", size: 13)
-    Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#141820") {
+    Surface(padding: 5, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 6) { Text("{t.add_layer_title}", size: 13).weight(semibold) Spacer }
+    }
+    Surface(padding: 5, spacing: 0, radius: 5, border: true, background: "#13171f") {
       VStack(spacing: 3) {
         Caption("{t.sp_basic_shapes}")
         Wrap(item_spacing: 3, line_spacing: 3) {
@@ -57,7 +59,7 @@ component SceneCreationPanel() {
         }
       }
     }
-    Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#141820") {
+    Surface(padding: 5, spacing: 0, radius: 5, border: true, background: "#13171f") {
       VStack(spacing: 3) {
         Caption("{t.sec_3d_camera_motion}")
         Wrap(item_spacing: 3, line_spacing: 3) {
@@ -71,7 +73,7 @@ component SceneCreationPanel() {
         }
       }
     }
-    Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#141820") {
+    Surface(padding: 5, spacing: 0, radius: 5, border: true, background: "#13171f") {
       VStack(spacing: 3) {
         Caption("{t.sec_vfx_generators}")
         Wrap(item_spacing: 3, line_spacing: 3) {
@@ -81,6 +83,11 @@ component SceneCreationPanel() {
           Button("{t.gen_cells}", action: add_generator_cells, tone: ghost, size: small)
           Button("{t.saber_beam}", action: add_saber_beam_layer, tone: ghost, size: small)
           Button("{t.cleanplate}", action: bake_cleanplate_layer, tone: ghost, size: small)
+          Button("3D Rig", action: create_3d_camera_rig, tone: secondary, size: small)
+          Button("Glow Title", action: create_glow_title_preset, tone: secondary, size: small)
+          Button("Kinetic Title", action: add_kinetic_title, tone: secondary, size: small)
+          Button("Lower Third", action: create_lower_third_rig, tone: secondary, size: small)
+          Button("Vignette Adj", action: create_cinematic_vignette_adjustment, tone: secondary, size: small)
         }
       }
     }

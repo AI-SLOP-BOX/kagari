@@ -21,7 +21,11 @@ pub fn apply_pucker_bloat(points: &[[f32; 2]], amount_pct: f32, closed: bool) ->
     cx /= points.len() as f32;
     cy /= points.len() as f32;
 
-    let seg_count = if closed { points.len() } else { points.len() - 1 };
+    let seg_count = if closed {
+        points.len()
+    } else {
+        points.len() - 1
+    };
     let mut out = Vec::with_capacity(seg_count * 2 + 1);
 
     for i in 0..seg_count {

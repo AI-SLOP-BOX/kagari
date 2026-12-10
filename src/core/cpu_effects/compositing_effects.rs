@@ -126,12 +126,7 @@ pub(super) fn apply(
                                     .copy_from_slice(&full[src_start..src_end]);
                             }
                             crate::core::echo_effect::blend_echo_frame(
-                                pixels,
-                                &cropped,
-                                width,
-                                height,
-                                weight,
-                                *operator,
+                                pixels, &cropped, width, height, weight, *operator,
                             );
                         }
                         None => {

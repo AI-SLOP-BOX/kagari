@@ -45,7 +45,10 @@ pub fn extrude_polygon_beveled(
 
     // Helper to inset contour for front/back bevel rings
     let inset_pt = |p: [f32; 2]| -> [f32; 2] {
-        [cx + (p[0] - cx) * inner_scale, cy + (p[1] - cy) * inner_scale]
+        [
+            cx + (p[0] - cx) * inner_scale,
+            cy + (p[1] - cy) * inner_scale,
+        ]
     };
 
     // 1. Front Cap (z = +half_d)
@@ -162,7 +165,10 @@ pub fn extrude_polygon_beveled(
 impl ExtrudedMesh3D {
     /// Converts this 3D extruded & beveled mesh into [`ShadowVertex`]s ready for
     /// [`crate::core::shadow_map_gpu::render_shadow_mapped_scene_rgba8`].
-    pub fn to_shadow_vertices(&self, color: [f32; 4]) -> Vec<crate::core::shadow_map_gpu::ShadowVertex> {
+    pub fn to_shadow_vertices(
+        &self,
+        color: [f32; 4],
+    ) -> Vec<crate::core::shadow_map_gpu::ShadowVertex> {
         self.vertices
             .iter()
             .map(|v| crate::core::shadow_map_gpu::ShadowVertex {

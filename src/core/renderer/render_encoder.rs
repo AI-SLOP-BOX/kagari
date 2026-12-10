@@ -38,7 +38,10 @@ pub(super) fn needs_backdrop_copy(layer: &Layer) -> bool {
             }))
 }
 
-fn blend_mode_from_u32(code: u32, fallback: crate::core::timeline::BlendMode) -> crate::core::timeline::BlendMode {
+fn blend_mode_from_u32(
+    code: u32,
+    fallback: crate::core::timeline::BlendMode,
+) -> crate::core::timeline::BlendMode {
     use crate::core::timeline::BlendMode;
     match code {
         0 => BlendMode::Normal,
@@ -92,6 +95,7 @@ fn is_programmable_blend(mode: crate::core::timeline::BlendMode) -> bool {
             | BlendMode::LinearBurn
             | BlendMode::VividLight
             | BlendMode::ColorDodge
+            | BlendMode::LinearDodge
             | BlendMode::LinearLight
             | BlendMode::Color
             | BlendMode::Hue
@@ -296,21 +300,20 @@ impl WgpuRenderer {
                     }) else {
                         return false;
                     };
-                    let mut scratch_pass =
-                        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                            label: Some("Layer Multipass Scratch Pass"),
-                            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                                view: dst_view,
-                                resolve_target: None,
-                                ops: wgpu::Operations {
-                                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                                    store: wgpu::StoreOp::Store,
-                                },
-                            })],
-                            depth_stencil_attachment: None,
-                            timestamp_writes: None,
-                            occlusion_query_set: None,
-                        });
+                    let mut scratch_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some("Layer Multipass Scratch Pass"),
+                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                            view: dst_view,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                                store: wgpu::StoreOp::Store,
+                            },
+                        })],
+                        depth_stencil_attachment: None,
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
+                    });
                     if let Some((cs_hash, cs_params)) = step.custom_shader {
                         if let Some(Some(cs_pipeline)) =
                             self.custom_shader_pipelines.borrow().get(&cs_hash)
@@ -428,10 +431,8 @@ impl WgpuRenderer {
                     }
                     scratch_pass.set_pipeline(&self.render_pipeline_replace);
                     scratch_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-                    scratch_pass.set_index_buffer(
-                        self.index_buffer.slice(..),
-                        wgpu::IndexFormat::Uint16,
-                    );
+                    scratch_pass
+                        .set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
                     scratch_pass.set_bind_group(0, &self.globals_bind_group, &[]);
                     let dynamic_offset = (step.uniform_index * LAYER_UNIFORM_STRIDE) as u32;
                     scratch_pass.set_bind_group(1, &self.layer_bind_group, &[dynamic_offset]);
@@ -450,11 +451,11 @@ impl WgpuRenderer {
                         },
                     };
                     scratch_pass.set_bind_group(2, tex_bg, &[]);
-                    let combined_bg: &wgpu::BindGroup = match matte_resources.bind_groups.get(layer_idx)
-                    {
-                        Some(Some(bg)) => bg,
-                        _ => &self.combined_bind_group,
-                    };
+                    let combined_bg: &wgpu::BindGroup =
+                        match matte_resources.bind_groups.get(layer_idx) {
+                            Some(Some(bg)) => bg,
+                            _ => &self.combined_bind_group,
+                        };
                     scratch_pass.set_bind_group(3, combined_bg, &[]);
                     scratch_pass.draw_indexed(0..(INDICES.len() as u32), 0, 0..1);
                 }
@@ -530,19 +531,9 @@ impl WgpuRenderer {
                         &self.render_pipeline_replace
                     } else {
                         match effective_blend {
-                            crate::core::timeline::BlendMode::Multiply => {
-                                &self.render_pipeline_multiply
-                            }
-                            crate::core::timeline::BlendMode::Screen => {
-                                &self.render_pipeline_screen
-                            }
-                            crate::core::timeline::BlendMode::Add
-                            | crate::core::timeline::BlendMode::LinearDodge => {
-                                &self.render_pipeline_add
-                            }
-                            crate::core::timeline::BlendMode::Behind => {
-                                &self.render_pipeline_behind
-                            }
+                            crate::core::timeline::BlendMode::Screen => self.screen_pipeline(),
+                            crate::core::timeline::BlendMode::Add => self.add_pipeline(),
+                            crate::core::timeline::BlendMode::Behind => self.behind_pipeline(),
                             _ => &self.render_pipeline,
                         }
                     };

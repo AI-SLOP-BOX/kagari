@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn update_selected_3d_transform(&mut self, field: &str, input: f64) {
         if !input.is_finite() {
             return;

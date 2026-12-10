@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn timeline_window(&self, duration_frames: u32) -> (f64, f64) {
         let total = f64::from(duration_frames.max(1));
         let visible = (total / self.timeline_zoom.clamp(1.0, 64.0)).clamp(1.0, total);
@@ -242,7 +242,8 @@ impl AfterEffectsStudio {
                         .is_some_and(|l| move_layer_keyframes_at_frame(l, kf_frame, new_frame));
                     if let Some(camera_id) = camera_id {
                         if let Some(camera) = cameras.iter_mut().find(|c| c.id == camera_id) {
-                            item_changed |= move_camera_keyframes_at_frame(camera, kf_frame, new_frame);
+                            item_changed |=
+                                move_camera_keyframes_at_frame(camera, kf_frame, new_frame);
                         }
                     }
                     if item_changed {
@@ -519,7 +520,11 @@ impl AfterEffectsStudio {
         let duration = composition.duration_frames.max(1);
         let (timeline_start, visible_frames) = self.timeline_window(duration);
         let layers = self.timeline_layers();
-        let display_rows = build_timeline_display_rows(&layers, &self.expanded_timeline_layers);
+        let display_rows = build_timeline_display_rows_filtered(
+            &layers,
+            &self.expanded_timeline_layers,
+            self.timeline_prop_filter,
+        );
 
         let mut hit_kfs = Vec::new();
         let mut hit_layers = Vec::new();
@@ -534,19 +539,38 @@ impl AfterEffectsStudio {
                 if row_bottom < min_y || row_top > max_y {
                     continue;
                 }
-                let clip_start =
-                    self.timeline_width * (f64::from(layer.in_frame) - timeline_start) / visible_frames;
-                let clip_end =
-                    self.timeline_width * (f64::from(layer.out_frame) - timeline_start) / visible_frames;
+                let clip_start = self.timeline_width * (f64::from(layer.in_frame) - timeline_start)
+                    / visible_frames;
+                let clip_end = self.timeline_width * (f64::from(layer.out_frame) - timeline_start)
+                    / visible_frames;
                 if clip_end >= min_x && clip_start <= max_x {
                     hit_layers.push(layer.id.clone());
                 }
                 let row_center_y = row_top + 14.0;
                 if row_center_y >= min_y && row_center_y <= max_y {
                     for kf in layer_keyframe_frames_for_composition(composition, layer) {
-                        let kx = self.timeline_width * (f64::from(kf) - timeline_start) / visible_frames;
+                        let kx =
+                            self.timeline_width * (f64::from(kf) - timeline_start) / visible_frames;
                         if kx >= min_x && kx <= max_x {
                             hit_kfs.push((layer.id.clone(), kf));
+                        }
+                    }
+                }
+            } else if let TimelineDisplayRow::Property {
+                layer_id,
+                keyframes,
+                y_top,
+                height,
+                ..
+            } = drow
+            {
+                let row_center_y = 22.0 + y_top + height * 0.5 - self.timeline_vertical_scroll;
+                if row_center_y >= min_y && row_center_y <= max_y {
+                    for &kf in keyframes {
+                        let kx =
+                            self.timeline_width * (f64::from(kf) - timeline_start) / visible_frames;
+                        if kx >= min_x && kx <= max_x {
+                            hit_kfs.push((layer_id.clone(), kf));
                         }
                     }
                 }
@@ -562,6 +586,70 @@ impl AfterEffectsStudio {
             self.sync_selected_layer_controls();
         }
         self.sync_bindings_logged();
+    }
+
+    /// Sequence selected layers (or all layers if < 2 selected) end-to-end along the timeline.
+    pub(crate) fn sequence_layers(&mut self) -> bool {
+        let selected_set = &self.align_selected_layer_ids;
+        let use_selected = selected_set.len() >= 2;
+        let composition = self.project_model.active_composition_mut();
+        let duration = composition.duration_frames.max(1);
+        let indices: Vec<usize> = composition
+            .layers
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| !l.locked && (!use_selected || selected_set.contains(&l.id)))
+            .map(|(i, _)| i)
+            .collect();
+        if indices.len() < 2 {
+            return false;
+        }
+        let mut cursor = composition.layers[indices[0]].in_frame;
+        let mut changed = false;
+        for idx in indices {
+            let layer = &mut composition.layers[idx];
+            let len = layer.out_frame.saturating_sub(layer.in_frame).max(1);
+            let next_in = cursor.min(duration.saturating_sub(1));
+            let next_out = next_in.saturating_add(len).min(duration).max(next_in + 1);
+            if layer.move_timeline_range(next_in, next_out) {
+                changed = true;
+            }
+            cursor = next_out;
+        }
+        if changed {
+            self.mark_project_changed();
+            self.sync_selected_layer_controls();
+        }
+        changed
+    }
+
+    pub(crate) fn snap_playhead_frame_to_timeline(&self, raw_frame: u32) -> Option<u32> {
+        let composition = self.project_model.active_composition();
+        let duration = composition.duration_frames.max(1);
+        let (_, visible_frames) = self.timeline_window(duration);
+        let snap_distance = (8.0 * visible_frames / self.timeline_width.max(1.0))
+            .ceil()
+            .max(1.0) as u32;
+        let mut snap_points: Vec<u32> = composition.markers.iter().map(|m| m.frame).collect();
+        if let Some((wa_start, wa_end)) = self.playback_range {
+            snap_points.push(wa_start);
+            snap_points.push(wa_end);
+        }
+        for layer in &composition.layers {
+            snap_points.push(layer.in_frame);
+            snap_points.push(layer.out_frame);
+            snap_points.extend(layer_keyframe_frames_for_composition(composition, layer));
+        }
+        for camera in &composition.cameras {
+            snap_points.extend(camera_keyframe_frames(camera));
+        }
+        snap_points
+            .into_iter()
+            .filter(|candidate| *candidate < duration)
+            .map(|candidate| (candidate, raw_frame.abs_diff(candidate)))
+            .filter(|(_, distance)| *distance <= snap_distance)
+            .min_by_key(|(_, distance)| *distance)
+            .map(|(candidate, _)| candidate)
     }
 }
 

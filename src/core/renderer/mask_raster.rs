@@ -429,9 +429,11 @@ pub(crate) fn combine_mask_shapes(
         }
         for (a, b) in acc.iter_mut().zip(cov.iter()) {
             *a = match shape.mode {
-                MaskMode::Add | MaskMode::Lighten => *a + (*b * (1.0 - *a)),
+                MaskMode::Add => *a + (*b * (1.0 - *a)),
+                MaskMode::Lighten => (*a).max(*b),
                 MaskMode::Subtract => *a * (1.0 - *b),
-                MaskMode::Intersect | MaskMode::Darken => (*a).min(*b),
+                MaskMode::Intersect => *a * *b,
+                MaskMode::Darken => (*a).min(*b),
                 MaskMode::Difference => (*a - *b).abs(),
                 MaskMode::None => *a,
             };

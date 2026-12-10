@@ -63,6 +63,8 @@
   bind is_layer_style_workspace: Bool = false;
   bind is_color_workspace: Bool = false;
   bind is_camera_light_workspace: Bool = false;
+  bind is_dock_workspace: Bool = false;
+  bind dock_workspace_layout: String = "{\"root\":{\"type\":\"split\",\"id\":\"root\",\"axis\":\"horizontal\",\"ratio\":0.22,\"first\":{\"type\":\"tabs\",\"id\":\"left_dock\",\"panels\":[\"project\",\"assets\",\"scene\"],\"active\":\"project\"},\"second\":{\"type\":\"split\",\"id\":\"main_split\",\"axis\":\"horizontal\",\"ratio\":0.72,\"first\":{\"type\":\"split\",\"id\":\"center_split\",\"axis\":\"vertical\",\"ratio\":0.56,\"first\":{\"type\":\"tabs\",\"id\":\"viewer_dock\",\"panels\":[\"viewer\"],\"active\":\"viewer\"},\"second\":{\"type\":\"tabs\",\"id\":\"timeline_dock\",\"panels\":[\"timeline\",\"graph\"],\"active\":\"timeline\"}},\"second\":{\"type\":\"tabs\",\"id\":\"right_dock\",\"panels\":[\"properties\",\"effects\",\"color\"],\"active\":\"properties\"}}}}";
   bind timeline_view_all: Bool = true;
   bind timeline_filter_mode: String = "all";
   bind timeline_view_animation: Bool = false;
@@ -91,6 +93,7 @@
   bind graph_smoother_tolerance: Float = 2.0;
   bind graph_wiggle_freq: Float = 2.5;
   bind graph_wiggle_amp: Float = 18.0;
+  bind graph_speed_mode: Bool = false;
   bind mask_auto_trace_threshold: Float = 0.5;
   bind mask_caf_mode: String = "オブジェクト";
   bind selected_tool: String = "Selection";
@@ -391,6 +394,7 @@
   bind status_resolution: String = "";
   bind preview_worker_failed: Bool = false;
   bind preview_badge: String = "CPU";
+  bind ram_cache_status: String = "RAM 0%";
   bind preview_fallback_reason: String = "";
   bind fps_label: String = "";
   bind duration_label: String = "";
@@ -413,6 +417,9 @@
   bind settings_feedback: String = "";
   bind settings_search: String = "";
   bind settings_defaults_confirm_open: Bool = false;
+  bind audio_plugin_status: String = "";
+  bind selected_audio_plugin_rack: String = "";
+  bind local_ai_status: String = "";
   bind settings_show_general: Bool = true;
   bind settings_show_performance: Bool = true;
   bind settings_show_media: Bool = true;
@@ -450,6 +457,8 @@
   bind grid_visible: Bool = false;
   bind grid_spacing: Float = 100.0;
   bind safe_area_visible: Bool = false;
+  bind thirds_guide_visible: Bool = false;
+  bind checkerboard_visible: Bool = false;
   bind color_management: String = "project";
   bind gamma: String = "2.2";
   bind hdr_enabled: Bool = false;

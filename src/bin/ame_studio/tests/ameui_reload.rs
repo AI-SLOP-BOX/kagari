@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn test_reload_ame_ui_runtime() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     invoke(&mut app, "back_to_editor", None);
     assert_eq!(app.screen, Screen::Editor);
 

@@ -1,5 +1,6 @@
 use super::*;
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn cmd_animate(
     project_path: &str,
     layer_ref: &str,

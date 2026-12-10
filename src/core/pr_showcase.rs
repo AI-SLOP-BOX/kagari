@@ -19,6 +19,7 @@ pub fn ease_in_out_cubic(t: f32) -> f32 {
 
 /// Adds Screen Studio-style eased zoom/pan keyframes on `layer_id` to highlight `(focus_x, focus_y)`
 /// between `start_frame` and `end_frame`, returning smoothly to 100% afterward.
+#[allow(clippy::too_many_arguments)]
 pub fn apply_ui_showcase_zoom(
     comp: &mut Composition,
     layer_id: &str,
@@ -42,43 +43,51 @@ pub fn apply_ui_showcase_zoom(
 
     use crate::core::keyframe::types::{InterpolationType, Keyframe};
 
-    layer
-        .transform
-        .scale
-        .set_keyframe(Keyframe::new(start_frame, [100.0, 100.0], InterpolationType::Linear));
-    layer
-        .transform
-        .position
-        .set_keyframe(Keyframe::new(start_frame, [comp_cx, comp_cy], InterpolationType::Linear));
+    layer.transform.scale.set_keyframe(Keyframe::new(
+        start_frame,
+        [100.0, 100.0],
+        InterpolationType::Linear,
+    ));
+    layer.transform.position.set_keyframe(Keyframe::new(
+        start_frame,
+        [comp_cx, comp_cy],
+        InterpolationType::Linear,
+    ));
 
     let hold_start = start_frame.saturating_add(trans).min(end_frame);
-    layer
-        .transform
-        .scale
-        .set_keyframe(Keyframe::new(hold_start, [zoom, zoom], InterpolationType::Linear));
-    layer
-        .transform
-        .position
-        .set_keyframe(Keyframe::new(hold_start, [target_px, target_py], InterpolationType::Linear));
+    layer.transform.scale.set_keyframe(Keyframe::new(
+        hold_start,
+        [zoom, zoom],
+        InterpolationType::Linear,
+    ));
+    layer.transform.position.set_keyframe(Keyframe::new(
+        hold_start,
+        [target_px, target_py],
+        InterpolationType::Linear,
+    ));
 
     let hold_end = end_frame.saturating_sub(trans).max(hold_start);
-    layer
-        .transform
-        .scale
-        .set_keyframe(Keyframe::new(hold_end, [zoom, zoom], InterpolationType::Linear));
-    layer
-        .transform
-        .position
-        .set_keyframe(Keyframe::new(hold_end, [target_px, target_py], InterpolationType::Linear));
+    layer.transform.scale.set_keyframe(Keyframe::new(
+        hold_end,
+        [zoom, zoom],
+        InterpolationType::Linear,
+    ));
+    layer.transform.position.set_keyframe(Keyframe::new(
+        hold_end,
+        [target_px, target_py],
+        InterpolationType::Linear,
+    ));
 
-    layer
-        .transform
-        .scale
-        .set_keyframe(Keyframe::new(end_frame, [100.0, 100.0], InterpolationType::Linear));
-    layer
-        .transform
-        .position
-        .set_keyframe(Keyframe::new(end_frame, [comp_cx, comp_cy], InterpolationType::Linear));
+    layer.transform.scale.set_keyframe(Keyframe::new(
+        end_frame,
+        [100.0, 100.0],
+        InterpolationType::Linear,
+    ));
+    layer.transform.position.set_keyframe(Keyframe::new(
+        end_frame,
+        [comp_cx, comp_cy],
+        InterpolationType::Linear,
+    ));
     true
 }
 
@@ -136,9 +145,7 @@ pub fn detect_audio_beat_frames(
 pub fn add_beat_markers_to_composition(comp: &mut Composition, beat_frames: &[u32]) -> usize {
     let mut added = 0usize;
     for (idx, &frame) in beat_frames.iter().enumerate() {
-        if frame < comp.duration_frames
-            && !comp.markers.iter().any(|m| m.frame == frame)
-        {
+        if frame < comp.duration_frames && !comp.markers.iter().any(|m| m.frame == frame) {
             comp.markers.push(TimelineMarker {
                 frame,
                 label: format!("Beat {}", idx + 1),
@@ -203,19 +210,21 @@ pub fn create_kinetic_title_layer(
     use crate::core::property::Animatable;
     match preset {
         KineticTypographyPreset::MaskRevealUp => {
-            layer
-                .transform
-                .position
-                .set_keyframe(Keyframe::new(start_frame, [cx, cy + 48.0], InterpolationType::Linear));
+            layer.transform.position.set_keyframe(Keyframe::new(
+                start_frame,
+                [cx, cy + 48.0],
+                InterpolationType::Linear,
+            ));
             layer.transform.position.set_keyframe(Keyframe::new(
                 start_frame.saturating_add(12),
                 [cx, cy],
                 InterpolationType::Linear,
             ));
-            layer
-                .transform
-                .opacity
-                .set_keyframe(Keyframe::new(start_frame, 0.0, InterpolationType::Linear));
+            layer.transform.opacity.set_keyframe(Keyframe::new(
+                start_frame,
+                0.0,
+                InterpolationType::Linear,
+            ));
             layer.transform.opacity.set_keyframe(Keyframe::new(
                 start_frame.saturating_add(10),
                 100.0,
@@ -223,10 +232,11 @@ pub fn create_kinetic_title_layer(
             ));
         }
         KineticTypographyPreset::StaggerBounce => {
-            layer
-                .transform
-                .scale
-                .set_keyframe(Keyframe::new(start_frame, [72.0, 72.0], InterpolationType::Linear));
+            layer.transform.scale.set_keyframe(Keyframe::new(
+                start_frame,
+                [72.0, 72.0],
+                InterpolationType::Linear,
+            ));
             layer.transform.scale.set_keyframe(Keyframe::new(
                 start_frame.saturating_add(8),
                 [108.0, 108.0],
@@ -241,10 +251,11 @@ pub fn create_kinetic_title_layer(
         }
         KineticTypographyPreset::KeywordHighlight | KineticTypographyPreset::CountUp => {
             layer.transform.position = Animatable::new_constant([cx, cy]);
-            layer
-                .transform
-                .opacity
-                .set_keyframe(Keyframe::new(start_frame, 0.0, InterpolationType::Linear));
+            layer.transform.opacity.set_keyframe(Keyframe::new(
+                start_frame,
+                0.0,
+                InterpolationType::Linear,
+            ));
             layer.transform.opacity.set_keyframe(Keyframe::new(
                 start_frame.saturating_add(8),
                 100.0,
@@ -317,9 +328,17 @@ mod tests {
             LayerType::Solid { color: [0.1; 4] },
             300,
         ));
-        assert!(apply_ui_showcase_zoom(&mut comp, "ui", 30, 120, 1400.0, 300.0, 180.0, 15));
+        assert!(apply_ui_showcase_zoom(
+            &mut comp, "ui", 30, 120, 1400.0, 300.0, 180.0, 15
+        ));
         assert!(
-            comp.layers[0].transform.scale.keyframes().map(|k| k.len()).unwrap_or(0) >= 4
+            comp.layers[0]
+                .transform
+                .scale
+                .keyframes()
+                .map(|k| k.len())
+                .unwrap_or(0)
+                >= 4
         );
     }
 
@@ -328,7 +347,7 @@ mod tests {
         let sr = 300;
         let fps = 30;
         let mut samples = vec![0.01f32; 600]; // 60 frames
-        // Beats at frame 15 and 40
+                                              // Beats at frame 15 and 40
         for s in &mut samples[150..165] {
             *s = 0.85;
         }

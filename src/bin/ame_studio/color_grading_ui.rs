@@ -38,7 +38,7 @@ pub(crate) struct ColorWheelDrag {
     pub(crate) changed: bool,
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     fn latest_preview_image(&self) -> Option<&vello::peniko::ImageData> {
         let rev = self.preview_revision;
         let frame = self.current_frame;
@@ -159,6 +159,7 @@ impl AfterEffectsStudio {
         Ok(())
     }
 
+    #[allow(dead_code)]
     pub(crate) fn draw_scopes_canvas(
         &self,
         scene: &mut Scene,
@@ -167,24 +168,59 @@ impl AfterEffectsStudio {
         width: f64,
         height: f64,
     ) {
-        self.draw_scopes_canvas_for_mode(self.color_scope_mode, scene, x, y, width, height);
+        self.draw_scopes_canvas_for_mode(self.color_scope_mode, scene, None, x, y, width, height);
     }
 
-    pub(crate) fn draw_vectorscope_canvas(
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_scopes_canvas_with_text(
         &self,
         scene: &mut Scene,
+        context: &mut CanvasContext<'_>,
+        bounds: &CanvasBounds,
         x: f64,
         y: f64,
         width: f64,
         height: f64,
     ) {
-        self.draw_scopes_canvas_for_mode(ColorScopeMode::Vectorscope, scene, x, y, width, height);
+        self.draw_scopes_canvas_for_mode(
+            self.color_scope_mode,
+            scene,
+            Some((context, bounds)),
+            x,
+            y,
+            width,
+            height,
+        );
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_vectorscope_canvas(
+        &self,
+        scene: &mut Scene,
+        context: &mut CanvasContext<'_>,
+        bounds: &CanvasBounds,
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+    ) {
+        self.draw_scopes_canvas_for_mode(
+            ColorScopeMode::Vectorscope,
+            scene,
+            Some((context, bounds)),
+            x,
+            y,
+            width,
+            height,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn draw_scopes_canvas_for_mode(
         &self,
         mode: ColorScopeMode,
         scene: &mut Scene,
+        mut text_ctx: Option<(&mut CanvasContext<'_>, &CanvasBounds)>,
         x: f64,
         y: f64,
         width: f64,
@@ -232,6 +268,22 @@ impl AfterEffectsStudio {
         let pixels: &[u8] = image.data.as_ref();
         if img_w == 0 || img_h == 0 || pixels.len() < img_w * img_h * 4 {
             return;
+        }
+
+        match mode {
+            ColorScopeMode::Parade | ColorScopeMode::Waveform => {
+                for pct in [0.25, 0.5, 0.75] {
+                    let ly = inner_y + (1.0 - pct) * (inner_h - 2.0);
+                    scene.stroke(
+                        &vello::kurbo::Stroke::new(0.8),
+                        vello::kurbo::Affine::IDENTITY,
+                        vello::peniko::Color::from_rgba8(64, 74, 92, 90),
+                        None,
+                        &vello::kurbo::Line::new((inner_x, ly), (inner_x + inner_w, ly)),
+                    );
+                }
+            }
+            _ => {}
         }
 
         match mode {
@@ -319,8 +371,12 @@ impl AfterEffectsStudio {
                     for (bin, &count) in bins[ch].iter().enumerate() {
                         let h = ((count as f64) / peak).sqrt() * inner_h;
                         let bx = inner_x + bin as f64 * bar_w;
-                        let rect =
-                            vello::kurbo::Rect::new(bx, inner_y + inner_h - h, bx + bar_w, inner_y + inner_h);
+                        let rect = vello::kurbo::Rect::new(
+                            bx,
+                            inner_y + inner_h - h,
+                            bx + bar_w,
+                            inner_y + inner_h,
+                        );
                         scene.fill(
                             vello::peniko::Fill::NonZero,
                             vello::kurbo::Affine::IDENTITY,
@@ -352,7 +408,10 @@ impl AfterEffectsStudio {
                 let skin_angle = -57.0_f64.to_radians();
                 let skin_line = vello::kurbo::Line::new(
                     (cx, cy),
-                    (cx + radius * skin_angle.cos(), cy + radius * skin_angle.sin()),
+                    (
+                        cx + radius * skin_angle.cos(),
+                        cy + radius * skin_angle.sin(),
+                    ),
                 );
                 for line in [hline, vline] {
                     scene.stroke(
@@ -370,6 +429,75 @@ impl AfterEffectsStudio {
                     None,
                     &skin_line,
                 );
+                // 75% BT.709 color target boxes: R, Mg, B, Cy, G, Yl
+                for (r, g, b, label, tint) in [
+                    (
+                        0.75,
+                        0.0,
+                        0.0,
+                        "R",
+                        vello::peniko::Color::from_rgba8(245, 86, 86, 190),
+                    ),
+                    (
+                        0.75,
+                        0.0,
+                        0.75,
+                        "Mg",
+                        vello::peniko::Color::from_rgba8(236, 98, 224, 190),
+                    ),
+                    (
+                        0.0,
+                        0.0,
+                        0.75,
+                        "B",
+                        vello::peniko::Color::from_rgba8(88, 166, 255, 190),
+                    ),
+                    (
+                        0.0,
+                        0.75,
+                        0.75,
+                        "Cy",
+                        vello::peniko::Color::from_rgba8(72, 224, 240, 190),
+                    ),
+                    (
+                        0.0,
+                        0.75,
+                        0.0,
+                        "G",
+                        vello::peniko::Color::from_rgba8(82, 224, 128, 190),
+                    ),
+                    (
+                        0.75,
+                        0.75,
+                        0.0,
+                        "Yl",
+                        vello::peniko::Color::from_rgba8(245, 214, 76, 190),
+                    ),
+                ] {
+                    let (cb, cr) = kagari_vfx::color_math::bt709_cb_cr(r, g, b);
+                    let tx = cx + cb * 2.0 * radius;
+                    let ty = cy - cr * 2.0 * radius;
+                    let box_rect = vello::kurbo::Rect::new(tx - 3.0, ty - 3.0, tx + 3.0, ty + 3.0);
+                    scene.stroke(
+                        &vello::kurbo::Stroke::new(1.1),
+                        vello::kurbo::Affine::IDENTITY,
+                        tint,
+                        None,
+                        &box_rect,
+                    );
+                    if let Some((ref mut context, bounds)) = text_ctx {
+                        context.draw_text(
+                            scene,
+                            bounds,
+                            label,
+                            tx + 5.0,
+                            ty - 5.0,
+                            9.5,
+                            tint,
+                            None,
+                        );
+                    }
+                }
                 let step_x = (img_w / 48).max(1);
                 let step_y = (img_h / 36).max(1);
                 for py in (0..img_h).step_by(step_y) {
@@ -379,8 +507,7 @@ impl AfterEffectsStudio {
                         let g = f64::from(pixels[base + 1]) / 255.0;
                         let b = f64::from(pixels[base + 2]) / 255.0;
                         // BT.709 chroma coordinates in [-0.5, 0.5]
-                        let cb = -0.1146 * r - 0.3854 * g + 0.5 * b;
-                        let cr = 0.5 * r - 0.4542 * g - 0.0458 * b;
+                        let (cb, cr) = kagari_vfx::color_math::bt709_cb_cr(r, g, b);
                         let dx = cx + cb * 2.0 * radius;
                         let dy = cy - cr * 2.0 * radius;
                         let dot = vello::kurbo::Rect::new(dx - 1.0, dy - 1.0, dx + 1.0, dy + 1.0);
@@ -400,217 +527,20 @@ impl AfterEffectsStudio {
                 }
             }
         }
-    }
-
-    pub(crate) fn draw_color_wheels_canvas(
-        &mut self,
-        scene: &mut Scene,
-        x: f64,
-        y: f64,
-        width: f64,
-        height: f64,
-    ) {
-        self.color_wheels_bounds = Some((x, y, width, height));
-        let bg = vello::kurbo::RoundedRect::new(x, y, x + width, y + height, 6.0);
-        scene.fill(
-            vello::peniko::Fill::NonZero,
-            vello::kurbo::Affine::IDENTITY,
-            vello::peniko::Color::from_rgba8(18, 20, 26, 255),
-            None,
-            &bg,
-        );
-
-        let (lift, gamma, gain, hue_shift) = self.current_color_wheel_values();
-        let slot_w = width / 3.0;
-        let wheel_r = ((slot_w * 0.36).min((height - 26.0) * 0.42)).max(16.0);
-        let norms = [
-            ((lift + 0.5) / 1.0).clamp(0.0, 1.0),
-            ((gamma - 0.2) / 2.0).clamp(0.0, 1.0),
-            ((gain - 0.2) / 2.0).clamp(0.0, 1.0),
-        ];
-        let hue_norm = (hue_shift / 45.0).clamp(-1.0, 1.0);
-        let ring_colors = [
-            vello::peniko::Color::from_rgba8(245, 92, 92, 220),
-            vello::peniko::Color::from_rgba8(245, 168, 72, 220),
-            vello::peniko::Color::from_rgba8(236, 224, 82, 220),
-            vello::peniko::Color::from_rgba8(96, 224, 128, 220),
-            vello::peniko::Color::from_rgba8(78, 206, 232, 220),
-            vello::peniko::Color::from_rgba8(98, 134, 248, 220),
-            vello::peniko::Color::from_rgba8(192, 108, 245, 220),
-            vello::peniko::Color::from_rgba8(242, 96, 178, 220),
-        ];
-
-        for i in 0..3 {
-            let cx = x + slot_w * (i as f64 + 0.5);
-            let cy = y + wheel_r + 12.0;
-            let active = self
-                .color_wheel_drag
-                .is_some_and(|drag| drag.wheel_index == i);
-
-            let disk = vello::kurbo::Circle::new((cx, cy), wheel_r);
-            scene.fill(
-                vello::peniko::Fill::NonZero,
-                vello::kurbo::Affine::IDENTITY,
-                vello::peniko::Color::from_rgba8(26, 29, 38, 255),
-                None,
-                &disk,
-            );
-            for (seg, color) in ring_colors.iter().enumerate() {
-                let a0 = (seg as f64 / ring_colors.len() as f64) * std::f64::consts::TAU;
-                let a1 = ((seg + 1) as f64 / ring_colors.len() as f64) * std::f64::consts::TAU;
-                let arc = vello::kurbo::Arc::new(
-                    (cx, cy),
-                    (wheel_r, wheel_r),
-                    a0,
-                    a1 - a0,
-                    0.0,
-                );
-                scene.stroke(
-                    &vello::kurbo::Stroke::new(3.0),
-                    vello::kurbo::Affine::IDENTITY,
-                    *color,
-                    None,
-                    &arc,
-                );
-            }
-            let hline = vello::kurbo::Line::new((cx - wheel_r + 4.0, cy), (cx + wheel_r - 4.0, cy));
-            let vline = vello::kurbo::Line::new((cx, cy - wheel_r + 4.0), (cx, cy + wheel_r - 4.0));
-            let cross_col = vello::peniko::Color::from_rgba8(72, 78, 92, 160);
-            scene.stroke(
-                &vello::kurbo::Stroke::new(1.0),
-                vello::kurbo::Affine::IDENTITY,
-                cross_col,
-                None,
-                &hline,
-            );
-            scene.stroke(
-                &vello::kurbo::Stroke::new(1.0),
-                vello::kurbo::Affine::IDENTITY,
-                cross_col,
-                None,
-                &vline,
-            );
-
-            // Handle dot: horizontal = hue shift, vertical = lift/gamma/gain offset
-            let dy_offset = -(f64::from(norms[i]) - 0.5) * 2.0 * (wheel_r - 7.0);
-            let dx_offset = f64::from(hue_norm) * (wheel_r - 7.0) * 0.65;
-            let handle = vello::kurbo::Circle::new((cx + dx_offset, cy + dy_offset), 4.5);
-            scene.fill(
-                vello::peniko::Fill::NonZero,
-                vello::kurbo::Affine::IDENTITY,
-                if active {
-                    vello::peniko::Color::from_rgba8(255, 164, 64, 255)
-                } else {
-                    vello::peniko::Color::from_rgba8(242, 245, 250, 255)
-                },
-                None,
-                &handle,
-            );
-
-            // Bottom master bar per wheel
-            let bar_w = slot_w * 0.72;
-            let bar_x = cx - bar_w * 0.5;
-            let bar_y = y + height - 14.0;
-            let track = vello::kurbo::RoundedRect::new(bar_x, bar_y, bar_x + bar_w, bar_y + 5.0, 2.5);
-            scene.fill(
-                vello::peniko::Fill::NonZero,
-                vello::kurbo::Affine::IDENTITY,
-                vello::peniko::Color::from_rgba8(40, 44, 54, 255),
-                None,
-                &track,
-            );
-            let fill_w = (bar_w * f64::from(norms[i])).max(3.0);
-            let fill = vello::kurbo::RoundedRect::new(bar_x, bar_y, bar_x + fill_w, bar_y + 5.0, 2.5);
-            scene.fill(
-                vello::peniko::Fill::NonZero,
-                vello::kurbo::Affine::IDENTITY,
-                vello::peniko::Color::from_rgba8(243, 156, 41, 235),
-                None,
-                &fill,
-            );
-        }
-    }
-
-    pub(crate) fn handle_scopes_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
-        if matches!(
-            event.phase,
-            CanvasPointerPhase::Down | CanvasPointerPhase::Up
-        ) && event.button == Some(ame_ui::event::PointerButton::Primary)
-        {
-            if event.phase == CanvasPointerPhase::Up {
-                self.color_scope_mode = self.color_scope_mode.next();
-                self.sync_bindings_logged();
-                self.request_ui_redraw();
-            }
-            return true;
-        }
-        false
-    }
-
-    pub(crate) fn handle_color_wheels_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
-        match event.phase {
-            CanvasPointerPhase::Down if event.button == Some(ame_ui::event::PointerButton::Primary) => {
-                let width = self.color_wheels_bounds.map_or(300.0, |b| b.2.max(1.0));
-                let local_x = if let Some(b) = self.color_wheels_bounds {
-                    if event.x >= b.0 && event.x <= b.0 + b.2 {
-                        event.x - b.0
-                    } else {
-                        event.x
-                    }
-                } else {
-                    event.x
-                };
-                let wheel_index = ((local_x / (width / 3.0)).floor() as usize).min(2);
-                let (lift, gamma, gain, hue) = self.current_color_wheel_values();
-                let initial_value = match wheel_index {
-                    0 => lift,
-                    1 => gamma,
-                    _ => gain,
-                };
-                self.color_wheel_drag = Some(ColorWheelDrag {
-                    wheel_index,
-                    start_x: event.x,
-                    start_y: event.y,
-                    initial_value,
-                    initial_hue_shift: hue,
-                    changed: false,
-                });
-                true
-            }
-            CanvasPointerPhase::Moved => {
-                let Some(mut drag) = self.color_wheel_drag else {
-                    return false;
-                };
-                let (mut lift, mut gamma, mut gain, _) = self.current_color_wheel_values();
-                let dy = drag.start_y - event.y;
-                let dx = event.x - drag.start_x;
-                let next_hue = (drag.initial_hue_shift + dx as f32 * 0.45).clamp(-45.0, 45.0);
-                match drag.wheel_index {
-                    0 => lift = (drag.initial_value + dy as f32 * 0.006).clamp(-0.5, 0.5),
-                    1 => gamma = (drag.initial_value + dy as f32 * 0.012).clamp(0.2, 2.2),
-                    _ => gain = (drag.initial_value + dy as f32 * 0.012).clamp(0.2, 2.2),
+        if mode != ColorScopeMode::Vectorscope {
+            if let Some((ref mut context, bounds)) = text_ctx {
+                let ire_col = vello::peniko::Color::from_rgba8(148, 160, 180, 210);
+                for (label, ly) in [
+                    ("100", inner_y + 2.0),
+                    ("50", inner_y + inner_h * 0.5 - 5.0),
+                    ("0", inner_y + inner_h - 12.0),
+                ] {
+                    context.draw_text(scene, bounds, label, inner_x + 3.0, ly, 9.5, ire_col, None);
                 }
-                if self.apply_color_wheel_values(lift, gamma, gain, next_hue) {
-                    drag.changed = true;
-                    self.color_wheel_drag = Some(drag);
-                    self.mark_project_changed();
-                    self.sync_bindings_logged();
-                    self.request_ui_redraw();
-                }
-                true
             }
-            CanvasPointerPhase::Up | CanvasPointerPhase::Cancelled => {
-                if let Some(drag) = self.color_wheel_drag.take() {
-                    if drag.changed {
-                        self.mark_project_changed();
-                        self.sync_bindings_logged();
-                    }
-                    self.request_ui_redraw();
-                    return true;
-                }
-                false
-            }
-            _ => false,
         }
     }
 }
+
+#[path = "color_grading_wheels.rs"]
+mod color_grading_wheels;

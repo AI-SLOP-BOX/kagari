@@ -18,7 +18,10 @@ pub(crate) fn set_active_locale(locale: &str) {
 }
 
 fn active_locale_is_en() -> bool {
-    UI_LOCALE.read().map(|l| l.as_str() == "en").unwrap_or(false)
+    UI_LOCALE
+        .read()
+        .map(|l| l.as_str() == "en")
+        .unwrap_or(false)
 }
 
 const GLOSS_TABLE: &[(&str, &str)] = &[
@@ -531,7 +534,9 @@ pub(crate) fn trf(template: &str, parts: &[&str]) -> String {
     let mut out = tr(template);
     for part in parts {
         let Some(start) = out.find('{') else { break };
-        let Some(rel) = out[start..].find('}') else { break };
+        let Some(rel) = out[start..].find('}') else {
+            break;
+        };
         let end = start + rel + 1;
         out.replace_range(start..end, part);
     }
@@ -544,12 +549,12 @@ mod tests {
     fn trf_substitutes_placeholders_in_order() {
         let _guard = locale_lock();
         set_active_locale("en");
-        assert_eq!(
-            trf("{:.1} 秒{}", &["3.5", " · 2 MB"]),
-            "3.5 s · 2 MB"
-        );
+        assert_eq!(trf("{:.1} 秒{}", &["3.5", " · 2 MB"]), "3.5 s · 2 MB");
         assert_eq!(trf("{} 秒", &["12.0"]), "12.0 s");
-        assert_eq!(trf("色 #{:02X}{:02X}{:02X}", &["FF", "80", "00"]), "Color #FF8000");
+        assert_eq!(
+            trf("色 #{:02X}{:02X}{:02X}", &["FF", "80", "00"]),
+            "Color #FF8000"
+        );
         set_active_locale("ja");
         assert_eq!(trf("{:.1} 秒{}", &["3.5", ""]), "3.5 秒");
         set_active_locale("");
@@ -561,7 +566,9 @@ mod tests {
     /// that touch it so parallel `cargo test` threads cannot race.
     fn locale_lock() -> std::sync::MutexGuard<'static, ()> {
         static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
-        LOCK.get_or_init(|| std::sync::Mutex::new(())).lock().unwrap()
+        LOCK.get_or_init(|| std::sync::Mutex::new(()))
+            .lock()
+            .unwrap()
     }
 
     #[test]

@@ -7,6 +7,10 @@ component MaskProperties() {
       Button("{t.path_lbl}", action: mask_path_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked || !has_layer_masks)
       Button("{t.mask_rect}", action: add_rect_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       Button("{t.mask_ellipse}", action: add_ellipse_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      If(has_layer_masks) {
+        Button("{t.mask_invert}", action: invert_selected_layer_masks, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Invert All Masks")
+        IconButton("trash", action: clear_selected_layer_masks, tone: destructive, size: small, disabled: selected_layer_locked).tooltip("Clear All Masks")
+      }
     }
     Wrap(item_spacing: 5, line_spacing: 4) {
       Button("{t.auto_trace}", action: auto_trace_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)

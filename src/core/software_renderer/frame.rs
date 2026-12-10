@@ -8,6 +8,7 @@ pub(crate) struct RenderFrameConfig {
     pub lut_mode: u32,
     pub only_layer_idx: Option<usize>,
     pub render_scale: RenderScale,
+    pub apply_node_graph: bool,
 }
 
 /// Render a frame while optionally limiting the top-level pass to one layer.
@@ -36,6 +37,7 @@ pub fn render_frame_to_pixels_filtered(
             lut_mode,
             only_layer_idx,
             render_scale: RenderScale::FULL,
+            apply_node_graph: true,
         },
     )
 }
@@ -52,6 +54,7 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
         lut_mode,
         only_layer_idx,
         render_scale,
+        apply_node_graph,
     } = config;
     if !is_sane_render_size(width, height) {
         log::warn!(
@@ -416,10 +419,13 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
         // current one. Force a full-frame effect buffer for such layers so the
         // trail is not clipped at the crop edge.
         let uses_echo = layer.effects_enabled
-            && layer
-                .effects
-                .iter()
-                .any(|effect| effect.enabled && matches!(effect.effect_type, crate::core::timeline::EffectType::Echo { .. }));
+            && layer.effects.iter().any(|effect| {
+                effect.enabled
+                    && matches!(
+                        effect.effect_type,
+                        crate::core::timeline::EffectType::Echo { .. }
+                    )
+            });
 
         // Render loop over the target bounding box (NaN-safe: `as u32` saturates NaN/inf)
         let min_x = if uses_echo {
@@ -581,6 +587,12 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
     output::apply_output_transform(comp, &mut buffer, exposure_ev, lut_mode);
     if allocation_scope.failed() {
         Vec::new()
+    } else if apply_node_graph && only_layer_idx.is_none() {
+        if let Some(doc) = comp.node_graph.as_ref() {
+            doc.evaluate_rgba8(width, height, buffer, comp.fps, comp.pixel_aspect)
+        } else {
+            buffer
+        }
     } else {
         buffer
     }

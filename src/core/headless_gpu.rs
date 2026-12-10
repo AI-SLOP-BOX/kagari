@@ -155,15 +155,21 @@ impl HeadlessGpuRenderer {
         let mut rgba = vec![0u8; output_len];
         let color_space = composition.working_color_space;
         let blend_linear = composition.blend_linear;
-        self.readback_rgba16f(composition, frame, exposure_ev, lut_mode, |y, source_row| {
-            let target_row = &mut rgba[y * width as usize * 4..(y + 1) * width as usize * 4];
-            crate::core::renderer::decode_rgba16f_row_to_rgba8(
-                source_row,
-                target_row,
-                color_space,
-                blend_linear,
-            );
-        })?;
+        self.readback_rgba16f(
+            composition,
+            frame,
+            exposure_ev,
+            lut_mode,
+            |y, source_row| {
+                let target_row = &mut rgba[y * width as usize * 4..(y + 1) * width as usize * 4];
+                crate::core::renderer::decode_rgba16f_row_to_rgba8(
+                    source_row,
+                    target_row,
+                    color_space,
+                    blend_linear,
+                );
+            },
+        )?;
         Ok(rgba)
     }
 
@@ -183,18 +189,26 @@ impl HeadlessGpuRenderer {
             .and_then(|pixels| pixels.checked_mul(4))
             .ok_or_else(|| "RGBA f32 readback size overflows addressable memory".to_owned())?;
         let mut rgba = vec![0.0f32; output_len];
-        self.readback_rgba16f(composition, frame, exposure_ev, lut_mode, |y, source_row| {
-            let target_row = &mut rgba[y * width as usize * 4..(y + 1) * width as usize * 4];
-            for (px_src, px_dst) in source_row
-                .chunks_exact(8)
-                .zip(target_row.chunks_exact_mut(4))
-            {
-                px_dst[0] = half::f16::from_le_bytes([px_src[0], px_src[1]]).to_f32();
-                px_dst[1] = half::f16::from_le_bytes([px_src[2], px_src[3]]).to_f32();
-                px_dst[2] = half::f16::from_le_bytes([px_src[4], px_src[5]]).to_f32();
-                px_dst[3] = half::f16::from_le_bytes([px_src[6], px_src[7]]).to_f32();
-            }
-        })?;
+        self.readback_rgba16f(
+            composition,
+            frame,
+            exposure_ev,
+            lut_mode,
+            |y, source_row| {
+                let target_row = &mut rgba[y * width as usize * 4..(y + 1) * width as usize * 4];
+                for (px_src, px_dst) in source_row
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
+                    .zip(target_row.as_chunks_mut::<4>().0)
+                {
+                    px_dst[0] = half::f16::from_le_bytes([px_src[0], px_src[1]]).to_f32();
+                    px_dst[1] = half::f16::from_le_bytes([px_src[2], px_src[3]]).to_f32();
+                    px_dst[2] = half::f16::from_le_bytes([px_src[4], px_src[5]]).to_f32();
+                    px_dst[3] = half::f16::from_le_bytes([px_src[6], px_src[7]]).to_f32();
+                }
+            },
+        )?;
         Ok(rgba)
     }
 }

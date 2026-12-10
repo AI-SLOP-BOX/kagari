@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(super) fn add_ae_generator_layer(&mut self, gen_idx: u8, label: &str) {
         use kagari_vfx::core::timeline::{Animatable, BlendMode, Effect, EffectType, LayerType};
         if (2..=6).contains(&gen_idx) {
@@ -382,6 +382,55 @@ impl AfterEffectsStudio {
         fps: u32,
         pixel_aspect: f32,
     ) -> Vec<u8> {
+        if self.viewport_split_wipe_enabled {
+            let left = match self.node_graph_viewer_1 {
+                Some(v1) => self.evaluate_compositor_graph_rgba8_for_output(
+                    w,
+                    h,
+                    rgba8.clone(),
+                    fps,
+                    pixel_aspect,
+                    v1,
+                ),
+                None => rgba8.clone(),
+            };
+            let right_id = self.node_graph_viewer_2.unwrap_or(999);
+            let mut right = self.evaluate_compositor_graph_rgba8_for_output(
+                w,
+                h,
+                rgba8,
+                fps,
+                pixel_aspect,
+                right_id,
+            );
+            let split_col =
+                ((f64::from(w) * self.viewport_split_wipe_pos.clamp(0.05, 0.95)).round() as u32)
+                    .min(w);
+            let row_stride = (w as usize) * 4;
+            let copy_bytes = (split_col as usize) * 4;
+            for row in 0..(h as usize) {
+                let off = row * row_stride;
+                right[off..off + copy_bytes].copy_from_slice(&left[off..off + copy_bytes]);
+            }
+            return right;
+        }
+        let output_id = self
+            .node_graph_viewer_1
+            .or(self.node_graph_viewer_2)
+            .filter(|id| self.compositor_graph.nodes.contains_key(id))
+            .unwrap_or(999);
+        self.evaluate_compositor_graph_rgba8_for_output(w, h, rgba8, fps, pixel_aspect, output_id)
+    }
+
+    pub(crate) fn evaluate_compositor_graph_rgba8_for_output(
+        &self,
+        w: u32,
+        h: u32,
+        rgba8: Vec<u8>,
+        fps: u32,
+        pixel_aspect: f32,
+        output_id: u64,
+    ) -> Vec<u8> {
         // Host plug-ins must see the real composition frame rate and pixel
         // aspect ratio.
         self.compositor_graph.fps.set(fps.max(1));
@@ -395,10 +444,34 @@ impl AfterEffectsStudio {
         {
             inputs.insert(1u64, fb);
         }
+        let target_id = if self.compositor_graph.nodes.contains_key(&output_id) {
+            output_id
+        } else {
+            999
+        };
+        let bypassed_graph;
+        let eval_graph = if self.node_graph_bypassed_ids.is_empty() {
+            &self.compositor_graph
+        } else {
+            let mut g = self.compositor_graph.clone();
+            for id in &self.node_graph_bypassed_ids {
+                if let Some(node) = g.nodes.get_mut(id) {
+                    if !matches!(
+                        node.kind,
+                        kagari_vfx::core::compositor_node_graph::NodeKind::MediaIn
+                            | kagari_vfx::core::compositor_node_graph::NodeKind::MediaOut
+                    ) {
+                        node.kind = kagari_vfx::core::compositor_node_graph::NodeKind::OverMerge;
+                    }
+                }
+            }
+            bypassed_graph = g;
+            &bypassed_graph
+        };
         #[cfg(feature = "wgpu")]
-        let res = self.compositor_graph.evaluate(&inputs, 999, None);
+        let res = eval_graph.evaluate(&inputs, target_id, None);
         #[cfg(not(feature = "wgpu"))]
-        let res = self.compositor_graph.evaluate(&inputs, 999);
+        let res = eval_graph.evaluate(&inputs, target_id);
         match res {
             Ok(out) => out
                 .rgba
@@ -487,10 +560,34 @@ impl AfterEffectsStudio {
         self.compositor_graph
             .fps
             .set(self.project_model.active_composition().fps.max(1));
+        let output_id = self
+            .node_graph_viewer_1
+            .or(self.node_graph_viewer_2)
+            .filter(|id| self.compositor_graph.nodes.contains_key(id))
+            .unwrap_or(999);
+        let bypassed_graph;
+        let eval_graph = if self.node_graph_bypassed_ids.is_empty() {
+            &self.compositor_graph
+        } else {
+            let mut g = self.compositor_graph.clone();
+            for id in &self.node_graph_bypassed_ids {
+                if let Some(node) = g.nodes.get_mut(id) {
+                    if !matches!(
+                        node.kind,
+                        kagari_vfx::core::compositor_node_graph::NodeKind::MediaIn
+                            | kagari_vfx::core::compositor_node_graph::NodeKind::MediaOut
+                    ) {
+                        node.kind = kagari_vfx::core::compositor_node_graph::NodeKind::OverMerge;
+                    }
+                }
+            }
+            bypassed_graph = g;
+            &bypassed_graph
+        };
         #[cfg(feature = "wgpu")]
-        let res = self.compositor_graph.evaluate(&inputs, 999, None);
+        let res = eval_graph.evaluate(&inputs, output_id, None);
         #[cfg(not(feature = "wgpu"))]
-        let res = self.compositor_graph.evaluate(&inputs, 999);
+        let res = eval_graph.evaluate(&inputs, output_id);
         let ms = t0.elapsed().as_secs_f64() * 1000.0;
         self.node_graph_status = match res {
             Ok(out) => format!(

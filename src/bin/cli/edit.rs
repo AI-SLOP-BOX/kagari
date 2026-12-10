@@ -360,7 +360,6 @@ pub(crate) fn find_comp_mut<'a>(
 }
 
 #[allow(clippy::too_many_arguments)]
-
 pub(super) fn cmd_add_effect(
     project_path: &str,
     layer_ref: &str,

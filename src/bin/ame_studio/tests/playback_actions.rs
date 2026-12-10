@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn timecode_respects_project_fps() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     assert_eq!(app.project_fps, 30);
 
     // 00:00:02:12 at 30 fps is 2 * 30 + 12 = 72 frames
@@ -50,7 +50,7 @@ fn duration_format_rolls_over_minutes_and_hours() {
 
 #[test]
 fn playback_actions_work() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     assert!(!app.is_playing);
     invoke(&mut app, "play_start", None);
     assert!(app.is_playing);
@@ -175,7 +175,9 @@ fn core_ame_studio_actions_coverage() {
                     let token = &after_open[..close];
                     let tail = after_open[close + 1..].trim_start();
                     let is_ident = !token.is_empty()
-                        && token.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+                        && token
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'_');
                     let is_arm_context = matches!(prev_char, Some('(' | '|'))
                         || tail.starts_with("=>")
                         || tail.starts_with('|')
@@ -210,7 +212,7 @@ fn core_ame_studio_actions_coverage() {
 
 #[test]
 fn particle_emitter_extended_controls_update_state() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.add_particle_layer();
     let selected_id = app
         .selected_layer_id
@@ -248,7 +250,7 @@ fn commercial_controls_and_effect_clipboard_roundtrip() {
     use kagari_vfx::core::text_animator::SelectorShape;
     use kagari_vfx::core::timeline::{LabelColor, LayerType, ShapeFillType};
 
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.add_shape_layer();
     let shape_id = app
         .selected_layer_id
@@ -293,7 +295,8 @@ fn commercial_controls_and_effect_clipboard_roundtrip() {
         "select_text_animator_shape",
         Some(ActionValue::Text("Triangle".to_owned())),
     );
-    let (min_s, max_s) = crate::ame_studio_text_ops::text_animator_parameter_range("selector.start");
+    let (min_s, max_s) =
+        crate::ame_studio_text_ops::text_animator_parameter_range("selector.start");
     let expected_start = min_s + 0.25 * (max_s - min_s);
     app.update_selected_text_animator_parameter("selector.start", &format!("{expected_start:.2}"));
     invoke(
@@ -339,7 +342,7 @@ fn commercial_controls_and_effect_clipboard_roundtrip() {
 
 #[test]
 fn viewport_preview_limit_uses_high_res_when_paused_and_adaptive_during_playback() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     assert_eq!(app.playback_quality, "auto");
     assert_eq!(app.viewport_preview_limit(), 1280.0);
 
@@ -355,16 +358,28 @@ fn viewport_preview_limit_uses_high_res_when_paused_and_adaptive_during_playback
 #[test]
 fn canvas_cursor_reflects_viewport_tools_wipe_and_timeline_edges() {
     use ame_ui::CursorIcon;
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
 
     app.selected_tool = "Hand";
-    assert_eq!(app.canvas_cursor("kagari.viewport", 100.0, 100.0), Some(CursorIcon::Grab));
+    assert_eq!(
+        app.canvas_cursor("kagari.viewport", 100.0, 100.0),
+        Some(CursorIcon::Grab)
+    );
     app.selected_tool = "Zoom";
-    assert_eq!(app.canvas_cursor("kagari.viewport", 100.0, 100.0), Some(CursorIcon::ZoomIn));
+    assert_eq!(
+        app.canvas_cursor("kagari.viewport", 100.0, 100.0),
+        Some(CursorIcon::ZoomIn)
+    );
     app.selected_tool = "Text";
-    assert_eq!(app.canvas_cursor("kagari.viewport", 100.0, 100.0), Some(CursorIcon::Text));
+    assert_eq!(
+        app.canvas_cursor("kagari.viewport", 100.0, 100.0),
+        Some(CursorIcon::Text)
+    );
     app.selected_tool = "Pen";
-    assert_eq!(app.canvas_cursor("kagari.viewport", 100.0, 100.0), Some(CursorIcon::Crosshair));
+    assert_eq!(
+        app.canvas_cursor("kagari.viewport", 100.0, 100.0),
+        Some(CursorIcon::Crosshair)
+    );
 
     app.viewport_wipe_enabled = true;
     app.viewport_wipe_split = 0.5;
@@ -377,17 +392,23 @@ fn canvas_cursor_reflects_viewport_tools_wipe_and_timeline_edges() {
 
     app.timeline_width = 600.0;
     app.playback_range = Some((0, 100));
-    assert_eq!(app.canvas_cursor("kagari.timeline", 2.0, 6.0), Some(CursorIcon::EwResize));
-    assert_eq!(app.canvas_cursor("kagari.timeline", 300.0, 18.0), Some(CursorIcon::ColResize));
+    assert_eq!(
+        app.canvas_cursor("kagari.timeline", 2.0, 6.0),
+        Some(CursorIcon::EwResize)
+    );
+    assert_eq!(
+        app.canvas_cursor("kagari.timeline", 300.0, 18.0),
+        Some(CursorIcon::ColResize)
+    );
 }
 
 #[test]
 fn ae_editor_shortcuts_switch_tools_and_step_frames() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.screen = Screen::Editor;
     app.current_frame = 10;
 
-    let send_key = |studio: &mut AfterEffectsStudio, key: &str| {
+    let send_key = |studio: &mut KagariStudio, key: &str| {
         studio.on_shortcut(key, ame_ui::event::KeyModifiers::default());
     };
 
@@ -453,7 +474,7 @@ fn studio_playback_drives_realtime_audio_engine_and_scrub() {
         (pcm.iter().map(|v| v * v).sum::<f32>() / pcm.len() as f32).sqrt()
     };
 
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     let duration = app.project_model.active_composition().duration_frames;
     let mut audio_layer = Layer::new(
         "studio_aud_1".into(),
@@ -466,7 +487,10 @@ fn studio_playback_drives_realtime_audio_engine_and_scrub() {
     );
     audio_layer.in_frame = 0;
     audio_layer.out_frame = duration;
-    app.project_model.active_composition_mut().layers.push(audio_layer);
+    app.project_model
+        .active_composition_mut()
+        .layers
+        .push(audio_layer);
     app.audio_preview = true;
     app.playback_volume = 100.0;
     app.current_frame = 0;
@@ -484,7 +508,11 @@ fn studio_playback_drives_realtime_audio_engine_and_scrub() {
     }
     assert!(rms(&got_pcm) > 0.02, "play_start must stream live PCM");
 
-    invoke(&mut app, "setting_volume_changed", Some(ActionValue::Number(0.0)));
+    invoke(
+        &mut app,
+        "setting_volume_changed",
+        Some(ActionValue::Number(0.0)),
+    );
     for _ in 0..20 {
         let _ = app.audio_playback.pull_for_test(256);
     }
@@ -507,7 +535,10 @@ fn studio_playback_drives_realtime_audio_engine_and_scrub() {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert!(rms(&scrub_pcm) > 0.02, "scrub_audio step must emit burst PCM");
+    assert!(
+        rms(&scrub_pcm) > 0.02,
+        "scrub_audio step must emit burst PCM"
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -518,7 +549,7 @@ fn viewport_inline_text_and_ime_editing_updates_layer_and_anchors_cursor() {
     use ame_ui::event::KeyModifiers;
     use kagari_vfx::core::timeline::LayerType;
 
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.selected_tool = "Text";
     app.viewport_mapping = Some((40.0, 20.0, 0.5, 0.5));
     app.add_text_at([400.0, 300.0]);
@@ -534,10 +565,7 @@ fn viewport_inline_text_and_ime_editing_updates_layer_and_anchors_cursor() {
     ));
     assert_eq!(app.viewport_ime_preedit, "にほん");
 
-    assert!(app.on_canvas_ime_event(
-        "kagari.viewport",
-        CanvasImeEvent::Commit("!".to_owned()),
-    ));
+    assert!(app.on_canvas_ime_event("kagari.viewport", CanvasImeEvent::Commit("!".to_owned()),));
     assert!(app.viewport_ime_preedit.is_empty());
 
     assert!(app.on_canvas_key_event(
@@ -622,7 +650,7 @@ fn timeline_drag_scrubbing_triggers_audio_scrub_burst() {
         }
     }
 
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     let duration = app.project_model.active_composition().duration_frames;
     let mut audio_layer = Layer::new(
         "tl_aud_1".into(),
@@ -635,7 +663,10 @@ fn timeline_drag_scrubbing_triggers_audio_scrub_burst() {
     );
     audio_layer.in_frame = 0;
     audio_layer.out_frame = duration;
-    app.project_model.active_composition_mut().layers.push(audio_layer);
+    app.project_model
+        .active_composition_mut()
+        .layers
+        .push(audio_layer);
     app.audio_preview = true;
     app.scrub_audio = true;
     app.playback_volume = 100.0;
@@ -661,7 +692,9 @@ fn timeline_drag_scrubbing_triggers_audio_scrub_burst() {
         locked: false,
     };
     assert!(app.on_canvas_pointer_event("kagari.timeline", pointer(CanvasPointerPhase::Down, 20.0)));
-    assert!(app.on_canvas_pointer_event("kagari.timeline", pointer(CanvasPointerPhase::Moved, 40.0)));
+    assert!(
+        app.on_canvas_pointer_event("kagari.timeline", pointer(CanvasPointerPhase::Moved, 40.0))
+    );
 
     let deadline = Instant::now() + Duration::from_secs(2);
     let mut peak = 0.0_f32;
@@ -673,6 +706,9 @@ fn timeline_drag_scrubbing_triggers_audio_scrub_burst() {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert!(peak > 0.05, "timeline drag scrubbing must trigger audible scrub burst");
+    assert!(
+        peak > 0.05,
+        "timeline drag scrubbing must trigger audible scrub burst"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

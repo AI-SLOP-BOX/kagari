@@ -40,9 +40,18 @@ impl WarpGrid {
         let p01 = self.points[r1 * self.cols + c0];
         let p11 = self.points[r1 * self.cols + c1];
 
-        let tx = [p00[0] * (1.0 - fx) + p10[0] * fx, p00[1] * (1.0 - fx) + p10[1] * fx];
-        let bx = [p01[0] * (1.0 - fx) + p11[0] * fx, p01[1] * (1.0 - fx) + p11[1] * fx];
-        [tx[0] * (1.0 - fy) + bx[0] * fy, tx[1] * (1.0 - fy) + bx[1] * fy]
+        let tx = [
+            p00[0] * (1.0 - fx) + p10[0] * fx,
+            p00[1] * (1.0 - fx) + p10[1] * fx,
+        ];
+        let bx = [
+            p01[0] * (1.0 - fx) + p11[0] * fx,
+            p01[1] * (1.0 - fx) + p11[1] * fx,
+        ];
+        [
+            tx[0] * (1.0 - fy) + bx[0] * fy,
+            tx[1] * (1.0 - fy) + bx[1] * fy,
+        ]
     }
 }
 

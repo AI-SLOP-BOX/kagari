@@ -267,7 +267,11 @@ mod tests {
 
         // Halfway through overshoot IN: BackOut overshoots > 1.0
         let d_over = rig.evaluate(10.0, 0.0, 100.0);
-        assert!(d_over.scale_mul[0] > 1.0, "expected overshoot > 1.0, got {}", d_over.scale_mul[0]);
+        assert!(
+            d_over.scale_mul[0] > 1.0,
+            "expected overshoot > 1.0, got {}",
+            d_over.scale_mul[0]
+        );
 
         // Mid-layer hold: exact identity
         let d_mid = rig.evaluate(50.0, 0.0, 100.0);

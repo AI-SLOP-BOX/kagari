@@ -2,16 +2,29 @@ component EffectPanel() {
   Padding(4) {
     VStack(spacing: 5) {
         Surface(padding: 6, spacing: 0, radius: 4, border: true, background: "#14181f") {
-          HStack(spacing: 8, align_items: center) {
+          HStack(spacing: 4, align_items: center) {
             If(tutorial_step_1) {
               Svg("<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><circle cx='6' cy='6' r='5' fill='none' stroke='#ff8a2a' stroke-width='1.5'/><circle cx='6' cy='6' r='2.5' fill='#ff8a2a'/></svg>", 12, 12)
             }
             Text("{t.fx_cat_effects}", size: 14).weight(semibold)
             Spacer
-            If(selected_layer) { Button("{t.fx_add_blur}", action: add_gaussian_blur, tone: ghost, size: small, disabled: selected_layer_locked) } else { Caption("{t.fx_no_layer}") }
+            If(selected_layer) {
+              HStack(spacing: 2, align_items: center) {
+                Button("Bloom", action: apply_soft_bloom_effect_stack, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Soft Bloom (Blur + Glow)")
+                Button("Copy", action: copy_selected_layer_effects, tone: ghost, size: small).tooltip("Copy Effects")
+                Button("Paste", action: paste_layer_effects, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Paste Effects")
+                Button("{t.fx_add_blur}", action: add_gaussian_blur, tone: ghost, size: small, disabled: selected_layer_locked)
+              }
+            } else { Caption("{t.fx_no_layer}") }
           }
         }
         TextField(effect_search, "{t.fx_search_ph}", action: effect_search_changed)
+        Wrap(item_spacing: 4, line_spacing: 4) {
+          Button("Scan Local AI", action: scan_local_ai_models, tone: ghost, size: small).tooltip("Scan ~/.kagari/models for ONNX / CoreML / SafeTensors")
+          Button("Setup Local AI", action: setup_local_ai_env, tone: ghost, size: small).tooltip("Create ~/.kagari/models, model guide, and install Python onnxruntime runner")
+          Button("Run Local AI", action: run_local_ai_model, tone: ghost, size: small, disabled: !selected_layer).tooltip("Run discovered local AI model on selected layer frame")
+          If(local_ai_status != "") { Caption("{local_ai_status}") }
+        }
         If(selected_layer && effect_search != "") {
           If(has_effect_catalog_items) {
             HStack(spacing: 3, align_items: center) {
@@ -29,6 +42,16 @@ component EffectPanel() {
           }
         }
         If(selected_layer) {
+          Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#12161e") {
+            Wrap(item_spacing: 3, line_spacing: 3) {
+              Button("Teal&Orange", action: apply_look_teal_orange, tone: secondary, size: small, disabled: selected_layer_locked).tooltip("Apply Teal & Orange Look")
+              Button("Halation", action: apply_look_film_halation, tone: secondary, size: small, disabled: selected_layer_locked).tooltip("Apply Film Halation Look")
+              Button("Cyberpunk", action: apply_look_cyberpunk, tone: secondary, size: small, disabled: selected_layer_locked).tooltip("Apply Cyberpunk Look")
+              Button("Glow Pro", action: add_glow_pro, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Add Glow Pro")
+              Button("{t.fx_chromatic}", action: add_chromatic_aberration, tone: ghost, size: small, disabled: selected_layer_locked)
+              Button("{t.fx_grain}", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
+            }
+          }
           Accordion("{t.fx_add_effects}") {
             VStack(spacing: 4) {
           Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#141820") {
@@ -119,6 +142,8 @@ component EffectPanel() {
             Button("{t.fx_copy}", action: copy_selected_effect, tone: secondary, size: small, disabled: !has_selected_effect)
             Button("{t.btn_duplicate}", action: duplicate_selected_effect, tone: secondary, size: small, disabled: !has_selected_effect || selected_layer_locked)
             Button("{t.btn_paste}", action: paste_effect_to_layer, tone: secondary, size: small, disabled: !has_effect_clipboard || selected_layer_locked)
+            IconButton("eye", action: toggle_selected_layer_effects_enabled, tone: ghost, size: small, disabled: !has_effect_items || selected_layer_locked).tooltip("Toggle All Layer Effects (On/Off)")
+            IconButton("trash", action: clear_selected_layer_effects, tone: destructive, size: small, disabled: !has_effect_items || selected_layer_locked).tooltip("Clear All Effects")
             }
           }
           If(has_effect_items) {
@@ -126,10 +151,10 @@ component EffectPanel() {
               Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#161b24") {
                 HStack(spacing: 3, align_items: center) {
                   Grow(1) { If(effect.selected) { Button("{effect.name}", action: select_effect, tone: primary, size: small) } else { Button("{effect.name}", action: select_effect, tone: ghost, size: small) } }
-                  If(effect.can_move_up) { IconButton("arrow_up", action: move_effect_up, tone: ghost, size: small, disabled: selected_layer_locked) }
-                  If(effect.can_move_down) { IconButton("arrow_down", action: move_effect_down, tone: ghost, size: small, disabled: selected_layer_locked) }
-                  If(effect.enabled) { IconButton("eye", action: toggle_effect, tone: primary, size: small, disabled: selected_layer_locked) } else { IconButton("eye_off", action: toggle_effect, tone: ghost, size: small, disabled: selected_layer_locked) }
-                  IconButton("close", action: remove_effect, tone: destructive, size: small, disabled: selected_layer_locked)
+                  If(effect.can_move_up) { IconButton("arrow_up", action: move_effect_up, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Move Effect Up") }
+                  If(effect.can_move_down) { IconButton("arrow_down", action: move_effect_down, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Move Effect Down") }
+                  If(effect.enabled) { IconButton("eye", action: toggle_effect, tone: primary, size: small, disabled: selected_layer_locked).tooltip("Toggle Effect") } else { IconButton("eye_off", action: toggle_effect, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Toggle Effect") }
+                  IconButton("close", action: remove_effect, tone: destructive, size: small, disabled: selected_layer_locked).tooltip("Remove Effect")
                 }
               }
             }
@@ -150,7 +175,7 @@ component EffectPanel() {
                   If(selected_layer_locked || !parameter.is_numeric) {
                     Caption("{parameter.value}")
                   }
-                  IconButton("diamond", action: effect_parameter_keyframe, tone: ghost, size: small, disabled: selected_layer_locked)
+                  IconButton("diamond", action: effect_parameter_keyframe, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("{t.tt_add_key}")
                 }
                 If(!selected_layer_locked) {
                   If(parameter.is_numeric) {
@@ -179,34 +204,148 @@ component EffectPanel() {
 
 component ColorWorkspacePanel() {
   VStack(spacing: 6) {
-    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 5) {
-      HStack(spacing: 6) { Text("{t.ws_color}", size: 16) Spacer If(selected_layer) { Caption("{layer_name}") } else { Caption("{t.fx_no_layer}") } }
-      If(selected_layer) {
-        Wrap(item_spacing: 4, line_spacing: 4) {
-          Button("HSL", action: add_hue_saturation, tone: ghost, size: small, disabled: selected_layer_locked)
-          Button("Levels", action: add_levels, tone: ghost, size: small, disabled: selected_layer_locked)
-          Button("{t.fx_color_tone}", action: add_color_tint, tone: ghost, size: small, disabled: selected_layer_locked)
-          Button("{t.fx_cat_vignette}", action: add_vignette, tone: ghost, size: small, disabled: selected_layer_locked)
-          Button("{t.fx_grain}", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
-          Button("WB", action: add_white_balance, tone: ghost, size: small, disabled: selected_layer_locked)
-          Button("Tritone", action: add_tritone, tone: ghost, size: small, disabled: selected_layer_locked)
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 6) {
+      Surface(padding: 6, spacing: 0, radius: 6, border: false, background: "#11151d") {
+        HStack(spacing: 8, align_items: center) {
+          Text("{t.ws_color}", size: 15).weight(semibold)
+          If(selected_layer) {
+            Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#1a202c") {
+              Caption("{layer_name}")
+            }
+          } else {
+            Caption("{t.fx_no_layer}")
+          }
+          Spacer
+          Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0b0e14") {
+            HStack(spacing: 2, align_items: center) {
+              Button("Teal&Orange", action: apply_look_teal_orange, tone: secondary, size: small, disabled: selected_layer_locked)
+              Button("Halation", action: apply_look_film_halation, tone: ghost, size: small, disabled: selected_layer_locked)
+              Button("Cyberpunk", action: apply_look_cyberpunk, tone: ghost, size: small, disabled: selected_layer_locked)
+              Button("PowerWin", action: add_power_window, tone: ghost, size: small, disabled: selected_layer_locked)
+              Button("Export .cube", action: export_color_wheel_cube_lut, tone: primary, size: small).tooltip("Export current ColorWheel grade as 3D .cube LUT")
+            }
+          }
+        }
+      }
+      If(is_color_workspace) {
+        HStack(spacing: 8) {
+          Grow(3) {
+            VStack(spacing: 5) {
+              If(selected_layer) {
+                Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0c0f15") {
+                  HStack(spacing: 2, align_items: center) {
+                    Button("HSL", action: add_hue_saturation, tone: ghost, size: small, disabled: selected_layer_locked)
+                    Button("Levels", action: add_levels, tone: ghost, size: small, disabled: selected_layer_locked)
+                    Button("{t.fx_color_tone}", action: add_color_tint, tone: ghost, size: small, disabled: selected_layer_locked)
+                    Button("{t.fx_cat_vignette}", action: add_vignette, tone: ghost, size: small, disabled: selected_layer_locked)
+                    Button("{t.fx_grain}", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
+                    Button("WB", action: add_white_balance, tone: ghost, size: small, disabled: selected_layer_locked)
+                    Button("Tritone", action: add_tritone, tone: ghost, size: small, disabled: selected_layer_locked)
+                    Spacer
+                    Button("{t.fx_wheel_reset}", action: reset_color_wheels, tone: ghost, size: small)
+                  }
+                }
+              } else {
+                Caption("{t.fx_pick_layer_color}")
+              }
+              Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+                Canvas("kagari.color_wheels").frame(height: 156)
+              }
+              Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#10141b") {
+                HStack(spacing: 6, align_items: center) {
+                  Caption("Lift: {color_lift_label}")
+                  Caption("·")
+                  Caption("Gamma: {color_gamma_label}")
+                  Caption("·")
+                  Caption("Gain: {color_gain_label}")
+                  Spacer
+                }
+              }
+            }
+          }
+          Grow(2) {
+            VStack(spacing: 5) {
+              Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0c0f15") {
+                HStack(spacing: 2, align_items: center) {
+                  Button("Parade", action: color_scope_parade, tone: ghost, size: small)
+                  Button("Waveform", action: color_scope_waveform, tone: ghost, size: small)
+                  Button("Vector", action: color_scope_vectorscope, tone: ghost, size: small)
+                  Button("Hist", action: color_scope_histogram, tone: ghost, size: small)
+                  Spacer
+                  Caption("Scopes")
+                }
+              }
+              HStack(spacing: 6) {
+                Grow(1) {
+                  Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+                    Canvas("kagari.scopes").frame(height: 184)
+                  }
+                }
+                Grow(1) {
+                  Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+                    Canvas("kagari.vectorscope").frame(height: 184)
+                  }
+                }
+              }.context_menu() {
+                Item("Parade", action: color_scope_parade)
+                Item("Waveform", action: color_scope_waveform)
+                Item("Vectorscope", action: color_scope_vectorscope)
+                Item("Histogram", action: color_scope_histogram)
+                Separator
+                Item("{t.fx_wheel_reset}", action: reset_color_wheels)
+              }
+            }
+          }
         }
       } else {
-        Caption("{t.fx_pick_layer_color}")
+        If(selected_layer) {
+          Wrap(item_spacing: 4, line_spacing: 4) {
+            Button("HSL", action: add_hue_saturation, tone: ghost, size: small, disabled: selected_layer_locked)
+            Button("Levels", action: add_levels, tone: ghost, size: small, disabled: selected_layer_locked)
+            Button("{t.fx_color_tone}", action: add_color_tint, tone: ghost, size: small, disabled: selected_layer_locked)
+            Button("{t.fx_cat_vignette}", action: add_vignette, tone: ghost, size: small, disabled: selected_layer_locked)
+            Button("{t.fx_grain}", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
+            Button("WB", action: add_white_balance, tone: ghost, size: small, disabled: selected_layer_locked)
+            Button("Tritone", action: add_tritone, tone: ghost, size: small, disabled: selected_layer_locked)
+          }
+        } else {
+          Caption("{t.fx_pick_layer_color}")
+        }
+        Surface(padding: 3, spacing: 0, radius: 5, border: false, background: "#0e1117") {
+          Wrap(item_spacing: 3, line_spacing: 3) {
+            Button("Parade", action: color_scope_parade, tone: ghost, size: small)
+            Button("Waveform", action: color_scope_waveform, tone: ghost, size: small)
+            Button("Vector", action: color_scope_vectorscope, tone: ghost, size: small)
+            Button("Hist", action: color_scope_histogram, tone: ghost, size: small)
+            Button("{t.fx_wheel_reset}", action: reset_color_wheels, tone: ghost, size: small)
+          }
+        }
+        HStack(spacing: 4) {
+          Grow(1) {
+            Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#090b0f") {
+              Canvas("kagari.scopes").frame(height: 112)
+            }
+          }
+          Grow(1) {
+            Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#090b0f") {
+              Canvas("kagari.vectorscope").frame(height: 112)
+            }
+          }
+        }.context_menu() {
+          Item("Parade", action: color_scope_parade)
+          Item("Waveform", action: color_scope_waveform)
+          Item("Vectorscope", action: color_scope_vectorscope)
+          Item("Histogram", action: color_scope_histogram)
+          Separator
+          Item("{t.fx_wheel_reset}", action: reset_color_wheels)
+        }
+        Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#090b0f") {
+          Canvas("kagari.color_wheels").frame(height: 152)
+        }
+        Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+          Caption("Lift: {color_lift_label} · Gamma: {color_gamma_label} · Gain: {color_gain_label}")
+        }
       }
-      Wrap(item_spacing: 3, line_spacing: 3) {
-        Button("Parade", action: color_scope_parade, tone: ghost, size: small)
-        Button("Waveform", action: color_scope_waveform, tone: ghost, size: small)
-        Button("Vector", action: color_scope_vectorscope, tone: ghost, size: small)
-        Button("Hist", action: color_scope_histogram, tone: ghost, size: small)
-        Button("{t.fx_wheel_reset}", action: reset_color_wheels, tone: ghost, size: small)
-      }
-      HStack(spacing: 4) {
-        Grow(1) { Canvas("kagari.scopes").frame(height: 88) }
-        Grow(1) { Canvas("kagari.vectorscope").frame(height: 88) }
-      }
-      Canvas("kagari.color_wheels").frame(height: 96)
-      Caption("Lift: {color_lift_label} · Gamma: {color_gamma_label} · Gain: {color_gain_label}")
     } } }
     Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 5) {
       Wrap(item_spacing: 6, line_spacing: 3) {

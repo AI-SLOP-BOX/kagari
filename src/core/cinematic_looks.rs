@@ -153,8 +153,14 @@ mod tests {
 
     #[test]
     fn cinematic_looks_append_native_effects() {
-        let mut layer = Layer::new("v".into(), "V".into(), LayerType::Solid { color: [1.0; 4] }, 60);
-        let added = apply_cinematic_look_to_layer(&mut layer, CinematicLookPreset::FilmHalation35mm);
+        let mut layer = Layer::new(
+            "v".into(),
+            "V".into(),
+            LayerType::Solid { color: [1.0; 4] },
+            60,
+        );
+        let added =
+            apply_cinematic_look_to_layer(&mut layer, CinematicLookPreset::FilmHalation35mm);
         assert_eq!(added, 3);
         assert_eq!(layer.effects.len(), 3);
     }

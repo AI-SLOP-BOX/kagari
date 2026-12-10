@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_effect_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let selected_layer = self.selected_layer_id.as_deref().and_then(|id| {
             self.project_model
@@ -109,7 +109,10 @@ impl AfterEffectsStudio {
             .map(|(id, label)| {
                 Value::Record(std::collections::BTreeMap::from([
                     ("id".to_owned(), Value::String((*id).to_owned())),
-                    ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(label))),
+                    (
+                        "label".to_owned(),
+                        Value::String(crate::ame_studio_rust_i18n::tr(label)),
+                    ),
                 ]))
             })
             .collect::<Vec<_>>();
@@ -171,7 +174,10 @@ impl AfterEffectsStudio {
                         };
                         Value::Record(std::collections::BTreeMap::from([
                             ("id".to_owned(), Value::String(id.to_owned())),
-                            ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(label))),
+                            (
+                                "label".to_owned(),
+                                Value::String(crate::ame_studio_rust_i18n::tr(label)),
+                            ),
                             ("value".to_owned(), Value::String(formatted)),
                             ("unit".to_owned(), Value::String(unit.to_owned())),
                             ("normalized".to_owned(), Value::Float(normalized)),
@@ -197,7 +203,7 @@ impl AfterEffectsStudio {
         &mut self,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let query = self.animation_preset_search.trim().to_lowercase();
-        let animation_preset_items = AfterEffectsStudio::animation_preset_catalog()
+        let animation_preset_items = KagariStudio::animation_preset_catalog()
             .iter()
             .filter(|(id, label, category, keywords)| {
                 query.is_empty()
@@ -209,8 +215,14 @@ impl AfterEffectsStudio {
             .map(|(id, label, category, _)| {
                 Value::Record(std::collections::BTreeMap::from([
                     ("id".to_owned(), Value::String((*id).to_owned())),
-                    ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(label))),
-                    ("category".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(category))),
+                    (
+                        "label".to_owned(),
+                        Value::String(crate::ame_studio_rust_i18n::tr(label)),
+                    ),
+                    (
+                        "category".to_owned(),
+                        Value::String(crate::ame_studio_rust_i18n::tr(category)),
+                    ),
                 ]))
             })
             .collect::<Vec<_>>();

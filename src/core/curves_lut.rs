@@ -156,7 +156,7 @@ impl BakedCurvesLut {
     }
 
     pub fn apply_rgba_f32(&self, rgba: &mut [f32]) {
-        for px in rgba.chunks_exact_mut(4) {
+        for px in rgba.as_chunks_mut::<4>().0 {
             px[0] = self.sample_channel(px[0], 0);
             px[1] = self.sample_channel(px[1], 1);
             px[2] = self.sample_channel(px[2], 2);
@@ -170,12 +170,7 @@ mod tests {
 
     #[test]
     fn s_curve_increases_contrast_monotonically_without_overshoot() {
-        let s = CurveChannel::from_points(vec![
-            [0.0, 0.0],
-            [0.25, 0.15],
-            [0.75, 0.85],
-            [1.0, 1.0],
-        ]);
+        let s = CurveChannel::from_points(vec![[0.0, 0.0], [0.25, 0.15], [0.75, 0.85], [1.0, 1.0]]);
         let baked = BakedCurvesLut::bake(&CurvesParams {
             master: s,
             ..Default::default()

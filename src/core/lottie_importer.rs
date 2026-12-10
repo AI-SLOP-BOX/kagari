@@ -9,8 +9,14 @@ use crate::core::timeline::{Composition, Layer, LayerType};
 
 fn json_f32_pair(v: &serde_json::Value, fallback: [f32; 2]) -> [f32; 2] {
     if let Some(arr) = v.as_array() {
-        let x = arr.first().and_then(|n| n.as_f64()).unwrap_or(f64::from(fallback[0])) as f32;
-        let y = arr.get(1).and_then(|n| n.as_f64()).unwrap_or(f64::from(fallback[1])) as f32;
+        let x = arr
+            .first()
+            .and_then(|n| n.as_f64())
+            .unwrap_or(f64::from(fallback[0])) as f32;
+        let y = arr
+            .get(1)
+            .and_then(|n| n.as_f64())
+            .unwrap_or(f64::from(fallback[1])) as f32;
         [x, y]
     } else {
         fallback
@@ -55,7 +61,11 @@ fn parse_lottie_scalar(prop: Option<&serde_json::Value>, fallback: f32) -> Anima
     if !animated {
         let val = k
             .as_f64()
-            .or_else(|| k.as_array().and_then(|a| a.first()).and_then(|n| n.as_f64()))
+            .or_else(|| {
+                k.as_array()
+                    .and_then(|a| a.first())
+                    .and_then(|n| n.as_f64())
+            })
             .unwrap_or(f64::from(fallback)) as f32;
         return Animatable::new_constant(val);
     }
@@ -66,7 +76,11 @@ fn parse_lottie_scalar(prop: Option<&serde_json::Value>, fallback: f32) -> Anima
                 let frame = t.round().max(0.0) as u32;
                 let val = s
                     .as_f64()
-                    .or_else(|| s.as_array().and_then(|a| a.first()).and_then(|n| n.as_f64()))
+                    .or_else(|| {
+                        s.as_array()
+                            .and_then(|a| a.first())
+                            .and_then(|n| n.as_f64())
+                    })
                     .unwrap_or(f64::from(fallback)) as f32;
                 track.set_keyframe(crate::core::keyframe::types::Keyframe::new(
                     frame,
@@ -95,8 +109,16 @@ fn parse_hex_rgb(hex: &str) -> [f32; 4] {
 pub fn import_lottie_json(json_text: &str) -> Result<Composition, String> {
     let root: serde_json::Value =
         serde_json::from_str(json_text).map_err(|e| format!("invalid Lottie JSON: {e}"))?;
-    let width = root.get("w").and_then(|v| v.as_u64()).unwrap_or(1920).max(1) as u32;
-    let height = root.get("h").and_then(|v| v.as_u64()).unwrap_or(1080).max(1) as u32;
+    let width = root
+        .get("w")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(1920)
+        .max(1) as u32;
+    let height = root
+        .get("h")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(1080)
+        .max(1) as u32;
     let fps = root
         .get("fr")
         .and_then(|v| v.as_f64())
@@ -129,7 +151,12 @@ pub fn import_lottie_json(json_text: &str) -> Result<Composition, String> {
                 .unwrap_or("Lottie Layer")
                 .to_owned();
             let ty = l.get("ty").and_then(|v| v.as_u64()).unwrap_or(3);
-            let in_f = l.get("ip").and_then(|v| v.as_f64()).unwrap_or(ip).round().max(0.0) as u32;
+            let in_f = l
+                .get("ip")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(ip)
+                .round()
+                .max(0.0) as u32;
             let out_f = l
                 .get("op")
                 .and_then(|v| v.as_f64())
@@ -183,14 +210,17 @@ pub fn import_lottie_json(json_text: &str) -> Result<Composition, String> {
                 _ => LayerType::Null,
             };
 
-            let mut layer = Layer::new(format!("lottie_{:03}", idx + 1), name, layer_type, duration_frames);
+            let mut layer = Layer::new(
+                format!("lottie_{:03}", idx + 1),
+                name,
+                layer_type,
+                duration_frames,
+            );
             layer.in_frame = in_f;
             layer.out_frame = out_f;
             if let Some(ks) = l.get("ks") {
-                layer.transform.position = parse_lottie_vec2(
-                    ks.get("p"),
-                    [width as f32 * 0.5, height as f32 * 0.5],
-                );
+                layer.transform.position =
+                    parse_lottie_vec2(ks.get("p"), [width as f32 * 0.5, height as f32 * 0.5]);
                 layer.transform.anchor_point = parse_lottie_vec2(ks.get("a"), [0.0, 0.0]);
                 layer.transform.scale = parse_lottie_vec2(ks.get("s"), [100.0, 100.0]);
                 layer.transform.rotation = parse_lottie_scalar(ks.get("r"), 0.0);
@@ -243,7 +273,10 @@ mod tests {
         assert_eq!(comp.name, "Logo Intro");
         assert_eq!(comp.fps, 60);
         assert_eq!(comp.layers.len(), 2);
-        assert_eq!(comp.layers[0].transform.position.evaluate(60), [640.0, 360.0]);
+        assert_eq!(
+            comp.layers[0].transform.position.evaluate(60),
+            [640.0, 360.0]
+        );
         assert_eq!(comp.layers[0].transform.opacity.evaluate(0), 85.0);
         assert_eq!(comp.layers[1].in_frame, 10);
         assert_eq!(comp.layers[1].out_frame, 100);

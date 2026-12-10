@@ -318,8 +318,7 @@ impl WgpuRenderer {
         // which composites the background exactly like the CPU full render does.
         single_comp.background_color = comp.background_color;
         single_comp.blend_linear = false;
-        single_comp.working_color_space =
-            crate::core::color_science::WorkingColorSpace::Rec709;
+        single_comp.working_color_space = crate::core::color_science::WorkingColorSpace::Rec709;
         single_comp.dither_output = false;
         // Normalize the target layer only. Other layers stay visible: cross-layer
         // effects on the target (SetMatte, DisplacementMap, CompoundBlur) must
@@ -342,16 +341,13 @@ impl WgpuRenderer {
             // segments beyond num_echoes with compounded brightness). Strip
             // it here; the expansion owns the effect on the GPU path.
             item.effects_enabled = item.effects_enabled
-                && item
-                    .effects
-                    .iter()
-                    .any(|effect| {
-                        effect.enabled
-                            && !matches!(
-                                effect.effect_type,
-                                crate::core::timeline::EffectType::Echo { .. }
-                            )
-                    });
+                && item.effects.iter().any(|effect| {
+                    effect.enabled
+                        && !matches!(
+                            effect.effect_type,
+                            crate::core::timeline::EffectType::Echo { .. }
+                        )
+                });
             for effect in &mut item.effects {
                 if matches!(
                     effect.effect_type,
@@ -495,7 +491,11 @@ impl WgpuRenderer {
 
         // Flatten cubic Bezier segments
         let mut poly: Vec<[f32; 2]> = Vec::new();
-        let seg_count = if closed { points.len() } else { points.len() - 1 };
+        let seg_count = if closed {
+            points.len()
+        } else {
+            points.len() - 1
+        };
         const STEPS: usize = 16;
         for i in 0..seg_count {
             let p0 = points[i];
@@ -576,7 +576,7 @@ impl WgpuRenderer {
                     j = i;
                 }
                 xs.sort_by(|a, b| a.total_cmp(b));
-                for pair in xs.chunks_exact(2) {
+                for pair in xs.as_chunks::<2>().0 {
                     let x0 = pair[0].floor().max(0.0) as u32;
                     let x1 = pair[1].ceil().min(width as f32) as u32;
                     for x in x0..x1 {

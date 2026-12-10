@@ -33,7 +33,29 @@ component TimelineRows() {
         }
       }.frame(height: 22)
         ForEach(timeline_layers, layer, key: id, height: 176, row_height: 56, overscan: 8) {
+          Surface(padding: 1, spacing: 0, radius: 4, border: true, background: "#131720") {
           HStack(spacing: 2, align_items: center) {
+            If(layer.kind == "動画" || layer.kind == "画像") {
+              Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#38bdf8") { Spacer }.frame(width: 3, height: 22)
+            } else {
+              If(layer.kind == "音声") {
+                Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#22c55e") { Spacer }.frame(width: 3, height: 22)
+              } else {
+                If(layer.kind == "カメラ" || layer.kind == "ライト") {
+                  Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#a855f7") { Spacer }.frame(width: 3, height: 22)
+                } else {
+                  If(layer.kind == "テキスト") {
+                    Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#f58c4b") { Spacer }.frame(width: 3, height: 22)
+                  } else {
+                    If(layer.kind == "調整レイヤー") {
+                      Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#ec4899") { Spacer }.frame(width: 3, height: 22)
+                    } else {
+                      Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#60a5fa") { Spacer }.frame(width: 3, height: 22)
+                    }
+                  }
+                }
+              }
+            }
             Caption("{layer.indent}")
             If(layer.has_children) { If(layer.collapsed) { IconButton("chevron_right", action: toggle_scene_group, tone: ghost, size: small) } else { IconButton("chevron_down", action: toggle_scene_group, tone: ghost, size: small) } } else { Icon("tree_branch", 12) }
             If(layer.kind == "動画" || layer.kind == "画像") { Icon("film", 12) } else { If(layer.kind == "音声") { Icon("music", 12) } else { If(layer.kind == "カメラ") { Icon("camera", 12) } else { If(layer.kind == "ライト") { Icon("light", 12) } else { If(layer.kind == "テキスト") { Icon("edit", 12) } else { If(layer.kind == "シェイプ" || layer.kind == "平面") { Icon("grid", 12) } else { If(layer.kind == "調整レイヤー") { Icon("effect", 12) } else { Icon("particle", 12) } } } } } } }
@@ -49,22 +71,56 @@ component TimelineRows() {
             If(layer.locked) { IconButton("lock", action: toggle_layer_lock, tone: primary, size: small) } else { IconButton("unlock", action: toggle_layer_lock, tone: ghost, size: small) }
             If(layer.solo) { Button("S", action: toggle_layer_solo, tone: primary, size: small) } else { Button("S", action: toggle_layer_solo, tone: ghost, size: small) }
             If(layer.has_audio) { If(layer.audio_muted) { Button("M", action: toggle_audio_mute, tone: primary, size: small) } else { Button("M", action: toggle_audio_mute, tone: ghost, size: small) } }
-          }.frame(height: 30).context_menu() {
+          }.frame(height: 30)
+          }.context_menu() {
             Item("{t.ctx_duplicate}", action: duplicate_selected_layer)
+            Item("Duplicate with Children", action: duplicate_layer_hierarchy)
             Item("{t.ctx_split}", action: split_selected_layer_at_playhead)
             Item("{t.ctx_precompose}", action: precompose_selected_layers)
+            Item("Un-Precompose", action: unprecompose_selected_layer)
             Item("{t.ctx_open_precomp}", action: open_selected_precomp)
-            Item("{t.ctx_set_in}", action: set_selected_layer_in_to_playhead)
-            Item("{t.ctx_set_out}", action: set_selected_layer_out_to_playhead)
-            Item("{t.ctx_delete_layer}", action: request_remove_selected_layer)
+            Separator
+            Submenu("Transform") {
+              Item("{t.cmd_center_anchor}", action: center_anchor_point, disabled: layer.locked)
+              Item("{t.cmd_center_in_comp}", action: center_selected_layer_in_comp, disabled: layer.locked)
+              Item("{t.cmd_reset_transform}", action: reset_layer_transform, disabled: layer.locked)
+            }
+            Submenu("Time") {
+              Item("{t.ctx_set_in}", action: set_selected_layer_in_to_playhead, disabled: layer.locked)
+              Item("{t.ctx_set_out}", action: set_selected_layer_out_to_playhead, disabled: layer.locked)
+              Item("Snap to Nearest Marker", action: snap_selected_layer_to_nearest_marker, disabled: layer.locked)
+              Item("Shift Keys to Playhead", action: shift_layer_keyframes_to_playhead, disabled: layer.locked)
+              Item("{t.cmd_freeze_frame}", action: freeze_frame_at_playhead, disabled: layer.locked)
+              Item("{t.cmd_time_reverse_layer}", action: time_reverse_selected_layer, disabled: layer.locked)
+            }
+            Submenu("Keyframe Assistant") {
+              Item("{t.cmd_fade_in_opacity}", action: fade_in_selected_layer_opacity, disabled: layer.locked)
+              Item("{t.cmd_fade_out_opacity}", action: fade_out_selected_layer_opacity, disabled: layer.locked)
+              Item("Auto Fade In & Out (15F)", action: apply_auto_fade_in_out_15f, disabled: layer.locked)
+              Item("Loop Layer to Comp", action: loop_selected_layer_to_comp, disabled: layer.locked)
+            }
+            Submenu("Switches") {
+              Item("{t.cmd_toggle_3d}", action: toggle_selected_layer_3d, disabled: layer.locked)
+              Item("{t.cmd_toggle_motion_blur}", action: toggle_selected_layer_motion_blur, disabled: layer.locked)
+              Item("{t.cmd_toggle_adjustment}", action: toggle_selected_layer_adjustment, disabled: layer.locked)
+              Item("{t.cmd_toggle_guide}", action: toggle_selected_layer_guide, disabled: layer.locked)
+              Item("{t.cmd_toggle_fx_switch}", action: toggle_selected_layer_effects_enabled, disabled: layer.locked)
+              Separator
+              Item("{t.cmd_solo_exclusive}", action: solo_selected_layer_exclusive)
+              Item("{t.cmd_lock_other_layers}", action: lock_other_layers)
+            }
+            Separator
+            Item("{t.ctx_delete_layer}", action: request_remove_selected_layer, disabled: layer.locked)
           }
         }
     } }
     Grow(1) { MinWidth(115) {
-      If(timeline_height_expanded) {
-        Canvas("kagari.timeline").frame(height: 380)
-      } else {
-        Canvas("kagari.timeline").frame(height: 220)
+      Surface(padding: 1, spacing: 0, radius: 5, border: true, background: "#090b0f") {
+        If(timeline_height_expanded) {
+          Canvas("kagari.timeline").frame(height: 380)
+        } else {
+          Canvas("kagari.timeline").frame(height: 220)
+        }
       }
     } }
     } else {
@@ -80,10 +136,12 @@ component TimelineRows() {
         }
       }
     Grow(1) { MinWidth(115) {
-      If(timeline_height_expanded) {
-        Canvas("kagari.timeline").frame(height: 380)
-      } else {
-        Canvas("kagari.timeline").frame(height: 220)
+      Surface(padding: 1, spacing: 0, radius: 5, border: true, background: "#090b0f") {
+        If(timeline_height_expanded) {
+          Canvas("kagari.timeline").frame(height: 380)
+        } else {
+          Canvas("kagari.timeline").frame(height: 220)
+        }
       }
     } }
     }
@@ -93,26 +151,26 @@ component TimelineRows() {
 
 component TimelineTransport() {
   Wrap(item_spacing: 2, line_spacing: 2) {
-    IconButton("rewind", action: play_rewind, tone: ghost, size: small)
-    IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small)
-    If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small) } else { IconButton("play", action: play_toggle, tone: ghost, size: small) }
-    IconButton("step_next", action: step_frame_forward, tone: ghost, size: small)
-    If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small) } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small) }
-    IconButton("fast_forward", action: play_forward, tone: ghost, size: small)
+    IconButton("rewind", action: play_rewind, tone: ghost, size: small).tooltip("Rewind (J)")
+    IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).tooltip("{t.tt_prev_frame}")
+    If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: ghost, size: small).tooltip("{t.tt_play}") }
+    IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).tooltip("{t.tt_next_frame}")
+    If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).tooltip("{t.tt_loop}") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).tooltip("{t.tt_loop}") }
+    IconButton("fast_forward", action: play_forward, tone: ghost, size: small).tooltip("Fast Forward (L)")
   }
 }
 
 component CompactTimelineControls() {
   Wrap(item_spacing: 2, line_spacing: 2) {
-    IconButton("rewind", action: play_rewind, tone: ghost, size: small)
-    IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small)
-    If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small) } else { IconButton("play", action: play_toggle, tone: ghost, size: small) }
-    IconButton("step_next", action: step_frame_forward, tone: ghost, size: small)
-    If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small) } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small) }
-    IconButton("fast_forward", action: play_forward, tone: ghost, size: small)
+    IconButton("rewind", action: play_rewind, tone: ghost, size: small).tooltip("Rewind (J)")
+    IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).tooltip("{t.tt_prev_frame}")
+    If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: ghost, size: small).tooltip("{t.tt_play}") }
+    IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).tooltip("{t.tt_next_frame}")
+    If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).tooltip("{t.tt_loop}") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).tooltip("{t.tt_loop}") }
+    IconButton("fast_forward", action: play_forward, tone: ghost, size: small).tooltip("Fast Forward (L)")
     MinWidth(112) { TextField(current_time, "00:00:02:12", action: time_changed) }
-    Button("{t.btn_key}", action: add_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-    Button("{t.btn_ease_f9}", action: ease_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+    Button("{t.btn_key}", action: add_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_add_key}")
+    Button("{t.btn_ease_f9}", action: ease_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.easy_ease_all}")
     KeyframeNavigation()
     Caption("{fps_label}")
   }
@@ -120,8 +178,8 @@ component CompactTimelineControls() {
 
 component KeyframeNavigation() {
   HStack(spacing: 2, align_items: center) {
-    IconButton("step_prev", action: previous_keyframe, tone: ghost, size: small)
-    IconButton("step_next", action: next_keyframe, tone: ghost, size: small)
+    IconButton("step_prev", action: previous_keyframe, tone: ghost, size: small).tooltip("{t.prev_key}")
+    IconButton("step_next", action: next_keyframe, tone: ghost, size: small).tooltip("{t.next_key}")
   }
 }
 
@@ -189,6 +247,9 @@ component TimelinePanel() {
                   If(selected_is_precomp) { Button("{t.btn_open}", action: open_selected_precomp, tone: primary, size: small) }
                   Button("[", action: layer_in_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_set_in}")
                   Button("]", action: layer_out_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_set_out}")
+                  IconButton("copy", action: duplicate_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.ctx_duplicate}")
+                  IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Move Layer Up")
+                  IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Move Layer Down")
                   Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
                   If(hide_shy_layers) { IconButton("eye_off", action: toggle_shy_visibility, tone: primary, size: small).tooltip("{t.tt_shy}") } else { IconButton("eye_off", action: toggle_shy_visibility, tone: secondary, size: small).tooltip("{t.tt_shy}") }
                   If(timeline_nle_mode) { Button("NLE", action: toggle_timeline_nle_mode, tone: primary, size: small).tooltip("{t.tt_nle}") } else { Button("NLE", action: toggle_timeline_nle_mode, tone: secondary, size: small).tooltip("{t.tt_nle}") }
@@ -198,6 +259,45 @@ component TimelinePanel() {
                   Caption("{timeline_zoom_label}")
                   IconButton("add", action: timeline_zoom_in, tone: ghost, size: small).tooltip("{t.tl_zoom_in}")
                   Button("{t.btn_fit}", action: timeline_zoom_fit, tone: secondary, size: small).tooltip("{t.tt_fit_all}")
+                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
+                  Button("P", action: timeline_solo_prop_position, tone: ghost, size: small, disabled: !selected_layer).tooltip("Position (Shift+P)")
+                  Button("A", action: timeline_solo_prop_anchor, tone: ghost, size: small, disabled: !selected_layer).tooltip("Anchor (A)")
+                  Button("S", action: timeline_solo_prop_scale, tone: ghost, size: small, disabled: !selected_layer).tooltip("Scale (S)")
+                  Button("R", action: timeline_solo_prop_rotation, tone: ghost, size: small, disabled: !selected_layer).tooltip("Rotation (Shift+R)")
+                  Button("T", action: timeline_solo_prop_opacity, tone: ghost, size: small, disabled: !selected_layer).tooltip("Opacity (Shift+T)")
+                  Button("U", action: timeline_filter_animated, tone: ghost, size: small).tooltip("Animated (Shift+U)")
+                  Button("All", action: timeline_filter_all, tone: ghost, size: small).tooltip("All Properties")
+                  IconButton("chevron_down", action: expand_all_timeline_layers, tone: ghost, size: small).tooltip("Expand All Layer Properties")
+                  IconButton("chevron_right", action: collapse_all_timeline_layers, tone: ghost, size: small).tooltip("Collapse All Layer Properties")
+                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
+                  Button("WA Fit", action: fit_work_area_to_all_layers, tone: secondary, size: small).tooltip("Fit Work Area to All Layers")
+                  Button("BPM", action: generate_bpm_markers_120, tone: ghost, size: small).tooltip("Generate 120 BPM Beat Markers")
+                  Button("+M", action: add_comp_marker_at_playhead, tone: ghost, size: small).tooltip("Add Comp Marker at Playhead")
+                  Button("◀M", action: jump_to_prev_comp_marker, tone: ghost, size: small).tooltip("Previous Comp Marker (Alt+Shift+M)")
+                  Button("M▶", action: jump_to_next_comp_marker, tone: ghost, size: small).tooltip("Next Comp Marker (Shift+M)")
+                  Button("Seq", action: sequence_layers, tone: ghost, size: small).tooltip("Sequence Layers")
+                  Button("Stag3", action: stagger_layers_3f, tone: ghost, size: small).tooltip("Stagger Layers by 3 Frames")
+                  Button("Dist", action: distribute_layers_evenly, tone: ghost, size: small).tooltip("Distribute Layers Evenly")
+                  Button("AlignPH", action: align_layers_to_playhead, tone: ghost, size: small).tooltip("Align Layers to Playhead")
+                  Button("TrimWA", action: trim_selected_layers_to_work_area, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Trim Selected Layers to Work Area")
+                  Button("UnSolo", action: unsolo_all_layers, tone: ghost, size: small).tooltip("{t.cmd_unsolo_all}")
+                  Button("Unlock", action: unlock_all_layers, tone: ghost, size: small).tooltip("{t.cmd_unlock_all_layers}")
+                }
+                If(timeline_nle_mode) {
+                  Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#111620") {
+                    Wrap(item_spacing: 3, line_spacing: 2) {
+                      Caption("NLE:")
+                      Button("◀◀ J", action: shuttle_j, tone: ghost, size: small).tooltip("Shuttle Reverse (Shift+J)")
+                      Button("⏸ K", action: shuttle_k, tone: ghost, size: small).tooltip("Shuttle Pause (Shift+K)")
+                      Button("L ▶▶", action: shuttle_l, tone: ghost, size: small).tooltip("Shuttle Forward (Shift+L)")
+                      Button("Ripple [", action: ripple_trim_start, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Ripple Trim Start (Shift+Q)")
+                      Button("Ripple ]", action: ripple_trim_end, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Ripple Trim End (Shift+W)")
+                      Button("Ripple Del", action: ripple_delete_layer, tone: destructive, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Ripple Delete (Alt+Shift+Del)")
+                      Button("Dissolve 15F", action: apply_cross_dissolve_15f, tone: primary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Apply 15F Cross Dissolve")
+                      Button("Copy Attr", action: copy_layer_attributes, tone: ghost, size: small, disabled: !selected_layer).tooltip("Copy Layer Attributes (Alt+Shift+C)")
+                      Button("Paste Attr", action: paste_layer_attributes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Paste Layer Attributes (Alt+Shift+V)")
+                    }
+                  }
                 }
               }
             }
@@ -301,8 +401,27 @@ component TimelinePanel() {
           }
         }
         .context_menu() {
-          Item("{t.cmd_palette_item}", action: toggle_command_palette)
+          Submenu("Property Filter") {
+            Item("{t.cmd_tl_filter_all}", action: timeline_filter_all)
+            Item("{t.cmd_tl_filter_anim}", action: timeline_filter_animated)
+            Separator
+            Item("{t.cmd_tl_solo_pos}", action: timeline_solo_prop_position, disabled: !selected_layer)
+            Item("{t.cmd_tl_solo_scl}", action: timeline_solo_prop_scale, disabled: !selected_layer)
+            Item("{t.cmd_tl_solo_rot}", action: timeline_solo_prop_rotation, disabled: !selected_layer)
+            Item("{t.cmd_tl_solo_opa}", action: timeline_solo_prop_opacity, disabled: !selected_layer)
+          }
+          Item("{t.cmd_toggle_comp_shy}", action: toggle_comp_shy_switch, checked: hide_shy_layers)
+          Separator
+          Item("{t.cmd_add_comp_marker}", action: add_timeline_marker)
+          Item("Generate Beat Markers (120 BPM)", action: generate_bpm_markers_120)
+          Item("Sequence Layers to Beat Markers", action: sequence_layers_to_comp_markers)
+          Item("{t.cmd_work_area_to_layer}", action: work_area_to_selected_layer, disabled: !selected_layer)
+          Item("Fit Work Area to All Layers", action: fit_work_area_to_all_layers)
+          Item("Work Area to New Comp", action: extract_work_area_to_new_comp)
+          Item("{t.cmd_reset_work_area}", action: reset_work_area)
           Item("{t.ctx_clear_range}", action: clear_playback_range)
+          Separator
+          Item("{t.cmd_palette_item}", action: toggle_command_palette)
         }
       }
   }

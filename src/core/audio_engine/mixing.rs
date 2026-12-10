@@ -109,6 +109,13 @@ fn apply_layer_audio_effects_with_state(
             *last_frame = state_frame;
         }
     }
+    if !layer.audio_plugins.is_empty() {
+        crate::core::hirari_plugin_bridge::process_audio_slots_in_place_with_rate(
+            samples,
+            &layer.audio_plugins,
+            sample_rate as u32,
+        );
+    }
 }
 
 // ── Multi-track mixing: real audio sources ──────────────────────────────────

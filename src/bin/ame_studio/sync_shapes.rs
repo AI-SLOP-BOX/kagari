@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_shape_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let selected_layer = self.selected_layer_id.as_deref().and_then(|id| {
             self.project_model

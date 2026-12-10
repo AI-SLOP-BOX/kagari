@@ -41,6 +41,7 @@ impl OpenFxPluginBridge {
     /// or return `OfxStatus::Failed` when no host-attached plugin is available.
     /// `fps` feeds the host frame-rate properties and `pixel_aspect` the clip
     /// pixel-aspect property reported to the plugin.
+    #[allow(clippy::too_many_arguments)]
     pub fn render_frame(
         &self,
         in_pixels: &[u8],

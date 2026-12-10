@@ -1,7 +1,7 @@
 use super::*;
 
-impl AfterEffectsStudio {
-    fn toggle_layer_flag_bulk(
+impl KagariStudio {
+    pub(crate) fn toggle_layer_flag_bulk(
         &mut self,
         id: &str,
         get: fn(&kagari_vfx::core::timeline::Layer) -> bool,

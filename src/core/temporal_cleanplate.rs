@@ -108,31 +108,20 @@ mod tests {
     #[test]
     fn temporal_cleanplate_removes_moving_foreground_wire_using_neighbor_median() {
         // 3x1 pixels: true background is [0.2, 0.4, 0.8]; target has white wire at pixel 1
-        let target = vec![
-            0.2, 0.4, 0.8, 1.0,
-            1.0, 1.0, 1.0, 1.0,
-            0.2, 0.4, 0.8, 1.0,
-        ];
+        let target = vec![0.2, 0.4, 0.8, 1.0, 1.0, 1.0, 1.0, 1.0, 0.2, 0.4, 0.8, 1.0];
         let t_mask = vec![0.0, 1.0, 0.0];
 
         // Neighbor 1 has wire at pixel 0 (pixel 1 is clean)
-        let n1 = vec![
-            1.0, 1.0, 1.0, 1.0,
-            0.2, 0.4, 0.8, 1.0,
-            0.2, 0.4, 0.8, 1.0,
-        ];
+        let n1 = vec![1.0, 1.0, 1.0, 1.0, 0.2, 0.4, 0.8, 1.0, 0.2, 0.4, 0.8, 1.0];
         let n1_mask = vec![1.0, 0.0, 0.0];
 
         // Neighbor 2 has wire at pixel 2 (pixel 1 is clean)
-        let n2 = vec![
-            0.2, 0.4, 0.8, 1.0,
-            0.2, 0.4, 0.8, 1.0,
-            1.0, 1.0, 1.0, 1.0,
-        ];
+        let n2 = vec![0.2, 0.4, 0.8, 1.0, 0.2, 0.4, 0.8, 1.0, 1.0, 1.0, 1.0, 1.0];
         let n2_mask = vec![0.0, 0.0, 1.0];
 
-        let clean = remove_object_temporal_f32(&target, &t_mask, &[(&n1, &n1_mask), (&n2, &n2_mask)], 3, 1)
-            .expect("cleanplate");
+        let clean =
+            remove_object_temporal_f32(&target, &t_mask, &[(&n1, &n1_mask), (&n2, &n2_mask)], 3, 1)
+                .expect("cleanplate");
 
         assert!((clean[4] - 0.2).abs() < 1e-5);
         assert!((clean[5] - 0.4).abs() < 1e-5);

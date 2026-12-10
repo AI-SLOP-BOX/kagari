@@ -1,3 +1,5 @@
+use crate::TimelinePropKind;
+
 pub(crate) fn move_layer_keyframes_at_frame(
     layer: &mut kagari_vfx::core::timeline::Layer,
     from_frame: u32,
@@ -86,6 +88,121 @@ pub(crate) fn move_camera_keyframes_at_frame(
         changed |= track.move_keyframe(from_frame, to_frame);
     }
     changed
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TimelineKeyframeShape {
+    Linear,
+    Hold,
+    Bezier,
+}
+
+fn interp_to_shape(
+    interp: &kagari_vfx::core::keyframe::InterpolationType,
+) -> TimelineKeyframeShape {
+    match interp {
+        kagari_vfx::core::keyframe::InterpolationType::Linear => TimelineKeyframeShape::Linear,
+        kagari_vfx::core::keyframe::InterpolationType::Hold => TimelineKeyframeShape::Hold,
+        kagari_vfx::core::keyframe::InterpolationType::Bezier { .. } => {
+            TimelineKeyframeShape::Bezier
+        }
+    }
+}
+
+pub(crate) fn layer_prop_keyframe_shape(
+    layer: &kagari_vfx::core::timeline::Layer,
+    prop: TimelinePropKind,
+    frame: u32,
+) -> TimelineKeyframeShape {
+    macro_rules! find_shape {
+        ($track:expr) => {
+            $track
+                .keyframes()
+                .and_then(|kfs| kfs.iter().find(|k| k.frame == frame))
+                .map(|k| interp_to_shape(&k.interpolation))
+                .unwrap_or(TimelineKeyframeShape::Linear)
+        };
+    }
+    match prop {
+        TimelinePropKind::Position => find_shape!(layer.transform.position),
+        TimelinePropKind::Anchor => find_shape!(layer.transform.anchor_point),
+        TimelinePropKind::Scale => find_shape!(layer.transform.scale),
+        TimelinePropKind::Rotation => find_shape!(layer.transform.rotation),
+        TimelinePropKind::Opacity => find_shape!(layer.transform.opacity),
+    }
+}
+
+pub(crate) fn layer_keyframe_shapes(
+    layer: &kagari_vfx::core::timeline::Layer,
+) -> Vec<(u32, TimelineKeyframeShape)> {
+    let mut map: std::collections::BTreeMap<u32, TimelineKeyframeShape> =
+        std::collections::BTreeMap::new();
+    let rank = |shape: TimelineKeyframeShape| -> u8 {
+        match shape {
+            TimelineKeyframeShape::Linear => 0,
+            TimelineKeyframeShape::Hold => 1,
+            TimelineKeyframeShape::Bezier => 2,
+        }
+    };
+    macro_rules! record_track {
+        ($track:expr) => {
+            if let Some(keyframes) = $track.keyframes() {
+                for kf in keyframes {
+                    let shape = match kf.interpolation {
+                        kagari_vfx::core::keyframe::InterpolationType::Linear => {
+                            TimelineKeyframeShape::Linear
+                        }
+                        kagari_vfx::core::keyframe::InterpolationType::Hold => {
+                            TimelineKeyframeShape::Hold
+                        }
+                        kagari_vfx::core::keyframe::InterpolationType::Bezier { .. } => {
+                            TimelineKeyframeShape::Bezier
+                        }
+                    };
+                    map.entry(kf.frame)
+                        .and_modify(|cur| {
+                            if rank(shape) > rank(*cur) {
+                                *cur = shape;
+                            }
+                        })
+                        .or_insert(shape);
+                }
+            }
+        };
+    }
+
+    record_track!(layer.transform.anchor_point);
+    record_track!(layer.transform.position);
+    record_track!(layer.transform.scale);
+    record_track!(layer.transform.rotation);
+    record_track!(layer.transform.opacity);
+    if layer.is_3d {
+        record_track!(layer.transform_3d.position);
+        record_track!(layer.transform_3d.rotation);
+        record_track!(layer.transform_3d.scale);
+    }
+    if let Some(time_remap) = &layer.time_remap {
+        record_track!(time_remap);
+    }
+    for effect in &layer.effects {
+        for (_, parameter) in effect.effect_type.animatable_params_ref() {
+            match parameter {
+                kagari_vfx::core::effect_params::ParamRefRef::Scalar(track) => record_track!(track),
+                kagari_vfx::core::effect_params::ParamRefRef::Vec2(track) => record_track!(track),
+                kagari_vfx::core::effect_params::ParamRefRef::Vec3(track) => record_track!(track),
+                kagari_vfx::core::effect_params::ParamRefRef::Vec4Color(track) => {
+                    record_track!(track)
+                }
+            }
+        }
+    }
+    for mask in &layer.masks {
+        record_track!(mask.path.vertices);
+        record_track!(mask.feather);
+        record_track!(mask.opacity);
+        record_track!(mask.expansion);
+    }
+    map.into_iter().collect()
 }
 
 pub(crate) fn layer_keyframe_frames(layer: &kagari_vfx::core::timeline::Layer) -> Vec<u32> {

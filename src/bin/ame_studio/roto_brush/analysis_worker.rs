@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(super) fn start_roto_analysis(
         &mut self,
         layer_index: usize,

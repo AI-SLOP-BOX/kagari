@@ -129,8 +129,18 @@ mod tests {
     #[test]
     fn multicam_angle_switch_toggles_visibility() {
         let mut comp = Composition::new("mc".into(), "MC".into(), 1920, 1080, 30, 120);
-        comp.layers.push(Layer::new("cam1".into(), "Cam 1".into(), LayerType::Solid { color: [1.0; 4] }, 120));
-        comp.layers.push(Layer::new("cam2".into(), "Cam 2".into(), LayerType::Solid { color: [0.5; 4] }, 120));
+        comp.layers.push(Layer::new(
+            "cam1".into(),
+            "Cam 1".into(),
+            LayerType::Solid { color: [1.0; 4] },
+            120,
+        ));
+        comp.layers.push(Layer::new(
+            "cam2".into(),
+            "Cam 2".into(),
+            LayerType::Solid { color: [0.5; 4] },
+            120,
+        ));
         let ids = vec!["cam1".to_owned(), "cam2".to_owned()];
         assert!(switch_multicam_angle(&mut comp, &ids, 1));
         assert!(!comp.layers[0].visible);

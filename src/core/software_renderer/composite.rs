@@ -53,12 +53,10 @@ pub(crate) fn apply_adjustment_layer(
         );
         return Err(());
     };
-    let scale_r = super::resolution::RenderScale::from_dimensions(
-        [comp.width, comp.height],
-        [width, height],
-    )
-    .map(|s| s.radius())
-    .unwrap_or(1.0);
+    let scale_r =
+        super::resolution::RenderScale::from_dimensions([comp.width, comp.height], [width, height])
+            .map(|s| s.radius())
+            .unwrap_or(1.0);
     let scaled_effects: Vec<crate::core::timeline::Effect>;
     let effects_slice = if (scale_r - 1.0).abs() > 0.001 {
         scaled_effects = layer
@@ -371,13 +369,16 @@ pub(crate) fn composite_layer_buffer(buffer: &mut [u8], layer_buf: &[u8], ctx: &
                         let inv_src = 1.0 - src_a;
                         let dst_factor = dst_a * inv_src;
 
-                        dst_row[idx] =
-                            ((sr * src_a + dr * dst_factor) / out_a).clamp(0.0, 255.0) as u8;
-                        dst_row[idx + 1] =
-                            ((sg * src_a + dg * dst_factor) / out_a).clamp(0.0, 255.0) as u8;
-                        dst_row[idx + 2] =
-                            ((sb * src_a + db * dst_factor) / out_a).clamp(0.0, 255.0) as u8;
-                        dst_row[idx + 3] = (out_a * 255.0).clamp(0.0, 255.0) as u8;
+                        dst_row[idx] = ((sr * src_a + dr * dst_factor) / out_a)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
+                        dst_row[idx + 1] = ((sg * src_a + dg * dst_factor) / out_a)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
+                        dst_row[idx + 2] = ((sb * src_a + db * dst_factor) / out_a)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
+                        dst_row[idx + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
                     }
                 }
             });
@@ -532,10 +533,10 @@ pub(crate) fn composite_layer_buffer(buffer: &mut [u8], layer_buf: &[u8], ctx: &
                 } else {
                     (out_r, out_g, out_b)
                 };
-                dst_row[idx] = (or_ * 255.0) as u8;
-                dst_row[idx + 1] = (og_ * 255.0) as u8;
-                dst_row[idx + 2] = (ob_ * 255.0) as u8;
-                dst_row[idx + 3] = (out_a * 255.0) as u8;
+                dst_row[idx] = (or_ * 255.0).round().clamp(0.0, 255.0) as u8;
+                dst_row[idx + 1] = (og_ * 255.0).round().clamp(0.0, 255.0) as u8;
+                dst_row[idx + 2] = (ob_ * 255.0).round().clamp(0.0, 255.0) as u8;
+                dst_row[idx + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
             }
         });
 }

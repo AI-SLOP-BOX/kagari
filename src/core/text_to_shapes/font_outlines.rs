@@ -89,7 +89,12 @@ fn generate_with_rasterizer(
             let mut glyph_contours = Vec::new();
             let ox = gp.x - half_w + (options.font_size - glyph.advance) * 0.5;
             let oy = gp.y - half_h + ascent;
-            append_glyph_contours(&glyph.curves, [ox, oy], &mut glyph_contours, &mut point_count)?;
+            append_glyph_contours(
+                &glyph.curves,
+                [ox, oy],
+                &mut glyph_contours,
+                &mut point_count,
+            )?;
             if gp.rotate_90_cw {
                 let cx = gp.x - half_w + options.font_size * 0.5;
                 let cy = gp.y - half_h + options.font_size * 0.5;

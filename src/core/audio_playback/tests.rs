@@ -4,7 +4,12 @@ use crate::core::timeline::{Composition, Layer, LayerType};
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-fn write_stereo_tone_wav(path: &std::path::Path, sample_rate: u32, duration_secs: f32, freq_hz: f32) {
+fn write_stereo_tone_wav(
+    path: &std::path::Path,
+    sample_rate: u32,
+    duration_secs: f32,
+    freq_hz: f32,
+) {
     let frames = (sample_rate as f32 * duration_secs) as usize;
     let data_bytes = (frames * 2 * 2) as u32;
     let mut file = std::fs::File::create(path).expect("create test wav");
@@ -161,6 +166,9 @@ fn scrub_frame_emits_hann_windowed_burst() {
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(rms(&burst) > 0.02, "expected non-empty scrub burst");
-    assert!(burst[0].abs() < 1e-3, "Hann window start must taper to zero");
+    assert!(
+        burst[0].abs() < 1e-3,
+        "Hann window start must taper to zero"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

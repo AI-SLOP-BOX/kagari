@@ -5,7 +5,7 @@
 //! - Luma-preserving spill suppression (`despill_strength`)
 //! - Pre-multiplied clean output ready for `OverMerge` / `DeepMerge`.
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ProKeyerParams {
     /// Target backing screen color in linear RGB (e.g. `[0.0, 0.85, 0.15]` for green screen).
     pub screen_color: [f32; 3],
@@ -36,7 +36,7 @@ pub fn apply_pro_keyer_cpu(rgba: &mut [f32], params: &ProKeyerParams) {
     let green_dominant = params.screen_color[1] >= params.screen_color[2];
     let clip_span = (params.clip_white - params.clip_black).max(1e-4);
 
-    for px in rgba.chunks_exact_mut(4) {
+    for px in rgba.as_chunks_mut::<4>().0 {
         let r = px[0];
         let g = px[1];
         let b = px[2];
@@ -57,9 +57,17 @@ pub fn apply_pro_keyer_cpu(rgba: &mut [f32], params: &ProKeyerParams) {
         let spill_delta = (primary - despilled_primary).max(0.0);
 
         let (out_r, out_g, out_b) = if green_dominant {
-            (r + spill_delta * 0.2, despilled_primary, b + spill_delta * 0.2)
+            (
+                r + spill_delta * 0.2,
+                despilled_primary,
+                b + spill_delta * 0.2,
+            )
         } else {
-            (r + spill_delta * 0.2, g + spill_delta * 0.2, despilled_primary)
+            (
+                r + spill_delta * 0.2,
+                g + spill_delta * 0.2,
+                despilled_primary,
+            )
         };
 
         px[0] = out_r * keyed_a;
@@ -301,7 +309,11 @@ mod tests {
             0.85, 0.35, 0.25, 1.0, // warm skin tone
         ];
         apply_pro_keyer_cpu(&mut img, &ProKeyerParams::default());
-        assert!(img[3] < 1e-4, "greenscreen alpha should be ~0, got {}", img[3]);
+        assert!(
+            img[3] < 1e-4,
+            "greenscreen alpha should be ~0, got {}",
+            img[3]
+        );
         assert!(img[7] > 0.99, "skin alpha should be ~1, got {}", img[7]);
     }
 }

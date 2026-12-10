@@ -285,7 +285,11 @@ pub fn ray_intersect_quad(
         }
     }
 
-    if inside { Some(t) } else { None }
+    if inside {
+        Some(t)
+    } else {
+        None
+    }
 }
 
 /// Evaluates ray-traced soft shadows with penumbra from area lights by shooting stochastic shadow rays.

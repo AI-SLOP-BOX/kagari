@@ -6,7 +6,7 @@ use kagari_vfx::core::project_git::{
     inspect_project_git_status, switch_or_create_branch,
 };
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     fn git_repo_dir_and_file(&self) -> (std::path::PathBuf, Option<std::path::PathBuf>) {
         if let Some(pf) = self.project_file_path.as_ref() {
             let dir = pf
@@ -39,7 +39,8 @@ impl AfterEffectsStudio {
         let (dir, _) = self.git_repo_dir_and_file();
         match init_project_git_repo(&dir) {
             Ok(()) => {
-                self.git_status_feedback = "Git 管理を開始しました (.gitignore 生成済み)".to_owned();
+                self.git_status_feedback =
+                    "Git 管理を開始しました (.gitignore 生成済み)".to_owned();
                 self.refresh_git_status();
             }
             Err(err) => {
@@ -163,18 +164,24 @@ impl AfterEffectsStudio {
     }
 
     pub(crate) fn sync_git_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        self.ui
-            .set_binding("git_initialized", Value::Bool(self.git_repo_status.initialized))?;
-        self.ui
-            .set_binding("git_branch", Value::String(self.git_repo_status.branch.clone()))?;
+        self.ui.set_binding(
+            "git_initialized",
+            Value::Bool(self.git_repo_status.initialized),
+        )?;
+        self.ui.set_binding(
+            "git_branch",
+            Value::String(self.git_repo_status.branch.clone()),
+        )?;
         self.ui
             .set_binding("git_dirty", Value::Bool(self.git_repo_status.dirty))?;
         self.ui.set_binding(
             "git_commit_message",
             Value::String(self.git_commit_message.clone()),
         )?;
-        self.ui
-            .set_binding("git_branch_input", Value::String(self.git_branch_input.clone()))?;
+        self.ui.set_binding(
+            "git_branch_input",
+            Value::String(self.git_branch_input.clone()),
+        )?;
         self.ui.set_binding(
             "git_diff_summary",
             Value::String(self.git_repo_status.diff_summary.clone()),

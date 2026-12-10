@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_recent_projects_bindings(
         &mut self,
     ) -> Result<(), Box<dyn std::error::Error>> {

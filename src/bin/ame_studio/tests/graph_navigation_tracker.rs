@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn graph_editor_keyframe_right_click_toggles_easing_and_draws_handles() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     invoke(&mut app, "timeline_view_graph", None);
     app.timeline_width = 800.0;
     app.graph_canvas_height = 300.0;
@@ -117,7 +117,7 @@ fn graph_editor_keyframe_right_click_toggles_easing_and_draws_handles() {
 
 #[test]
 fn test_viewport_alt_camera_navigation() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.screen = Screen::Editor;
     app.viewport_mapping = Some((0.0, 0.0, 1.0, 1.0));
 
@@ -371,7 +371,7 @@ fn test_viewport_alt_camera_navigation() {
 
 #[test]
 fn test_motion_tracker_ui_integration() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     invoke(&mut app, "back_to_editor", None);
 
     // Ensure layers exist

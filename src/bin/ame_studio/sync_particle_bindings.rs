@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_particle_layer_bindings(
         &mut self,
     ) -> Result<(), Box<dyn std::error::Error>> {

@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_timeline_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
         match event.phase {
             CanvasPointerPhase::Cancelled | CanvasPointerPhase::Leave => {
@@ -24,7 +24,8 @@ impl AfterEffectsStudio {
                 self.timeline_snap_frame = None;
                 self.timeline_prop_drag = None;
                 self.timeline_pan_drag = None;
-                if event.button == Some(ame_ui::event::PointerButton::Middle) || event.space_pressed {
+                if event.button == Some(ame_ui::event::PointerButton::Middle) || event.space_pressed
+                {
                     self.timeline_pan_drag = Some((
                         self.timeline_start_frame,
                         self.timeline_vertical_scroll,
@@ -79,19 +80,51 @@ impl AfterEffectsStudio {
                     {
                         if let Some(layer) = layers_snapshot.get(layer_idx) {
                             self.selected_layer_id = Some(layer.id.clone());
+                            if !layer.locked {
+                                let clip_start = self.timeline_width
+                                    * (f64::from(layer.in_frame) - timeline_start)
+                                    / visible_frames;
+                                let clip_end = self.timeline_width
+                                    * (f64::from(layer.out_frame) - timeline_start)
+                                    / visible_frames;
+                                let edge_tolerance = 8.0;
+                                let mode = if (event.x - clip_start).abs() <= edge_tolerance {
+                                    TimelineClipDragMode::TrimStart
+                                } else if (event.x - clip_end).abs() <= edge_tolerance {
+                                    TimelineClipDragMode::TrimEnd
+                                } else {
+                                    TimelineClipDragMode::Move
+                                };
+                                self.timeline_clip_drag = Some(TimelineClipDrag {
+                                    layer_id: layer.id.clone(),
+                                    start_x: event.x,
+                                    initial_in: layer.in_frame,
+                                    initial_out: layer.out_frame,
+                                    keyframe_source: None,
+                                    keyframe_current: None,
+                                    companions: Vec::new(),
+                                    mode,
+                                });
+                            }
+                            self.timeline_scrubbing = false;
                             self.sync_selected_layer_controls();
                             self.sync_bindings_logged();
                             return true;
                         }
                     }
                 }
-                let display_rows =
-                    build_timeline_display_rows(&layers_snapshot, &self.expanded_timeline_layers);
+                let display_rows = build_timeline_display_rows_filtered(
+                    &layers_snapshot,
+                    &self.expanded_timeline_layers,
+                    self.timeline_prop_filter,
+                );
                 let matched_row = if content_y >= 0.0 {
                     display_rows.into_iter().find(|row| {
                         let (y_top, h) = match row {
                             TimelineDisplayRow::Layer { y_top, height, .. }
-                            | TimelineDisplayRow::Property { y_top, height, .. } => (*y_top, *height),
+                            | TimelineDisplayRow::Property { y_top, height, .. } => {
+                                (*y_top, *height)
+                            }
                         };
                         content_y >= y_top && content_y < y_top + h
                     })
@@ -113,14 +146,22 @@ impl AfterEffectsStudio {
                     let (timeline_start, visible_frames) = self.timeline_window(duration);
                     self.selected_layer_id = Some(layer_id.clone());
                     if let Some(kf) = keyframes.into_iter().find(|kf| {
-                        let kx =
-                            self.timeline_width * (f64::from(*kf) - timeline_start) / visible_frames;
+                        let kx = self.timeline_width * (f64::from(*kf) - timeline_start)
+                            / visible_frames;
                         (event.x - kx).abs() <= 7.0
                     }) {
+                        let key = (layer_id.clone(), kf);
+                        if event.modifiers.shift {
+                            if !self.selected_keyframe_frames.remove(&key) {
+                                self.selected_keyframe_frames.insert(key);
+                            }
+                        } else if !self.selected_keyframe_frames.contains(&key) {
+                            self.selected_keyframe_frames.clear();
+                            self.selected_keyframe_frames.insert(key);
+                        }
                         self.timeline_scrubbing = false;
                         self.current_frame = kf.min(duration.saturating_sub(1));
-                        self.current_time =
-                            format_timecode(self.current_frame, self.project_fps);
+                        self.current_time = format_timecode(self.current_frame, self.project_fps);
                         self.timeline_prop_drag = Some((layer_id, prop, kf));
                         self.sync_selected_layer_controls();
                         self.sync_bindings_logged();
@@ -131,37 +172,38 @@ impl AfterEffectsStudio {
                         self.timeline_scrubbing = false;
                         return true;
                     }
-                } else if let Some(TimelineDisplayRow::Layer { layer_idx, y_top, .. }) =
-                    matched_row
+                    self.timeline_scrubbing = false;
+                    self.timeline_marquee = Some((event.x, event.y, event.x, event.y));
+                    return true;
+                } else if let Some(TimelineDisplayRow::Layer {
+                    layer_idx, y_top, ..
+                }) = matched_row
                 {
-                    let layer_data =
-                        layers_snapshot
-                            .get(layer_idx)
-                            .map(|layer| {
-                                (
-                                    layer.id.clone(),
-                                    layer.in_frame,
-                                    layer.out_frame,
-                                    layer.locked,
-                                    self.project_model
-                                        .active_composition()
-                                        .layers
-                                        .iter()
-                                        .find(|source| source.id == layer.id)
-                                        .map(|source| {
-                                            layer_keyframe_frames_for_composition(
-                                                self.project_model.active_composition(),
-                                                source,
-                                            )
-                                        })
-                                        .unwrap_or_else(|| layer_keyframe_frames(layer)),
-                                    layer
-                                        .markers
-                                        .iter()
-                                        .map(|marker| marker.frame)
-                                        .collect::<Vec<_>>(),
-                                )
-                            });
+                    let layer_data = layers_snapshot.get(layer_idx).map(|layer| {
+                        (
+                            layer.id.clone(),
+                            layer.in_frame,
+                            layer.out_frame,
+                            layer.locked,
+                            self.project_model
+                                .active_composition()
+                                .layers
+                                .iter()
+                                .find(|source| source.id == layer.id)
+                                .map(|source| {
+                                    layer_keyframe_frames_for_composition(
+                                        self.project_model.active_composition(),
+                                        source,
+                                    )
+                                })
+                                .unwrap_or_else(|| layer_keyframe_frames(layer)),
+                            layer
+                                .markers
+                                .iter()
+                                .map(|marker| marker.frame)
+                                .collect::<Vec<_>>(),
+                        )
+                    });
                     if let Some((layer_id, in_frame, out_frame, locked, keyframes, marker_frames)) =
                         layer_data
                     {
@@ -362,8 +404,7 @@ impl AfterEffectsStudio {
                 true
             }
             CanvasPointerPhase::Moved if self.timeline_pan_drag.is_some() => {
-                if let Some((start_frame, start_vscroll, start_x, start_y)) =
-                    self.timeline_pan_drag
+                if let Some((start_frame, start_vscroll, start_x, start_y)) = self.timeline_pan_drag
                 {
                     let duration = self
                         .project_model
@@ -396,9 +437,49 @@ impl AfterEffectsStudio {
                         .max(1);
                     let (timeline_start, visible_frames) = self.timeline_window(duration);
                     let fraction = (event.x / self.timeline_width).clamp(0.0, 1.0);
-                    let target_frame = ((timeline_start + fraction * visible_frames).round() as u32)
+                    let target_frame = ((timeline_start + fraction * visible_frames).round()
+                        as u32)
                         .min(duration.saturating_sub(1));
-                    if self.move_property_keyframe(&layer_id, prop, from_frame, target_frame) {
+                    let multi_selected = self.selected_keyframe_frames.len() > 1
+                        && self
+                            .selected_keyframe_frames
+                            .contains(&(layer_id.clone(), from_frame));
+                    let moved = if multi_selected && event.modifiers.alt {
+                        let min_f = self
+                            .selected_keyframe_frames
+                            .iter()
+                            .map(|(_, f)| *f)
+                            .min()
+                            .unwrap_or(from_frame);
+                        let max_f = self
+                            .selected_keyframe_frames
+                            .iter()
+                            .map(|(_, f)| *f)
+                            .max()
+                            .unwrap_or(from_frame);
+                        let anchor_f = if from_frame > min_f { min_f } else { max_f };
+                        if from_frame != anchor_f && target_frame != anchor_f {
+                            let factor = (f64::from(target_frame) - f64::from(anchor_f))
+                                / (f64::from(from_frame) - f64::from(anchor_f));
+                            self.scale_selected_keyframes_around(anchor_f, factor)
+                        } else {
+                            false
+                        }
+                    } else if multi_selected {
+                        let delta = i64::from(target_frame) - i64::from(from_frame);
+                        self.nudge_selected_keyframes_by(delta) > 0
+                    } else {
+                        let single_ok =
+                            self.move_property_keyframe(&layer_id, prop, from_frame, target_frame);
+                        if single_ok {
+                            self.selected_keyframe_frames
+                                .remove(&(layer_id.clone(), from_frame));
+                            self.selected_keyframe_frames
+                                .insert((layer_id.clone(), target_frame));
+                        }
+                        single_ok
+                    };
+                    if moved {
                         self.timeline_prop_drag = Some((layer_id, prop, target_frame));
                         self.current_frame = target_frame;
                         self.current_time = format_timecode(target_frame, self.project_fps);
@@ -424,8 +505,15 @@ impl AfterEffectsStudio {
                     .max(1);
                 let (timeline_start, visible_frames) = self.timeline_window(duration);
                 let fraction = (event.x / self.timeline_width).clamp(0.0, 1.0);
-                self.current_frame = ((timeline_start + fraction * visible_frames).round() as u32)
+                let raw_frame = ((timeline_start + fraction * visible_frames).round() as u32)
                     .min(duration.saturating_sub(1));
+                let snapped = if event.modifiers.shift {
+                    self.snap_playhead_frame_to_timeline(raw_frame)
+                } else {
+                    None
+                };
+                self.timeline_snap_frame = snapped;
+                self.current_frame = snapped.unwrap_or(raw_frame);
                 self.current_time = format_timecode(self.current_frame, self.project_fps);
                 if self.current_frame != prior_frame && self.scrub_audio && self.audio_preview {
                     let gain = (self.playback_volume / 100.0).clamp(0.0, 1.0) as f32;
@@ -486,7 +574,8 @@ impl AfterEffectsStudio {
         match event.phase {
             CanvasPointerPhase::Down => {
                 self.flowchart_pan_drag = None;
-                if event.button == Some(ame_ui::event::PointerButton::Middle) || event.space_pressed {
+                if event.button == Some(ame_ui::event::PointerButton::Middle) || event.space_pressed
+                {
                     self.flowchart_pan_drag = Some((self.flowchart_pan, [event.x, event.y]));
                     return true;
                 }

@@ -195,7 +195,12 @@ mod tests {
         for r in 0..2 {
             for g in 0..2 {
                 for b in 0..2 {
-                    entries.push(format!("{:.3} {:.3} {:.3}", r as f32 * 0.5, g as f32, b as f32));
+                    entries.push(format!(
+                        "{:.3} {:.3} {:.3}",
+                        r as f32 * 0.5,
+                        g as f32,
+                        b as f32
+                    ));
                 }
             }
         }

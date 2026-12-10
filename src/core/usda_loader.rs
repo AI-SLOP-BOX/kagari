@@ -156,11 +156,7 @@ pub fn parse_usda(text: &str) -> Result<UsdaScene, String> {
             }
             let parts: Vec<&str> = line.split_whitespace().collect();
             let prim_type = parts.get(1).copied().unwrap_or("Xform");
-            let name = line
-                .split('"')
-                .nth(1)
-                .unwrap_or("Prim")
-                .to_owned();
+            let name = line.split('"').nth(1).unwrap_or("Prim").to_owned();
             let kind = match prim_type {
                 "Camera" => UsdaPrimKind::Camera {
                     focal_length_mm: 50.0,
@@ -191,7 +187,9 @@ pub fn parse_usda(text: &str) -> Result<UsdaScene, String> {
                         frame_s.trim().parse::<f64>(),
                         parse_vec3_brackets(val_s.trim().trim_end_matches(',')),
                     ) {
-                        prim.xform.translate_samples.push(UsdaTimeSample { frame, value });
+                        prim.xform
+                            .translate_samples
+                            .push(UsdaTimeSample { frame, value });
                     }
                 }
             } else if let Some(rest) = line.strip_prefix("double3 xformOp:translate =") {
@@ -207,8 +205,12 @@ pub fn parse_usda(text: &str) -> Result<UsdaScene, String> {
                     prim.xform.scale = v;
                 }
             } else if let Some(rest) = line.strip_prefix("float focalLength =") {
-                if let (UsdaPrimKind::Camera { focal_length_mm, .. }, Ok(v)) =
-                    (&mut prim.kind, rest.trim().parse::<f32>())
+                if let (
+                    UsdaPrimKind::Camera {
+                        focal_length_mm, ..
+                    },
+                    Ok(v),
+                ) = (&mut prim.kind, rest.trim().parse::<f32>())
                 {
                     *focal_length_mm = v;
                 }
@@ -236,7 +238,8 @@ pub fn parse_usda(text: &str) -> Result<UsdaScene, String> {
                 }
             } else if let Some(rest) = line.strip_prefix("int[] faceVertexIndices =") {
                 if let UsdaPrimKind::Mesh {
-                    face_vertex_indices, ..
+                    face_vertex_indices,
+                    ..
                 } = &mut prim.kind
                 {
                     *face_vertex_indices = parse_int_list(rest);
@@ -349,25 +352,22 @@ pub fn import_usda_to_composition(
             }
         };
 
-        layer.transform.position = Animatable::new_constant([
-            prim.xform.translate[0],
-            prim.xform.translate[1],
-        ]);
+        layer.transform.position =
+            Animatable::new_constant([prim.xform.translate[0], prim.xform.translate[1]]);
         layer.transform.rotation = Animatable::new_constant(prim.xform.rotate_xyz[2]);
-        layer.transform.scale = Animatable::new_constant([
-            prim.xform.scale[0] * 100.0,
-            prim.xform.scale[1] * 100.0,
-        ]);
+        layer.transform.scale =
+            Animatable::new_constant([prim.xform.scale[0] * 100.0, prim.xform.scale[1] * 100.0]);
         if !prim.xform.translate_samples.is_empty() {
             for sample in &prim.xform.translate_samples {
                 let frame = sample.frame.round().max(0.0) as u32;
-                layer.transform.position.set_keyframe(
-                    crate::core::keyframe::types::Keyframe::new(
+                layer
+                    .transform
+                    .position
+                    .set_keyframe(crate::core::keyframe::types::Keyframe::new(
                         frame,
                         [sample.value[0], sample.value[1]],
                         crate::core::keyframe::types::InterpolationType::Linear,
-                    ),
-                );
+                    ));
             }
         }
         comp.layers.push(layer);

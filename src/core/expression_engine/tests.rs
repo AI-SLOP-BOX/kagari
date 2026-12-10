@@ -478,4 +478,17 @@ mod tests_loops {
         assert_eq!(get_audio_band(1), 0.25);
         assert_eq!(get_audio_band(4), 0.0);
     }
+
+    #[test]
+    fn lerp_sign_fract_and_remap_helpers_evaluate_accurately() {
+        let engine = build_engine();
+        let l = eval_f32(&engine, "lerp(10.0, 20.0, 0.25)", 0.0, 0, 30);
+        assert!((l - 12.5).abs() < 1e-4);
+        assert_eq!(eval_f32(&engine, "sign(-4.2)", 0.0, 0, 30), -1.0);
+        assert_eq!(eval_f32(&engine, "sign(0.0)", 0.0, 0, 30), 0.0);
+        let f = eval_f32(&engine, "fract(3.75)", 0.0, 0, 30);
+        assert!((f - 0.75).abs() < 1e-4);
+        let r = eval_f32(&engine, "remap(50.0, 0.0, 100.0, 200.0, 400.0)", 0.0, 0, 30);
+        assert!((r - 300.0).abs() < 1e-4);
+    }
 }

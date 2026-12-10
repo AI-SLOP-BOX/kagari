@@ -171,9 +171,11 @@ pub(crate) fn compute_combined_mask_coverage(px: f32, py: f32, masks: &[CpuMaskE
             }
         }
         acc = match mask.mode {
-            MaskMode::Add | MaskMode::Lighten => acc + (cov * (1.0 - acc)),
+            MaskMode::Add => acc + (cov * (1.0 - acc)),
+            MaskMode::Lighten => acc.max(cov),
             MaskMode::Subtract => acc * (1.0 - cov),
-            MaskMode::Intersect | MaskMode::Darken => acc.min(cov),
+            MaskMode::Intersect => acc * cov,
+            MaskMode::Darken => acc.min(cov),
             MaskMode::Difference => (acc - cov).abs(),
             MaskMode::None => acc,
         };
@@ -217,5 +219,30 @@ mod tests {
 
         assert!((normal - 0.25).abs() < f32::EPSILON);
         assert!((inverted - 0.75).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn lighten_and_intersect_differ_from_add_and_darken_at_partial_opacity() {
+        let mk = |mode| {
+            let m1 = rect_mask(0.0, 0.5, false);
+            let mut m2 = rect_mask(0.0, 0.5, false);
+            m2.mode = mode;
+            [m1, m2]
+        };
+
+        let add_cov = compute_combined_mask_coverage(5.0, 5.0, &mk(MaskMode::Add));
+        assert!((add_cov - 0.75).abs() < 1e-6, "add={add_cov}");
+
+        let lighten_cov = compute_combined_mask_coverage(5.0, 5.0, &mk(MaskMode::Lighten));
+        assert!((lighten_cov - 0.5).abs() < 1e-6, "lighten={lighten_cov}");
+
+        let intersect_cov = compute_combined_mask_coverage(5.0, 5.0, &mk(MaskMode::Intersect));
+        assert!(
+            (intersect_cov - 0.25).abs() < 1e-6,
+            "intersect={intersect_cov}"
+        );
+
+        let darken_cov = compute_combined_mask_coverage(5.0, 5.0, &mk(MaskMode::Darken));
+        assert!((darken_cov - 0.5).abs() < 1e-6, "darken={darken_cov}");
     }
 }

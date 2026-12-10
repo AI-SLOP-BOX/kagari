@@ -1,7 +1,16 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn place_project_asset(&mut self, item_id: &str, fill_image: bool) {
+        self.place_project_asset_at(item_id, fill_image, None);
+    }
+
+    pub(crate) fn place_project_asset_at(
+        &mut self,
+        item_id: &str,
+        fill_image: bool,
+        start_frame: Option<u32>,
+    ) {
         use kagari_vfx::core::timeline::{Layer, LayerType, ProjectItemType};
         let Some(item) = self
             .project_model
@@ -53,6 +62,11 @@ impl AfterEffectsStudio {
         let is_model = matches!(&layer_type, LayerType::Model3D { .. });
         let is_image = matches!(&layer_type, LayerType::Image { .. });
         let mut layer = Layer::new(id.clone(), item_name.clone(), layer_type, duration);
+        if let Some(frame) = start_frame {
+            let clamped = frame.min(duration.saturating_sub(1));
+            layer.in_frame = clamped;
+            layer.out_frame = duration.max(clamped + 1);
+        }
         layer.is_3d = is_model;
         layer.transform.position =
             kagari_vfx::core::timeline::Animatable::new_constant([width * 0.5, height * 0.5]);

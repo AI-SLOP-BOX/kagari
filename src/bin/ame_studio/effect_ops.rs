@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn add_effect(&mut self, kind: &str) {
         let Some(layer_id) = self.selected_layer_id.clone() else {
             return;

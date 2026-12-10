@@ -41,7 +41,8 @@ pub fn analyze_film_grain(rgba: &[f32], width: u32, height: u32) -> Option<FilmG
             let u = ((y - 1) * w + x) * 4;
             let d = ((y + 1) * w + x) * 4;
             for ch in 0..3 {
-                let lap = 4.0 * rgba[c + ch] - rgba[l + ch] - rgba[r + ch] - rgba[u + ch] - rgba[d + ch];
+                let lap =
+                    4.0 * rgba[c + ch] - rgba[l + ch] - rgba[r + ch] - rgba[u + ch] - rgba[d + ch];
                 // Reject strong structural edges
                 if lap.abs() < 0.25 {
                     sum_sq[ch] += (lap as f64) * (lap as f64);

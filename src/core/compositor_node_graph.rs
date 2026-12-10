@@ -314,9 +314,11 @@ impl CompositorNodeGraph {
                     }
                     let mut out_rgba = vec![0.0_f32; fg.rgba.len()];
                     for ((dst, f), b) in out_rgba
-                        .chunks_exact_mut(4)
-                        .zip(fg.rgba.chunks_exact(4))
-                        .zip(bg.rgba.chunks_exact(4))
+                        .as_chunks_mut::<4>()
+                        .0
+                        .iter_mut()
+                        .zip(fg.rgba.as_chunks::<4>().0)
+                        .zip(bg.rgba.as_chunks::<4>().0)
                     {
                         let inv_a = (1.0 - f[3].clamp(0.0, 1.0)).max(0.0);
                         dst[0] = f[0] + inv_a * b[0];

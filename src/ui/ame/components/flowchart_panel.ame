@@ -1,47 +1,90 @@
 component FlowchartPanel() {
   Card(padding: 8, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) {
-    Surface(padding: 6, spacing: 0, radius: 5, border: false, background: "#14181f") {
+    Surface(padding: 6, spacing: 0, radius: 5, border: false, background: "#12161f") {
       HStack(spacing: 8, align_items: center) {
-        Text("{t.flow_title}", size: 14).weight(semibold)
+        Text("{t.flow_title}", size: 13).weight(semibold)
         Spacer
-        Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#11141a") {
-          Caption("{t.flow_legend}")
-        }
         Button("{t.back_to_timeline}", action: timeline_view_all, tone: ghost, size: small)
       }
     }
-    Canvas("kagari.flowchart").frame(height: 68)
-    Surface(padding: 5, spacing: 0, radius: 5, border: false, background: "#14181f") {
-      VStack(spacing: 4) {
-        HStack(spacing: 6) {
+    Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+      Canvas("kagari.flowchart").frame(height: 68)
+    }
+    Surface(padding: 6, spacing: 4, radius: 6, border: false, background: "#12161f") {
+      VStack(spacing: 5) {
+        HStack(spacing: 6, align_items: center) {
           Text("{t.dag_title}", size: 14).weight(semibold)
           Spacer
-          Caption("{node_graph_status}")
+          Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#0e1218") {
+            Caption("{node_graph_status}")
+          }
         }
-        Wrap(item_spacing: 3, line_spacing: 3) {
-          Button("+ Blur", action: node_graph_add_blur, tone: ghost, size: small)
-          Button("+ ColorWheel", action: node_graph_add_color_wheel, tone: ghost, size: small)
-          Button("+ ProKeyer", action: node_graph_add_pro_keyer, tone: ghost, size: small)
-          Button("+ Transform", action: node_graph_add_transform, tone: ghost, size: small)
-          Button("+ Sapphire", action: node_graph_add_sapphire, tone: ghost, size: small)
-          Button("+ Saber", action: node_graph_add_saber, tone: ghost, size: small)
-          Button("+ DeepMerge", action: node_graph_add_deep_merge, tone: ghost, size: small)
-          Button("+ OverMerge", action: node_graph_add_over_merge, tone: ghost, size: small)
-          Button("+ OpenFX", action: node_graph_add_openfx, tone: ghost, size: small)
+        Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#0b0e14") {
+          Wrap(item_spacing: 3, line_spacing: 3) {
+            Button("+ Blur", action: node_graph_add_blur, tone: ghost, size: small)
+            Button("+ ColorWheel", action: node_graph_add_color_wheel, tone: ghost, size: small)
+            Button("+ ProKeyer", action: node_graph_add_pro_keyer, tone: ghost, size: small)
+            Button("+ Transform", action: node_graph_add_transform, tone: ghost, size: small)
+            Button("+ Optical Glow", action: node_graph_add_sapphire, tone: ghost, size: small)
+            Button("+ Energy Beam", action: node_graph_add_saber, tone: ghost, size: small)
+            Button("+ DeepMerge", action: node_graph_add_deep_merge, tone: ghost, size: small)
+            Button("+ OverMerge", action: node_graph_add_over_merge, tone: ghost, size: small)
+            Button("+ OpenFX", action: node_graph_add_openfx, tone: ghost, size: small)
+            Button("+ Key&Grade", action: node_graph_preset_key_grade, tone: secondary, size: small)
+            Button("+ CineGlow", action: node_graph_preset_cinematic_glow, tone: secondary, size: small)
+          }
         }
-        Wrap(item_spacing: 3, line_spacing: 3) {
-          Button("{t.fc_val_down}", action: node_graph_param_down, tone: ghost, size: small)
-          Button("{t.fc_val_up}", action: node_graph_param_up, tone: ghost, size: small)
-          IconButton("arrow_left", action: node_graph_move_left, tone: ghost, size: small)
-          IconButton("arrow_right", action: node_graph_move_right, tone: ghost, size: small)
-          Button("{t.layer_align_badge}", action: node_graph_auto_layout, tone: ghost, size: small)
-          Button("{t.delete_lbl}", action: node_graph_remove_selected, tone: destructive, size: small)
-          Button("{t.btn_reset}", action: node_graph_reset, tone: ghost, size: small)
-          If(node_graph_live_preview) { Button("{t.dag_live_on}", action: toggle_node_graph_preview, tone: primary, size: small) } else { Button("{t.dag_live_off}", action: toggle_node_graph_preview, tone: ghost, size: small) }
-          Button("{t.fc_evaluate}", action: node_graph_evaluate, tone: primary, size: small)
-          Button("{t.bake_to_layer}", action: node_graph_bake_to_layer, tone: secondary, size: small)
+        Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#0b0e14") {
+          Wrap(item_spacing: 3, line_spacing: 3) {
+            Button("{t.fc_val_down}", action: node_graph_param_down, tone: ghost, size: small)
+            Button("{t.fc_val_up}", action: node_graph_param_up, tone: ghost, size: small)
+            IconButton("arrow_left", action: node_graph_move_left, tone: ghost, size: small)
+            IconButton("arrow_right", action: node_graph_move_right, tone: ghost, size: small)
+            Button("{t.layer_align_badge}", action: node_graph_auto_layout, tone: ghost, size: small)
+            Button("{t.delete_lbl}", action: node_graph_remove_selected, tone: destructive, size: small)
+            Button("{t.btn_reset}", action: node_graph_reset, tone: ghost, size: small)
+            If(node_graph_live_preview) { Button("{t.dag_live_on}", action: toggle_node_graph_preview, tone: primary, size: small) } else { Button("{t.dag_live_off}", action: toggle_node_graph_preview, tone: ghost, size: small) }
+            Button("{t.fc_evaluate}", action: node_graph_evaluate, tone: primary, size: small)
+            Button("{t.bake_to_layer}", action: node_graph_bake_to_layer, tone: secondary, size: small)
+            Button("1", action: node_graph_assign_viewer_1, tone: ghost, size: small).tooltip("Assign Selected Node to Viewer 1")
+            Button("2", action: node_graph_assign_viewer_2, tone: ghost, size: small).tooltip("Assign Selected Node to Viewer 2")
+            Button("Bypass", action: node_graph_toggle_bypass, tone: ghost, size: small).tooltip("Toggle Bypass Selected Node")
+            Button("Group", action: node_graph_group_selected, tone: ghost, size: small).tooltip("Group / Ungroup Selected Node")
+            Button("Fit", action: node_graph_fit_view, tone: ghost, size: small).tooltip("Fit Node Graph View")
+            If(viewport_split_wipe_enabled) { Button("A/B", action: toggle_viewport_split_wipe, tone: primary, size: small).tooltip("Toggle Viewer 1 / 2 Split Wipe") } else { Button("A/B", action: toggle_viewport_split_wipe, tone: ghost, size: small).tooltip("Toggle Viewer 1 / 2 Split Wipe") }
+          }
         }
-        Canvas("kagari.node_graph").frame(height: 140)
+        Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+          If(timeline_height_expanded) {
+            Canvas("kagari.node_graph").frame(height: 240)
+          } else {
+            Canvas("kagari.node_graph").frame(height: 170)
+          }
+        }.context_menu() {
+          Submenu("Add Node") {
+            Item("+ Blur", action: node_graph_add_blur)
+            Item("+ ColorWheel", action: node_graph_add_color_wheel)
+            Item("+ ProKeyer", action: node_graph_add_pro_keyer)
+            Item("+ Transform", action: node_graph_add_transform)
+            Separator
+            Item("+ Optical Glow", action: node_graph_add_sapphire)
+            Item("+ Energy Beam", action: node_graph_add_saber)
+            Item("+ DeepMerge", action: node_graph_add_deep_merge)
+            Item("+ OverMerge", action: node_graph_add_over_merge)
+            Item("+ OpenFX", action: node_graph_add_openfx)
+          }
+          Separator
+          Item("{t.layer_align_badge}", action: node_graph_auto_layout)
+          Item("{t.dag_live_on}", action: toggle_node_graph_preview, checked: node_graph_live_preview)
+          Item("{t.fc_evaluate}", action: node_graph_evaluate)
+          Item("{t.bake_to_layer}", action: node_graph_bake_to_layer)
+          Item("Assign Viewer 1", action: node_graph_assign_viewer_1)
+          Item("Assign Viewer 2", action: node_graph_assign_viewer_2)
+          Item("Toggle Bypass", action: node_graph_toggle_bypass)
+          Item("Group / Ungroup", action: node_graph_group_selected)
+          Separator
+          Item("{t.btn_reset}", action: node_graph_reset)
+        }
       }
     }
   }

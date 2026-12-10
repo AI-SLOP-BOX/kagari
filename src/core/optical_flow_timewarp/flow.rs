@@ -107,14 +107,16 @@ pub fn compute_dense_optical_flow_cancellable(
         && (1..=16).contains(&search_radius)
         && !is_cancelled()
     {
-        if let Some((gpu_field, _conf)) = crate::core::optical_flow_gpu::compute_dense_optical_flow_gpu(
-            src_rgba,
-            tgt_rgba,
-            width,
-            height,
-            block_radius,
-            search_radius,
-        ) {
+        if let Some((gpu_field, _conf)) =
+            crate::core::optical_flow_gpu::compute_dense_optical_flow_gpu(
+                src_rgba,
+                tgt_rgba,
+                width,
+                height,
+                block_radius,
+                search_radius,
+            )
+        {
             return Some(gpu_field);
         }
     }

@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     /// Row actions carry the clicked row's mask id; make it the selection
     /// (when it exists on the selected layer) so follow-up actions that
     /// operate on `selected_mask_id` cannot hit a stale mask.
@@ -51,7 +51,8 @@ impl AfterEffectsStudio {
                 true
             }
             ("select_mask_caf_mode", Some(ActionValue::Text(mode))) => {
-                if matches!(mode.as_str(), "オブジェクト" | "表面" | "エッジブレンド") {
+                if matches!(mode.as_str(), "オブジェクト" | "表面" | "エッジブレンド")
+                {
                     self.mask_caf_mode = mode;
                 }
                 true
@@ -146,7 +147,9 @@ impl AfterEffectsStudio {
                             .layers
                             .iter_mut()
                             .find(|layer| layer.id == layer_id && !layer.locked)
-                            .and_then(|layer| layer.masks.iter_mut().find(|mask| mask.id == mask_id))
+                            .and_then(|layer| {
+                                layer.masks.iter_mut().find(|mask| mask.id == mask_id)
+                            })
                         {
                             if mask.mode != next {
                                 mask.mode = next;
@@ -192,8 +195,7 @@ impl AfterEffectsStudio {
                         .find(|layer| layer.id == layer_id && !layer.locked)
                     {
                         let before = layer.masks.len();
-                        let removed_selected =
-                            self.selected_mask_id.as_deref() == Some(mask_id);
+                        let removed_selected = self.selected_mask_id.as_deref() == Some(mask_id);
                         layer.masks.retain(|mask| mask.id != mask_id);
                         if layer.masks.len() != before {
                             // Only reselect when the removed mask was the

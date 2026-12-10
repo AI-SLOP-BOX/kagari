@@ -1,97 +1,8 @@
 use super::*;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum NleTrackKind {
-    Video,
-    Audio,
-    Overlay,
-    Scene3D,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct NleTrackLane {
-    pub id: String,
-    pub label: String,
-    pub kind: NleTrackKind,
-    pub clips: Vec<usize>,
-}
-
-pub(crate) fn classify_layer_nle_kind(layer: &kagari_vfx::core::timeline::Layer) -> NleTrackKind {
-    use kagari_vfx::core::timeline::LayerType;
-    if layer.is_adjustment_layer {
-        return NleTrackKind::Overlay;
-    }
-    if layer.scene_object.is_some() {
-        return NleTrackKind::Scene3D;
-    }
-    match &layer.layer_type {
-        LayerType::Audio { .. } => NleTrackKind::Audio,
-        LayerType::Text { .. } | LayerType::Shape { .. } => NleTrackKind::Overlay,
-        LayerType::Model3D { .. } | LayerType::Null => NleTrackKind::Scene3D,
-        LayerType::Video { .. }
-        | LayerType::Image { .. }
-        | LayerType::Solid { .. }
-        | LayerType::PreComp { .. } => NleTrackKind::Video,
-        _ => NleTrackKind::Overlay,
-    }
-}
-
-/// Packs timeline layers into non-overlapping horizontal NLE tracks (`V1`, `V2`, `A1`, ...).
-pub(crate) fn pack_layers_into_nle_tracks(
-    layers: &[kagari_vfx::core::timeline::Layer],
-) -> Vec<NleTrackLane> {
-    let mut lanes: Vec<NleTrackLane> = Vec::new();
-    let mut lane_last_out: Vec<u32> = Vec::new();
-    let mut video_count = 0usize;
-    let mut audio_count = 0usize;
-    let mut overlay_count = 0usize;
-    let mut scene3d_count = 0usize;
-
-    for (idx, layer) in layers.iter().enumerate() {
-        let kind = classify_layer_nle_kind(layer);
-        let in_f = layer.in_frame;
-        let out_f = layer.out_frame.max(in_f);
-
-        let mut placed = false;
-        for (lane_idx, lane) in lanes.iter_mut().enumerate() {
-            if lane.kind == kind && lane_last_out[lane_idx] < in_f {
-                lane.clips.push(idx);
-                lane_last_out[lane_idx] = out_f;
-                placed = true;
-                break;
-            }
-        }
-        if !placed {
-            let label = match kind {
-                NleTrackKind::Video => {
-                    video_count += 1;
-                    format!("V{}", video_count)
-                }
-                NleTrackKind::Audio => {
-                    audio_count += 1;
-                    format!("A{}", audio_count)
-                }
-                NleTrackKind::Overlay => {
-                    overlay_count += 1;
-                    format!("G{}", overlay_count)
-                }
-                NleTrackKind::Scene3D => {
-                    scene3d_count += 1;
-                    format!("3D{}", scene3d_count)
-                }
-            };
-            lanes.push(NleTrackLane {
-                id: format!("nle_{}", label.to_lowercase()),
-                label,
-                kind,
-                clips: vec![idx],
-            });
-            lane_last_out.push(out_f);
-        }
-    }
-
-    lanes
-}
+pub(crate) use kagari_vfx::core::nle_edit::{
+    pack_layers_into_nle_tracks, NleTrackKind, NleTrackLane,
+};
 
 pub(crate) fn nle_track_row_height() -> f64 {
     28.0
@@ -119,6 +30,7 @@ pub(crate) fn hit_test_nle_track_clip(
     lane.clips.first().copied()
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_nle_tracks_canvas(
     scene: &mut Scene,
     context: &mut CanvasContext<'_>,
@@ -134,6 +46,7 @@ pub(crate) fn draw_nle_tracks_canvas(
     vertical_scroll: f64,
     layers: &[kagari_vfx::core::timeline::Layer],
     selected_layer_id: Option<&str>,
+    fps: u32,
 ) {
     let canvas_rect = Rect::new(x, y, x + width, y + height);
     scene.fill(
@@ -154,28 +67,49 @@ pub(crate) fn draw_nle_tracks_canvas(
     );
 
     let visible_frames = visible_frames.max(1.0);
+    let px_per_frame = width / visible_frames;
+    let (minor_step, major_step) = adaptive_timeline_steps(width, visible_frames, fps);
+    let start_tick = ((timeline_start.max(0.0).floor() as u32) / minor_step) * minor_step;
+    let end_tick = ((timeline_start + visible_frames).ceil().max(0.0) as u32)
+        .min(duration_frames.saturating_add(minor_step));
     let grid = Stroke::new(1.0);
-    for tick in 0..=20 {
-        let tick_x = x + width * tick as f64 / 20.0;
-        let is_major = tick % 4 == 0;
-        if is_major {
+    let mut tick = start_tick;
+    while tick <= end_tick {
+        let tick_x = x + (f64::from(tick) - timeline_start) * px_per_frame;
+        if tick_x >= x - 0.5 && tick_x <= x + width + 0.5 {
+            let is_major = tick.is_multiple_of(major_step);
+            if is_major {
+                scene.stroke(
+                    &grid,
+                    Affine::IDENTITY,
+                    Color::from_rgb8(34, 38, 46),
+                    None,
+                    &Line::new((tick_x, y), (tick_x, y + height)),
+                );
+            }
+            let tick_top = if is_major { y + 10.0 } else { y + 15.0 };
             scene.stroke(
                 &grid,
                 Affine::IDENTITY,
-                Color::from_rgb8(34, 38, 46),
+                Color::from_rgb8(72, 80, 96),
                 None,
-                &Line::new((tick_x, y), (tick_x, y + height)),
+                &Line::new((tick_x, tick_top), (tick_x, tracks_top)),
             );
         }
-        let tick_top = if is_major { y + 10.0 } else { y + 15.0 };
-        scene.stroke(
-            &grid,
-            Affine::IDENTITY,
-            Color::from_rgb8(72, 80, 96),
-            None,
-            &Line::new((tick_x, tick_top), (tick_x, tracks_top)),
-        );
+        tick = tick.saturating_add(minor_step);
     }
+    draw_timeline_ruler_labels(
+        scene,
+        context,
+        bounds,
+        x,
+        y,
+        width,
+        duration_frames,
+        timeline_start,
+        visible_frames,
+        fps,
+    );
 
     let lanes = pack_layers_into_nle_tracks(layers);
     let row_h = nle_track_row_height();
@@ -213,7 +147,13 @@ pub(crate) fn draw_nle_tracks_canvas(
             NleTrackKind::Scene3D => Color::from_rgb8(122, 82, 38),
         };
         let badge_rect = RoundedRect::new(x + 4.0, row_y + 4.0, x + 36.0, row_y + row_h - 4.0, 4.0);
-        scene.fill(Fill::NonZero, Affine::IDENTITY, badge_color, None, &badge_rect);
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            badge_color,
+            None,
+            &badge_rect,
+        );
         context.draw_text(
             scene,
             bounds,
@@ -251,6 +191,37 @@ pub(crate) fn draw_nle_tracks_canvas(
                 4.0,
             );
             scene.fill(Fill::NonZero, Affine::IDENTITY, fill, None, &clip_rect);
+            if let kagari_vfx::core::property::Animatable::Animated(ref kfs) =
+                layer.transform.opacity
+            {
+                let ramp_col = Color::from_rgba8(245, 250, 255, 130);
+                if kfs.first().is_some_and(|k| k.value < 20.0)
+                    && kfs.len() >= 2
+                    && (clip_x1 - clip_x0) > 24.0
+                {
+                    let rx = (clip_x0 + 18.0).min(clip_x1 - 4.0);
+                    scene.stroke(
+                        &Stroke::new(1.3),
+                        Affine::IDENTITY,
+                        ramp_col,
+                        None,
+                        &Line::new((clip_x0 + 2.0, row_y + row_h - 4.0), (rx, row_y + 4.0)),
+                    );
+                }
+                if kfs.last().is_some_and(|k| k.value < 20.0)
+                    && kfs.len() >= 2
+                    && (clip_x1 - clip_x0) > 24.0
+                {
+                    let lx = (clip_x1 - 18.0).max(clip_x0 + 4.0);
+                    scene.stroke(
+                        &Stroke::new(1.3),
+                        Affine::IDENTITY,
+                        ramp_col,
+                        None,
+                        &Line::new((lx, row_y + 4.0), (clip_x1 - 2.0, row_y + row_h - 4.0)),
+                    );
+                }
+            }
             if is_selected {
                 scene.stroke(
                     &Stroke::new(1.8),
@@ -261,6 +232,14 @@ pub(crate) fn draw_nle_tracks_canvas(
                 );
             }
             let clip_w = clip_x1 - clip_x0;
+            if is_selected && clip_w > 16.0 {
+                let handle_col = Color::from_rgba8(220, 240, 255, 220);
+                for hx in [clip_x0 + 3.0, clip_x1 - 5.5] {
+                    let handle =
+                        RoundedRect::new(hx, row_y + 6.0, hx + 2.5, row_y + row_h - 6.0, 1.0);
+                    scene.fill(Fill::NonZero, Affine::IDENTITY, handle_col, None, &handle);
+                }
+            }
             if clip_w > 34.0 {
                 let max_chars = ((clip_w - 10.0) / 7.0).floor().max(1.0) as usize;
                 let title: String = layer.name.chars().take(max_chars).collect();
@@ -281,14 +260,82 @@ pub(crate) fn draw_nle_tracks_canvas(
     let clamped_frame = frame.min(duration_frames.saturating_sub(1));
     let playhead_x = x + width * (f64::from(clamped_frame) - timeline_start) / visible_frames;
     if playhead_x >= x && playhead_x <= x + width {
+        let playhead_col = Color::from_rgb8(245, 140, 75);
         scene.stroke(
             &Stroke::new(2.0),
             Affine::IDENTITY,
-            Color::from_rgb8(255, 86, 86),
+            playhead_col,
             None,
             &Line::new((playhead_x, y), (playhead_x, y + height)),
         );
+        let mut cap = BezPath::new();
+        cap.move_to((playhead_x - 5.5, y));
+        cap.line_to((playhead_x + 5.5, y));
+        cap.line_to((playhead_x + 5.5, y + 4.5));
+        cap.line_to((playhead_x, y + 10.0));
+        cap.line_to((playhead_x - 5.5, y + 4.5));
+        cap.close_path();
+        scene.fill(Fill::NonZero, Affine::IDENTITY, playhead_col, None, &cap);
     }
+    draw_playhead_timecode_badge(
+        scene,
+        context,
+        bounds,
+        x,
+        y,
+        width,
+        frame,
+        duration_frames,
+        timeline_start,
+        visible_frames,
+        fps,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_timeline_clip_drag_hud(
+    scene: &mut Scene,
+    context: &mut CanvasContext<'_>,
+    bounds: &CanvasBounds,
+    x: f64,
+    y: f64,
+    in_frame: u32,
+    out_frame: u32,
+    fps: u32,
+) {
+    let span = out_frame.saturating_sub(in_frame).saturating_add(1);
+    let label = format!(
+        "In {}  ·  Out {}  ({}F)",
+        format_timecode(in_frame, fps.max(1)),
+        format_timecode(out_frame, fps.max(1)),
+        span
+    );
+    let hud_w = (label.chars().count() as f64 * 6.2 + 16.0).max(160.0);
+    let rect = RoundedRect::new(x + 8.0, y + 26.0, x + 8.0 + hud_w, y + 46.0, 4.0);
+    scene.fill(
+        Fill::NonZero,
+        Affine::IDENTITY,
+        Color::from_rgba8(14, 17, 24, 228),
+        None,
+        &rect,
+    );
+    scene.stroke(
+        &Stroke::new(1.0),
+        Affine::IDENTITY,
+        Color::from_rgb8(245, 140, 75),
+        None,
+        &rect,
+    );
+    context.draw_text(
+        scene,
+        bounds,
+        &label,
+        x + 16.0,
+        y + 30.0,
+        10.0,
+        Color::from_rgb8(255, 228, 196),
+        None,
+    );
 }
 
 #[cfg(test)]
@@ -336,6 +383,9 @@ mod tests {
         assert_eq!(lanes[0].clips, vec![0, 1]);
         assert_eq!(lanes[1].label, "V2");
         assert_eq!(lanes[1].clips, vec![2]);
-        assert_eq!(hit_test_nle_track_clip(&layers, &lanes, 10.0, 35.0), Some(1));
+        assert_eq!(
+            hit_test_nle_track_clip(&layers, &lanes, 10.0, 35.0),
+            Some(1)
+        );
     }
 }

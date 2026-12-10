@@ -10,7 +10,7 @@ pub(crate) struct ViewportOverlayContext {
     pub(crate) frame_index: u32,
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn draw_viewport_overlays(
         &self,
         scene: &mut Scene,
@@ -33,6 +33,28 @@ impl AfterEffectsStudio {
             if let Some(layer) = composition.layers.iter().find(|l| l.id == layer_id) {
                 let (map_left, map_top, scale_x, scale_y) = mapping;
                 let gizmo = compute_layer_screen_gizmo(composition, layer, frame_index, mapping);
+                let comp_center_x = f64::from(composition.width.max(1)) * 0.5;
+                let comp_center_y = f64::from(composition.height.max(1)) * 0.5;
+                if (f64::from(gizmo.pos[0]) - comp_center_x).abs() <= 2.0 {
+                    let guide_x = x + map_left + comp_center_x * scale_x;
+                    scene.stroke(
+                        &Stroke::new(1.0),
+                        Affine::IDENTITY,
+                        Color::from_rgba8(245, 95, 195, 165),
+                        None,
+                        &Line::new((guide_x, y), (guide_x, y + height)),
+                    );
+                }
+                if (f64::from(gizmo.pos[1]) - comp_center_y).abs() <= 2.0 {
+                    let guide_y = y + map_top + comp_center_y * scale_y;
+                    scene.stroke(
+                        &Stroke::new(1.0),
+                        Affine::IDENTITY,
+                        Color::from_rgba8(245, 95, 195, 165),
+                        None,
+                        &Line::new((x, guide_y), (x + width, guide_y)),
+                    );
+                }
                 draw_layer_transform_gizmo(
                     scene,
                     x,
@@ -134,6 +156,13 @@ impl AfterEffectsStudio {
                             outline.line_to(screen);
                         }
                     }
+                    scene.stroke(
+                        &Stroke::new(3.0),
+                        Affine::IDENTITY,
+                        Color::from_rgba8(8, 10, 14, 150),
+                        None,
+                        &outline,
+                    );
                     scene.stroke(
                         &Stroke::new(1.6),
                         Affine::IDENTITY,
@@ -650,6 +679,7 @@ impl AfterEffectsStudio {
         }
         self.draw_motion_sketch_overlay(scene);
         self.draw_puppet_pin_overlays(scene);
+        self.draw_viewport_status_hud(scene, x, y, width);
     }
 
     pub(crate) fn handle_viewport_wipe_pointer(
@@ -667,7 +697,9 @@ impl AfterEffectsStudio {
         let comp_w = f64::from(self.project_model.active_composition().width.max(1));
         let split_screen_x = left + comp_w * self.viewport_wipe_split.clamp(0.05, 0.95) * scale_x;
         match phase {
-            CanvasPointerPhase::Down if !alt_pressed && (event_x - split_screen_x).abs() <= 14.0 => {
+            CanvasPointerPhase::Down
+                if !alt_pressed && (event_x - split_screen_x).abs() <= 14.0 =>
+            {
                 self.viewport_wipe_dragging = true;
                 true
             }

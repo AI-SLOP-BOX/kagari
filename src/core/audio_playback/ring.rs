@@ -167,7 +167,12 @@ impl AudioConsumer {
     }
 
     /// Renders `out.len() / channels` frames into interleaved `f32` output with zero allocations.
-    pub fn render_interleaved_f32(&mut self, out: &mut [f32], channels: usize, advance_clock: bool) {
+    pub fn render_interleaved_f32(
+        &mut self,
+        out: &mut [f32],
+        channels: usize,
+        advance_clock: bool,
+    ) {
         let channels = channels.max(1);
         let total_frames = out.len() / channels;
         if self.ring.apply_pending_flush() {

@@ -15,93 +15,97 @@ fn video_frame_blending_action_updates_binding_and_survives_project_roundtrip() 
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
-    let mut app = AfterEffectsStudio::new().unwrap();
-    invoke(&mut app, "back_to_editor", None);
-    // The right dock tab is persisted; make this test independent of the
-    // settings file left behind by other tests/runs.
-    invoke(&mut app, "dock_right_properties", None);
-    let video = kagari_vfx::core::timeline::Layer::new(
-        "video_frame_mix_test".to_owned(),
-        "Frame Mix Test".to_owned(),
-        kagari_vfx::core::timeline::LayerType::Video {
-            source: "fixture.mp4".to_owned(),
-            frames_dir: "fixture_frames".to_owned(),
-            frame_count: 2,
-            audio_wav: None,
-            audio_volume: kagari_vfx::core::property::Animatable::new_constant(0.0),
-            speed: 1.0,
-        },
-        30,
-    );
-    let layer_id = video.id.clone();
-    app.project_model
-        .active_composition_mut()
-        .layers
-        .push(video);
-    app.selected_layer_id = Some(layer_id.clone());
+            let mut app = KagariStudio::new().unwrap();
+            invoke(&mut app, "back_to_editor", None);
+            // The right dock tab is persisted; make this test independent of the
+            // settings file left behind by other tests/runs.
+            invoke(&mut app, "dock_right_properties", None);
+            let video = kagari_vfx::core::timeline::Layer::new(
+                "video_frame_mix_test".to_owned(),
+                "Frame Mix Test".to_owned(),
+                kagari_vfx::core::timeline::LayerType::Video {
+                    source: "fixture.mp4".to_owned(),
+                    frames_dir: "fixture_frames".to_owned(),
+                    frame_count: 2,
+                    audio_wav: None,
+                    audio_volume: kagari_vfx::core::property::Animatable::new_constant(0.0),
+                    speed: 1.0,
+                },
+                30,
+            );
+            let layer_id = video.id.clone();
+            app.project_model
+                .active_composition_mut()
+                .layers
+                .push(video);
+            app.selected_layer_id = Some(layer_id.clone());
 
-    invoke(&mut app, "toggle_frame_blending", None);
-    assert!(
-        app.project_model
-            .active_composition()
-            .layers
-            .last()
-            .unwrap()
-            .frame_blending
-    );
-    app.sync_graph_layer_bindings().unwrap();
-    invoke(&mut app, "properties_section_advanced", None);
-    assert_eq!(
-        app.ui.state("layer_frame_blending"),
-        Some(&Value::Bool(true))
-    );
-    let tree = app.shared_view_tree().unwrap();
-    assert!(view_tree_has_button_label(&tree.root, "フレーム補間: ON"));
+            invoke(&mut app, "toggle_frame_blending", None);
+            assert!(
+                app.project_model
+                    .active_composition()
+                    .layers
+                    .last()
+                    .unwrap()
+                    .frame_blending
+            );
+            app.sync_graph_layer_bindings().unwrap();
+            invoke(&mut app, "properties_section_advanced", None);
+            assert_eq!(
+                app.ui.state("layer_frame_blending"),
+                Some(&Value::Bool(true))
+            );
+            let tree = app.shared_view_tree().unwrap();
+            assert!(view_tree_has_button_label(&tree.root, "フレーム補間: ON"));
 
-    let serialized =
-        kagari_vfx::core::project_migration::save_project_versioned(&app.project_model).unwrap();
-    let reopened = kagari_vfx::core::project_migration::load_project_migrated(&serialized).unwrap();
-    let reopened_layer = reopened
-        .active_composition()
-        .layers
-        .iter()
-        .find(|layer| layer.id == layer_id)
-        .unwrap();
-    assert!(reopened_layer.frame_blending);
+            let serialized =
+                kagari_vfx::core::project_migration::save_project_versioned(&app.project_model)
+                    .unwrap();
+            let reopened =
+                kagari_vfx::core::project_migration::load_project_migrated(&serialized).unwrap();
+            let reopened_layer = reopened
+                .active_composition()
+                .layers
+                .iter()
+                .find(|layer| layer.id == layer_id)
+                .unwrap();
+            assert!(reopened_layer.frame_blending);
 
-    invoke(&mut app, "toggle_frame_blending", None);
-    assert!(
-        !app.project_model
-            .active_composition()
-            .layers
-            .last()
-            .unwrap()
-            .frame_blending
-    );
-    app.sync_graph_layer_bindings().unwrap();
-    invoke(&mut app, "properties_section_advanced", None);
-    assert_eq!(
-        app.ui.state("layer_frame_blending"),
-        Some(&Value::Bool(false))
-    );
-    let tree = app.shared_view_tree().unwrap();
-    assert!(
+            invoke(&mut app, "toggle_frame_blending", None);
+            assert!(
+                !app.project_model
+                    .active_composition()
+                    .layers
+                    .last()
+                    .unwrap()
+                    .frame_blending
+            );
+            app.sync_graph_layer_bindings().unwrap();
+            invoke(&mut app, "properties_section_advanced", None);
+            assert_eq!(
+                app.ui.state("layer_frame_blending"),
+                Some(&Value::Bool(false))
+            );
+            let tree = app.shared_view_tree().unwrap();
+            assert!(
         view_tree_has_button_label(&tree.root, "フレーム補間: OFF"),
         "selected_is_video={:?}, properties_section_advanced={:?}, layer_frame_blending={:?}",
         app.ui.state("selected_is_video"),
         app.ui.state("properties_section_advanced"),
         app.ui.state("layer_frame_blending"),
     );
-    let serialized =
-        kagari_vfx::core::project_migration::save_project_versioned(&app.project_model).unwrap();
-    let reopened = kagari_vfx::core::project_migration::load_project_migrated(&serialized).unwrap();
-    let reopened_layer = reopened
-        .active_composition()
-        .layers
-        .iter()
-        .find(|layer| layer.id == layer_id)
-        .unwrap();
-    assert!(!reopened_layer.frame_blending);
+            let serialized =
+                kagari_vfx::core::project_migration::save_project_versioned(&app.project_model)
+                    .unwrap();
+            let reopened =
+                kagari_vfx::core::project_migration::load_project_migrated(&serialized).unwrap();
+            let reopened_layer = reopened
+                .active_composition()
+                .layers
+                .iter()
+                .find(|layer| layer.id == layer_id)
+                .unwrap();
+            assert!(!reopened_layer.frame_blending);
         })
         .unwrap()
         .join()
@@ -110,7 +114,7 @@ fn video_frame_blending_action_updates_binding_and_survives_project_roundtrip() 
 
 #[test]
 fn workspace_and_timeline_tabs_change_the_active_panel() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     assert_eq!(app.screen, Screen::Home);
     invoke(&mut app, "back_to_editor", None);
     assert_eq!(app.screen, Screen::Editor);
@@ -126,7 +130,7 @@ fn workspace_and_timeline_tabs_change_the_active_panel() {
 
 #[test]
 fn committed_japanese_text_and_resize_state_are_preserved() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     invoke(
         &mut app,
         "layer_changed",
@@ -146,7 +150,7 @@ fn committed_japanese_text_and_resize_state_are_preserved() {
 
 #[test]
 fn draw_canvas_handles_viewport_and_timeline_with_full_render_commands() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     let mut scene = Scene::new();
 
     // 1. Draw Viewport
@@ -228,7 +232,7 @@ fn draw_canvas_handles_viewport_and_timeline_with_full_render_commands() {
 
 #[test]
 fn flowchart_pin_wiring_connects_parent_layer() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     invoke(&mut app, "timeline_view_flowchart", None);
 
     let (parent_id, child_id) = {
@@ -371,7 +375,7 @@ fn flowchart_pin_wiring_connects_parent_layer() {
 
 #[test]
 fn viewport_pen_tool_draws_live_guide_and_creates_shape() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.selected_tool = "Pen";
     app.viewport_mapping = Some((0.0, 0.0, 1.0, 1.0));
 
@@ -430,7 +434,7 @@ fn viewport_pen_tool_draws_live_guide_and_creates_shape() {
 
 #[test]
 fn command_palette_context_menus_and_navigation_e2e() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     assert_eq!(app.screen, Screen::Home);
     assert_eq!(app.ui.state("home_page"), Some(&Value::Bool(true)));
 
@@ -551,4 +555,3 @@ fn command_palette_context_menus_and_navigation_e2e() {
         before_remove - 1
     );
 }
-

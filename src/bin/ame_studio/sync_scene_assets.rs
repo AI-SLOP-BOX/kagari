@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_scene_asset_bindings(
         &mut self,
         visible_timeline_layers: Vec<kagari_vfx::core::timeline::Layer>,
@@ -97,12 +97,16 @@ impl AfterEffectsStudio {
                     ("audio_muted".to_owned(), Value::Bool(layer.audio_muted)),
                     (
                         "blend_mode".to_owned(),
-                        Value::String(crate::ame_studio_rust_i18n::tr(blend_mode_label(layer.blend_mode))),
+                        Value::String(crate::ame_studio_rust_i18n::tr(blend_mode_label(
+                            layer.blend_mode,
+                        ))),
                     ),
                     (
                         "track_matte".to_owned(),
                         Value::String(match layer.track_matte {
-                            kagari_vfx::core::timeline::TrackMatteMode::None => crate::ame_studio_rust_i18n::tr("なし"),
+                            kagari_vfx::core::timeline::TrackMatteMode::None => {
+                                crate::ame_studio_rust_i18n::tr("なし")
+                            }
                             kagari_vfx::core::timeline::TrackMatteMode::AlphaMatte => {
                                 crate::ame_studio_rust_i18n::tr("α")
                             }
@@ -279,12 +283,16 @@ impl AfterEffectsStudio {
                     ("audio_muted".to_owned(), Value::Bool(layer.audio_muted)),
                     (
                         "blend_mode".to_owned(),
-                        Value::String(crate::ame_studio_rust_i18n::tr(blend_mode_label(layer.blend_mode))),
+                        Value::String(crate::ame_studio_rust_i18n::tr(blend_mode_label(
+                            layer.blend_mode,
+                        ))),
                     ),
                     (
                         "track_matte".to_owned(),
                         Value::String(match layer.track_matte {
-                            kagari_vfx::core::timeline::TrackMatteMode::None => crate::ame_studio_rust_i18n::tr("なし"),
+                            kagari_vfx::core::timeline::TrackMatteMode::None => {
+                                crate::ame_studio_rust_i18n::tr("なし")
+                            }
                             kagari_vfx::core::timeline::TrackMatteMode::AlphaMatte => {
                                 crate::ame_studio_rust_i18n::tr("α")
                             }
@@ -480,7 +488,10 @@ impl AfterEffectsStudio {
                         ("id".to_owned(), Value::String(layer.id.clone())),
                         ("name".to_owned(), Value::String(layer.name.clone())),
                         ("kind".to_owned(), Value::String(kind.to_owned())),
-                    ("kind_label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(kind))),
+                        (
+                            "kind_label".to_owned(),
+                            Value::String(crate::ame_studio_rust_i18n::tr(kind)),
+                        ),
                         ("source".to_owned(), Value::String(source)),
                         ("source_path".to_owned(), Value::String(path.clone())),
                         (

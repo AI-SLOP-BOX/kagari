@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_timeline_marker_action(
         &mut self,
         action_name: &str,
@@ -20,6 +20,33 @@ impl AfterEffectsStudio {
                 self.fit_timeline();
                 true
             }
+            ("timeline_zoom_to_selected", _) => {
+                if let Some(id) = self.selected_layer_id.as_deref() {
+                    let comp = self.project_model.active_composition();
+                    let dur = comp.duration_frames.max(1);
+                    if let Some(layer) = comp.layers.iter().find(|l| l.id == id) {
+                        let span = layer
+                            .out_frame
+                            .saturating_sub(layer.in_frame)
+                            .saturating_add(1)
+                            .max(1);
+                        self.timeline_zoom = (f64::from(dur) / f64::from(span)).clamp(1.0, 64.0);
+                        self.timeline_start_frame = f64::from(layer.in_frame);
+                    }
+                }
+                true
+            }
+            ("timeline_center_playhead", _) => {
+                let dur = self
+                    .project_model
+                    .active_composition()
+                    .duration_frames
+                    .max(1);
+                let (_, visible) = self.timeline_window(dur);
+                self.timeline_start_frame = (f64::from(self.current_frame) - visible * 0.5)
+                    .clamp(0.0, (f64::from(dur) - visible).max(0.0));
+                true
+            }
             ("toggle_timeline_nle_mode", _) => {
                 self.timeline_nle_mode = !self.timeline_nle_mode;
                 self.timeline_vertical_scroll = 0.0;
@@ -32,8 +59,10 @@ impl AfterEffectsStudio {
             ("ripple_trim_start", _) => self.ripple_trim_start_to_playhead(),
             ("ripple_trim_end", _) => self.ripple_trim_end_to_playhead(),
             ("ripple_delete_layer", _) => self.ripple_delete_selected_layer(),
+            ("close_all_timeline_gaps", _) => self.close_all_timeline_gaps(),
             ("copy_layer_attributes", _) => self.copy_selected_layer_attributes(),
             ("paste_layer_attributes", _) => self.paste_selected_layer_attributes(),
+            ("apply_cross_dissolve_15f", _) => self.apply_cross_dissolve_15f(),
             ("add_power_window", _) => {
                 if let Some(selected_id) = self.selected_layer_id.clone() {
                     let comp = self.project_model.active_composition_mut();
@@ -63,32 +92,31 @@ impl AfterEffectsStudio {
                 if let Some(selected_id) = self.selected_layer_id.clone() {
                     let comp = self.project_model.active_composition();
                     let fps = comp.fps.max(1);
-                    let audio_path = comp
-                        .layers
-                        .iter()
-                        .find(|l| l.id == selected_id)
-                        .and_then(|l| match &l.layer_type {
-                            kagari_vfx::core::timeline::LayerType::Audio { path, .. } => {
-                                Some(path.clone())
-                            }
-                            kagari_vfx::core::timeline::LayerType::Video { audio_wav, .. } => {
-                                audio_wav.clone()
-                            }
-                            _ => None,
-                        });
+                    let audio_path =
+                        comp.layers
+                            .iter()
+                            .find(|l| l.id == selected_id)
+                            .and_then(|l| match &l.layer_type {
+                                kagari_vfx::core::timeline::LayerType::Audio { path, .. } => {
+                                    Some(path.clone())
+                                }
+                                kagari_vfx::core::timeline::LayerType::Video {
+                                    audio_wav, ..
+                                } => audio_wav.clone(),
+                                _ => None,
+                            });
                     if let Some(path) = audio_path {
                         if let Ok(buf) = kagari_vfx::core::audio_engine::AudioBuffer::load_audio(
                             std::path::Path::new(&path),
                         ) {
-                            let spans =
-                                kagari_vfx::core::pro_audio_edit::detect_silence_intervals(
-                                    &buf.samples,
-                                    buf.sample_rate,
-                                    buf.channels as usize,
-                                    -38.0,
-                                    0.4,
-                                    fps,
-                                );
+                            let spans = kagari_vfx::core::pro_audio_edit::detect_silence_intervals(
+                                &buf.samples,
+                                buf.sample_rate,
+                                buf.channels as usize,
+                                -38.0,
+                                0.4,
+                                fps,
+                            );
                             if !spans.is_empty() {
                                 let comp_mut = self.project_model.active_composition_mut();
                                 kagari_vfx::core::pro_audio_edit::apply_silence_cut_to_layer(
@@ -170,19 +198,19 @@ impl AfterEffectsStudio {
                 if let Some(selected_id) = self.selected_layer_id.clone() {
                     let comp = self.project_model.active_composition();
                     let fps = comp.fps.max(1);
-                    let audio_path = comp
-                        .layers
-                        .iter()
-                        .find(|l| l.id == selected_id)
-                        .and_then(|l| match &l.layer_type {
-                            kagari_vfx::core::timeline::LayerType::Audio { path, .. } => {
-                                Some(path.clone())
-                            }
-                            kagari_vfx::core::timeline::LayerType::Video { audio_wav, .. } => {
-                                audio_wav.clone()
-                            }
-                            _ => None,
-                        });
+                    let audio_path =
+                        comp.layers
+                            .iter()
+                            .find(|l| l.id == selected_id)
+                            .and_then(|l| match &l.layer_type {
+                                kagari_vfx::core::timeline::LayerType::Audio { path, .. } => {
+                                    Some(path.clone())
+                                }
+                                kagari_vfx::core::timeline::LayerType::Video {
+                                    audio_wav, ..
+                                } => audio_wav.clone(),
+                                _ => None,
+                            });
                     if let Some(path) = audio_path {
                         if let Ok(buf) = kagari_vfx::core::audio_engine::AudioBuffer::load_audio(
                             std::path::Path::new(&path),
@@ -197,9 +225,10 @@ impl AfterEffectsStudio {
                             );
                             if !beats.is_empty() {
                                 let comp_mut = self.project_model.active_composition_mut();
-                                let added = kagari_vfx::core::pr_showcase::add_beat_markers_to_composition(
-                                    comp_mut, &beats,
-                                );
+                                let added =
+                                    kagari_vfx::core::pr_showcase::add_beat_markers_to_composition(
+                                        comp_mut, &beats,
+                                    );
                                 self.save_status = format!("ビートマーカー {} 件を追加", added);
                                 self.mark_project_changed();
                             }

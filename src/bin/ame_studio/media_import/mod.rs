@@ -2,8 +2,7 @@ use super::*;
 
 mod video_and_sequence;
 
-
-impl AfterEffectsStudio {
+impl KagariStudio {
     fn reject_media_import_while_busy(&mut self) -> bool {
         let Some(job) = self.video_import.as_ref() else {
             return false;
@@ -73,7 +72,9 @@ impl AfterEffectsStudio {
         let Some(path) = rfd::FileDialog::new()
             .add_filter(
                 "画像",
-                &["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "svg", "psd"],
+                &[
+                    "png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "svg", "psd",
+                ],
             )
             .pick_file()
         else {
@@ -430,5 +431,4 @@ impl AfterEffectsStudio {
             self.mark_project_changed();
         }
     }
-
 }

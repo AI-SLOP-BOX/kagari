@@ -154,6 +154,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             stroke_color: [0.0, 0.0, 0.0, 0.9],
             stroke_width: 3.0,
             text_on_path: false,
+            vertical: false,
         },
         total_frames,
     );
@@ -197,6 +198,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             stroke_color: [0.0, 0.0, 0.0, 0.8],
             stroke_width: 2.0,
             text_on_path: false,
+            vertical: false,
         },
         total_frames,
     );
@@ -255,6 +257,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             stroke_color: [0.0, 0.0, 0.0, 0.9],
             stroke_width: 3.0,
             text_on_path: false,
+            vertical: false,
         },
         total_frames,
     );
@@ -298,6 +301,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             stroke_color: [0.0, 0.0, 0.0, 0.8],
             stroke_width: 2.0,
             text_on_path: false,
+            vertical: false,
         },
         total_frames,
     );
@@ -356,6 +360,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             stroke_color: [0.0, 0.0, 0.0, 0.9],
             stroke_width: 3.0,
             text_on_path: false,
+            vertical: false,
         },
         total_frames,
     );
@@ -399,6 +404,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             stroke_color: [0.0, 0.0, 0.0, 0.8],
             stroke_width: 2.0,
             text_on_path: false,
+            vertical: false,
         },
         total_frames,
     );

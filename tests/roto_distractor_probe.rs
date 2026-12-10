@@ -6,7 +6,6 @@
 use kagari_vfx::core::mask::Mask;
 use kagari_vfx::core::property::Animatable;
 use kagari_vfx::core::roto_assist::bake_optical_flow_roto_matte;
-use kagari_vfx::core::roto_brush_engine::{RotoBrushSettings, RotoStroke, RotoStrokeType};
 
 #[test]
 fn optical_flow_propagation_resists_similar_color_distractor() {
@@ -51,7 +50,8 @@ fn optical_flow_propagation_resists_similar_color_distractor() {
                 if dx * dx + dy * dy > 1.0 {
                     continue;
                 }
-                let noise = (hash_noise(((x as f32 - cx) as i32) as u32, y as u32, seed) % 36) as u8;
+                let noise =
+                    (hash_noise(((x as f32 - cx) as i32) as u32, y as u32, seed) % 36) as u8;
                 let base = if (y as f32) < mid { jacket } else { pants };
                 let index = ((y as u32 * w + x as u32) * 4) as usize;
                 pixels[index] = base[0].saturating_add(noise);
@@ -76,8 +76,24 @@ fn optical_flow_propagation_resists_similar_color_distractor() {
             }
         }
         // Subject walks right, distractor walks left; they cross mid-clip.
-        person_blob(&mut pixels, W, H, subject_cx, [150, 45, 50], [40, 38, 42], 1);
-        person_blob(&mut pixels, W, H, distractor_cx, [170, 60, 64], [54, 50, 54], 2);
+        person_blob(
+            &mut pixels,
+            W,
+            H,
+            subject_cx,
+            [150, 45, 50],
+            [40, 38, 42],
+            1,
+        );
+        person_blob(
+            &mut pixels,
+            W,
+            H,
+            distractor_cx,
+            [170, 60, 64],
+            [54, 50, 54],
+            2,
+        );
         pixels
     }
 
@@ -109,12 +125,10 @@ fn optical_flow_propagation_resists_similar_color_distractor() {
         let (min_x, max_x) = (cx - 15.0, cx + 15.0);
         let (min_y, max_y) = (24.0, 72.0);
         let mut hit = 0usize;
-        let mut total = 0usize;
         let mut y = min_y;
         while y < max_y {
             let mut x = min_x;
             while x < max_x {
-                total += 1;
                 let truth = (x + 0.5 - cx).abs() <= 11.0 && (26.0..70.0).contains(&y);
                 if truth && contains(polygon, [x + 0.5, y + 0.5]) {
                     hit += 1;
@@ -145,7 +159,7 @@ fn optical_flow_propagation_resists_similar_color_distractor() {
         intersection / union.max(1.0)
     }
 
-    let anchor = frame(subject_center(0), distractor_center(0));
+    let _anchor = frame(subject_center(0), distractor_center(0));
     let mask = Mask::new_rect("roto".into(), "Roto".into(), 13.0, 26.0, 22.0, 44.0);
     let fg = kagari_vfx::core::roto_brush_engine::RotoStroke {
         stroke_type: kagari_vfx::core::roto_brush_engine::RotoStrokeType::Foreground,
@@ -156,7 +170,13 @@ fn optical_flow_propagation_resists_similar_color_distractor() {
     };
     let bg = kagari_vfx::core::roto_brush_engine::RotoStroke {
         stroke_type: kagari_vfx::core::roto_brush_engine::RotoStrokeType::Background,
-        points: vec![[8.0, 48.0], [48.0, 48.0], [24.0, 20.0], [24.0, 78.0], [100.0, 48.0]],
+        points: vec![
+            [8.0, 48.0],
+            [48.0, 48.0],
+            [24.0, 20.0],
+            [24.0, 78.0],
+            [100.0, 48.0],
+        ],
         pressures: Vec::new(),
         radius: 4.0,
         frame: Some(0),
@@ -175,7 +195,12 @@ fn optical_flow_propagation_resists_similar_color_distractor() {
         FRAMES - 1,
         W,
         H,
-        |frame_index| Some(frame(subject_center(frame_index), distractor_center(frame_index))),
+        |frame_index| {
+            Some(frame(
+                subject_center(frame_index),
+                distractor_center(frame_index),
+            ))
+        },
     )
     .expect("similar-color crossing probe should bake");
     let Animatable::Animated(keyframes) = baked else {
@@ -206,7 +231,6 @@ fn optical_flow_propagation_resists_similar_color_distractor() {
         end_iou
     );
 }
-
 
 /// Harder, more footage-like variant of the crossing probe: handheld-style
 /// global background drift, per-frame temporal noise, soft subject edges and
@@ -430,7 +454,13 @@ fn optical_flow_propagation_survives_handheld_textured_crossing() {
     };
     let bg = kagari_vfx::core::roto_brush_engine::RotoStroke {
         stroke_type: kagari_vfx::core::roto_brush_engine::RotoStrokeType::Background,
-        points: vec![[8.0, 48.0], [48.0, 48.0], [24.0, 20.0], [24.0, 78.0], [100.0, 48.0]],
+        points: vec![
+            [8.0, 48.0],
+            [48.0, 48.0],
+            [24.0, 20.0],
+            [24.0, 78.0],
+            [100.0, 48.0],
+        ],
         pressures: Vec::new(),
         radius: 4.0,
         frame: Some(0),
@@ -449,7 +479,13 @@ fn optical_flow_propagation_survives_handheld_textured_crossing() {
         FRAMES - 1,
         W,
         H,
-        |frame_index| Some(frame(subject_center(frame_index), distractor_center(frame_index), frame_index)),
+        |frame_index| {
+            Some(frame(
+                subject_center(frame_index),
+                distractor_center(frame_index),
+                frame_index,
+            ))
+        },
     )
     .expect("handheld crossing probe should bake");
     let Animatable::Animated(keyframes) = baked else {
@@ -498,7 +534,6 @@ fn optical_flow_propagation_survives_handheld_textured_crossing() {
     );
 }
 
-
 /// Diagnostic: measure the dense optical flow the engine would see between
 /// consecutive handheld-probe frames, sampled inside the subject silhouette.
 #[test]
@@ -525,7 +560,10 @@ fn diagnostic_flow_measures_subject_motion_with_drift() {
         let drift = 0.4 * frame_index as f32;
         for y in 0..H {
             for x in 0..W {
-                let sx = ((x as f32 + 0.5 - drift).round().max(0.0).min(W as f32 - 1.0)) as u32;
+                let sx = ((x as f32 + 0.5 - drift)
+                    .round()
+                    .max(0.0)
+                    .min(W as f32 - 1.0)) as u32;
                 let n = hash_noise(sx, y, 7);
                 let index = ((y * W + x) * 4) as usize;
                 pixels[index] = (96 + (n % 20)) as u8;
@@ -546,7 +584,8 @@ fn diagnostic_flow_measures_subject_motion_with_drift() {
                 if dx * dx + dy * dy > 1.0 {
                     continue;
                 }
-                let noise = (hash_noise(((x as f32 - subject_cx) as i32) as u32, y as u32, 1) % 36) as u8;
+                let noise =
+                    (hash_noise(((x as f32 - subject_cx) as i32) as u32, y as u32, 1) % 36) as u8;
                 let index = ((y as u32 * W + x as u32) * 4) as usize;
                 pixels[index] = 150u8.saturating_add(noise);
                 pixels[index + 1] = 45u8.saturating_add(noise / 2);
@@ -561,8 +600,7 @@ fn diagnostic_flow_measures_subject_motion_with_drift() {
     for pair in [(0u32, 1u32), (5, 6), (10, 11)] {
         let a = frame(24.0 + 2.4 * pair.0 as f32, pair.0);
         let b = frame(24.0 + 2.4 * pair.1 as f32, pair.1);
-        let Some(flow) =
-            compute_dense_optical_flow_cancellable(&a, &b, W, H, 1, 8, &mut cancel)
+        let Some(flow) = compute_dense_optical_flow_cancellable(&a, &b, W, H, 1, 8, &mut cancel)
         else {
             panic!("flow failed");
         };

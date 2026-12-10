@@ -403,7 +403,7 @@ fn roto_24_frame_crossing_occlusion_resists_background_and_occluder_leakage() {
                 let px = x as f32 + 0.5;
                 let py = y as f32 + 0.5;
                 let in_subject =
-                    px >= subj_left - 2.0 && px <= subj_right + 2.0 && py >= 24.0 && py <= 72.0;
+                    px >= subj_left - 2.0 && px <= subj_right + 2.0 && (24.0..=72.0).contains(&py);
                 if !in_subject {
                     non_subject_samples += 1;
                     if polygon_contains(&key.value, [px, py]) {

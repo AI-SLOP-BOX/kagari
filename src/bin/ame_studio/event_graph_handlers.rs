@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_graph_timeline_action(
         &mut self,
         action_name: &str,
@@ -607,6 +607,10 @@ impl AfterEffectsStudio {
                 self.toggle_motion_sketch();
                 Ok(Some(false))
             }
+            _ if self.handle_pro_assistant_action(action_name) => Ok(Some(false)),
+            _ if self.handle_comp_assistant_action(action_name) => Ok(Some(false)),
+            _ if self.handle_motion_assistant_action(action_name) => Ok(Some(false)),
+            _ if self.handle_graph_assistant_action(action_name) => Ok(Some(false)),
             _ => Ok(None),
         }
     }

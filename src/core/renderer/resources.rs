@@ -28,7 +28,10 @@ impl WgpuRenderer {
     pub(super) fn rebuild_combined_bind_group(&self) -> wgpu::BindGroup {
         let mask_view = self.mask_view.as_ref().unwrap_or(&self.dummy_mask_view);
         let shadow_view = self.shadow_view.as_ref().unwrap_or(&self.dummy_shadow_view);
-        let backdrop_view = self.backdrop_view.as_ref().unwrap_or(&self.dummy_matte_view);
+        let backdrop_view = self
+            .backdrop_view
+            .as_ref()
+            .unwrap_or(&self.dummy_matte_view);
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             layout: &self.combined_bind_group_layout,
             entries: &[
@@ -145,8 +148,8 @@ impl WgpuRenderer {
                 view_formats: &[],
             });
             let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-            let bind_group = std::sync::Arc::new(self.device.create_bind_group(
-                &wgpu::BindGroupDescriptor {
+            let bind_group =
+                std::sync::Arc::new(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                     layout: &self.texture_bind_group_layout,
                     entries: &[
                         wgpu::BindGroupEntry {
@@ -167,8 +170,7 @@ impl WgpuRenderer {
                         },
                     ],
                     label: Some(bg_label),
-                },
-            ));
+                }));
             (texture, view, bind_group)
         };
         let (ta, va, bga) = create_scratch("Layer Scratch A", "scratch_a_bind_group");

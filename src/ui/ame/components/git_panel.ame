@@ -12,7 +12,7 @@ component GitVersionPanel() {
             Caption("{t.branch_lbl} {git_branch}")
             If(git_dirty) { Caption("{t.git_dirty}") } else { Caption("{t.git_clean}") }
             Spacer
-            IconButton("refresh", action: git_refresh_status, tone: ghost, size: small)
+            IconButton("refresh", action: git_refresh_status, tone: ghost, size: small).tooltip("Refresh Git Status")
           }
           Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
             Caption("{git_diff_summary}")
@@ -31,12 +31,14 @@ component GitVersionPanel() {
           }
           If(git_status_feedback != "") { Caption("{git_status_feedback}") }
           If(has_git_commits) {
-            ForEach(git_commits, item, key: hash, height: 140, row_height: 36, overscan: 4) {
-              HStack(spacing: 6, align_items: center) {
-                Caption("{item.short_hash}")
-                Grow(1) { Text("{item.subject}", size: 12) }
-                Caption("{item.date}")
-                Button("{t.git_restore}", action: git_restore_commit, tone: ghost, size: small)
+            ForEach(git_commits, item, key: hash, height: 140, row_height: 44, overscan: 4) {
+              Surface(padding: 4, spacing: 0, radius: 4, border: true, background: "#12161f") {
+                HStack(spacing: 6, align_items: center) {
+                  Caption("{item.short_hash}")
+                  Grow(1) { Text("{item.subject}", size: 12) }
+                  Caption("{item.date}")
+                  Button("{t.git_restore}", action: git_restore_commit, tone: ghost, size: small)
+                }
               }
             }
           } else {

@@ -111,29 +111,7 @@ pub(crate) fn draw_asset_waveform(
     }
 }
 
-pub(crate) fn format_timecode(frame: u32, fps: u32) -> String {
-    let fps = fps.max(1);
-    let total_seconds = frame / fps;
-    format!(
-        "{:02}:{:02}:{:02}:{:02}",
-        total_seconds / 3600,
-        (total_seconds / 60) % 60,
-        total_seconds % 60,
-        frame % fps
-    )
-}
-
-pub(crate) fn format_duration_seconds(frames: u32, fps: u32) -> String {
-    let seconds = f64::from(frames) / f64::from(fps.max(1));
-    if seconds.fract().abs() < 0.000_1 {
-        format!("{seconds:.0}")
-    } else {
-        format!("{seconds:.2}")
-            .trim_end_matches('0')
-            .trim_end_matches('.')
-            .to_owned()
-    }
-}
+pub(crate) use kagari_vfx::timecode::{format_duration_seconds, format_timecode};
 
 pub(crate) fn format_timeline_seconds(frame: u64, fps: u32) -> String {
     let total_seconds = frame / u64::from(fps.max(1));

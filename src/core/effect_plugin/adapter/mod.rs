@@ -442,7 +442,7 @@ impl RenderEffectPlugin for EnumEffectPlugin {
                 let phase = (((frame as f32 * speed.evaluate(frame) + seed.evaluate(frame))
                     * 12.9898)
                     .sin()
-                    * 43758.5453)
+                    * 43_758.547)
                     .fract();
                 params.sim_p1 = 1.0 + (phase - 0.5) * 2.0 * (amount.evaluate(frame) / 100.0);
             }
@@ -528,10 +528,7 @@ impl RenderEffectPlugin for EnumEffectPlugin {
                 params.sim_p2 = angle_deg.evaluate(frame).to_radians();
             }
             EffectType::FilmEmulation {
-                lift,
-                gamma,
-                gain,
-                ..
+                lift, gamma, gain, ..
             } => {
                 params.sim_enabled = 3;
                 params.sim_type = 29;
@@ -597,9 +594,7 @@ pub(crate) use gpu_slots::has_wgsl_shader_effect;
 pub fn wgsl_shader_effect_supported(effect: &EffectType) -> bool {
     has_wgsl_shader_effect(effect)
 }
-pub use gpu_slots::{
-    GpuEffectSlot, gpu_preview_effect_slot, gpu_preview_effect_supported,
-};
+pub use gpu_slots::{gpu_preview_effect_slot, gpu_preview_effect_supported, GpuEffectSlot};
 
 /// Evaluate all active plugins on a layer's effects into a single EffectParams.
 pub fn evaluate_effects(effects: &[crate::core::timeline::Effect], frame: u32) -> EffectParams {

@@ -94,8 +94,8 @@ fn load_locales(locales_dir: &Path) -> Vec<LocaleCatalog> {
             .expect("locale file stem")
             .to_owned();
         let raw = std::fs::read_to_string(&path).expect("read locale json");
-        let parsed: serde_json::Value =
-            serde_json::from_str(&raw).unwrap_or_else(|e| panic!("invalid JSON in {}: {e}", path.display()));
+        let parsed: serde_json::Value = serde_json::from_str(&raw)
+            .unwrap_or_else(|e| panic!("invalid JSON in {}: {e}", path.display()));
         let obj = parsed
             .as_object()
             .unwrap_or_else(|| panic!("{} must be a JSON object", path.display()));

@@ -115,10 +115,7 @@ impl WgpuRenderer {
                 let mut spec_bytes = Vec::with_capacity(band_count * 4);
                 for b in 0..band_count {
                     let amp = crate::core::expression_engine::get_audio_spectrum_band_for_range(
-                        b,
-                        band_count,
-                        start_freq,
-                        end_freq,
+                        b, band_count, start_freq, end_freq,
                     )
                     .clamp(0.0, 1.0);
                     let v = (amp * 255.0).round() as u8;
@@ -172,7 +169,9 @@ impl WgpuRenderer {
                             },
                             wgpu::BindGroupEntry {
                                 binding: 2,
-                                resource: wgpu::BindingResource::TextureView(&self.dummy_shadow_view),
+                                resource: wgpu::BindingResource::TextureView(
+                                    &self.dummy_shadow_view,
+                                ),
                             },
                             wgpu::BindGroupEntry {
                                 binding: 3,
@@ -251,14 +250,8 @@ impl WgpuRenderer {
                 )
             });
             matte_comp.layers.push(matte_layer);
-            let matte_pixels = self.render_frame_to_rgba8_gpu(
-                &matte_comp,
-                frame,
-                width,
-                height,
-                0.0,
-                0,
-            )?;
+            let matte_pixels =
+                self.render_frame_to_rgba8_gpu(&matte_comp, frame, width, height, 0.0, 0)?;
             let matte_rgba = if let Some((_, channel)) = set_matte_info {
                 use crate::core::set_matte::MatteSourceChannel;
                 let mut out = Vec::with_capacity(matte_pixels.len());
@@ -268,10 +261,11 @@ impl WgpuRenderer {
                         MatteSourceChannel::Red => chunk[0],
                         MatteSourceChannel::Green => chunk[1],
                         MatteSourceChannel::Blue => chunk[2],
-                        MatteSourceChannel::Luminance => (0.2126 * chunk[0] as f32
-                            + 0.7152 * chunk[1] as f32
-                            + 0.0722 * chunk[2] as f32)
-                            as u8,
+                        MatteSourceChannel::Luminance => {
+                            (0.2126 * chunk[0] as f32
+                                + 0.7152 * chunk[1] as f32
+                                + 0.0722 * chunk[2] as f32) as u8
+                        }
                         MatteSourceChannel::Lightness => {
                             let max_c = chunk[0].max(chunk[1]).max(chunk[2]) as u16;
                             let min_c = chunk[0].min(chunk[1]).min(chunk[2]) as u16;
@@ -337,7 +331,10 @@ impl WgpuRenderer {
             let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
             let mask_view = self.mask_view.as_ref().unwrap_or(&self.dummy_mask_view);
             let shadow_view = self.shadow_view.as_ref().unwrap_or(&self.dummy_shadow_view);
-            let backdrop_view = self.backdrop_view.as_ref().unwrap_or(&self.dummy_matte_view);
+            let backdrop_view = self
+                .backdrop_view
+                .as_ref()
+                .unwrap_or(&self.dummy_matte_view);
             let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 layout: &self.combined_bind_group_layout,
                 entries: &[

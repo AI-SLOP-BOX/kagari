@@ -3,7 +3,7 @@ use super::*;
 const MAX_SUBTITLE_FILE_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_SUBTITLE_CUES: usize = 20_000;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn toggle_selected_text_on_path(&mut self) {
         let Some(id) = self.selected_layer_id.clone() else {
             return;
@@ -375,8 +375,7 @@ pub(crate) fn text_animator_parameter_range(field: &str) -> (f32, f32) {
     }
 }
 
-impl AfterEffectsStudio {
-
+impl KagariStudio {
     pub(crate) fn update_selected_text_property(&mut self, field: &str, input: &str) {
         let Some(id) = self.selected_layer_id.clone() else {
             return;

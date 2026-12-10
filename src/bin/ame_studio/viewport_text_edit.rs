@@ -10,7 +10,12 @@ fn char_to_byte(text: &str, char_idx: usize) -> usize {
         .unwrap_or(text.len())
 }
 
-fn replace_char_range(text: &mut String, start_char: usize, end_char: usize, insert: &str) -> usize {
+fn replace_char_range(
+    text: &mut String,
+    start_char: usize,
+    end_char: usize,
+    insert: &str,
+) -> usize {
     let char_len = text.chars().count();
     let s = start_char.min(char_len);
     let e = end_char.min(char_len).max(s);
@@ -48,7 +53,7 @@ fn rotate_local_offset(x: f64, y: f64, rot_rad: f64) -> (f64, f64) {
     (x * cos - y * sin, x * sin + y * cos)
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     fn selected_unlocked_text(&self) -> Option<&str> {
         let id = self.selected_layer_id.as_deref()?;
         self.project_model
@@ -160,9 +165,11 @@ impl AfterEffectsStudio {
             .iter_mut()
             .find(|l| l.id == layer_id && !l.locked)
         {
-            if let kagari_vfx::core::timeline::LayerType::Text { text, .. } = &mut layer.layer_type {
+            if let kagari_vfx::core::timeline::LayerType::Text { text, .. } = &mut layer.layer_type
+            {
                 let len = text.chars().count();
-                let (s, e) = selected_range(cursor, anchor, len).unwrap_or((cursor.min(len), cursor.min(len)));
+                let (s, e) = selected_range(cursor, anchor, len)
+                    .unwrap_or((cursor.min(len), cursor.min(len)));
                 cursor = replace_char_range(text, s, e, snippet);
                 changed = true;
             }
@@ -192,7 +199,8 @@ impl AfterEffectsStudio {
             .iter_mut()
             .find(|l| l.id == layer_id && !l.locked)
         {
-            if let kagari_vfx::core::timeline::LayerType::Text { text, .. } = &mut layer.layer_type {
+            if let kagari_vfx::core::timeline::LayerType::Text { text, .. } = &mut layer.layer_type
+            {
                 let len = text.chars().count();
                 if let Some((s, e)) = selected_range(cursor, anchor, len) {
                     cursor = replace_char_range(text, s, e, "");
@@ -273,7 +281,11 @@ impl AfterEffectsStudio {
             }
             "arrowleft" | "named(arrowleft)" => {
                 let target = if !event.modifiers.shift {
-                    if let Some((s, _)) = selected_range(self.viewport_text_cursor, self.viewport_text_anchor, char_len) {
+                    if let Some((s, _)) = selected_range(
+                        self.viewport_text_cursor,
+                        self.viewport_text_anchor,
+                        char_len,
+                    ) {
                         s
                     } else {
                         self.viewport_text_cursor.saturating_sub(1)
@@ -286,7 +298,11 @@ impl AfterEffectsStudio {
             }
             "arrowright" | "named(arrowright)" => {
                 let target = if !event.modifiers.shift {
-                    if let Some((_, e)) = selected_range(self.viewport_text_cursor, self.viewport_text_anchor, char_len) {
+                    if let Some((_, e)) = selected_range(
+                        self.viewport_text_cursor,
+                        self.viewport_text_anchor,
+                        char_len,
+                    ) {
                         e
                     } else {
                         self.viewport_text_cursor.saturating_add(1).min(char_len)
@@ -430,14 +446,18 @@ impl AfterEffectsStudio {
         if let (Some((left, top, scale_x, scale_y)), Some(text)) =
             (self.viewport_mapping, self.selected_unlocked_text())
         {
-            if let Some((sel_s, sel_e)) =
-                selected_range(self.viewport_text_cursor, self.viewport_text_anchor, text.chars().count())
-            {
-                if let Some(layer) = self
-                    .selected_layer_id
-                    .as_deref()
-                    .and_then(|id| self.project_model.active_composition().layers.iter().find(|l| l.id == id))
-                {
+            if let Some((sel_s, sel_e)) = selected_range(
+                self.viewport_text_cursor,
+                self.viewport_text_anchor,
+                text.chars().count(),
+            ) {
+                if let Some(layer) = self.selected_layer_id.as_deref().and_then(|id| {
+                    self.project_model
+                        .active_composition()
+                        .layers
+                        .iter()
+                        .find(|l| l.id == id)
+                }) {
                     if let kagari_vfx::core::timeline::LayerType::Text {
                         font_size,
                         font_family,
@@ -451,13 +471,8 @@ impl AfterEffectsStudio {
                         let rot = f64::from(layer.transform.rotation.evaluate(self.current_frame))
                             .to_radians();
                         let sx = (scale_x * f64::from(scale[0]) / 100.0).abs().max(0.1);
-                        let (_, positions) = measure_text_layout(
-                            font_family,
-                            text,
-                            *font_size,
-                            *tracking,
-                            *leading,
-                        );
+                        let (_, positions) =
+                            measure_text_layout(font_family, text, *font_size, *tracking, *leading);
                         let l0 = positions.get(sel_s).map(|p| p.0).unwrap_or(0);
                         let l1 = positions.get(sel_e).map(|p| p.0).unwrap_or(l0);
                         for line in l0..=l1 {
@@ -467,8 +482,14 @@ impl AfterEffectsStudio {
                                 .map(|(_, x)| *x)
                                 .collect();
                             let x0_local = line_xs.first().copied().unwrap_or(0.0) * sx;
-                            let x1_local = line_xs.last().copied().unwrap_or(0.0).max(line_xs.first().copied().unwrap_or(0.0) + 6.0) * sx;
-                            let (ox, oy) = rotate_local_offset(x0_local, (line as f64 - 0.5) * caret_h, rot);
+                            let x1_local = line_xs
+                                .last()
+                                .copied()
+                                .unwrap_or(0.0)
+                                .max(line_xs.first().copied().unwrap_or(0.0) + 6.0)
+                                * sx;
+                            let (ox, oy) =
+                                rotate_local_offset(x0_local, (line as f64 - 0.5) * caret_h, rot);
                             let rx0 = left + f64::from(pos[0]) * scale_x + ox;
                             let ry = top + f64::from(pos[1]) * scale_y + oy;
                             scene.fill(
@@ -476,7 +497,12 @@ impl AfterEffectsStudio {
                                 Affine::IDENTITY,
                                 Color::from_rgba8(245, 140, 75, 76),
                                 None,
-                                &Rect::new(rx0, ry, rx0 + (x1_local - x0_local).max(4.0), ry + caret_h),
+                                &Rect::new(
+                                    rx0,
+                                    ry,
+                                    rx0 + (x1_local - x0_local).max(4.0),
+                                    ry + caret_h,
+                                ),
                             );
                         }
                     }

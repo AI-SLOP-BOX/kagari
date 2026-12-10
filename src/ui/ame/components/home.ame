@@ -1,10 +1,18 @@
 component HomeHeader() {
     If(ui_locale != "") {
     VStack(spacing: 14) {
-      VStack(spacing: 4) {
-        Text("{t.home_title}", size: 26).weight(bold)
-        Text("{t.home_subtitle}", size: 14)
-      }
+      Surface(padding: 14, spacing: 0, radius: 10, border: true, background: "#12161f") {
+        Wrap(item_spacing: 12, line_spacing: 8) {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 24 24'><rect x='1' y='1' width='22' height='22' rx='6' fill='#1c2129' stroke='#ff8a2a' stroke-width='1.5'/><path d='M12 4.5L17.5 12L12 19.5L6.5 12Z' fill='#ff8a2a'/><path d='M12 8.5L14.8 12L12 15.5L9.2 12Z' fill='#ffd180'/></svg>", 44, 44)
+          VStack(spacing: 3) {
+            Text("{t.home_title}", size: 24).weight(bold)
+            Text("{t.home_subtitle}", size: 13)
+          }
+          Surface(padding: 5, spacing: 0, radius: 6, border: true, background: "#1a2230") {
+            Caption("GPU · Node VFX")
+          }
+        }
+      }.material(GlassCard)
       If(narrow) {
         VStack(spacing: 10) {
           HomeActionNewCard()
@@ -25,13 +33,11 @@ component HomeHeader() {
 component HomeActionNewCard() {
     If(ui_locale != "") {
     HitArea("new_project", action: new_project) { Card(padding: 12, spacing: 6) {
-        HStack(spacing: 10, align_items: center) {
+        Wrap(item_spacing: 10, line_spacing: 6) {
           Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect width='44' height='44' rx='10' fill='#282e39'/><path d='M22 15v14M15 22h14' stroke='#e2e8f0' stroke-width='2.2' stroke-linecap='round'/></svg>", 44, 44)
-          Grow(1) {
-            VStack(spacing: 3) {
-              Text("{t.home_new_project}", size: 16).weight(semibold)
-              Text("{t.home_new_project_sub}", size: 13)
-            }
+          VStack(spacing: 3) {
+            Text("{t.home_new_project}", size: 16).weight(semibold)
+            Text("{t.home_new_project_sub}", size: 13)
           }
           Button("{t.home_create_btn}", action: new_project, tone: ghost, size: small)
         }
@@ -42,13 +48,11 @@ component HomeActionNewCard() {
 component HomeActionOpenCard() {
     If(ui_locale != "") {
     HitArea("open_project", action: open_project) { Card(padding: 12, spacing: 6) {
-        HStack(spacing: 10, align_items: center) {
+        Wrap(item_spacing: 10, line_spacing: 6) {
           Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect width='44' height='44' rx='10' fill='#282e39'/><path d='M14 17a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2z' fill='none' stroke='#e2e8f0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>", 44, 44)
-          Grow(1) {
-            VStack(spacing: 3) {
-              Text("{t.home_open_project}", size: 16).weight(semibold)
-              Text("{t.home_open_project_sub}", size: 13)
-            }
+          VStack(spacing: 3) {
+            Text("{t.home_open_project}", size: 16).weight(semibold)
+            Text("{t.home_open_project_sub}", size: 13)
           }
           Button("{t.home_browse_btn}", action: open_project, tone: ghost, size: small)
         }
@@ -59,13 +63,11 @@ component HomeActionOpenCard() {
 component HomeActionDemoCard() {
     If(ui_locale != "") {
     HitArea("load_demo_vfx_scene", action: load_demo_vfx_scene) { Card(padding: 12, spacing: 6) {
-        HStack(spacing: 10, align_items: center) {
+        Wrap(item_spacing: 10, line_spacing: 6) {
           Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect width='44' height='44' rx='10' fill='#282018' stroke='#ff8a2a' stroke-width='1.4'/><path d='M22 11l2.8 7.2L32 21l-7.2 2.8L22 31l-2.8-7.2L12 21l7.2-2.8z' fill='#ff8a2a'/></svg>", 44, 44)
-          Grow(1) {
-            VStack(spacing: 3) {
-              Text("{t.home_vfx_demo}", size: 16).weight(semibold)
-              Text("{t.home_vfx_demo_sub}")
-            }
+          VStack(spacing: 3) {
+            Text("{t.home_vfx_demo}", size: 16).weight(semibold)
+            Text("{t.home_vfx_demo_sub}")
           }
           Button("{t.home_try_btn}", action: load_demo_vfx_scene, tone: primary, size: small)
         }
@@ -85,17 +87,15 @@ component RecentCardsGrid() {
       }
       If(has_recent_1) {
         Card(padding: 12, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
-          HStack(spacing: 14, align_items: center) {
+          Wrap(item_spacing: 14, line_spacing: 8) {
             ZStack {
               Svg("<svg xmlns='http://www.w3.org/2000/svg' width='144' height='81' viewBox='0 0 144 81'><defs><linearGradient id='rg' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#212734'/><stop offset='100%' stop-color='#131720'/></linearGradient></defs><rect x='0.5' y='0.5' width='143' height='80' rx='6' fill='url(#rg)' stroke='#343b48'/><g transform='translate(58,27)' fill='none' stroke='#7c8798' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='4' width='24' height='18' rx='2.5'/><path d='M8 4v18M20 4v18M2 10h6M2 16h6M20 10h6M20 16h6'/></g></svg>", 144, 81)
               AssetImage("kagari.home.recent.1", 1, 144, 81)
             }
-            Grow(1) {
-              VStack(spacing: 4) {
-                Text("{recent_1_name}", size: 16).weight(semibold)
-                Text("{recent_1_res} · {recent_1_layers}{t.layers_suffix}", size: 13)
-                Caption("{t.home_last_updated} {recent_1_date}")
-              }
+            VStack(spacing: 4) {
+              Text("{recent_1_name}", size: 16).weight(semibold)
+              Text("{recent_1_res} · {recent_1_layers}{t.layers_suffix}", size: 13)
+              Caption("{t.home_last_updated} {recent_1_date}")
             }
             Button("{t.resume_editing}", action: open_recent_1, tone: primary, size: small)
           }

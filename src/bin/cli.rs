@@ -2,6 +2,8 @@ use clap::Parser;
 use kagari_vfx::core::software_renderer::render_frame_to_pixels;
 use kagari_vfx::core::timeline::{Composition, Project};
 
+#[path = "cli/ai.rs"]
+mod ai;
 #[path = "cli/args.rs"]
 mod args;
 #[path = "cli/mocap.rs"]

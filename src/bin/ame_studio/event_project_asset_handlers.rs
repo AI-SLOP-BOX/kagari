@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_project_asset_action(
         &mut self,
         action_name: &str,
@@ -23,6 +23,12 @@ impl AfterEffectsStudio {
             ("place_project_asset_fill", _) => {
                 if let Some(id) = self.selected_project_asset_id.clone() {
                     self.place_project_asset(&id, true);
+                };
+                true
+            }
+            ("place_selected_project_asset_at_playhead", _) => {
+                if let Some(id) = self.selected_project_asset_id.clone() {
+                    self.place_project_asset_at(&id, false, Some(self.current_frame));
                 };
                 true
             }

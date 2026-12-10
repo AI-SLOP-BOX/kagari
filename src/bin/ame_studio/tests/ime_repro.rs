@@ -9,7 +9,7 @@ fn studio_textfield_japanese_ime_preedit_commit_backspace_roundtrip() {
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
-            let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+            let mut app = KagariStudio::new().expect("studio should initialize");
             invoke(&mut app, "back_to_editor", None);
             invoke(&mut app, "workspace_text", None);
             invoke(&mut app, "add_text_layer", None);
@@ -28,7 +28,7 @@ fn studio_textfield_japanese_ime_preedit_commit_backspace_roundtrip() {
                     height: 900,
                 },
             )
-            .expect("UiTestHarness should build for AfterEffectsStudio");
+            .expect("UiTestHarness should build for KagariStudio");
 
             let found = harness
                 .type_text_in_field("テキストを入力", "a")
@@ -98,7 +98,7 @@ fn studio_textfield_japanese_ime_preedit_commit_backspace_roundtrip() {
 
 #[test]
 fn viewport_inline_ime_preedit_advances_cursor_area_and_handles_commit_backspace() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     app.screen = Screen::Editor;
     app.selected_tool = "Text";
     app.viewport_mapping = Some((40.0, 20.0, 1.0, 1.0));
@@ -162,7 +162,7 @@ fn viewport_inline_ime_preedit_advances_cursor_area_and_handles_commit_backspace
 
 #[test]
 fn shortcuts_and_destructive_named_keys_are_ignored_while_text_field_focused() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     invoke(&mut app, "back_to_editor", None);
     invoke(&mut app, "workspace_text", None);
     invoke(&mut app, "add_text_layer", None);
@@ -176,7 +176,7 @@ fn shortcuts_and_destructive_named_keys_are_ignored_while_text_field_focused() {
             height: 900,
         },
     )
-    .expect("UiTestHarness should build for AfterEffectsStudio");
+    .expect("UiTestHarness should build for KagariStudio");
     assert!(
         harness
             .type_text_in_field("テキストを入力", "a")
@@ -198,7 +198,12 @@ fn shortcuts_and_destructive_named_keys_are_ignored_while_text_field_focused() {
         "tool shortcuts must not fire while a text field owns focus"
     );
     assert_eq!(
-        harness.app().project_model.active_composition().layers.len(),
+        harness
+            .app()
+            .project_model
+            .active_composition()
+            .layers
+            .len(),
         layers_before,
         "Backspace in a text field must not delete layers"
     );
@@ -206,7 +211,7 @@ fn shortcuts_and_destructive_named_keys_are_ignored_while_text_field_focused() {
 
 #[test]
 fn primary_shortcuts_do_not_hijack_viewport_text_editing() {
-    let mut app = AfterEffectsStudio::new().expect("studio should initialize");
+    let mut app = KagariStudio::new().expect("studio should initialize");
     app.screen = Screen::Editor;
     invoke(&mut app, "add_shape_layer", None);
     invoke(&mut app, "add_text_layer", None);

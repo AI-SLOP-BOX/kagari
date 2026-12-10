@@ -78,7 +78,9 @@ fn copy_into_footage(
 
 /// Copies a directory tree (typically a pre-extracted frame cache) into `dest`.
 fn copy_dir_tree(src: &Path, dest: &Path) -> usize {
-    let Ok(entries) = std::fs::read_dir(src) else { return 0; };
+    let Ok(entries) = std::fs::read_dir(src) else {
+        return 0;
+    };
     let mut copied = 0usize;
     for entry in entries.flatten() {
         let path = entry.path();
@@ -114,20 +116,40 @@ fn collect_composition(
             | LayerType::Audio { path, .. }
             | LayerType::Model3D { path, .. } => {
                 if let Some(rel) = copy_into_footage(
-                    path, source_base_dir, footage_dir, copied_map, copied_assets, missing_assets,
+                    path,
+                    source_base_dir,
+                    footage_dir,
+                    copied_map,
+                    copied_assets,
+                    missing_assets,
                 ) {
                     *path = rel;
                 }
             }
-            LayerType::Video { source, frames_dir, audio_wav, .. } => {
+            LayerType::Video {
+                source,
+                frames_dir,
+                audio_wav,
+                ..
+            } => {
                 if let Some(rel) = copy_into_footage(
-                    source, source_base_dir, footage_dir, copied_map, copied_assets, missing_assets,
+                    source,
+                    source_base_dir,
+                    footage_dir,
+                    copied_map,
+                    copied_assets,
+                    missing_assets,
                 ) {
                     *source = rel;
                 }
                 if let Some(wav) = audio_wav {
                     if let Some(rel) = copy_into_footage(
-                        wav, source_base_dir, footage_dir, copied_map, copied_assets, missing_assets,
+                        wav,
+                        source_base_dir,
+                        footage_dir,
+                        copied_map,
+                        copied_assets,
+                        missing_assets,
                     ) {
                         *wav = rel;
                     }
@@ -137,13 +159,18 @@ fn collect_composition(
                 if !trimmed.is_empty() {
                     let raw = Path::new(trimmed);
                     let resolved = if raw.is_relative() {
-                        source_base_dir.map(|base| base.join(raw)).unwrap_or_else(|| raw.to_path_buf())
+                        source_base_dir
+                            .map(|base| base.join(raw))
+                            .unwrap_or_else(|| raw.to_path_buf())
                     } else {
                         raw.to_path_buf()
                     };
                     if resolved.is_dir() {
-                        let name = resolved.file_name().and_then(|n| n.to_str())
-                            .unwrap_or("frames").to_owned();
+                        let name = resolved
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("frames")
+                            .to_owned();
                         let mut dest_name = name.clone();
                         let mut counter = 1usize;
                         while footage_dir.join(&dest_name).exists() {
@@ -163,7 +190,12 @@ fn collect_composition(
         for effect in &mut layer.effects {
             if let EffectType::ColorGradeLUT { lut_path, .. } = &mut effect.effect_type {
                 if let Some(rel) = copy_into_footage(
-                    lut_path, source_base_dir, footage_dir, copied_map, copied_assets, missing_assets,
+                    lut_path,
+                    source_base_dir,
+                    footage_dir,
+                    copied_map,
+                    copied_assets,
+                    missing_assets,
                 ) {
                     *lut_path = rel;
                 }
@@ -171,8 +203,15 @@ fn collect_composition(
         }
     }
     for child in &mut composition.sub_compositions {
-        collect_composition(child, source_base_dir, footage_dir, copied_map,
-            copied_assets, missing_assets, depth + 1);
+        collect_composition(
+            child,
+            source_base_dir,
+            footage_dir,
+            copied_map,
+            copied_assets,
+            missing_assets,
+            depth + 1,
+        );
     }
 }
 
@@ -214,8 +253,13 @@ pub fn collect_project_files(
 
     for comp in &mut collected.compositions {
         collect_composition(
-            comp, source_base_dir, &footage_dir, &mut copied_map,
-            &mut copied_assets, &mut missing_assets, 0,
+            comp,
+            source_base_dir,
+            &footage_dir,
+            &mut copied_map,
+            &mut copied_assets,
+            &mut missing_assets,
+            0,
         );
     }
 
@@ -350,12 +394,17 @@ mod tests {
             10,
         );
         precomp.layers.push(Layer::new(
-            "pc1".to_owned(), "Precomp image".to_owned(),
-            LayerType::Image { path: precomp_image.to_string_lossy().into_owned() }, 10,
+            "pc1".to_owned(),
+            "Precomp image".to_owned(),
+            LayerType::Image {
+                path: precomp_image.to_string_lossy().into_owned(),
+            },
+            10,
         ));
         proj.active_composition_mut().sub_compositions.push(precomp);
 
-        let report = collect_project_files(&proj, Some(&proj_path), &dest_dir, "bundle.json").unwrap();
+        let report =
+            collect_project_files(&proj, Some(&proj_path), &dest_dir, "bundle.json").unwrap();
         assert!(report.copied_assets >= 5);
         assert_eq!(report.missing_assets, 0);
         assert!(dest_dir.join("footage/clip.mp4").exists());
@@ -375,7 +424,10 @@ mod tests {
             .find(|l| l.id == "v1")
             .unwrap();
         if let LayerType::Video {
-            source, frames_dir, audio_wav, ..
+            source,
+            frames_dir,
+            audio_wav,
+            ..
         } = &l.layer_type
         {
             assert_eq!(source, "footage/clip.mp4");

@@ -37,8 +37,7 @@ autosave/
 
 fn git_cmd(dir: &Path) -> Command {
     let mut cmd = Command::new("git");
-    cmd.current_dir(dir)
-        .env("GIT_TERMINAL_PROMPT", "0");
+    cmd.current_dir(dir).env("GIT_TERMINAL_PROMPT", "0");
     cmd
 }
 
@@ -60,10 +59,10 @@ fn run_git_output(dir: &Path, args: &[&str]) -> Result<String, String> {
 
 pub fn init_project_git_repo(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("ディレクトリ作成失敗: {e}"))?;
-    if run_git_output(dir, &["rev-parse", "--is-inside-work-tree"]).is_err() {
-        if run_git_output(dir, &["init", "-b", "main"]).is_err() {
-            run_git_output(dir, &["init"])?;
-        }
+    if run_git_output(dir, &["rev-parse", "--is-inside-work-tree"]).is_err()
+        && run_git_output(dir, &["init", "-b", "main"]).is_err()
+    {
+        run_git_output(dir, &["init"])?;
     }
     let ignore_path = dir.join(".gitignore");
     if !ignore_path.exists() {
@@ -129,9 +128,7 @@ pub fn checkout_commit_to_project_file(
     if clean_rev.is_empty() || clean_rev.starts_with('-') {
         return Err("有効なコミットハッシュを指定してください".to_owned());
     }
-    let rel = project_file
-        .strip_prefix(dir)
-        .unwrap_or(project_file);
+    let rel = project_file.strip_prefix(dir).unwrap_or(project_file);
     let rel_str = rel.to_string_lossy();
     run_git_output(dir, &["checkout", clean_rev, "--", &rel_str])?;
     Ok(())

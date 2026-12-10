@@ -396,7 +396,11 @@ mod tests {
 
         // Horizontal neighbor (20, 16) should receive anamorphic streak + red halation
         let horiz = (16 * w + 20) as usize * 4;
-        assert!(out[horiz] > 0.05, "expected horizontal glow/streak, got {}", out[horiz]);
+        assert!(
+            out[horiz] > 0.05,
+            "expected horizontal glow/streak, got {}",
+            out[horiz]
+        );
         // Red channel should exceed blue due to film halation + warm tint
         assert!(out[horiz] > out[horiz + 2]);
     }

@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_composition_action(
         &mut self,
         name: &str,
@@ -125,7 +125,7 @@ impl AfterEffectsStudio {
                 true
             }
             ("select_composition_bit_depth", Some(ActionValue::Text(label))) => {
-                self.set_composition_bit_depth(&label);
+                self.set_composition_bit_depth(label);
                 true
             }
             ("composition_cycle_working_space", _) => {
@@ -133,7 +133,7 @@ impl AfterEffectsStudio {
                 true
             }
             ("select_composition_working_space", Some(ActionValue::Text(label))) => {
-                self.set_composition_working_space(&label);
+                self.set_composition_working_space(label);
                 true
             }
             ("composition_name_changed", Some(ActionValue::Text(val))) => {
@@ -185,6 +185,18 @@ impl AfterEffectsStudio {
             }
             ("composition_zoom_fit", _) => {
                 self.zoom = "100%".to_owned();
+                self.zoom_manually_adjusted = true;
+                self.viewport_pan = [0.0, 0.0];
+                true
+            }
+            ("composition_zoom_50", _) => {
+                self.zoom = "50%".to_owned();
+                self.zoom_manually_adjusted = true;
+                self.viewport_pan = [0.0, 0.0];
+                true
+            }
+            ("composition_zoom_200", _) => {
+                self.zoom = "200%".to_owned();
                 self.zoom_manually_adjusted = true;
                 self.viewport_pan = [0.0, 0.0];
                 true

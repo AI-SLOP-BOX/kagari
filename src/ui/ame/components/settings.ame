@@ -43,7 +43,7 @@ component SettingsExperimentalNav() { If(ui_locale != "") { HitArea("settings_ex
 component SettingsSidebar() {
   Surface(padding: 12, spacing: 10, radius: 0, border: false, background: "#14181f") {
     VStack(spacing: 10) {
-      TextField(settings_search, "{t.settings_search_ph}", action: settings_search_changed).frame(height: 30)
+      TextField(settings_search, "{t.settings_search_ph}", action: settings_search_changed).frame(height: 36)
       VStack(spacing: 2) {
         If(settings_show_general) { SettingsGeneralNav() }
         If(settings_show_performance) { SettingsPerformanceNav() }

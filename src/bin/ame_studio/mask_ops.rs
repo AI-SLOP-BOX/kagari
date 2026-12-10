@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn update_selected_mask_value(&mut self, input: &str, channel: MaskValueChannel) {
         let Ok(mut value) = input.trim().parse::<f32>() else {
             return;
@@ -255,8 +255,11 @@ impl AfterEffectsStudio {
                 }
             }
 
-            let saved_enabled: Vec<bool> =
-                comp.layers[layer_idx].masks.iter().map(|m| m.enabled).collect();
+            let saved_enabled: Vec<bool> = comp.layers[layer_idx]
+                .masks
+                .iter()
+                .map(|m| m.enabled)
+                .collect();
             for m in &mut comp.layers[layer_idx].masks {
                 m.enabled = false;
             }
@@ -337,8 +340,10 @@ impl AfterEffectsStudio {
             },
             duration,
         );
-        fill_layer.transform.position =
-            kagari_vfx::core::timeline::Animatable::new_constant([width as f32 * 0.5, height as f32 * 0.5]);
+        fill_layer.transform.position = kagari_vfx::core::timeline::Animatable::new_constant([
+            width as f32 * 0.5,
+            height as f32 * 0.5,
+        ]);
         comp.add_layer(fill_layer);
         self.selected_layer_id = Some(fill_id);
         self.mark_project_changed();

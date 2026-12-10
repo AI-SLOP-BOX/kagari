@@ -9,6 +9,8 @@ impl WgpuRenderer {
                 concat!(
                     include_str!("../shader/types.wgsl"),
                     include_str!("../shader/sampling.wgsl"),
+                    include_str!("../shader/extended_effects_a.wgsl"),
+                    include_str!("../shader/extended_effects_b.wgsl"),
                     include_str!("../shader/layer_styles.wgsl"),
                     include_str!("../shader/fragment.wgsl"),
                 )
@@ -424,129 +426,22 @@ impl WgpuRenderer {
                 push_constant_ranges: &[],
             });
 
-        let create_pipeline = |label: &'static str, blend: Option<wgpu::BlendState>| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                cache: None,
-                label: Some(label),
-                layout: Some(&render_pipeline_layout),
-                vertex: wgpu::VertexState {
-                    compilation_options: Default::default(),
-                    module: &shader,
-                    entry_point: "vs_main",
-                    buffers: &[wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &[
-                            wgpu::VertexAttribute {
-                                offset: 0,
-                                shader_location: 0,
-                                format: wgpu::VertexFormat::Float32x2,
-                            },
-                            wgpu::VertexAttribute {
-                                offset: std::mem::size_of::<[f32; 2]>() as wgpu::BufferAddress,
-                                shader_location: 1,
-                                format: wgpu::VertexFormat::Float32x2,
-                            },
-                        ],
-                    }],
-                },
-                fragment: Some(wgpu::FragmentState {
-                    compilation_options: Default::default(),
-                    module: &shader,
-                    entry_point: "fs_main",
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: wgpu::TextureFormat::Rgba16Float,
-                        blend,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    strip_index_format: None,
-                    front_face: wgpu::FrontFace::Ccw,
-                    cull_mode: None,
-                    polygon_mode: wgpu::PolygonMode::Fill,
-                    unclipped_depth: false,
-                    conservative: false,
-                },
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState {
-                    count: 1,
-                    mask: !0,
-                    alpha_to_coverage_enabled: false,
-                },
-                multiview: None,
-            })
-        };
-
-        // Pipeline (Normal Source-Over ALPHA_BLENDING)
-        let render_pipeline =
-            create_pipeline("Render Pipeline", Some(wgpu::BlendState::ALPHA_BLENDING));
-
-        // Screen in premultiplied form is `D + S_premul * (1 - D)`.
-        // The shader premultiplies the source, so the source factor must use
-        // the destination color; using OneMinusSrc incorrectly implements an
-        // opacity-dependent additive blend instead of Screen.
-        let screen_blend = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::OneMinusDst,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent::OVER,
-        };
-        let render_pipeline_screen = create_pipeline("Render Pipeline Screen", Some(screen_blend));
-
-        // Add / LinearDodge in premultiplied form is `D + S_premul` for RGB and Alpha,
-        // matching software_renderer's BlendMode::Add fast-path.
-        let add_blend = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-        };
-        let render_pipeline_add = create_pipeline("Render Pipeline Add", Some(add_blend));
-
-        // Behind in premultiplied form paints only into transparent destination regions:
-        // `S_premul * (1 - D_a) + D`.
-        let behind_blend = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::OneMinusDstAlpha,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::OneMinusDstAlpha,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-        };
-        let render_pipeline_behind = create_pipeline("Render Pipeline Behind", Some(behind_blend));
-
-        // Multiply in premultiplied form:
-        // `S_premul * D + D * (1 - S_a) = S_a * (S * D) + (1 - S_a) * D`.
-        let multiply_blend = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::Dst,
-                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                operation: wgpu::BlendOperation::Add,
-            },
-        };
-        let render_pipeline_multiply =
-            create_pipeline("Render Pipeline Multiply", Some(multiply_blend));
-        let render_pipeline_replace =
-            create_pipeline("Render Pipeline Replace", Some(wgpu::BlendState::REPLACE));
+        // Pipeline (Normal Source-Over ALPHA_BLENDING) and Replace (programmable blends).
+        // Screen and Behind pipelines are created lazily on first use to cut cold-start shader compile time.
+        let render_pipeline = create_compositor_pipeline(
+            &device,
+            &render_pipeline_layout,
+            &shader,
+            "Render Pipeline",
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+        );
+        let render_pipeline_replace = create_compositor_pipeline(
+            &device,
+            &render_pipeline_layout,
+            &shader,
+            "Render Pipeline Replace",
+            Some(wgpu::BlendState::REPLACE),
+        );
 
         let custom_shader_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             entries: &[
@@ -599,11 +494,12 @@ impl WgpuRenderer {
         Self {
             device,
             queue,
+            render_shader: shader,
+            render_pipeline_layout,
             render_pipeline,
-            render_pipeline_multiply,
-            render_pipeline_screen,
-            render_pipeline_add,
-            render_pipeline_behind,
+            render_pipeline_screen: std::sync::OnceLock::new(),
+            render_pipeline_add: std::sync::OnceLock::new(),
+            render_pipeline_behind: std::sync::OnceLock::new(),
             render_pipeline_replace,
             vertex_buffer,
             index_buffer,
@@ -670,4 +566,136 @@ impl WgpuRenderer {
             preview_proxies: true,
         }
     }
+
+    pub(super) fn screen_pipeline(&self) -> &wgpu::RenderPipeline {
+        self.render_pipeline_screen.get_or_init(|| {
+            // Screen in premultiplied form is `D + S_premul * (1 - D)`.
+            let screen_blend = wgpu::BlendState {
+                color: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::OneMinusDst,
+                    dst_factor: wgpu::BlendFactor::One,
+                    operation: wgpu::BlendOperation::Add,
+                },
+                alpha: wgpu::BlendComponent::OVER,
+            };
+            create_compositor_pipeline(
+                &self.device,
+                &self.render_pipeline_layout,
+                &self.render_shader,
+                "Render Pipeline Screen",
+                Some(screen_blend),
+            )
+        })
+    }
+
+    pub(super) fn add_pipeline(&self) -> &wgpu::RenderPipeline {
+        self.render_pipeline_add.get_or_init(|| {
+            let add_blend = wgpu::BlendState {
+                color: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::One,
+                    dst_factor: wgpu::BlendFactor::One,
+                    operation: wgpu::BlendOperation::Add,
+                },
+                alpha: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::One,
+                    dst_factor: wgpu::BlendFactor::One,
+                    operation: wgpu::BlendOperation::Add,
+                },
+            };
+            create_compositor_pipeline(
+                &self.device,
+                &self.render_pipeline_layout,
+                &self.render_shader,
+                "Render Pipeline Add",
+                Some(add_blend),
+            )
+        })
+    }
+
+    pub(super) fn behind_pipeline(&self) -> &wgpu::RenderPipeline {
+        self.render_pipeline_behind.get_or_init(|| {
+            // Behind in premultiplied form paints only into transparent destination regions:
+            // `S_premul * (1 - D_a) + D`.
+            let behind_blend = wgpu::BlendState {
+                color: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::OneMinusDstAlpha,
+                    dst_factor: wgpu::BlendFactor::One,
+                    operation: wgpu::BlendOperation::Add,
+                },
+                alpha: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::OneMinusDstAlpha,
+                    dst_factor: wgpu::BlendFactor::One,
+                    operation: wgpu::BlendOperation::Add,
+                },
+            };
+            create_compositor_pipeline(
+                &self.device,
+                &self.render_pipeline_layout,
+                &self.render_shader,
+                "Render Pipeline Behind",
+                Some(behind_blend),
+            )
+        })
+    }
+}
+
+fn create_compositor_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    shader: &wgpu::ShaderModule,
+    label: &'static str,
+    blend: Option<wgpu::BlendState>,
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        cache: None,
+        label: Some(label),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            compilation_options: Default::default(),
+            module: shader,
+            entry_point: "vs_main",
+            buffers: &[wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &[
+                    wgpu::VertexAttribute {
+                        offset: 0,
+                        shader_location: 0,
+                        format: wgpu::VertexFormat::Float32x2,
+                    },
+                    wgpu::VertexAttribute {
+                        offset: std::mem::size_of::<[f32; 2]>() as wgpu::BufferAddress,
+                        shader_location: 1,
+                        format: wgpu::VertexFormat::Float32x2,
+                    },
+                ],
+            }],
+        },
+        fragment: Some(wgpu::FragmentState {
+            compilation_options: Default::default(),
+            module: shader,
+            entry_point: "fs_main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format: wgpu::TextureFormat::Rgba16Float,
+                blend,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            strip_index_format: None,
+            front_face: wgpu::FrontFace::Ccw,
+            cull_mode: None,
+            polygon_mode: wgpu::PolygonMode::Fill,
+            unclipped_depth: false,
+            conservative: false,
+        },
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState {
+            count: 1,
+            mask: !0,
+            alpha_to_coverage_enabled: false,
+        },
+        multiview: None,
+    })
 }

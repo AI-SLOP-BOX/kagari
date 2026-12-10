@@ -11,7 +11,7 @@ pub(crate) fn composition_asset_preview_cache_key(
     format!("composition:{asset_id}:{preview_revision}:{media_revision}")
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn draw_canvas_inner(
         &mut self,
         canvas_id: &str,
@@ -28,15 +28,20 @@ impl AfterEffectsStudio {
         let width = f64::from(bounds.width.max(1.0));
         let height = f64::from(bounds.height.max(1.0));
         if canvas_id == "kagari.scopes" {
-            self.draw_scopes_canvas(scene, x, y, width, height);
+            self.draw_scopes_canvas_with_text(scene, context, &bounds, x, y, width, height);
             return;
         }
         if canvas_id == "kagari.vectorscope" {
-            self.draw_vectorscope_canvas(scene, x, y, width, height);
+            self.draw_vectorscope_canvas(scene, context, &bounds, x, y, width, height);
             return;
         }
         if canvas_id == "kagari.color_wheels" {
-            self.draw_color_wheels_canvas(scene, x, y, width, height);
+            self.draw_color_wheels_canvas_with_text(scene, context, &bounds, x, y, width, height);
+            return;
+        }
+        if canvas_id == "kagari.audio_console" {
+            self.audio_console_bounds = Some((x, y, width, height));
+            self.draw_audio_console_canvas(scene, context, &bounds, x, y, width, height);
             return;
         }
         if canvas_id == "kagari.graph" {
@@ -68,37 +73,106 @@ impl AfterEffectsStudio {
                     )
                 })
                 .unwrap_or_default();
-            draw_value_graph(
+            if self.graph_speed_mode {
+                draw_speed_graph(
+                    scene,
+                    x,
+                    y,
+                    width,
+                    height,
+                    self.current_frame,
+                    duration,
+                    timeline_start,
+                    visible_frames,
+                    f64::from(self.project_fps),
+                    self.graph_channel,
+                    selected,
+                    camera,
+                    light,
+                    self.selected_mask_id.as_deref(),
+                    self.selected_effect_id.as_deref(),
+                    self.graph_effect_parameter_id.as_deref(),
+                    &keys,
+                );
+            } else {
+                draw_value_graph(
+                    scene,
+                    x,
+                    y,
+                    width,
+                    height,
+                    self.current_frame,
+                    duration,
+                    timeline_start,
+                    visible_frames,
+                    self.graph_channel,
+                    selected,
+                    camera,
+                    light,
+                    self.selected_mask_id.as_deref(),
+                    self.selected_effect_id.as_deref(),
+                    self.graph_effect_parameter_id.as_deref(),
+                    &keys,
+                );
+            }
+            draw_graph_axis_labels(
                 scene,
+                context,
+                &bounds,
                 x,
                 y,
-                width,
                 height,
-                self.current_frame,
-                duration,
-                timeline_start,
-                visible_frames,
-                self.graph_channel,
+                self.graph_speed_mode,
                 selected,
                 camera,
                 light,
                 self.selected_mask_id.as_deref(),
                 self.selected_effect_id.as_deref(),
                 self.graph_effect_parameter_id.as_deref(),
+                self.graph_channel,
                 &keys,
+                f64::from(self.project_fps),
             );
+            if let Some([hx, hy]) = self.timeline_hover_pos {
+                if self.timeline_snap_frame.is_none()
+                    && (x..=x + width).contains(&hx)
+                    && (y..=y + height).contains(&hy)
+                {
+                    draw_graph_hover_crosshair(
+                        scene,
+                        context,
+                        &bounds,
+                        x,
+                        y,
+                        width,
+                        height,
+                        hx,
+                        hy,
+                        timeline_start,
+                        visible_frames,
+                    );
+                }
+            }
             if let Some(snap_frame) = self.timeline_snap_frame {
                 let guide_x = x
                     + 14.0
                     + (f64::from(snap_frame) - timeline_start) / visible_frames.max(1.0)
                         * (width - 28.0).max(1.0);
                 if guide_x >= x + 14.0 && guide_x <= x + width - 14.0 {
+                    let line = Line::new((guide_x, y + 12.0), (guide_x, y + height - 12.0));
+                    scene.stroke(
+                        &Stroke::new(3.5),
+                        Affine::IDENTITY,
+                        Color::from_rgba8(100, 238, 208, 48),
+                        None,
+                        &line,
+                    );
                     scene.stroke(
                         &Stroke::new(1.5),
                         Affine::IDENTITY,
                         Color::from_rgb8(100, 238, 208),
                         None,
-                        &Line::new((guide_x, y + 12.0), (guide_x, y + height - 12.0)),
+                        &line,
                     );
                 }
             }
@@ -106,7 +180,7 @@ impl AfterEffectsStudio {
         }
         if canvas_id == "kagari.node_graph" {
             self.node_graph_bounds = Some((x, y, width, height));
-            self.draw_node_graph_canvas(scene, x, y, width, height);
+            self.draw_node_graph_canvas(scene, context, &bounds, x, y, width, height);
             return;
         }
         if canvas_id == "kagari.flowchart" {
@@ -187,10 +261,11 @@ impl AfterEffectsStudio {
                 self.timeline_window(composition.duration_frames);
             if self.timeline_nle_mode {
                 let lanes = pack_layers_into_nle_tracks(&layers);
-                let max_nle_scroll =
-                    ((lanes.len() as f64) * nle_track_row_height() - (height - 22.0).max(0.0))
-                        .max(0.0);
-                self.timeline_vertical_scroll = self.timeline_vertical_scroll.clamp(0.0, max_nle_scroll);
+                let max_nle_scroll = ((lanes.len() as f64) * nle_track_row_height()
+                    - (height - 22.0).max(0.0))
+                .max(0.0);
+                self.timeline_vertical_scroll =
+                    self.timeline_vertical_scroll.clamp(0.0, max_nle_scroll);
                 draw_nle_tracks_canvas(
                     scene,
                     context,
@@ -206,11 +281,15 @@ impl AfterEffectsStudio {
                     self.timeline_vertical_scroll,
                     &layers,
                     self.selected_layer_id.as_deref(),
+                    composition.fps.max(1),
                 );
                 return;
             }
-            let display_rows =
-                build_timeline_display_rows(&layers, &self.expanded_timeline_layers);
+            let display_rows = build_timeline_display_rows_filtered(
+                &layers,
+                &self.expanded_timeline_layers,
+                self.timeline_prop_filter,
+            );
             let max_scroll = self.timeline_max_vertical_scroll(height);
             self.timeline_vertical_scroll = self.timeline_vertical_scroll.clamp(0.0, max_scroll);
             let first_visible_row = (self.timeline_vertical_scroll / 28.0).floor() as usize;
@@ -250,6 +329,7 @@ impl AfterEffectsStudio {
                 fps,
                 self.audio_playback.live_peaks(),
                 &self.expanded_timeline_layers,
+                self.timeline_prop_filter,
                 &self.selected_keyframe_frames,
             );
             let cached_frames = self.cached_preview_frames_for_current_rev();
@@ -263,6 +343,61 @@ impl AfterEffectsStudio {
                 visible_frames,
                 &cached_frames,
             );
+            draw_timeline_ruler_labels(
+                scene,
+                context,
+                &bounds,
+                x,
+                y,
+                width,
+                composition.duration_frames,
+                timeline_start,
+                visible_frames,
+                fps,
+            );
+            draw_playback_range_labels(
+                scene,
+                context,
+                &bounds,
+                x,
+                y,
+                width,
+                self.playback_range,
+                timeline_start,
+                visible_frames,
+                fps,
+            );
+            draw_playhead_timecode_badge(
+                scene,
+                context,
+                &bounds,
+                x,
+                y,
+                width,
+                self.current_frame,
+                composition.duration_frames,
+                timeline_start,
+                visible_frames,
+                fps,
+            );
+            if self.timeline_clip_drag.is_some() {
+                if let Some(layer) = self
+                    .selected_layer_id
+                    .as_deref()
+                    .and_then(|id| layers.iter().find(|l| l.id == id))
+                {
+                    draw_timeline_clip_drag_hud(
+                        scene,
+                        context,
+                        &bounds,
+                        x,
+                        y,
+                        layer.in_frame,
+                        layer.out_frame,
+                        fps,
+                    );
+                }
+            }
             if let Some((mx0, my0, mx1, my1)) = self.timeline_marquee {
                 let rect = Rect::new(
                     mx0.min(mx1).max(x),
@@ -321,14 +456,14 @@ impl AfterEffectsStudio {
                     } => {
                         let layer = &layers[*layer_idx];
                         let camera_id =
-                            layer.scene_object.as_ref().and_then(|scene_object| {
-                                match scene_object {
+                            layer.scene_object.as_ref().and_then(
+                                |scene_object| match scene_object {
                                     kagari_vfx::core::timeline::SceneObjectRef::Camera { id } => {
                                         Some(id.as_str())
                                     }
                                     _ => None,
-                                }
-                            });
+                                },
+                            );
                         let Some(camera) = camera_id.and_then(|id| {
                             composition.cameras.iter().find(|camera| camera.id == id)
                         }) else {
@@ -359,279 +494,51 @@ impl AfterEffectsStudio {
                     }
                 }
             }
+            if let Some([hx, hy]) = self.timeline_hover_pos {
+                if self.timeline_snap_frame.is_none()
+                    && (x..=x + width).contains(&hx)
+                    && (y..=y + height).contains(&hy)
+                {
+                    draw_graph_hover_crosshair(
+                        scene,
+                        context,
+                        &bounds,
+                        x,
+                        y,
+                        width,
+                        height,
+                        hx,
+                        hy,
+                        timeline_start,
+                        visible_frames,
+                    );
+                }
+            }
             if let Some(snap_frame) = self.timeline_snap_frame {
                 let guide_x =
                     x + width * (f64::from(snap_frame) - timeline_start) / visible_frames.max(1.0);
                 if guide_x >= x && guide_x <= x + width {
+                    let line = Line::new((guide_x, y), (guide_x, y + height));
+                    scene.stroke(
+                        &Stroke::new(3.5),
+                        Affine::IDENTITY,
+                        Color::from_rgba8(100, 238, 208, 48),
+                        None,
+                        &line,
+                    );
                     scene.stroke(
                         &Stroke::new(1.5),
                         Affine::IDENTITY,
                         Color::from_rgb8(100, 238, 208),
                         None,
-                        &Line::new((guide_x, y), (guide_x, y + height)),
+                        &line,
                     );
                 }
             }
             return;
         }
         if canvas_id == "kagari.asset_preview" {
-            if self.update_audio_waveforms(&[]) {
-                self.sync_bindings_logged();
-            }
-            let bounds_rect = Rect::new(x, y, x + width, y + height);
-            scene.fill(
-                Fill::NonZero,
-                Affine::IDENTITY,
-                Color::from_rgb8(10, 11, 13),
-                None,
-                &bounds_rect,
-            );
-            let selected = self.selected_project_asset_id.as_deref().and_then(|id| {
-                self.project_model
-                    .assets
-                    .iter()
-                    .find(|item| item.id == id)
-                    .map(|item| (item.id.clone(), item.item_type.clone()))
-            });
-            let selected_render_key = selected.as_ref().and_then(|(asset_id, item_type)| {
-                use kagari_vfx::core::timeline::ProjectItemType;
-                match item_type {
-                    ProjectItemType::Image { path, .. } => {
-                        Some(asset_image_preview_cache_key(asset_id, path))
-                    }
-                    ProjectItemType::Video { path, .. } => find_video_preview_frame(
-                        &self.project_model.compositions,
-                        path,
-                    )
-                    .map(|frame| asset_image_preview_cache_key(asset_id, &frame.to_string_lossy())),
-                    ProjectItemType::Model3D { path } => Some(model_preview_cache_key(path)),
-                    ProjectItemType::Composition { comp_idx } => {
-                        Some(composition_asset_preview_cache_key(
-                            asset_id,
-                            self.preview_revision,
-                            self.project_model.compositions.get(*comp_idx),
-                        ))
-                    }
-                    _ => None,
-                }
-            });
-            self.asset_render_preview_pending
-                .retain(|key, _| selected_render_key.as_ref() == Some(key));
-            if self.update_asset_preview_results() {
-                self.sync_bindings_logged();
-            }
-            if let Some((asset_id, item_type)) = selected {
-                use kagari_vfx::core::timeline::ProjectItemType;
-                match item_type {
-                    ProjectItemType::Audio { path, .. } => {
-                        self.asset_preview_image = None;
-                        self.asset_preview_failed_asset_id = None;
-                        if let Some(waveform) = self.waveform_cache.get(&path) {
-                            draw_asset_waveform(scene, x, y, width, height, waveform);
-                        }
-                    }
-                    ProjectItemType::Model3D { path } => {
-                        let cache_key = model_preview_cache_key(&path);
-                        match self.asset_render_preview_cache.get(&cache_key) {
-                            Some(Some(preview)) => {
-                                let image = vello::peniko::ImageData {
-                                    data: vello::peniko::Blob::new(preview.pixels.clone()),
-                                    format: vello::peniko::ImageFormat::Rgba8,
-                                    alpha_type: vello::peniko::ImageAlphaType::Alpha,
-                                    width: preview.width,
-                                    height: preview.height,
-                                };
-                                self.asset_preview_image = Some((cache_key, Some(image)));
-                                self.asset_preview_failed_asset_id = None;
-                            }
-                            Some(None) => {
-                                self.asset_preview_image = Some((cache_key, None));
-                                self.asset_preview_failed_asset_id = Some(asset_id.clone());
-                            }
-                            None => {
-                                self.asset_preview_image = Some((cache_key.clone(), None));
-                                self.asset_preview_failed_asset_id =
-                                    self.asset_preview_worker_failed.then(|| asset_id.clone());
-                                if self.asset_preview_worker_failed {
-                                    self.asset_render_preview_cache.insert(cache_key, None);
-                                } else if !self.asset_render_preview_requested.contains(&cache_key)
-                                    && !self.asset_render_preview_pending.contains_key(&cache_key)
-                                {
-                                    let job = AssetPreviewJob::Model3D(path);
-                                    if self
-                                        .asset_render_preview_request_tx
-                                        .try_send((cache_key.clone(), job.clone()))
-                                        .is_ok()
-                                    {
-                                        self.asset_render_preview_requested.insert(cache_key);
-                                    } else {
-                                        self.asset_render_preview_pending.insert(cache_key, job);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    ProjectItemType::Solid { color } => {
-                        let rgba = color
-                            .map(|component| (component.clamp(0.0, 1.0) * 255.0).round() as u8);
-                        let cache_key = format!(
-                            "solid:{asset_id}:{}:{}:{}:{}",
-                            rgba[0], rgba[1], rgba[2], rgba[3]
-                        );
-                        let needs_refresh = self
-                            .asset_preview_image
-                            .as_ref()
-                            .is_none_or(|(key, _)| key != &cache_key);
-                        if needs_refresh {
-                            let pixels = rgba.repeat(160 * 90);
-                            let image = vello::peniko::ImageData {
-                                data: vello::peniko::Blob::new(std::sync::Arc::new(pixels)),
-                                format: vello::peniko::ImageFormat::Rgba8,
-                                alpha_type: vello::peniko::ImageAlphaType::Alpha,
-                                width: 160,
-                                height: 90,
-                            };
-                            self.asset_preview_image = Some((cache_key, Some(image)));
-                            self.asset_preview_failed_asset_id = None;
-                        }
-                    }
-                    ProjectItemType::Composition { comp_idx } => {
-                        let cache_key = composition_asset_preview_cache_key(
-                            &asset_id,
-                            self.preview_revision,
-                            self.project_model.compositions.get(comp_idx),
-                        );
-                        match self.asset_render_preview_cache.get(&cache_key) {
-                            Some(Some(preview)) => {
-                                let image = vello::peniko::ImageData {
-                                    data: vello::peniko::Blob::new(preview.pixels.clone()),
-                                    format: vello::peniko::ImageFormat::Rgba8,
-                                    alpha_type: vello::peniko::ImageAlphaType::Alpha,
-                                    width: preview.width,
-                                    height: preview.height,
-                                };
-                                self.asset_preview_image = Some((cache_key, Some(image)));
-                                self.asset_preview_failed_asset_id = None;
-                            }
-                            Some(None) => {
-                                self.asset_preview_image = Some((cache_key, None));
-                                self.asset_preview_failed_asset_id = Some(asset_id.clone());
-                            }
-                            None => {
-                                self.asset_preview_image = Some((cache_key.clone(), None));
-                                self.asset_preview_failed_asset_id =
-                                    self.asset_preview_worker_failed.then(|| asset_id.clone());
-                                if self.asset_preview_worker_failed {
-                                    self.asset_render_preview_cache.insert(cache_key, None);
-                                } else if !self.asset_render_preview_requested.contains(&cache_key)
-                                    && !self.asset_render_preview_pending.contains_key(&cache_key)
-                                {
-                                    if let Some(composition) =
-                                        self.project_model.compositions.get(comp_idx).cloned()
-                                    {
-                                        let job =
-                                            AssetPreviewJob::Composition(Box::new(composition));
-                                        if self
-                                            .asset_render_preview_request_tx
-                                            .try_send((cache_key.clone(), job.clone()))
-                                            .is_ok()
-                                        {
-                                            self.asset_render_preview_requested.insert(cache_key);
-                                        } else {
-                                            self.asset_render_preview_pending
-                                                .insert(cache_key, job);
-                                        }
-                                    } else {
-                                        self.asset_preview_failed_asset_id = Some(asset_id.clone());
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    item_type => {
-                        let path = match item_type {
-                            ProjectItemType::Image { path, .. } => {
-                                Some(std::path::PathBuf::from(path))
-                            }
-                            ProjectItemType::Video { path, .. } => {
-                                find_video_preview_frame(&self.project_model.compositions, &path)
-                            }
-                            _ => None,
-                        };
-                        if let Some(path) = path {
-                            let path = path.to_string_lossy().into_owned();
-                            let cache_key = asset_image_preview_cache_key(&asset_id, &path);
-                            match self.asset_render_preview_cache.get(&cache_key) {
-                                Some(Some(preview)) => {
-                                    let image = vello::peniko::ImageData {
-                                        data: vello::peniko::Blob::new(preview.pixels.clone()),
-                                        format: vello::peniko::ImageFormat::Rgba8,
-                                        alpha_type: vello::peniko::ImageAlphaType::Alpha,
-                                        width: preview.width,
-                                        height: preview.height,
-                                    };
-                                    self.asset_preview_image = Some((cache_key, Some(image)));
-                                    self.asset_preview_failed_asset_id = None;
-                                }
-                                Some(None) => {
-                                    self.asset_preview_image = Some((cache_key, None));
-                                    self.asset_preview_failed_asset_id = Some(asset_id.clone());
-                                }
-                                None => {
-                                    self.asset_preview_image = Some((cache_key.clone(), None));
-                                    self.asset_preview_failed_asset_id =
-                                        self.asset_preview_worker_failed.then(|| asset_id.clone());
-                                    if self.asset_preview_worker_failed {
-                                        self.asset_render_preview_cache.insert(cache_key, None);
-                                    } else if !self
-                                        .asset_render_preview_requested
-                                        .contains(&cache_key)
-                                        && !self
-                                            .asset_render_preview_pending
-                                            .contains_key(&cache_key)
-                                    {
-                                        let job = AssetPreviewJob::Image(path);
-                                        if self
-                                            .asset_render_preview_request_tx
-                                            .try_send((cache_key.clone(), job.clone()))
-                                            .is_ok()
-                                        {
-                                            self.asset_render_preview_requested.insert(cache_key);
-                                        } else {
-                                            self.asset_render_preview_pending
-                                                .insert(cache_key, job);
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            self.asset_preview_image = None;
-                            self.asset_preview_failed_asset_id = None;
-                        }
-                    }
-                }
-            } else {
-                self.asset_preview_image = None;
-                self.asset_preview_failed_asset_id = None;
-            }
-            if let Some((_, Some(image))) = &self.asset_preview_image {
-                let fit = ((width - 24.0).max(1.0) / f64::from(image.width.max(1)))
-                    .min((height - 24.0).max(1.0) / f64::from(image.height.max(1)));
-                let draw_width = f64::from(image.width) * fit;
-                let draw_height = f64::from(image.height) * fit;
-                let left = x + (width - draw_width) * 0.5;
-                let top = y + (height - draw_height) * 0.5;
-                scene.push_clip_layer(Fill::NonZero, Affine::IDENTITY, &bounds_rect);
-                scene.draw_image(image, Affine::translate((left, top)) * Affine::scale(fit));
-                scene.pop_layer();
-                scene.stroke(
-                    &Stroke::new(1.0),
-                    Affine::IDENTITY,
-                    Color::from_rgb8(56, 62, 69),
-                    None,
-                    &Rect::new(left, top, left + draw_width, top + draw_height),
-                );
-            }
+            self.draw_asset_preview_canvas(scene, &bounds, context, x, y, width, height);
             return;
         }
         if canvas_id != "kagari.viewport" {
@@ -675,5 +582,78 @@ impl AfterEffectsStudio {
         ));
         self.draw_viewport(scene, x, y, width, height);
         self.draw_viewport_inline_text_overlay(scene, context, bounds);
+        if self.viewport_drag.is_some()
+            || self.viewport_scale_drag.is_some()
+            || self.viewport_rotation_drag.is_some()
+        {
+            if let Some(layer_id) = self.selected_layer_id.as_deref() {
+                if let Some(layer) = self
+                    .project_model
+                    .active_composition()
+                    .layers
+                    .iter()
+                    .find(|l| l.id == layer_id)
+                {
+                    let hud_label = if self.viewport_rotation_drag.is_some() {
+                        format!(
+                            "R: {:.1}°",
+                            layer.transform.rotation.evaluate(self.current_frame)
+                        )
+                    } else if self.viewport_scale_drag.is_some() {
+                        let s = layer.transform.scale.evaluate(self.current_frame);
+                        format!("S: {:.0}% × {:.0}%", s[0] * 100.0, s[1] * 100.0)
+                    } else {
+                        let p = layer.transform.position.evaluate(self.current_frame);
+                        format!("X: {:.0}   Y: {:.0}", p[0], p[1])
+                    };
+                    let hud_w = (hud_label.len() as f64 * 7.2 + 18.0).max(92.0);
+                    let hud_rect =
+                        RoundedRect::new(x + 12.0, y + 12.0, x + 12.0 + hud_w, y + 34.0, 5.0);
+                    scene.fill(
+                        Fill::NonZero,
+                        Affine::IDENTITY,
+                        Color::from_rgba8(14, 17, 22, 225),
+                        None,
+                        &hud_rect,
+                    );
+                    scene.stroke(
+                        &Stroke::new(1.0),
+                        Affine::IDENTITY,
+                        Color::from_rgba8(80, 160, 255, 185),
+                        None,
+                        &hud_rect,
+                    );
+                    context.draw_text(
+                        scene,
+                        &bounds,
+                        &hud_label,
+                        x + 21.0,
+                        y + 16.0,
+                        12.0,
+                        Color::from_rgb8(236, 242, 250),
+                        None,
+                    );
+                }
+            }
+        } else {
+            let comp = self.project_model.active_composition();
+            crate::ame_studio_viewport_hud::draw_viewport_monitor_hud(
+                scene,
+                context,
+                &bounds,
+                x,
+                y,
+                width,
+                height,
+                self.current_frame,
+                comp.fps,
+                comp.width,
+                comp.height,
+                &self.zoom,
+            );
+        }
     }
 }
+
+#[path = "app_canvas_draw_preview.rs"]
+mod app_canvas_draw_preview;

@@ -347,7 +347,7 @@ impl Frei0rPluginInstance {
         let is_bgra = self.metadata.color_model == F0R_COLOR_MODEL_BGRA8888;
         let mut in_words = vec![0u32; pixel_count];
         let mut out_words = vec![0u32; pixel_count];
-        for (i, px) in input_rgba.chunks_exact(4).enumerate() {
+        for (i, px) in input_rgba.as_chunks::<4>().0.iter().enumerate() {
             let bytes = if is_bgra {
                 [px[2], px[1], px[0], px[3]]
             } else {

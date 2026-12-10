@@ -3,7 +3,7 @@ use crate::ame_studio_viewport::*;
 
 #[test]
 fn project_edits_during_a_drag_advance_preview_revision_without_committing_history() {
-    let mut app = AfterEffectsStudio::new().expect("Studio should initialize");
+    let mut app = KagariStudio::new().expect("Studio should initialize");
     app.history_interaction_snapshot = Some(app.project_model.clone());
     let preview_revision = app.preview_revision;
     let history_generation = app.history.generation();
@@ -21,7 +21,7 @@ fn project_edits_during_a_drag_advance_preview_revision_without_committing_histo
 
 #[test]
 fn committed_project_edits_advance_preview_and_history_generations_once() {
-    let mut app = AfterEffectsStudio::new().expect("Studio should initialize");
+    let mut app = KagariStudio::new().expect("Studio should initialize");
     app.project_model.active_composition_mut().name = "Changed composition".into();
     let preview_revision = app.preview_revision;
     let history_generation = app.history.generation();
@@ -43,7 +43,7 @@ fn committed_project_edits_advance_preview_and_history_generations_once() {
 
 #[test]
 fn loading_a_project_advances_project_and_preview_generations_once() {
-    let mut app = AfterEffectsStudio::new().expect("Studio should initialize");
+    let mut app = KagariStudio::new().expect("Studio should initialize");
     let project_generation = app.project_generation;
     let preview_revision = app.preview_revision;
     let project = kagari_vfx::core::timeline::Project::empty_for_new_project();
@@ -151,7 +151,7 @@ fn preview_cache_evicts_old_revisions_before_distant_frames() {
 
 #[test]
 fn playback_lookahead_selects_next_uncached_frame_when_current_is_cached() {
-    let mut app = AfterEffectsStudio::new().expect("studio app");
+    let mut app = KagariStudio::new().expect("studio app");
     app.background_render = true;
     app.is_playing = true;
     app.viewport_preview_inflight = false;
@@ -166,9 +166,10 @@ fn playback_lookahead_selects_next_uncached_frame_when_current_is_cached() {
         width: 640,
         height: 360,
     };
-    let current_same_rev = ViewportPreviewKey {
-        frame: 5,
-        ..active
-    };
-    assert!(!viewport_preview_job_should_cancel(active, current_same_rev, true));
+    let current_same_rev = ViewportPreviewKey { frame: 5, ..active };
+    assert!(!viewport_preview_job_should_cancel(
+        active,
+        current_same_rev,
+        true
+    ));
 }

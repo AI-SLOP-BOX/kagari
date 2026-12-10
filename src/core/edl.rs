@@ -77,7 +77,10 @@ pub fn parse_timecode(tc: &str, fps: u32) -> Result<u32, String> {
 fn is_timecode_token(tok: &str) -> bool {
     let norm = tok.replace(';', ":");
     let parts: Vec<&str> = norm.split(':').collect();
-    parts.len() == 4 && parts.iter().all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_digit()))
+    parts.len() == 4
+        && parts
+            .iter()
+            .all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// Parse a CMX 3600 EDL string into an [`EdlDocument`].
@@ -186,8 +189,8 @@ pub fn export_composition_to_edl(comp: &Composition) -> String {
     out.push_str(&format!("TITLE: {}\n", comp.name));
     out.push_str("FCM: NON-DROP FRAME\n\n");
 
-    let mut idx = 1u32;
-    for layer in &comp.layers {
+    for (i, layer) in comp.layers.iter().enumerate() {
+        let idx = i as u32 + 1;
         let track = match &layer.layer_type {
             LayerType::Audio { .. } => "A",
             _ => "V",
@@ -216,7 +219,6 @@ pub fn export_composition_to_edl(comp: &Composition) -> String {
             format_timecode(rec_out, fps, false),
         ));
         out.push_str(&format!("* FROM CLIP NAME: {}\n", layer.name));
-        idx += 1;
     }
     out
 }
@@ -277,14 +279,7 @@ mod tests {
 
     #[test]
     fn edl_roundtrip_preserves_events_and_timecodes() {
-        let mut comp = Composition::new(
-            "c1".into(),
-            "Trailer Cut".into(),
-            1920,
-            1080,
-            24,
-            240,
-        );
+        let mut comp = Composition::new("c1".into(), "Trailer Cut".into(), 1920, 1080, 24, 240);
         let mut l1 = Layer::new(
             "l1".into(),
             "Shot_010".into(),
@@ -336,7 +331,10 @@ FCM: DROP FRAME
         let doc = parse_edl(sample, 30).unwrap();
         assert!(doc.drop_frame);
         assert_eq!(doc.events.len(), 2);
-        assert_eq!(doc.events[1].transition, EdlTransition::Dissolve { frames: 12 });
+        assert_eq!(
+            doc.events[1].transition,
+            EdlTransition::Dissolve { frames: 12 }
+        );
         assert_eq!(doc.events[1].rec_in_frames, 150);
         assert_eq!(doc.events[1].rec_out_frames, 300);
     }

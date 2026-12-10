@@ -36,7 +36,7 @@ component SettingsShortcutsPage() {
       If(has_shortcut_items) {
         VStack(spacing: 4) {
           ForEach(shortcut_items, item, key: id) {
-            Padding(horizontal: 4, vertical: 3) {
+            Surface(padding: 4, spacing: 0, radius: 5, border: true, background: "#12161f") {
               HStack(spacing: 8, align_items: center) {
                 Grow(1) {
                   VStack(spacing: 1) {

@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_selected_layer_controls(&mut self) {
         let selected_effect_exists = self.selected_layer_id.as_deref().is_some_and(|layer_id| {
             self.project_model
@@ -50,7 +50,77 @@ impl AfterEffectsStudio {
         }
     }
 
+    pub(crate) fn sync_node_graph_to_composition(&mut self) {
+        let bypassed: Vec<u64> = self.node_graph_bypassed_ids.iter().copied().collect();
+        let doc = kagari_vfx::core::node_graph_doc::CompositionNodeGraphDoc::from_runtime(
+            &self.compositor_graph,
+            &bypassed,
+            &self.node_graph_groups,
+            self.node_graph_viewer_1,
+            self.node_graph_viewer_2,
+            self.node_graph_live_preview,
+        );
+        self.project_model.active_composition_mut().node_graph = Some(doc);
+    }
+
+    pub(crate) fn load_node_graph_from_composition(&mut self) {
+        if let Some(doc) = self.project_model.active_composition().node_graph.clone() {
+            self.compositor_graph = doc.to_graph();
+            self.node_graph_bypassed_ids = doc.bypassed_ids.into_iter().collect();
+            self.node_graph_groups = doc.groups;
+            self.node_graph_viewer_1 = doc.viewer_1;
+            self.node_graph_viewer_2 = doc.viewer_2;
+            self.node_graph_live_preview = doc.live_preview;
+            let max_id = self
+                .compositor_graph
+                .nodes
+                .keys()
+                .copied()
+                .filter(|&id| id < 999)
+                .max()
+                .unwrap_or(2);
+            self.node_graph_next_id = max_id.saturating_add(1);
+            self.node_graph_selected_id = self
+                .compositor_graph
+                .nodes
+                .keys()
+                .copied()
+                .find(|&id| id != 1 && id != 999)
+                .or(Some(2));
+        } else {
+            let mut g = kagari_vfx::core::compositor_node_graph::CompositorNodeGraph::new();
+            g.add_node(
+                1,
+                "MediaIn",
+                kagari_vfx::core::compositor_node_graph::NodeKind::MediaIn,
+            );
+            g.add_node(
+                2,
+                "ColorWheel",
+                kagari_vfx::core::compositor_node_graph::NodeKind::ColorWheelGrade(
+                    Default::default(),
+                ),
+            );
+            g.add_node(
+                999,
+                "MediaOut",
+                kagari_vfx::core::compositor_node_graph::NodeKind::MediaOut,
+            );
+            let _ = g.connect(1, 2, 0);
+            let _ = g.connect(2, 999, 0);
+            self.compositor_graph = g;
+            self.node_graph_bypassed_ids.clear();
+            self.node_graph_groups.clear();
+            self.node_graph_viewer_1 = None;
+            self.node_graph_viewer_2 = Some(2);
+            self.node_graph_live_preview = false;
+            self.node_graph_next_id = 3;
+            self.node_graph_selected_id = Some(2);
+        }
+    }
+
     pub(crate) fn mark_project_changed(&mut self) {
+        self.sync_node_graph_to_composition();
         self.preview_revision = self.preview_revision.wrapping_add(1);
         self.project_is_dirty = true;
         self.save_status = "未保存の変更があります".to_owned();
@@ -114,6 +184,7 @@ impl AfterEffectsStudio {
         self.camera_nav_drag = None;
         self.flowchart_wire_drag = None;
         self.project_model = project;
+        self.load_node_graph_from_composition();
         let composition = self.project_model.active_composition();
         self.project_fps = composition.fps.max(1);
         self.current_frame = self
@@ -165,11 +236,9 @@ impl AfterEffectsStudio {
                         .find(|layer| layer.id == layer_id)
                 })
                 .and_then(|layer| {
-                    self.selected_effect_id
-                        .as_deref()
-                        .and_then(|effect_id| {
-                            layer.effects.iter().find(|effect| effect.id == effect_id)
-                        })
+                    self.selected_effect_id.as_deref().and_then(|effect_id| {
+                        layer.effects.iter().find(|effect| effect.id == effect_id)
+                    })
                 })
                 .is_some_and(|effect| {
                     scalar_effect_parameters(&effect.effect_type)

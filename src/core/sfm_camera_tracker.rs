@@ -119,10 +119,18 @@ pub fn refine_camera_pose(
     let mut lambda = 1e-2_f32;
 
     let get_param = |p: &CameraPose3D, i: usize| -> f32 {
-        if i < 3 { p.position[i] } else { p.rotation_deg[i - 3] }
+        if i < 3 {
+            p.position[i]
+        } else {
+            p.rotation_deg[i - 3]
+        }
     };
     let set_param = |p: &mut CameraPose3D, i: usize, v: f32| {
-        if i < 3 { p.position[i] = v; } else { p.rotation_deg[i - 3] = v; }
+        if i < 3 {
+            p.position[i] = v;
+        } else {
+            p.rotation_deg[i - 3] = v;
+        }
     };
 
     let eval_cost = |p: &CameraPose3D| -> f32 {
@@ -168,14 +176,14 @@ pub fn refine_camera_pose(
             }
         }
 
-        for a in 0..6 {
-            jtj[a][a] += lambda as f64 * (1.0 + jtj[a][a]);
+        for (a, row) in jtj.iter_mut().enumerate() {
+            row[a] += lambda as f64 * (1.0 + row[a]);
         }
 
         if let Some(delta) = solve_6x6(jtj, jtr) {
             let mut cand = pose;
-            for k in 0..6 {
-                set_param(&mut cand, k, get_param(&pose, k) - delta[k] as f32);
+            for (k, &d) in delta.iter().enumerate() {
+                set_param(&mut cand, k, get_param(&pose, k) - d as f32);
             }
             let next_cost = eval_cost(&cand);
             if next_cost < cur_cost {
@@ -212,6 +220,7 @@ pub fn refine_camera_pose(
     (pose, rmse)
 }
 
+#[allow(clippy::needless_range_loop)]
 fn solve_6x6(mut a: [[f64; 6]; 6], mut b: [f64; 6]) -> Option<[f64; 6]> {
     for col in 0..6 {
         let mut piv = col;

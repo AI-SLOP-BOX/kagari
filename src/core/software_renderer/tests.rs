@@ -377,7 +377,10 @@ mod watchdog_tests {
             .map(|(&a, &b)| a.abs_diff(b))
             .max()
             .unwrap_or(0);
-        assert!(max_diff <= 2, "adjustment layer target-res parity max_diff={max_diff}");
+        assert!(
+            max_diff <= 2,
+            "adjustment layer target-res parity max_diff={max_diff}"
+        );
     }
 
     #[test]
@@ -404,7 +407,10 @@ mod watchdog_tests {
             .map(|(&a, &b)| a.abs_diff(b))
             .max()
             .unwrap_or(0);
-        assert!(max_diff <= 2, "track matte target-res parity max_diff={max_diff}");
+        assert!(
+            max_diff <= 2,
+            "track matte target-res parity max_diff={max_diff}"
+        );
     }
 
     #[test]
@@ -475,7 +481,51 @@ mod watchdog_tests {
             .map(|(&a, &b)| a.abs_diff(b))
             .max()
             .unwrap_or(0);
-        assert!(max_diff <= 2, "layer style target-res parity max_diff={max_diff}");
+        assert!(
+            max_diff <= 2,
+            "layer style target-res parity max_diff={max_diff}"
+        );
+    }
+
+    #[test]
+    fn render_frame_to_pixels_evaluates_composition_node_graph() {
+        use crate::core::compositor_node_graph::{CompositorNodeGraph, NodeKind};
+        use crate::core::node_graph_doc::CompositionNodeGraphDoc;
+
+        let mut c = comp(1);
+        c.width = 32;
+        c.height = 32;
+        c.layers[0].transform.position = Animatable::Constant([16.0, 16.0]);
+        c.layers[0].transform.scale = Animatable::Constant([50.0, 50.0]);
+
+        let without_graph = render_frame_to_pixels(&c, 0, 32, 32, 0.0, 0);
+
+        let mut graph = CompositorNodeGraph::default();
+        graph.add_node(1, "MediaIn", NodeKind::MediaIn);
+        graph.add_node(2, "Blur", NodeKind::GaussianBlur { radius: 4.0 });
+        graph.add_node(999, "MediaOut", NodeKind::MediaOut);
+        let _ = graph.connect(1, 2, 0);
+        let _ = graph.connect(2, 999, 0);
+        c.node_graph = Some(CompositionNodeGraphDoc::from_runtime(
+            &graph,
+            &[],
+            &[],
+            None,
+            None,
+            false,
+        ));
+
+        let with_graph = render_frame_to_pixels(&c, 0, 32, 32, 0.0, 0);
+        assert_ne!(
+            with_graph, without_graph,
+            "CLI/export software render must apply Composition.node_graph"
+        );
+
+        let preview_without_double_apply = render_frame_to_pixels_preview(&c, 0, 32, 32, 0.0, 0);
+        assert_eq!(
+            preview_without_double_apply, without_graph,
+            "preview path leaves node_graph evaluation to viewport live preview"
+        );
     }
 }
 

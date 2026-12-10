@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
         let ui = compile_with_sources(
             "src/ui/ame/kagari_studio.ame",
@@ -29,7 +29,7 @@ impl AfterEffectsStudio {
             &saved,
             "workspace_vertical_ratios",
             None,
-            [WORKSPACE_VERTICAL_DEFAULT; 15],
+            [WORKSPACE_VERTICAL_DEFAULT; 16],
             0.20,
             0.80,
         );
@@ -137,23 +137,28 @@ impl AfterEffectsStudio {
         );
         let high_quality_preview = saved_bool("high_quality_preview", true);
         let preview_resolution = saved_select(
-            "preview_resolution", "auto", &["auto", "full", "half", "quarter"],
+            "preview_resolution",
+            "auto",
+            &["auto", "full", "half", "quarter"],
         );
         let still_duration_secs = saved_f64("still_duration_secs", 5.0).clamp(0.1, 600.0);
         let image_sequence_detect = saved_bool("image_sequence_detect", true);
         let proxy_auto_generate = saved_bool("proxy_auto_generate", false);
         let hardware_decode = saved_bool("hardware_decode", true);
-        let preferred_decoder = saved_select(
-            "preferred_decoder", "auto", &["auto", "ffmpeg", "software"],
-        );
+        let preferred_decoder =
+            saved_select("preferred_decoder", "auto", &["auto", "ffmpeg", "software"]);
         let media_color_space = saved_select(
-            "media_color_space", "project", &["project", "srgb", "rec709"],
+            "media_color_space",
+            "project",
+            &["project", "srgb", "rec709"],
         );
         let grid_visible = saved_bool("grid_visible", false);
         let grid_spacing = saved_f64("grid_spacing", 100.0).clamp(8.0, 512.0);
         let safe_area_visible = saved_bool("safe_area_visible", false);
         let color_management = saved_select(
-            "color_management", "project", &["project", "aces", "rec709", "srgb"],
+            "color_management",
+            "project",
+            &["project", "aces", "rec709", "srgb"],
         );
         let gamma = saved_select("gamma", "2.2", &["2.2", "2.4", "1.8", "1.0"]);
         let hdr_enabled = saved_bool("hdr_enabled", false);
@@ -162,9 +167,8 @@ impl AfterEffectsStudio {
             "auto",
             &["auto", "performance", "quality", "full", "high", "balanced"],
         );
-        let playback_start_mode = saved_select(
-            "playback_start_mode", "current", &["current", "beginning"],
-        );
+        let playback_start_mode =
+            saved_select("playback_start_mode", "current", &["current", "beginning"]);
         let pre_roll_secs = saved_f64("pre_roll_secs", 1.0).clamp(0.0, 10.0);
         let post_roll_secs = saved_f64("post_roll_secs", 1.0).clamp(0.0, 10.0);
         let playback_volume = saved_f64("playback_volume", 100.0).clamp(0.0, 100.0);
@@ -185,7 +189,9 @@ impl AfterEffectsStudio {
         let shortcut_filter = saved_select(
             "shortcut_filter",
             "all",
-            &["all", "file", "edit", "playback", "timeline", "view", "tools"],
+            &[
+                "all", "file", "edit", "playback", "timeline", "view", "tools",
+            ],
         );
         let ui_theme = match saved_string("ui_theme", "dark".to_owned()).as_str() {
             "light" => "light".to_owned(),
@@ -346,6 +352,8 @@ impl AfterEffectsStudio {
             grid_visible,
             grid_spacing,
             safe_area_visible,
+            thirds_guide_visible: false,
+            checkerboard_visible: false,
             color_management,
             gamma,
             hdr_enabled,
@@ -400,6 +408,7 @@ impl AfterEffectsStudio {
             workspace_left_ratios,
             workspace_center_ratios,
             workspace_vertical_ratios,
+            dock_workspace_layout: DEFAULT_DOCK_WORKSPACE_LAYOUT.to_owned(),
             dock_swap_sides: saved
                 .get("dock_swap_sides")
                 .and_then(|value| value.as_bool())
@@ -432,9 +441,11 @@ impl AfterEffectsStudio {
             graph_smoother_tolerance: 2.0,
             graph_wiggle_freq: 2.5,
             graph_wiggle_amp: 18.0,
+            graph_speed_mode: false,
             mask_auto_trace_threshold: 0.5,
             mask_caf_mode: "オブジェクト".to_owned(),
             viewport_scale_drag: None,
+            viewport_scale_axis: ScaleGizmoAxis::Both,
             viewport_rotation_drag: None,
             viewport_hover_pos: None,
             timeline_hover_pos: None,
@@ -460,6 +471,7 @@ impl AfterEffectsStudio {
             timeline_work_area_drag: None,
             timeline_snap_frame: None,
             expanded_timeline_layers: std::collections::HashSet::new(),
+            timeline_prop_filter: TimelinePropFilter::All,
             timeline_prop_drag: None,
             copied_layer: None,
             copied_layers: Vec::new(),
@@ -474,6 +486,11 @@ impl AfterEffectsStudio {
             timeline_snap_enabled: true,
             graph_channel: GraphChannel::PositionX,
             graph_key_drag: None,
+            graph_bezier_drag: None,
+            copied_graph_keyframe: None,
+            copied_layer_transform: None,
+            copied_layer_effects: Vec::new(),
+            copied_layer_masks: Vec::new(),
             flowchart_wire_drag: None,
             color_scope_mode: ColorScopeMode::Parade,
             engine_hub_status: "エンジン統合ハブ待機中".to_owned(),
@@ -517,6 +534,17 @@ impl AfterEffectsStudio {
             node_graph_zoom: 1.0,
             node_graph_drag_wire: None,
             node_graph_live_preview: false,
+            node_graph_viewer_1: None,
+            node_graph_viewer_2: Some(2),
+            node_graph_bypassed_ids: std::collections::HashSet::new(),
+            node_graph_groups: Vec::new(),
+            audio_console_bounds: None,
+            audio_console_drag_layer_id: None,
+            audio_console_scroll: 0.0,
+            audio_plugin_status: String::new(),
+            detected_audio_plugins: Vec::new(),
+            local_ai_status: String::new(),
+            local_ai_models: Vec::new(),
             engine_hub_expanded: false,
             corner_pin_drag: None,
             tutorial_step: 0,
@@ -656,7 +684,10 @@ impl AfterEffectsStudio {
                 .map(|item| item.path.clone())
                 .collect::<Vec<_>>();
             for path in recent_paths {
-                let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or("Project");
+                let name = path
+                    .file_stem()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("Project");
                 if app.load_project_file(&path, name).is_ok() {
                     app.screen = Screen::Editor;
                     break;
@@ -664,7 +695,10 @@ impl AfterEffectsStudio {
             }
         }
         kagari_vfx::core::compute_pipeline::set_gpu_effects_enabled(app.gpu_enabled);
-        kagari_vfx::core::video_decode::set_hardware_decode_config(app.hardware_decode, &app.preferred_decoder);
+        kagari_vfx::core::video_decode::set_hardware_decode_config(
+            app.hardware_decode,
+            &app.preferred_decoder,
+        );
         app.sync_bindings()?;
         app.sync_recent_projects_bindings()?;
         if std::env::var_os("KAGARI_OPEN_DEMO").is_some() {

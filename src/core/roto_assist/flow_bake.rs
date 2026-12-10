@@ -1,14 +1,10 @@
 #[cfg(test)]
-pub(super) use super::motion_prior::constrain_matte_to_dilated_boundary;
-use super::motion_prior::try_filled_vec;
 pub(super) use super::motion_prior::{
-    constrain_matte_to_dilated_boundary_cancellable, roto_motion_prior_margin,
+    constrain_matte_to_dilated_boundary, roto_motion_prior_margin,
 };
-use super::segmentation::*;
 use super::warp_helpers::{
-    downsample_rgba, is_plausible_resegment_area, is_plausible_resegment_area_with_limit,
-    latest_foreground_seed, resegment_propagated_boundary, resample_closed_polygon,
-    sample_dense_flow, seed_strokes_from_palette, warp_roto_strokes,
+    downsample_rgba, is_plausible_resegment_area_with_limit, latest_foreground_seed,
+    resegment_propagated_boundary, seed_strokes_from_palette, warp_roto_strokes,
 };
 use crate::core::keyframe::{InterpolationType, Keyframe};
 use crate::core::mask::Mask;
@@ -278,7 +274,6 @@ where
         // widened-margin acquisition attempt has been made since the last
         // accepted refinement.
         let mut riding_frames = 0usize;
-        let mut recovery_attempted = false;
         loop {
             if is_cancelled() {
                 return Err("Roto optical-flow propagation cancelled".into());
@@ -424,8 +419,12 @@ where
                     if speed_sq >= 0.25 && raw_hijacked {
                         // Hijack: an opposite-moving occluder owns the raw
                         // interior consensus. Ride the established velocity.
-                        warped_boundary =
-                            super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
+                        warped_boundary = super::motion_prior::translate_polygon(
+                            &pre_warp_boundary,
+                            v,
+                            width,
+                            height,
+                        );
                         rode_velocity = true;
                         Some(v)
                     } else if speed_sq >= 0.25 && consensus_sq < 0.75 * speed_sq {
@@ -436,8 +435,12 @@ where
                         // consensus so a *sustained* stall (real deceleration,
                         // or a stale velocity left over from a crossing) can
                         // recover, while a brief occlusion barely moves it.
-                        warped_boundary =
-                            super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
+                        warped_boundary = super::motion_prior::translate_polygon(
+                            &pre_warp_boundary,
+                            v,
+                            width,
+                            height,
+                        );
                         rode_velocity = true;
                         last_subject_velocity =
                             Some([0.8 * v[0] + 0.2 * c[0], 0.8 * v[1] + 0.2 * c[1]]);
@@ -448,8 +451,12 @@ where
                         // blend toward the smoothed consensus so real walking
                         // acceleration re-arms the guard instead of locking
                         // the matte at the first frame's estimate.
-                        warped_boundary =
-                            super::motion_prior::translate_polygon(&pre_warp_boundary, v, width, height);
+                        warped_boundary = super::motion_prior::translate_polygon(
+                            &pre_warp_boundary,
+                            v,
+                            width,
+                            height,
+                        );
                         rode_velocity = true;
                         last_subject_velocity =
                             Some([0.5 * v[0] + 0.5 * c[0], 0.5 * v[1] + 0.5 * c[1]]);
@@ -457,23 +464,31 @@ where
                     } else {
                         // Comparable consensus: trust the smoothed motion.
                         last_subject_velocity = Some(c);
-                        warped_boundary =
-                            super::motion_prior::translate_polygon(&pre_warp_boundary, c, width, height);
+                        warped_boundary = super::motion_prior::translate_polygon(
+                            &pre_warp_boundary,
+                            c,
+                            width,
+                            height,
+                        );
                         Some(c)
                     }
                 }
                 (Some(c), None) => {
                     last_subject_velocity = Some(c);
-                    warped_boundary =
-                        super::motion_prior::translate_polygon(&pre_warp_boundary, c, width, height);
+                    warped_boundary = super::motion_prior::translate_polygon(
+                        &pre_warp_boundary,
+                        c,
+                        width,
+                        height,
+                    );
                     Some(c)
                 }
                 (None, v) => v,
             };
             if roto_flow_diag_enabled() {
                 let cdx = boundary_consensus.map(|c| c[0]).unwrap_or(f32::NAN);
-                let wcx =
-                    warped_boundary.iter().map(|p| p[0]).sum::<f32>() / warped_boundary.len().max(1) as f32;
+                let wcx = warped_boundary.iter().map(|p| p[0]).sum::<f32>()
+                    / warped_boundary.len().max(1) as f32;
                 eprintln!(
                     "[roto-flow-diag] f={next_frame} consensus_dx={cdx:.3} rode={rode_velocity} warped_centroid_x={wcx:.2}",
                 );
@@ -483,7 +498,6 @@ where
                 riding_frames += 1;
             } else if boundary_consensus.is_some() {
                 riding_frames = 0;
-                recovery_attempted = false;
             }
             propagated_strokes = warp_roto_strokes(
                 &propagated_strokes,
@@ -513,15 +527,13 @@ where
             // boundary centroid so refinement can recover after occlusions.
             if latest_foreground_seed(&active_strokes).is_none() {
                 if let Some([cx, cy]) = super::motion_prior::polygon_centroid(&boundary) {
-                            active_strokes.push(
-                        crate::core::roto_brush_engine::RotoStroke {
-                            stroke_type: crate::core::roto_brush_engine::RotoStrokeType::Foreground,
-                            points: vec![[cx, cy]],
-                            pressures: Vec::new(),
-                            radius: 4.0,
-                            frame: None,
-                        },
-                    );
+                    active_strokes.push(crate::core::roto_brush_engine::RotoStroke {
+                        stroke_type: crate::core::roto_brush_engine::RotoStrokeType::Foreground,
+                        points: vec![[cx, cy]],
+                        pressures: Vec::new(),
+                        radius: 4.0,
+                        frame: None,
+                    });
                 }
             }
             active_strokes.extend(frame_corrections.iter().cloned().map(|mut stroke| {
@@ -557,10 +569,7 @@ where
                     ROTO_MAX_RESEGMENT_AREA_RATIO
                 };
                 if roto_flow_diag_enabled() {
-                    let rcx = refined_boundary
-                        .iter()
-                        .map(|p| p[0])
-                        .sum::<f32>()
+                    let rcx = refined_boundary.iter().map(|p| p[0]).sum::<f32>()
                         / refined_boundary.len().max(1) as f32;
                     eprintln!("[roto-flow-diag] f={next_frame} resegment_centroid_x={rcx:.2}");
                 }
@@ -592,8 +601,7 @@ where
                     // rigid boundary lags the subject and the normal
                     // dilation-constrained re-segmentation can never expand
                     // back onto it. Widen the constraint once to re-acquire.
-                    if riding_frames >= 3 && riding_frames % 4 == 0 {
-                        recovery_attempted = true;
+                    if riding_frames >= 3 && riding_frames.is_multiple_of(4) {
                         // Rebuild the foreground seeds from the anchor palette
                         // over the drifted boundary: a single centroid seed no
                         // longer covers the full body after an occlusion.
@@ -665,4 +673,3 @@ where
     keyframes.sort_by_key(|keyframe| keyframe.frame);
     Ok(Animatable::Animated(keyframes))
 }
-

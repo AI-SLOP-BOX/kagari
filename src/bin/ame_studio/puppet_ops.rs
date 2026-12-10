@@ -3,7 +3,7 @@ use kagari_vfx::core::keyframe::{InterpolationType, Keyframe};
 use kagari_vfx::core::property::Animatable;
 use kagari_vfx::core::timeline::PuppetPin;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_puppet_pointer(
         &mut self,
         event: &CanvasPointerEvent,
@@ -105,13 +105,11 @@ impl AfterEffectsStudio {
                 self.mark_project_changed();
                 true
             }
-            CanvasPointerPhase::Up | CanvasPointerPhase::Cancelled => {
-                if self.puppet_pin_drag.take().is_some() {
-                    self.mark_project_changed();
-                    true
-                } else {
-                    false
-                }
+            CanvasPointerPhase::Up | CanvasPointerPhase::Cancelled
+                if self.puppet_pin_drag.take().is_some() =>
+            {
+                self.mark_project_changed();
+                true
             }
             _ => false,
         }

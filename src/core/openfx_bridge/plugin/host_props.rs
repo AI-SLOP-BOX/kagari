@@ -111,11 +111,7 @@ pub(crate) unsafe extern "C" fn host_clip_get_property_set(
         // during a render see the real composition values); 1.0 and 30 fps
         // remain the fallback defaults.
         let context = current_render_context();
-        props.set_double(
-            "OfxImageClipPropPixelAspectRatio",
-            0,
-            context.pixel_aspect,
-        );
+        props.set_double("OfxImageClipPropPixelAspectRatio", 0, context.pixel_aspect);
         props.set_double("OfxImageEffectPropFrameRate", 0, context.fps);
         let raw = Box::into_raw(Box::new(props));
         register_property_set_handle(raw);
@@ -224,7 +220,7 @@ pub(super) unsafe extern "C" fn host_get_param_set(
         return 3;
     }
     let handle = if image_effect.is_null() {
-        1usize as *mut c_void
+        std::ptr::dangling_mut::<c_void>()
     } else {
         image_effect as *mut c_void
     };
@@ -244,7 +240,7 @@ pub(super) unsafe extern "C" fn host_clip_define(
     let clip_handle = if clip_name == "Output" {
         2usize as *const c_void
     } else {
-        1usize as *const c_void
+        std::ptr::dangling::<c_void>()
     };
     unsafe { host_clip_get_property_set(clip_handle, property_set) }
 }
@@ -324,7 +320,7 @@ mod tests {
 
         let mut props = std::ptr::null_mut();
         assert_eq!(
-            unsafe { (suite.clip_get_property_set)(1usize as *const _, &mut props) },
+            unsafe { (suite.clip_get_property_set)(std::ptr::dangling(), &mut props) },
             0
         );
         assert!(!props.is_null());
@@ -338,7 +334,7 @@ mod tests {
         assert_eq!(
             unsafe {
                 (suite.clip_get_region_of_definition)(
-                    1usize as *const _,
+                    std::ptr::dangling(),
                     0.0,
                     rod.as_mut_ptr().cast(),
                 )
@@ -361,7 +357,7 @@ mod tests {
 
         let mut param_set = std::ptr::null_mut();
         assert_eq!(
-            unsafe { (suite.get_param_set)(1usize as *const _, &mut param_set) },
+            unsafe { (suite.get_param_set)(std::ptr::dangling(), &mut param_set) },
             0
         );
         assert!(!param_set.is_null());
@@ -370,7 +366,7 @@ mod tests {
         let out_name = CString::new("Output").unwrap();
         assert_eq!(
             unsafe {
-                (suite.clip_define)(1usize as *const _, out_name.as_ptr(), &mut out_clip_props)
+                (suite.clip_define)(std::ptr::dangling(), out_name.as_ptr(), &mut out_clip_props)
             },
             0
         );

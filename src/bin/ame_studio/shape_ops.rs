@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn update_selected_solid_color(&mut self, input: &str) {
         let Some(id) = self.selected_layer_id.clone() else {
             return;

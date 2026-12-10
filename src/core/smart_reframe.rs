@@ -31,7 +31,10 @@ pub struct SubjectSample {
     pub norm_y: f32,
 }
 
-fn animatable_pair(anim: &crate::core::property::Animatable<[f32; 2]>, fallback: [f32; 2]) -> [f32; 2] {
+fn animatable_pair(
+    anim: &crate::core::property::Animatable<[f32; 2]>,
+    fallback: [f32; 2],
+) -> [f32; 2] {
     match anim {
         crate::core::property::Animatable::Constant(v) => *v,
         crate::core::property::Animatable::Animated(kfs) => {
@@ -161,13 +164,14 @@ pub fn apply_smart_reframe_to_composition(
             let offset_y = ((0.5 - sample.norm_y) * scaled_src_h).clamp(-max_pan_y, max_pan_y);
             let px = new_w * 0.5 + offset_x;
             let py = new_h * 0.5 + offset_y;
-            layer.transform.position.set_keyframe(
-                crate::core::keyframe::types::Keyframe::new(
+            layer
+                .transform
+                .position
+                .set_keyframe(crate::core::keyframe::types::Keyframe::new(
                     sample.frame,
                     [px, py],
                     crate::core::keyframe::types::InterpolationType::Linear,
-                ),
-            );
+                ));
             total_kfs += 1;
         }
     }
@@ -196,9 +200,11 @@ mod tests {
         tracker
             .position
             .set_keyframe(Keyframe::new(0, [300.0, 540.0], InterpolationType::Linear));
-        tracker
-            .position
-            .set_keyframe(Keyframe::new(60, [1600.0, 540.0], InterpolationType::Linear));
+        tracker.position.set_keyframe(Keyframe::new(
+            60,
+            [1600.0, 540.0],
+            InterpolationType::Linear,
+        ));
         layer.trackers.push(tracker);
         comp.layers.push(layer);
 

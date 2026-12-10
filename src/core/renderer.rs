@@ -326,11 +326,12 @@ pub const MAX_TEXT_TEXTURES: usize = 64;
 pub struct WgpuRenderer {
     device: Arc<wgpu::Device>,
     queue: Arc<wgpu::Queue>,
+    render_shader: wgpu::ShaderModule,
+    render_pipeline_layout: wgpu::PipelineLayout,
     render_pipeline: wgpu::RenderPipeline,
-    render_pipeline_multiply: wgpu::RenderPipeline,
-    render_pipeline_screen: wgpu::RenderPipeline,
-    render_pipeline_add: wgpu::RenderPipeline,
-    render_pipeline_behind: wgpu::RenderPipeline,
+    render_pipeline_screen: std::sync::OnceLock<wgpu::RenderPipeline>,
+    render_pipeline_add: std::sync::OnceLock<wgpu::RenderPipeline>,
+    render_pipeline_behind: std::sync::OnceLock<wgpu::RenderPipeline>,
     render_pipeline_replace: wgpu::RenderPipeline,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
@@ -376,7 +377,8 @@ pub struct WgpuRenderer {
     custom_shader_bgl: wgpu::BindGroupLayout,
     custom_shader_pipeline_layout: wgpu::PipelineLayout,
     custom_shader_uniform_buffer: wgpu::Buffer,
-    custom_shader_pipelines: std::cell::RefCell<std::collections::HashMap<u64, Option<wgpu::RenderPipeline>>>,
+    custom_shader_pipelines:
+        std::cell::RefCell<std::collections::HashMap<u64, Option<wgpu::RenderPipeline>>>,
     model3d_bgl: wgpu::BindGroupLayout,
     model3d_pipeline: wgpu::RenderPipeline,
     puppet_pipeline: wgpu::RenderPipeline,
@@ -505,6 +507,7 @@ impl WgpuRenderer {
     }
 
     /// Render `comp` at `frame` on the GPU and read back an RGBA8 buffer.
+    #[allow(clippy::too_many_arguments)]
     fn readback_snapshot_rgba16f_rows<F>(
         &mut self,
         comp: &Composition,
@@ -609,7 +612,8 @@ impl WgpuRenderer {
             exposure_ev,
             lut_mode,
             |row, src_row| {
-                let dst_row = &mut rgba8[row * (width as usize * 4)..(row + 1) * (width as usize * 4)];
+                let dst_row =
+                    &mut rgba8[row * (width as usize * 4)..(row + 1) * (width as usize * 4)];
                 decode_rgba16f_row_to_rgba8(src_row, dst_row, color_space, blend_linear);
             },
         )?;
@@ -637,7 +641,12 @@ impl WgpuRenderer {
             |row, src_row| {
                 let dst_row =
                     &mut rgba[row * (width as usize * 4)..(row + 1) * (width as usize * 4)];
-                for (px_src, px_dst) in src_row.chunks_exact(8).zip(dst_row.chunks_exact_mut(4)) {
+                for (px_src, px_dst) in src_row
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
+                    .zip(dst_row.as_chunks_mut::<4>().0)
+                {
                     px_dst[0] = f16::from_le_bytes([px_src[0], px_src[1]]).to_f32();
                     px_dst[1] = f16::from_le_bytes([px_src[2], px_src[3]]).to_f32();
                     px_dst[2] = f16::from_le_bytes([px_src[4], px_src[5]]).to_f32();
@@ -657,7 +666,12 @@ pub(crate) fn decode_rgba16f_row_to_rgba8(
 ) {
     let needs_space_convert =
         working_color_space != crate::core::color_science::WorkingColorSpace::Rec709;
-    for (px_src, px_dst) in src_row.chunks_exact(8).zip(dst_row.chunks_exact_mut(4)) {
+    for (px_src, px_dst) in src_row
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .zip(dst_row.as_chunks_mut::<4>().0)
+    {
         let mut rgb = [
             f16::from_le_bytes([px_src[0], px_src[1]]).to_f32(),
             f16::from_le_bytes([px_src[2], px_src[3]]).to_f32(),
@@ -666,9 +680,8 @@ pub(crate) fn decode_rgba16f_row_to_rgba8(
         let a = f16::from_le_bytes([px_src[6], px_src[7]]).to_f32();
         if blend_linear && a > 1e-5 {
             let inv_a = 1.0 / a;
-            rgb = rgb.map(|c| {
-                crate::core::color::linear_to_srgb_piecewise((c * inv_a).max(0.0)) * a
-            });
+            rgb =
+                rgb.map(|c| crate::core::color::linear_to_srgb_piecewise((c * inv_a).max(0.0)) * a);
         }
         if needs_space_convert {
             rgb = crate::core::color_science::convert_color_space(
@@ -692,7 +705,6 @@ pub(crate) fn decode_rgba16f_row_to_rgba8(
 }
 
 impl WgpuRenderer {
-
     /// Last-resort 1x1 fallback view so a missing target can never panic the UI thread.
     fn dummy_view_or_create(&mut self, snapshot: bool) -> &wgpu::TextureView {
         let slot = if snapshot {

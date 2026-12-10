@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn add_scene_camera(&mut self) {
         use kagari_vfx::core::timeline::{Camera3D, Layer, LayerType, SceneObjectRef};
         let composition = self.project_model.active_composition_mut();

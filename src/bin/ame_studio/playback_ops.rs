@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn audio_mixer_channels(&self) -> Vec<kagari_vfx::core::audio_types::MixerChannel> {
         use kagari_vfx::core::timeline::LayerType;
         self.project_model
@@ -112,6 +112,103 @@ impl AfterEffectsStudio {
         } else {
             (start, frame)
         });
+    }
+
+    pub(crate) fn trim_comp_to_work_area(&mut self) -> bool {
+        self.stop_playback();
+        let Some((start, end)) = self.playback_range else {
+            return false;
+        };
+        let old_duration = self
+            .project_model
+            .active_composition()
+            .duration_frames
+            .max(1);
+        let start = start.min(old_duration.saturating_sub(1));
+        let end = end.clamp(start, old_duration.saturating_sub(1));
+        let new_duration = end.saturating_sub(start).saturating_add(1).max(1);
+        if start == 0 && new_duration == old_duration {
+            return false;
+        }
+        {
+            let comp = self.project_model.active_composition_mut();
+            comp.duration_frames = new_duration;
+            for layer in &mut comp.layers {
+                layer.trim_for_work_area(start, new_duration);
+            }
+            comp.markers.retain(|m| m.frame >= start && m.frame <= end);
+            for marker in &mut comp.markers {
+                marker.frame -= start;
+            }
+        }
+        self.playback_range = None;
+        self.current_frame = self
+            .current_frame
+            .saturating_sub(start)
+            .min(new_duration.saturating_sub(1));
+        self.current_time = format_timecode(self.current_frame, self.project_fps);
+        self.mark_project_changed();
+        self.sync_selected_layer_controls();
+        true
+    }
+
+    /// Set playback work area to match the selected layer's `[in_frame..=out_frame]` span.
+    pub(crate) fn work_area_to_selected_layer(&mut self) -> bool {
+        self.stop_playback();
+        let Some(layer_id) = self.selected_layer_id.as_deref() else {
+            return false;
+        };
+        let comp = self.project_model.active_composition();
+        let last = comp.duration_frames.saturating_sub(1);
+        let Some(layer) = comp.layers.iter().find(|l| l.id == layer_id) else {
+            return false;
+        };
+        let start = layer.in_frame.min(last);
+        let end = layer.out_frame.saturating_sub(1).max(start).min(last);
+        self.playback_range = Some((start, end));
+        true
+    }
+
+    /// Reset playback work area to the full composition duration.
+    pub(crate) fn reset_work_area(&mut self) {
+        self.stop_playback();
+        self.playback_range = None;
+    }
+
+    /// Jump playhead to frame 0 (`Home`) or composition end (`End`).
+    pub(crate) fn jump_to_comp_edge(&mut self, to_end: bool) {
+        self.stop_playback();
+        let last = self
+            .project_model
+            .active_composition()
+            .duration_frames
+            .saturating_sub(1);
+        self.current_frame = if to_end { last } else { 0 };
+        self.current_time = format_timecode(self.current_frame, self.project_fps);
+    }
+
+    /// Jump playhead to work area start or end (falls back to comp bounds when unset).
+    pub(crate) fn jump_to_work_area_edge(&mut self, to_end: bool) {
+        self.stop_playback();
+        let last = self
+            .project_model
+            .active_composition()
+            .duration_frames
+            .saturating_sub(1);
+        let (start, end) = self.playback_range.unwrap_or((0, last));
+        self.current_frame = if to_end { end } else { start }.min(last);
+        self.current_time = format_timecode(self.current_frame, self.project_fps);
+    }
+
+    /// Remove all markers in the active composition.
+    pub(crate) fn clear_comp_markers(&mut self) -> usize {
+        let comp = self.project_model.active_composition_mut();
+        let count = comp.markers.len();
+        if count > 0 {
+            comp.markers.clear();
+            self.mark_project_changed();
+        }
+        count
     }
 
     pub(crate) fn update_playback_range_drag(&mut self, pointer_x: f64) {
@@ -333,6 +430,18 @@ impl AfterEffectsStudio {
             }
             ("mark_out_point", _) => {
                 self.mark_timeline_out_point();
+                true
+            }
+            ("trim_comp_to_work_area", _) => {
+                self.trim_comp_to_work_area();
+                true
+            }
+            ("work_area_to_selected_layer", _) => {
+                self.work_area_to_selected_layer();
+                true
+            }
+            ("reset_work_area", _) => {
+                self.reset_work_area();
                 true
             }
             _ => false,

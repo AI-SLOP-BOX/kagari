@@ -244,10 +244,7 @@ pub struct CompDimensionsGuard {
 impl CompDimensionsGuard {
     pub fn install(width: u32, height: u32) -> Self {
         let dims = [f64::from(width.max(1)), f64::from(height.max(1))];
-        let previous = CURRENT_COMP_DIMS.with(|c| {
-            let previous = c.replace(dims);
-            previous
-        });
+        let previous = CURRENT_COMP_DIMS.with(|c| c.replace(dims));
         Self { previous }
     }
 }

@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn remove_selected_layer(&mut self) {
         let Some(id) = self.selected_layer_id.clone() else {
             return;
@@ -91,22 +91,21 @@ impl AfterEffectsStudio {
             return false;
         };
         let composition = self.project_model.active_composition_mut();
-        let mut insert_idx = self
+        let insert_idx = self
             .selected_layer_id
             .as_deref()
             .and_then(|sel| composition.layers.iter().position(|l| l.id == sel))
             .map(|i| i + 1)
             .unwrap_or(composition.layers.len());
         let mut new_ids = Vec::with_capacity(sources.len());
-        for mut cloned in sources {
+        for (offset, mut cloned) in sources.into_iter().enumerate() {
             let new_id = composition.next_layer_id("layer_paste");
             cloned.id = new_id.clone();
             cloned.name = format!("{} copy", cloned.name);
             cloned.parent_id = None;
             cloned.track_matte_layer_id = None;
             cloned.track_matte = kagari_vfx::core::timeline::TrackMatteMode::None;
-            composition.layers.insert(insert_idx, cloned);
-            insert_idx += 1;
+            composition.layers.insert(insert_idx + offset, cloned);
             new_ids.push(new_id);
         }
         self.selected_layer_id = new_ids.last().cloned();
@@ -387,7 +386,8 @@ impl AfterEffectsStudio {
                 self.mark_project_changed();
                 self.sync_bindings_logged();
             } else {
-                self.asset_status = "再生位置を分割対象レイヤーの範囲内に置いてください。".to_owned();
+                self.asset_status =
+                    "再生位置を分割対象レイヤーの範囲内に置いてください。".to_owned();
             }
             return;
         }
@@ -675,11 +675,17 @@ impl AfterEffectsStudio {
             }
         }
         if target_ids.is_empty() {
-            self.asset_status = "プリコンポするロック解除済みレイヤーを選択してください。".to_owned();
+            self.asset_status =
+                "プリコンポするロック解除済みレイヤーを選択してください。".to_owned();
             return;
         }
         let new_comp_id = self.project_model.next_composition_id("precomp");
-        let sub_idx = self.project_model.active_composition().sub_compositions.len() + 1;
+        let sub_idx = self
+            .project_model
+            .active_composition()
+            .sub_compositions
+            .len()
+            + 1;
         let new_comp_name = format!("プリコンポ {sub_idx}");
         let count = target_ids.len();
         let created = self
@@ -695,7 +701,8 @@ impl AfterEffectsStudio {
             self.align_selected_layer_ids.clear();
             self.selected_layer_id = Some(format!("layer_precomp_{new_comp_id}"));
             self.selected_effect_id = None;
-            self.asset_status = format!("{count} レイヤーを「{new_comp_name}」にプリコンポしました。");
+            self.asset_status =
+                format!("{count} レイヤーを「{new_comp_name}」にプリコンポしました。");
             self.sync_selected_layer_controls();
             self.mark_project_changed();
             self.sync_bindings_logged();

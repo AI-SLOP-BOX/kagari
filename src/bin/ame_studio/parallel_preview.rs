@@ -21,28 +21,41 @@ pub(crate) fn prefetch_active_video_layers_parallel(
             if *frame_count == 0 || frames_dir.is_empty() {
                 continue;
             }
-            let local_frame = frame.saturating_sub(layer.in_frame).min(frame_count.saturating_sub(1));
             let dir = std::path::Path::new(frames_dir);
-            let candidate_png = dir.join(format!("frame_{:06}.png", local_frame.saturating_add(1)));
-            if candidate_png.is_file() {
-                frame_paths.push(candidate_png);
-            } else {
-                let candidate_jpg =
-                    dir.join(format!("frame_{:06}.jpg", local_frame.saturating_add(1)));
-                if candidate_jpg.is_file() {
-                    frame_paths.push(candidate_jpg);
+            for lookahead in 0..=2u32 {
+                let target_f = frame.saturating_add(lookahead);
+                if target_f > layer.out_frame {
+                    break;
+                }
+                let local_frame = target_f
+                    .saturating_sub(layer.in_frame)
+                    .min(frame_count.saturating_sub(1));
+                let webp = dir.join(format!("frame_{:05}.webp", local_frame));
+                if webp.is_file() {
+                    frame_paths.push(webp);
+                } else {
+                    let png5 = dir.join(format!("frame_{:05}.png", local_frame));
+                    if png5.is_file() {
+                        frame_paths.push(png5);
+                    } else {
+                        let png6 =
+                            dir.join(format!("frame_{:06}.png", local_frame.saturating_add(1)));
+                        if png6.is_file() {
+                            frame_paths.push(png6);
+                        }
+                    }
                 }
             }
         }
     }
 
-    if frame_paths.len() < 2 {
+    if frame_paths.is_empty() {
         return;
     }
 
-    // Touch OS page cache / decode headers in parallel across active 4K video layers.
+    // Touch OS page cache and pre-warm decoded image cache in parallel across active 4K layers.
     frame_paths.par_iter().for_each(|path| {
-        let _ = std::fs::read(path);
+        let _ = kagari_vfx::core::image_cache::load_image_shared(&path.to_string_lossy());
     });
 }
 

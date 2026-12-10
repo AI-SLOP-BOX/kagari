@@ -21,7 +21,7 @@ impl Drop for ProxyWorkspaceGuard {
     }
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn cycle_selected_layer_proxy_resolution(&mut self) {
         use kagari_vfx::core::proxy::ProxyResolution;
         let Some(id) = self.selected_layer_id.clone() else {

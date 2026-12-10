@@ -1,10 +1,18 @@
 component TransformProperties() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(4) { VStack(spacing: 3) {
     Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
-      HStack(spacing: 4) {
+      HStack(spacing: 4, align_items: center) {
         Text("{t.transform_title}", size: 12).weight(semibold)
         Spacer
-        If(selected_layer_locked) { Caption("🔒") }
+        If(selected_layer_locked) {
+          Caption("🔒")
+        } else {
+          IconButton("maximize", action: fit_to_comp, tone: ghost, size: small).tooltip("{t.cmd_fit_to_comp}")
+          If(wide) {
+            Button("Anc", action: center_anchor_point, tone: ghost, size: small).tooltip("{t.cmd_center_anchor}")
+          }
+          IconButton("refresh", action: reset_layer_transform, tone: ghost, size: small).tooltip("{t.cmd_reset_transform}")
+        }
       }
     }
     Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") { VStack(spacing: 2) {
@@ -17,11 +25,11 @@ component TransformProperties() {
       If(!selected_layer_locked) {
         VStack(spacing: 2) {
           If(narrow) {
-            DragValue(position_x, min: -100000.0, max: 100000.0, action: position_x_changed, compact: compact)
-            DragValue(position_y, min: -100000.0, max: 100000.0, action: position_y_changed, compact: compact)
+            DragValue(position_x, min: -100000.0, max: 100000.0, action: position_x_changed, compact: true)
+            DragValue(position_y, min: -100000.0, max: 100000.0, action: position_y_changed, compact: true)
           } else {
-            HStack(spacing: 4, align_items: center) { Caption("X") Grow(1) { DragValue(position_x, min: -100000.0, max: 100000.0, action: position_x_changed, compact: compact) } }
-            HStack(spacing: 4, align_items: center) { Caption("Y") Grow(1) { DragValue(position_y, min: -100000.0, max: 100000.0, action: position_y_changed, compact: compact) } }
+            HStack(spacing: 4, align_items: center) { Caption("X") Grow(1) { DragValue(position_x, min: -100000.0, max: 100000.0, action: position_x_changed, compact: true) } }
+            HStack(spacing: 4, align_items: center) { Caption("Y") Grow(1) { DragValue(position_y, min: -100000.0, max: 100000.0, action: position_y_changed, compact: true) } }
           }
         }
       }
@@ -34,11 +42,11 @@ component TransformProperties() {
       If(!selected_layer_locked) {
         VStack(spacing: 2) {
           If(narrow) {
-            DragValue(anchor_x, min: -100000.0, max: 100000.0, action: anchor_x_changed, compact: compact)
-            DragValue(anchor_y, min: -100000.0, max: 100000.0, action: anchor_y_changed, compact: compact)
+            DragValue(anchor_x, min: -100000.0, max: 100000.0, action: anchor_x_changed, compact: true)
+            DragValue(anchor_y, min: -100000.0, max: 100000.0, action: anchor_y_changed, compact: true)
           } else {
-            HStack(spacing: 4, align_items: center) { Caption("X") Grow(1) { DragValue(anchor_x, min: -100000.0, max: 100000.0, action: anchor_x_changed, compact: compact) } }
-            HStack(spacing: 4, align_items: center) { Caption("Y") Grow(1) { DragValue(anchor_y, min: -100000.0, max: 100000.0, action: anchor_y_changed, compact: compact) } }
+            HStack(spacing: 4, align_items: center) { Caption("X") Grow(1) { DragValue(anchor_x, min: -100000.0, max: 100000.0, action: anchor_x_changed, compact: true) } }
+            HStack(spacing: 4, align_items: center) { Caption("Y") Grow(1) { DragValue(anchor_y, min: -100000.0, max: 100000.0, action: anchor_y_changed, compact: true) } }
           }
         }
       }
@@ -53,11 +61,11 @@ component TransformProperties() {
       If(!selected_layer_locked) {
         VStack(spacing: 2) {
           If(narrow) {
-            DragValue(scale_x, min: 0.1, max: 1000.0, action: scale_x_changed, compact: compact)
-            DragValue(scale_y, min: 0.1, max: 1000.0, action: scale_y_changed, compact: compact)
+            DragValue(scale_x, min: 0.1, max: 1000.0, action: scale_x_changed, compact: true)
+            DragValue(scale_y, min: 0.1, max: 1000.0, action: scale_y_changed, compact: true)
           } else {
-            HStack(spacing: 4, align_items: center) { Caption("X") Grow(1) { DragValue(scale_x, min: 0.1, max: 1000.0, action: scale_x_changed, compact: compact) } }
-            HStack(spacing: 4, align_items: center) { Caption("Y") Grow(1) { DragValue(scale_y, min: 0.1, max: 1000.0, action: scale_y_changed, compact: compact) } }
+            HStack(spacing: 4, align_items: center) { Caption("X") Grow(1) { DragValue(scale_x, min: 0.1, max: 1000.0, action: scale_x_changed, compact: true) } }
+            HStack(spacing: 4, align_items: center) { Caption("Y") Grow(1) { DragValue(scale_y, min: 0.1, max: 1000.0, action: scale_y_changed, compact: true) } }
           }
         }
       }
@@ -66,13 +74,13 @@ component TransformProperties() {
         Spacer
         IconButton("diamond", action: keyframe_rotation_2d, tone: ghost, size: small, disabled: selected_layer_locked)
       }
-      If(selected_layer_locked) { Caption("{rotation_degrees}°") } else { DragValue(rotation_degrees, min: -36000.0, max: 36000.0, action: rotation_changed, compact: compact) }
+      If(selected_layer_locked) { Caption("{rotation_degrees}°") } else { DragValue(rotation_degrees, min: -36000.0, max: 36000.0, action: rotation_changed, compact: true) }
       HStack(spacing: 4, align_items: center) {
         Caption("{t.opacity_pct}")
         Spacer
         IconButton("diamond", action: keyframe_opacity, tone: ghost, size: small, disabled: selected_layer_locked)
       }
-      If(selected_layer_locked) { Caption("{opacity}%") } else { DragValue(opacity, min: 0.0, max: 100.0, action: opacity_changed, compact: compact) }
+      If(selected_layer_locked) { Caption("{opacity}%") } else { DragValue(opacity, min: 0.0, max: 100.0, action: opacity_changed, compact: true) }
     } }
   } } }
 }
@@ -112,7 +120,15 @@ component LayerConstraintsProperties() {
 
 component Transform3DProperties() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Caption("{t.pt_3d_title}")
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 4, align_items: center) {
+        Text("{t.pt_3d_title}", size: 12).weight(semibold)
+        Spacer
+        If(!selected_layer_locked) {
+          IconButton("refresh", action: reset_selected_layer_3d_transform, tone: ghost, size: small).tooltip("Reset 3D Transform")
+        }
+      }
+    }
     HStack(spacing: 4, align_items: center) { Caption("{t.pt_position}") Spacer IconButton("diamond", action: keyframe_position_3d, tone: ghost, size: small, disabled: selected_layer_locked) }
     VStack(spacing: 3) {
       HStack(spacing: 4, align_items: center) { Caption("X") If(selected_layer_locked) { Caption("{position_3d_x}") } else { Grow(1) { DragValue(position_3d_x, min: -100000.0, max: 100000.0, action: position_3d_x_changed, compact: compact) } } }

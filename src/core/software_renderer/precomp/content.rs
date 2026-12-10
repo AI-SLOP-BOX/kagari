@@ -210,10 +210,14 @@ pub fn rasterize_layer_content(
                             let lidx = (((py - tb.min_y) * tb.bw + (px - tb.min_x)) * 4) as usize;
                             if lidx + 3 < layer_buf.len() {
                                 let src_a = glyph_a;
-                                layer_buf[lidx] = (text_color[0] * 255.0) as u8;
-                                layer_buf[lidx + 1] = (text_color[1] * 255.0) as u8;
-                                layer_buf[lidx + 2] = (text_color[2] * 255.0) as u8;
-                                layer_buf[lidx + 3] = (src_a * 255.0) as u8;
+                                layer_buf[lidx] =
+                                    (text_color[0] * 255.0).round().clamp(0.0, 255.0) as u8;
+                                layer_buf[lidx + 1] =
+                                    (text_color[1] * 255.0).round().clamp(0.0, 255.0) as u8;
+                                layer_buf[lidx + 2] =
+                                    (text_color[2] * 255.0).round().clamp(0.0, 255.0) as u8;
+                                layer_buf[lidx + 3] =
+                                    (src_a * 255.0).round().clamp(0.0, 255.0) as u8;
                             }
                         }
                     }
@@ -238,10 +242,13 @@ pub fn rasterize_layer_content(
                         let lidx = (((py - tb.min_y) * tb.bw + (px - tb.min_x)) * 4) as usize;
                         if lidx + 3 < layer_buf.len() {
                             let src_a = p.base_color[3];
-                            layer_buf[lidx] = (p.base_color[0] * 255.0) as u8;
-                            layer_buf[lidx + 1] = (p.base_color[1] * 255.0) as u8;
-                            layer_buf[lidx + 2] = (p.base_color[2] * 255.0) as u8;
-                            layer_buf[lidx + 3] = (src_a * 255.0) as u8;
+                            layer_buf[lidx] =
+                                (p.base_color[0] * 255.0).round().clamp(0.0, 255.0) as u8;
+                            layer_buf[lidx + 1] =
+                                (p.base_color[1] * 255.0).round().clamp(0.0, 255.0) as u8;
+                            layer_buf[lidx + 2] =
+                                (p.base_color[2] * 255.0).round().clamp(0.0, 255.0) as u8;
+                            layer_buf[lidx + 3] = (src_a * 255.0).round().clamp(0.0, 255.0) as u8;
                         }
                     }
                 }

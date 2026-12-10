@@ -107,7 +107,11 @@ component TextProperties() {
 
 component TextAnimatorProperties() {
   Padding(4) { VStack(spacing: 4) {
-    Caption("{t.sec_text_animator}")
+    HStack(spacing: 5, align_items: center) {
+      Caption("{t.sec_text_animator}")
+      Spacer
+      Button("Typewriter", action: enable_typewriter_text_animator, tone: secondary, size: small, disabled: selected_layer_locked).tooltip("Enable Typewriter Reveal Animator")
+    }
     If(text_animator_present) {
       If(text_animator_enabled) { Button("{t.animator_on}", action: toggle_text_animator, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.animator_off}", action: toggle_text_animator, tone: ghost, size: small, disabled: selected_layer_locked) }
       If(text_animator_enabled) {

@@ -2,7 +2,7 @@
 //! in linear `RGBA32F` with CPU reference and WGSL GPU compute execution.
 
 /// Primary color grading parameters for 3-Way Color Wheels + Pivot Contrast.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ColorWheelGradeParams {
     /// `[r, g, b, master]` shadow lift (default `[0, 0, 0, 0]`).
     pub lift: [f32; 4],
@@ -41,7 +41,15 @@ impl Default for ColorWheelGradeParams {
 }
 
 #[inline]
-fn grade_channel(v: f32, lift: f32, gamma: f32, gain: f32, offset: f32, contrast: f32, pivot: f32) -> f32 {
+fn grade_channel(
+    v: f32,
+    lift: f32,
+    gamma: f32,
+    gain: f32,
+    offset: f32,
+    contrast: f32,
+    pivot: f32,
+) -> f32 {
     // Lift / Gain / Offset (ASC-CDL / Resolve style)
     let lifted = v * (gain - lift) + lift + offset;
     // Safe power for midtone gamma
@@ -78,10 +86,34 @@ pub fn apply_color_wheel_grade_cpu(rgba: &mut [f32], params: &ColorWheelGradePar
     let wb_g = 1.0 - params.tint * 0.12;
     let wb_b = 1.0 - params.temperature * 0.15;
 
-    for px in rgba.chunks_exact_mut(4) {
-        let mut r = grade_channel(px[0] * wb_r, lift_r, gamma_r, gain_r, off_r, params.contrast, params.pivot);
-        let mut g = grade_channel(px[1] * wb_g, lift_g, gamma_g, gain_g, off_g, params.contrast, params.pivot);
-        let mut b = grade_channel(px[2] * wb_b, lift_b, gamma_b, gain_b, off_b, params.contrast, params.pivot);
+    for px in rgba.as_chunks_mut::<4>().0 {
+        let mut r = grade_channel(
+            px[0] * wb_r,
+            lift_r,
+            gamma_r,
+            gain_r,
+            off_r,
+            params.contrast,
+            params.pivot,
+        );
+        let mut g = grade_channel(
+            px[1] * wb_g,
+            lift_g,
+            gamma_g,
+            gain_g,
+            off_g,
+            params.contrast,
+            params.pivot,
+        );
+        let mut b = grade_channel(
+            px[2] * wb_b,
+            lift_b,
+            gamma_b,
+            gain_b,
+            off_b,
+            params.contrast,
+            params.pivot,
+        );
 
         let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
         r = luma + (r - luma) * params.saturation;
@@ -354,10 +386,7 @@ mod tests {
                 .expect("gpu device");
 
         let src = vec![
-            0.2, 0.5, 0.8, 1.0,
-            0.9, 0.3, 0.1, 0.75,
-            0.05, 0.18, 0.45, 1.0,
-            0.6, 0.6, 0.6, 1.0,
+            0.2, 0.5, 0.8, 1.0, 0.9, 0.3, 0.1, 0.75, 0.05, 0.18, 0.45, 1.0, 0.6, 0.6, 0.6, 1.0,
         ];
         let params = ColorWheelGradeParams {
             lift: [0.02, -0.01, 0.03, 0.0],
@@ -377,10 +406,7 @@ mod tests {
             .expect("gpu grade");
 
         for (i, (c, g)) in cpu.iter().zip(gpu.iter()).enumerate() {
-            assert!(
-                (c - g).abs() < 1e-4,
-                "mismatch at {i}: cpu={c} vs gpu={g}"
-            );
+            assert!((c - g).abs() < 1e-4, "mismatch at {i}: cpu={c} vs gpu={g}");
         }
     }
 

@@ -115,9 +115,11 @@ component ProjectsPanel() {
                                   }
                                 } }.context_menu() {
                                 Item("{t.open_enter}", action: open_recent_project)
-                                Item("{t.switch_selection}", action: project_toggle_select)
+                                Item("{t.switch_selection}", action: project_toggle_select, checked: project.selected)
+                                Separator
                                 Item("{t.btn_duplicate}", action: project_duplicate_item)
                                 Item("{t.reveal_in_finder}", action: project_reveal_item)
+                                Separator
                                 Item("{t.remove_from_list_k}", action: project_remove_selected)
                               }
                             }
@@ -160,9 +162,11 @@ component ProjectsPanel() {
                               }
                             }.context_menu() {
                               Item("{t.open_enter}", action: open_recent_project)
-                              Item("{t.switch_selection}", action: project_toggle_select)
+                              Item("{t.switch_selection}", action: project_toggle_select, checked: project.selected)
+                              Separator
                               Item("{t.btn_duplicate}", action: project_duplicate_item)
                               Item("{t.reveal_in_finder}", action: project_reveal_item)
+                              Separator
                               Item("{t.remove_from_list_k}", action: project_remove_selected)
                             }
                           }

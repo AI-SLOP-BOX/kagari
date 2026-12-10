@@ -97,6 +97,7 @@ pub(super) fn create_puppet_pipeline(
 }
 
 impl WgpuRenderer {
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn render_puppet_mesh_to_gpu_texture(
         &self,
         comp: &Composition,
@@ -292,28 +293,29 @@ impl WgpuRenderer {
         }
         self.queue.submit(std::iter::once(encoder.finish()));
 
-        let out_bg = std::sync::Arc::new(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("puppet_out_bg"),
-            layout: &self.texture_bind_group_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&dst_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&dst_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-            ],
-        }));
+        let out_bg =
+            std::sync::Arc::new(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("puppet_out_bg"),
+                layout: &self.texture_bind_group_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&dst_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(&dst_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                ],
+            }));
         Some((w, h, out_bg))
     }
 }

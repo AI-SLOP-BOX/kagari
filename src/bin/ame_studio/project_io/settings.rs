@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn refresh_openfx_plugins(&mut self) {
         let search_paths = kagari_vfx::core::openfx_bridge::ofx_search_paths();
         self.openfx_search_paths = search_paths

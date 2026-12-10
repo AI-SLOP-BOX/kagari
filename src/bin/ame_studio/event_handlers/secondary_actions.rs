@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(super) fn handle_secondary_action(
         &mut self,
         action_name: &str,
@@ -16,6 +16,7 @@ impl AfterEffectsStudio {
             }
             ("keyframe_audio_volume", _) => self.add_selected_audio_volume_keyframe(),
             ("audio_to_keyframes", _) => self.convert_selected_audio_to_keyframes(),
+            (name, _) if self.handle_ai_and_audio_plugin_action(name) => {}
             ("audio_track_volume_changed", Some(ActionValue::Text(value))) => {
                 if let Some(id) = selected_row_id.as_deref() {
                     self.update_audio_volume_for_layer(id, &value);
@@ -501,6 +502,174 @@ impl AfterEffectsStudio {
             }
             ("reload_ame_ui", _) => {
                 let _ = self.reload_ame_ui();
+            }
+            ("duplicate_active_composition", _) => {
+                self.duplicate_active_composition();
+            }
+            ("lift_work_area", _) => {
+                self.lift_work_area();
+            }
+            ("extract_work_area", _) => {
+                self.extract_work_area();
+            }
+            ("sequence_layers_crossfade_15f", _) => {
+                self.sequence_layers_with_crossfade(15);
+            }
+            ("sequence_layers_crossfade_30f", _) => {
+                self.sequence_layers_with_crossfade(30);
+            }
+            ("keyframe_influence_33", _) => {
+                self.apply_keyframe_velocity_influence(33.3, 33.3);
+            }
+            ("keyframe_influence_65", _) => {
+                self.apply_keyframe_velocity_influence(65.0, 65.0);
+            }
+            ("keyframe_influence_85", _) => {
+                self.apply_keyframe_velocity_influence(85.0, 85.0);
+            }
+            ("keyframe_influence_95", _) => {
+                self.apply_keyframe_velocity_influence(95.0, 95.0);
+            }
+            ("apply_overshoot_pop_scale", _) => {
+                self.apply_overshoot_pop_scale();
+            }
+            ("apply_slide_up_snap_in", _) => {
+                self.apply_slide_up_snap_in();
+            }
+            ("rove_position_2d_across_time", _) => {
+                self.rove_position_2d_across_time();
+            }
+            ("apply_gravity_bounce_landing", _) => {
+                self.apply_gravity_bounce_landing();
+            }
+            ("bake_exponential_scale_2d", _) => {
+                self.bake_exponential_scale_2d();
+            }
+            ("align_comp_left", _) => {
+                self.align_layers_in_comp(crate::ame_studio_layer_ops::CompAlignEdge::Left);
+            }
+            ("align_comp_center_h", _) => {
+                self.align_layers_in_comp(crate::ame_studio_layer_ops::CompAlignEdge::CenterH);
+            }
+            ("align_comp_right", _) => {
+                self.align_layers_in_comp(crate::ame_studio_layer_ops::CompAlignEdge::Right);
+            }
+            ("align_comp_top", _) => {
+                self.align_layers_in_comp(crate::ame_studio_layer_ops::CompAlignEdge::Top);
+            }
+            ("align_comp_center_v", _) => {
+                self.align_layers_in_comp(crate::ame_studio_layer_ops::CompAlignEdge::CenterV);
+            }
+            ("align_comp_bottom", _) => {
+                self.align_layers_in_comp(crate::ame_studio_layer_ops::CompAlignEdge::Bottom);
+            }
+            ("time_reverse_transform_keyframes", _) => {
+                self.time_reverse_transform_keyframes();
+            }
+            ("bake_stepped_hold_2f", _) => {
+                self.bake_stepped_hold_keyframes(2);
+            }
+            ("bake_stepped_hold_3f", _) => {
+                self.bake_stepped_hold_keyframes(3);
+            }
+            ("extract_work_area_to_new_comp", _) => {
+                self.extract_work_area_to_new_comp();
+            }
+            ("duplicate_layer_hierarchy", _) => {
+                self.duplicate_layer_hierarchy();
+            }
+            ("stagger_layers_fade_5f", _) => {
+                self.stagger_layers_with_fade_in(5, 12);
+            }
+            ("center_anchor_and_comp", _) => {
+                self.center_anchor_and_comp();
+            }
+            ("shift_layer_keyframes_to_playhead", _) => {
+                self.shift_layer_keyframes_to_playhead();
+            }
+            ("apply_impact_camera_shake", _) => {
+                self.apply_impact_camera_shake();
+            }
+            ("snap_selected_layer_to_nearest_marker", _) => {
+                self.snap_selected_layer_to_nearest_marker();
+            }
+            ("apply_continuous_spin_rotation", _) => {
+                self.apply_continuous_spin_rotation();
+            }
+            ("apply_floating_bob_hover", _) => {
+                self.apply_floating_bob_hover();
+            }
+            ("generate_bpm_markers_120", _) => {
+                self.generate_bpm_beat_markers(120.0);
+            }
+            ("generate_bpm_markers_128", _) => {
+                self.generate_bpm_beat_markers(128.0);
+            }
+            ("create_3d_camera_rig", _) => {
+                self.create_3d_camera_rig();
+            }
+            ("sequence_layers_to_comp_markers", _) => {
+                self.sequence_layers_to_comp_markers();
+            }
+            ("apply_kinetic_pop_in", _) => {
+                self.apply_kinetic_pop_in();
+            }
+            ("apply_glitch_flicker_in", _) => {
+                self.apply_glitch_flicker_in();
+            }
+            ("fit_work_area_to_all_layers", _) => {
+                self.fit_work_area_to_all_layers();
+            }
+            ("move_selected_layer_forward", _) => {
+                self.move_selected_layer_step(true);
+            }
+            ("move_selected_layer_backward", _) => {
+                self.move_selected_layer_step(false);
+            }
+            ("unprecompose_selected_layer", _) => {
+                self.unprecompose_selected_layer();
+            }
+            ("apply_auto_fade_in_out_15f", _) => {
+                self.apply_auto_fade_in_out(15);
+            }
+            ("loop_selected_layer_to_comp", _) => {
+                self.loop_selected_layer_to_comp();
+            }
+            ("create_cinematic_vignette_adjustment", _) => {
+                self.create_cinematic_vignette_adjustment();
+            }
+            ("apply_mask_wipe_reveal_20f", _) => {
+                self.apply_mask_wipe_reveal_20f();
+            }
+            ("apply_slow_push_in_scale", _) => {
+                self.apply_slow_push_in_scale();
+            }
+            ("create_glow_title_preset", _) => {
+                self.create_glow_title_preset();
+            }
+            ("apply_ken_burns_pan_and_zoom", _) => {
+                self.apply_ken_burns_pan_and_zoom();
+            }
+            ("select_layers_with_expressions", _) => {
+                self.select_layers_with_expressions();
+            }
+            ("apply_3d_z_stagger_150", _) => {
+                self.apply_3d_z_stagger_depth(150.0);
+            }
+            ("apply_soft_bloom_effect_stack", _) => {
+                self.apply_soft_bloom_effect_stack();
+            }
+            ("apply_beat_scale_pulse_6f", _) => {
+                self.apply_beat_scale_pulse_6f();
+            }
+            ("enable_typewriter_text_animator", _) => {
+                self.enable_typewriter_text_animator();
+            }
+            ("create_lower_third_rig", _) => {
+                self.create_lower_third_rig();
+            }
+            ("apply_spin_in_16f", _) => {
+                self.apply_spin_in_16f();
             }
             _ => return false,
         }

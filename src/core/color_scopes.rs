@@ -84,14 +84,20 @@ pub fn compute_waveform_monitor(
     cols: usize,
     rows: usize,
 ) -> Vec<u32> {
-    if width == 0 || height == 0 || cols == 0 || rows == 0 || rgba.len() != (width as usize) * (height as usize) * 4 {
+    if width == 0
+        || height == 0
+        || cols == 0
+        || rows == 0
+        || rgba.len() != (width as usize) * (height as usize) * 4
+    {
         return Vec::new();
     }
     let mut grid = vec![0u32; cols * rows];
     for y in 0..height {
         for x in 0..width {
             let i = (y as usize * width as usize + x as usize) * 4;
-            let luma = (0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]).clamp(0.0, 1.0);
+            let luma =
+                (0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]).clamp(0.0, 1.0);
             let col = ((x as usize * cols) / width as usize).min(cols - 1);
             let row = ((1.0 - luma) * (rows - 1) as f32).round() as usize;
             grid[row.min(rows - 1) * cols + col] += 1;
@@ -102,19 +108,27 @@ pub fn compute_waveform_monitor(
 
 /// Computes a 2D Rec.709 `Cb/Cr` Vectorscope density plot (`size * size`, center = neutral gray).
 pub fn compute_vectorscope(rgba: &[f32], width: u32, height: u32, size: usize) -> Vec<u32> {
-    if width == 0 || height == 0 || size < 4 || rgba.len() != (width as usize) * (height as usize) * 4 {
+    if width == 0
+        || height == 0
+        || size < 4
+        || rgba.len() != (width as usize) * (height as usize) * 4
+    {
         return Vec::new();
     }
     let mut grid = vec![0u32; size * size];
     let half = (size - 1) as f32 * 0.5;
-    for px in rgba.chunks_exact(4) {
+    for px in rgba.as_chunks::<4>().0 {
         let r = px[0].clamp(0.0, 1.0);
         let g = px[1].clamp(0.0, 1.0);
         let b = px[2].clamp(0.0, 1.0);
         let cb = -0.1146 * r - 0.3854 * g + 0.5 * b; // -0.5..=0.5
-        let cr = 0.5 * r - 0.4542 * g - 0.0458 * b;  // -0.5..=0.5
-        let x = ((cb + 0.5) * 2.0 * half).round().clamp(0.0, (size - 1) as f32) as usize;
-        let y = ((0.5 - cr) * 2.0 * half).round().clamp(0.0, (size - 1) as f32) as usize;
+        let cr = 0.5 * r - 0.4542 * g - 0.0458 * b; // -0.5..=0.5
+        let x = ((cb + 0.5) * 2.0 * half)
+            .round()
+            .clamp(0.0, (size - 1) as f32) as usize;
+        let y = ((0.5 - cr) * 2.0 * half)
+            .round()
+            .clamp(0.0, (size - 1) as f32) as usize;
         grid[y * size + x] += 1;
     }
     grid
@@ -128,7 +142,12 @@ pub fn compute_rgb_parade(
     cols: usize,
     rows: usize,
 ) -> [Vec<u32>; 3] {
-    if width == 0 || height == 0 || cols == 0 || rows == 0 || rgba.len() != (width as usize) * (height as usize) * 4 {
+    if width == 0
+        || height == 0
+        || cols == 0
+        || rows == 0
+        || rgba.len() != (width as usize) * (height as usize) * 4
+    {
         return [Vec::new(), Vec::new(), Vec::new()];
     }
     let mut parades = [

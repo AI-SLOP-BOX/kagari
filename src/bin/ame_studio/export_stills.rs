@@ -34,7 +34,10 @@ fn new_sequence_ownership(
         Ok(ownership) => Some(ownership),
         Err(error) => {
             let _ = sender.send(kagari_vfx::core::ffmpeg_export::ExportEvent::Error(
-                crate::ame_studio_rust_i18n::trf("連番のロールバック記録を準備できません: {}", &[&error.to_string()]),
+                crate::ame_studio_rust_i18n::trf(
+                    "連番のロールバック記録を準備できません: {}",
+                    &[&error.to_string()],
+                ),
             ));
             None
         }
@@ -65,7 +68,7 @@ fn render_sequence_frame<T>(
     .map_err(|_| ())
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn export_png_sequence(&mut self) {
         if self.export_in_progress() {
             return;
@@ -80,12 +83,18 @@ impl AfterEffectsStudio {
         let frame_count = composition.duration_frames.max(1);
         match find_existing_sequence_frame(&directory, &prefix, "png") {
             Ok(Some(path)) => {
-                self.render_status = crate::ame_studio_rust_i18n::trf("{} が既にあります。連番内の既存ファイルを上書きしないため中止しました。", &[&path.display().to_string()]);
+                self.render_status = crate::ame_studio_rust_i18n::trf(
+                    "{} が既にあります。連番内の既存ファイルを上書きしないため中止しました。",
+                    &[&path.display().to_string()],
+                );
                 return;
             }
             Ok(None) => {}
             Err(error) => {
-                self.render_status = crate::ame_studio_rust_i18n::trf("保存先を確認できませんでした: {}", &[&error.to_string()]);
+                self.render_status = crate::ame_studio_rust_i18n::trf(
+                    "保存先を確認できませんでした: {}",
+                    &[&error.to_string()],
+                );
                 return;
             }
         }
@@ -194,7 +203,10 @@ impl AfterEffectsStudio {
         let worker = match spawn_result {
             Ok(worker) => worker,
             Err(error) => {
-                self.render_status = crate::ame_studio_rust_i18n::trf("PNG 連番の書き出しを開始できませんでした: {}", &[&error.to_string()]);
+                self.render_status = crate::ame_studio_rust_i18n::trf(
+                    "PNG 連番の書き出しを開始できませんでした: {}",
+                    &[&error.to_string()],
+                );
                 return;
             }
         };
@@ -222,12 +234,18 @@ impl AfterEffectsStudio {
         let frame_count = composition.duration_frames.max(1);
         match find_existing_sequence_frame(&directory, &prefix, "exr") {
             Ok(Some(path)) => {
-                self.render_status = crate::ame_studio_rust_i18n::trf("{} が既にあります。連番内の既存ファイルを上書きしないため中止しました。", &[&path.display().to_string()]);
+                self.render_status = crate::ame_studio_rust_i18n::trf(
+                    "{} が既にあります。連番内の既存ファイルを上書きしないため中止しました。",
+                    &[&path.display().to_string()],
+                );
                 return;
             }
             Ok(None) => {}
             Err(error) => {
-                self.render_status = crate::ame_studio_rust_i18n::trf("保存先を確認できませんでした: {}", &[&error.to_string()]);
+                self.render_status = crate::ame_studio_rust_i18n::trf(
+                    "保存先を確認できませんでした: {}",
+                    &[&error.to_string()],
+                );
                 return;
             }
         }
@@ -354,7 +372,10 @@ impl AfterEffectsStudio {
         let worker = match spawn_result {
             Ok(worker) => worker,
             Err(error) => {
-                self.render_status = crate::ame_studio_rust_i18n::trf("EXR 連番の書き出しを開始できませんでした: {}", &[&error.to_string()]);
+                self.render_status = crate::ame_studio_rust_i18n::trf(
+                    "EXR 連番の書き出しを開始できませんでした: {}",
+                    &[&error.to_string()],
+                );
                 return;
             }
         };
@@ -370,12 +391,15 @@ impl AfterEffectsStudio {
 
     pub(crate) fn export_current_frame_png(&mut self, overwrite_confirmed: bool) {
         if self.export_in_progress() {
-            self.still_status = crate::ame_studio_rust_i18n::tr("別の書き出しが完了してからPNGを保存してください。");
+            self.still_status = crate::ame_studio_rust_i18n::tr(
+                "別の書き出しが完了してからPNGを保存してください。",
+            );
             return;
         }
         let raw_path = self.output_path.trim();
         if raw_path.is_empty() {
-            self.still_status = crate::ame_studio_rust_i18n::tr("先にPNGの保存先を選んでください。");
+            self.still_status =
+                crate::ame_studio_rust_i18n::tr("先にPNGの保存先を選んでください。");
             return;
         }
         let path = expand_home_path(raw_path);
@@ -389,7 +413,10 @@ impl AfterEffectsStudio {
                 match kagari_vfx::core::ffmpeg_export::snapshot_overwrite_identity(&path, true) {
                     Ok(identity) => Some(identity),
                     Err(error) => {
-                        self.still_status = crate::ame_studio_rust_i18n::trf("PNGの上書き先を確認できません: {}", &[&error.to_string()]);
+                        self.still_status = crate::ame_studio_rust_i18n::trf(
+                            "PNGの上書き先を確認できません: {}",
+                            &[&error.to_string()],
+                        );
                         return;
                     }
                 };
@@ -405,8 +432,9 @@ impl AfterEffectsStudio {
                 Some(identity) => identity,
                 None => {
                     self.still_overwrite_pending = false;
-                    self.still_status =
-                        crate::ame_studio_rust_i18n::tr("PNGの上書き確認が無効になりました。保存先を再確認してください。");
+                    self.still_status = crate::ame_studio_rust_i18n::tr(
+                        "PNGの上書き確認が無効になりました。保存先を再確認してください。",
+                    );
                     return;
                 }
             }
@@ -424,8 +452,9 @@ impl AfterEffectsStudio {
             .checked_mul(u64::from(height))
             .and_then(|pixels| pixels.checked_mul(4));
         if byte_len.is_none_or(|bytes| bytes > 128 * 1024 * 1024) {
-            self.still_status =
-                crate::ame_studio_rust_i18n::tr("画像が大きすぎます。解像度を下げてください（上限128 MiB）。");
+            self.still_status = crate::ame_studio_rust_i18n::tr(
+                "画像が大きすぎます。解像度を下げてください（上限128 MiB）。",
+            );
             return;
         }
         let frame = self
@@ -442,15 +471,21 @@ impl AfterEffectsStudio {
             .spawn(move || {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     if worker_cancel.load(std::sync::atomic::Ordering::SeqCst) {
-                        return Err(crate::ame_studio_rust_i18n::tr("書き出しをキャンセルしました。"));
+                        return Err(crate::ame_studio_rust_i18n::tr(
+                            "書き出しをキャンセルしました。",
+                        ));
                     }
                     let pixels =
                         render_export_pixels_gpu_or_cpu(&composition, frame, width, height);
                     if pixels.len() as u64 != expected_byte_len {
-                        return Err(crate::ame_studio_rust_i18n::tr("フレームを描画できませんでした。"));
+                        return Err(crate::ame_studio_rust_i18n::tr(
+                            "フレームを描画できませんでした。",
+                        ));
                     }
                     if worker_cancel.load(std::sync::atomic::Ordering::SeqCst) {
-                        return Err(crate::ame_studio_rust_i18n::tr("書き出しをキャンセルしました。"));
+                        return Err(crate::ame_studio_rust_i18n::tr(
+                            "書き出しをキャンセルしました。",
+                        ));
                     }
                     let write_result = if overwrite_confirmed {
                         write_png_file_overwriting(
@@ -465,17 +500,27 @@ impl AfterEffectsStudio {
                     };
                     write_result.map(|()| worker_path)
                 }))
-                .unwrap_or_else(|_| Err(crate::ame_studio_rust_i18n::tr("フレームの描画中にエラーが発生しました。")));
+                .unwrap_or_else(|_| {
+                    Err(crate::ame_studio_rust_i18n::tr(
+                        "フレームの描画中にエラーが発生しました。",
+                    ))
+                });
                 let _ = sender.send(result);
             });
         let worker = match spawn {
             Ok(worker) => worker,
             Err(error) => {
-                self.still_status = crate::ame_studio_rust_i18n::trf("PNG書き出しを開始できませんでした: {}", &[&error.to_string()]);
+                self.still_status = crate::ame_studio_rust_i18n::trf(
+                    "PNG書き出しを開始できませんでした: {}",
+                    &[&error.to_string()],
+                );
                 return;
             }
         };
-        self.still_status = crate::ame_studio_rust_i18n::trf("PNGを書き出しています: {}", &[&path.display().to_string()]);
+        self.still_status = crate::ame_studio_rust_i18n::trf(
+            "PNGを書き出しています: {}",
+            &[&path.display().to_string()],
+        );
         self.still_export_events = Some(receiver);
         self.still_export_cancel = Some(cancel);
         self.still_export_worker = Some(worker);
@@ -489,19 +534,26 @@ impl AfterEffectsStudio {
             .map(std::sync::mpsc::Receiver::try_recv);
         match result {
             Some(Ok(Ok(path))) => {
-                self.still_status = crate::ame_studio_rust_i18n::trf("PNGを書き出しました: {}", &[&path.display().to_string()]);
+                self.still_status = crate::ame_studio_rust_i18n::trf(
+                    "PNGを書き出しました: {}",
+                    &[&path.display().to_string()],
+                );
                 self.still_export_events = None;
                 self.still_export_cancel = None;
                 true
             }
             Some(Ok(Err(error))) => {
-                self.still_status = crate::ame_studio_rust_i18n::trf("PNGを書き出せませんでした: {}", &[&error.to_string()]);
+                self.still_status = crate::ame_studio_rust_i18n::trf(
+                    "PNGを書き出せませんでした: {}",
+                    &[&error.to_string()],
+                );
                 self.still_export_events = None;
                 self.still_export_cancel = None;
                 true
             }
             Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
-                self.still_status = crate::ame_studio_rust_i18n::tr("PNG書き出し処理との接続が終了しました。");
+                self.still_status =
+                    crate::ame_studio_rust_i18n::tr("PNG書き出し処理との接続が終了しました。");
                 self.still_export_events = None;
                 self.still_export_cancel = None;
                 true

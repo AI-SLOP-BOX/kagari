@@ -28,7 +28,7 @@ impl TaggedRgbaBuffer {
         }
         match (self.alpha_mode, target) {
             (AlphaMode::Straight, AlphaMode::Premultiplied) => {
-                for px in self.rgba.chunks_exact_mut(4) {
+                for px in self.rgba.as_chunks_mut::<4>().0 {
                     let a = px[3].clamp(0.0, 1.0);
                     px[0] *= a;
                     px[1] *= a;
@@ -36,7 +36,7 @@ impl TaggedRgbaBuffer {
                 }
             }
             (AlphaMode::Premultiplied, AlphaMode::Straight) => {
-                for px in self.rgba.chunks_exact_mut(4) {
+                for px in self.rgba.as_chunks_mut::<4>().0 {
                     let a = px[3];
                     if a > 1e-6 {
                         px[0] /= a;

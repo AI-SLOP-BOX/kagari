@@ -89,6 +89,7 @@ pub fn mix_composition_to_wav_cancelable(
 
 /// Mix all audio sources in the composition and apply EBU R128 loudness
 /// normalization + true-peak limiting before writing the temporary WAV file.
+#[allow(clippy::too_many_arguments)]
 pub fn mix_composition_to_wav_normalized(
     comp: &Composition,
     start_frame: u32,
@@ -114,6 +115,7 @@ pub fn mix_composition_to_wav_normalized(
 
 /// Mix all audio sources in the composition with optional sidechain BGM
 /// auto-ducking and optional EBU R128 loudness normalization.
+#[allow(clippy::too_many_arguments)]
 pub fn mix_composition_to_wav_with_options(
     comp: &Composition,
     start_frame: u32,
@@ -169,6 +171,7 @@ fn encode_pcm_i16_le(samples: &[f32], out: &mut Vec<u8>) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn mix_frame_checked(
     comp: &Composition,
     frame: u32,
@@ -232,6 +235,7 @@ fn split_sidechain_and_bgm_comps(
     Ok((sidechain_comp, bgm_comp))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn mix_composition_to_wav_inner(
     comp: &Composition,
     start_frame: u32,
@@ -266,7 +270,10 @@ fn mix_composition_to_wav_inner(
                 "auto-ducking parameters must be finite with positive attack/release",
             ));
         }
-        Some((duck, split_sidechain_and_bgm_comps(comp, &duck.sidechain_layer)?))
+        Some((
+            duck,
+            split_sidechain_and_bgm_comps(comp, &duck.sidechain_layer)?,
+        ))
     } else {
         None
     };
@@ -330,7 +337,8 @@ fn mix_composition_to_wav_inner(
         if let Some((duck, (sidechain_comp, bgm_comp))) = &split_ducking {
             let mut sidechain_dsp_state = MasterDspState::default();
             let mut bgm_dsp_state = MasterDspState::default();
-            let mut sidechain_samples = Vec::with_capacity((sample_count as usize).saturating_mul(2));
+            let mut sidechain_samples =
+                Vec::with_capacity((sample_count as usize).saturating_mul(2));
             let mut bgm_samples = Vec::with_capacity((sample_count as usize).saturating_mul(2));
             for frame in start_frame..end_frame {
                 if cancel_flag.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::SeqCst)) {
@@ -414,14 +422,13 @@ fn mix_composition_to_wav_inner(
         }
         if buffer_full_mix && has_loaded_source {
             if let Some(norm) = loudness {
-                let (in_lufs, gain_db) =
-                    crate::core::pro_loudness::normalize_to_lufs_and_true_peak(
-                        &mut buffered_samples,
-                        sample_rate,
-                        2,
-                        norm.target_lufs,
-                        norm.max_true_peak_dbtp,
-                    );
+                let (in_lufs, gain_db) = crate::core::pro_loudness::normalize_to_lufs_and_true_peak(
+                    &mut buffered_samples,
+                    sample_rate,
+                    2,
+                    norm.target_lufs,
+                    norm.max_true_peak_dbtp,
+                );
                 input_lufs_out = Some(in_lufs);
                 applied_gain_out = Some(gain_db);
             }

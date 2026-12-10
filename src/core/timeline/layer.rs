@@ -156,6 +156,8 @@ pub struct Layer {
     /// project reload instead of losing the authoring input in egui state.
     #[serde(default)]
     pub roto_brush_strokes: Vec<crate::core::roto_brush_engine::RotoStroke>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub audio_plugins: Vec<crate::core::hirari_plugin_bridge::AudioPluginSlot>,
 
     /// Blend adjacent source frames when video speed or time-remap lands
     /// between frames. Disabled by default for legacy project parity.
@@ -312,6 +314,7 @@ impl Layer {
             puppet_pins: Vec::new(),
             paint_strokes: Vec::new(),
             roto_brush_strokes: Vec::new(),
+            audio_plugins: Vec::new(),
             frame_blending: false,
             markers: Vec::new(),
             auto_orient: crate::core::auto_orient::AutoOrientMode::Off,
@@ -504,6 +507,24 @@ impl Layer {
         true
     }
 
+    /// Shift layer in/out bounds and animation keyframes when trimming the parent composition to `[start, start + new_duration)`.
+    pub fn trim_for_work_area(&mut self, start: u32, new_duration: u32) {
+        if start > 0 {
+            self.shift_timeline_animation_frames(-i64::from(start));
+        }
+        let next_in = self
+            .in_frame
+            .saturating_sub(start)
+            .min(new_duration.saturating_sub(1));
+        let next_out = self
+            .out_frame
+            .saturating_sub(start)
+            .min(new_duration)
+            .max(next_in.saturating_add(1));
+        self.in_frame = next_in;
+        self.out_frame = next_out;
+    }
+
     /// Slip the source window for media layers. For other layers, shift their
     /// animated content in the opposite direction while keeping the clip fixed.
     pub fn slip_timeline_content(&mut self, delta_frames: i32, precomp_source_frames: Option<u32>) {
@@ -610,7 +631,7 @@ impl Layer {
         }
     }
 
-    fn shift_timeline_animation_frames(&mut self, frame_delta: i64) {
+    pub fn shift_timeline_animation_frames(&mut self, frame_delta: i64) {
         fn shift_track_frames<T: Clone>(track: &mut Animatable<T>, frame_delta: i64) {
             if let Some(keyframes) = track.keyframes_mut() {
                 for keyframe in keyframes.iter_mut() {

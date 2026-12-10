@@ -153,7 +153,11 @@ pub fn parse_srt_segments(srt_text: &str, fps: u32) -> Vec<TranscriptSegment> {
     let mut segments = Vec::new();
     let normalized = srt_text.replace("\r\n", "\n");
     for block in normalized.split("\n\n") {
-        let lines: Vec<&str> = block.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+        let lines: Vec<&str> = block
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .collect();
         if lines.len() < 2 {
             continue;
         }
@@ -226,7 +230,10 @@ pub fn generate_subtitle_layers(
 }
 
 /// Attempts to invoke local `whisper` CLI to produce an `.srt` file if installed.
-pub fn run_whisper_cli_srt(audio_or_video_path: &std::path::Path, output_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
+pub fn run_whisper_cli_srt(
+    audio_or_video_path: &std::path::Path,
+    output_dir: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
     let status = std::process::Command::new("whisper")
         .arg(audio_or_video_path)
         .arg("--output_format")
@@ -263,10 +270,21 @@ mod tests {
         }
         let spans = detect_silence_intervals(&samples, sr as u32, 1, -30.0, 0.25, fps);
         assert_eq!(spans.len(), 1);
-        assert_eq!(spans[0], FrameSpan { start_frame: 10, end_frame: 19 });
+        assert_eq!(
+            spans[0],
+            FrameSpan {
+                start_frame: 10,
+                end_frame: 19
+            }
+        );
 
         let mut comp = Composition::new("c".into(), "C".into(), 1920, 1080, fps, 30);
-        let mut l = Layer::new("v1".into(), "Talk".into(), LayerType::Solid { color: [1.0; 4] }, 30);
+        let mut l = Layer::new(
+            "v1".into(),
+            "Talk".into(),
+            LayerType::Solid { color: [1.0; 4] },
+            30,
+        );
         l.in_frame = 0;
         l.out_frame = 29;
         comp.layers.push(l);

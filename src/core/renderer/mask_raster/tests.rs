@@ -124,6 +124,39 @@ mod gpu_mask_tests {
     }
 
     #[test]
+    fn partial_opacity_lighten_and_intersect_match_ae_math() {
+        use crate::core::mask::MaskMode;
+        let mk = |mode| {
+            [
+                MaskShape {
+                    poly: rect(0.0, 0.0, 4.0, 4.0),
+                    mode: MaskMode::Add,
+                    opacity: 0.5,
+                    inverted: false,
+                    feather: 0.0,
+                    expansion: 0.0,
+                },
+                MaskShape {
+                    poly: rect(0.0, 0.0, 4.0, 4.0),
+                    mode,
+                    opacity: 0.5,
+                    inverted: false,
+                    feather: 0.0,
+                    expansion: 0.0,
+                },
+            ]
+        };
+        let add = combine_mask_shapes(&mk(MaskMode::Add), 4, 4).unwrap()[5];
+        let lighten = combine_mask_shapes(&mk(MaskMode::Lighten), 4, 4).unwrap()[5];
+        let intersect = combine_mask_shapes(&mk(MaskMode::Intersect), 4, 4).unwrap()[5];
+        let darken = combine_mask_shapes(&mk(MaskMode::Darken), 4, 4).unwrap()[5];
+        assert!((add - 0.75).abs() < 1e-5, "add={add}");
+        assert!((lighten - 0.5).abs() < 1e-5, "lighten={lighten}");
+        assert!((intersect - 0.25).abs() < 1e-5, "intersect={intersect}");
+        assert!((darken - 0.5).abs() < 1e-5, "darken={darken}");
+    }
+
+    #[test]
     fn none_and_empty_masks_return_none() {
         assert!(combine_mask_shapes(&[], 8, 8).is_none());
         let disabled = [MaskShape {

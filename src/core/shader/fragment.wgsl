@@ -420,7 +420,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         }
     }
 
-    if (layer.blend_mode == 1u || layer.blend_mode == 2u) {
+    if (layer.blend_mode == 2u || layer.blend_mode == 26u) {
         final_color = vec4<f32>(final_color.rgb * final_color.a, final_color.a);
     }
 
@@ -464,43 +464,48 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         );
     }
 
-    if (layer.blend_mode >= 22u && layer.blend_mode <= 25u) || layer.blend_mode == 27u {
+    if (layer.blend_mode == 4u || (layer.blend_mode >= 22u && layer.blend_mode <= 25u) || layer.blend_mode == 27u) {
         let dst = textureLoad(t_backdrop, vec2<i32>(in.clip_position.xy), 0);
-        let dst_a = dst.a;
+        let dst_a = min(dst.a, 1.0);
+        let dst_rgb = select(vec3<f32>(0.0), dst.rgb / dst.a, dst.a > 0.0001);
         let src_rgb = final_color.rgb;
         let src_a = final_color.a;
+        if (layer.blend_mode == 4u) {
+            // Add: linear premultiplied RGB add with alpha clamped to [0, 1].
+            return vec4<f32>(src_rgb * src_a + dst.rgb, min(src_a + dst_a, 1.0));
+        }
+        var overlap_rgb = dst_rgb;
         if (layer.blend_mode == 22u) {
             // StencilAlpha
-            return vec4<f32>(dst.rgb * src_a, dst_a * src_a);
+            overlap_rgb = dst_rgb * src_a;
         } else if (layer.blend_mode == 23u) {
             // StencilLuma
-            let luma = clamp(dot(src_rgb, vec3<f32>(0.2126, 0.7152, 0.0722)) * src_a, 0.0, 1.0);
-            return vec4<f32>(dst.rgb * luma, dst_a * luma);
+            let luma = dot(src_rgb, vec3<f32>(0.299, 0.587, 0.114));
+            overlap_rgb = dst_rgb * luma;
         } else if (layer.blend_mode == 24u) {
             // SilhouetteAlpha
-            let inv_a = 1.0 - src_a;
-            return vec4<f32>(dst.rgb * inv_a, dst_a * inv_a);
+            overlap_rgb = dst_rgb * (1.0 - src_a);
         } else if (layer.blend_mode == 25u) {
             // SilhouetteLuma
-            let luma = clamp(dot(src_rgb, vec3<f32>(0.2126, 0.7152, 0.0722)) * src_a, 0.0, 1.0);
-            let inv_l = 1.0 - luma;
-            return vec4<f32>(dst.rgb * inv_l, dst_a * inv_l);
+            let luma = dot(src_rgb, vec3<f32>(0.299, 0.587, 0.114));
+            overlap_rgb = dst_rgb * (1.0 - luma);
         } else {
             // AlphaAdd (27u)
-            let out_a = clamp(src_a + dst_a, 0.0, 1.0);
-            let out_premul_rgb = clamp(src_rgb * src_a + dst.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
-            return vec4<f32>(out_premul_rgb, out_a);
+            overlap_rgb = src_rgb * src_a + dst.rgb;
         }
+        let out_a = src_a + dst_a * (1.0 - src_a);
+        let out_premul_rgb = overlap_rgb * src_a + dst.rgb * (1.0 - src_a);
+        return vec4<f32>(out_premul_rgb, out_a);
     }
 
-    if (layer.blend_mode == 3u
-        || layer.blend_mode == 4u
+    if (layer.blend_mode == 1u
+        || layer.blend_mode == 3u
         || (layer.blend_mode >= 5u && layer.blend_mode <= 21u)
         || layer.blend_mode == 28u)
     {
         let dst = textureLoad(t_backdrop, vec2<i32>(in.clip_position.xy), 0);
-        let dst_a = dst.a;
-        let dst_rgb = select(vec3<f32>(0.0), dst.rgb / dst_a, dst_a > 0.0001);
+        let dst_a = min(dst.a, 1.0);
+        let dst_rgb = select(vec3<f32>(0.0), dst.rgb / dst.a, dst.a > 0.0001);
         let src_rgb = final_color.rgb;
         let src_a = final_color.a;
         let overlap_rgb = eval_programmable_blend(layer.blend_mode, src_rgb, dst_rgb);
@@ -600,7 +605,9 @@ fn srgb_to_linear_piecewise_vec3(c: vec3<f32>) -> vec3<f32> {
 }
 
 fn eval_programmable_blend(mode: u32, s: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
-    if (mode == 3u) {
+    if (mode == 1u) {
+        return s * d;
+    } else if (mode == 3u) {
         return vec3<f32>(blend_overlay_ch(s.r, d.r), blend_overlay_ch(s.g, d.g), blend_overlay_ch(s.b, d.b));
     } else if (mode == 4u) {
         // Add: linear add of straight-alpha colors. The previous s * d was the
@@ -628,11 +635,13 @@ fn eval_programmable_blend(mode: u32, s: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     } else if (mode == 14u) {
         return clamp(s + d - vec3<f32>(1.0), vec3<f32>(0.0), vec3<f32>(1.0));
     } else if (mode == 15u) {
-        return vec3<f32>(blend_color_dodge_ch(s.r, d.r), blend_color_dodge_ch(s.g, d.g), blend_color_dodge_ch(s.b, d.b));
-    } else if (mode == 16u) {
         return vec3<f32>(blend_vivid_light_ch(s.r, d.r), blend_vivid_light_ch(s.g, d.g), blend_vivid_light_ch(s.b, d.b));
+    } else if (mode == 16u) {
+        return vec3<f32>(blend_color_dodge_ch(s.r, d.r), blend_color_dodge_ch(s.g, d.g), blend_color_dodge_ch(s.b, d.b));
+    } else if (mode == 17u) {
+        return min(s + d, vec3<f32>(1.0));
     } else if (mode == 28u) {
-        return clamp(d + 2.0 * s - vec3<f32>(1.0), vec3<f32>(0.0), vec3<f32>(1.0));
+        return clamp(s + d - vec3<f32>(0.5), vec3<f32>(0.0), vec3<f32>(1.0));
     } else if (mode == 18u) {
         let sh = blend_rgb_to_hsb(s);
         let dh = blend_rgb_to_hsb(d);

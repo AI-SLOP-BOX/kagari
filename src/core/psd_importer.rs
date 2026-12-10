@@ -204,7 +204,7 @@ pub fn parse_psd(bytes: &[u8]) -> Result<PsdDocument, String> {
     for meta in metas {
         let px_count = (meta.width as usize).saturating_mul(meta.height as usize);
         let mut rgba8 = vec![255u8; px_count * 4];
-        for (i, px) in rgba8.chunks_exact_mut(4).enumerate() {
+        for (i, px) in rgba8.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let _ = i;
             px[0] = 0;
             px[1] = 0;
@@ -220,7 +220,11 @@ pub fn parse_psd(bytes: &[u8]) -> Result<PsdDocument, String> {
             let comp = u16::from_be_bytes([ch_bytes[0], ch_bytes[1]]);
             let decoded = match comp {
                 0 => ch_bytes[2..].to_vec(),
-                1 => decode_packbits_channel(&ch_bytes[2..], meta.width as usize, meta.height as usize)?,
+                1 => decode_packbits_channel(
+                    &ch_bytes[2..],
+                    meta.width as usize,
+                    meta.height as usize,
+                )?,
                 other => return Err(format!("unsupported PSD channel compression {other}")),
             };
             let target_ch = match ch_id {

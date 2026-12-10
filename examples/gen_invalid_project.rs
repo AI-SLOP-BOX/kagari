@@ -71,6 +71,7 @@ fn main() {
         use_gpu_compute: false,
         compositions: vec![comp],
         active_composition_idx: 0,
+        active_subcomp_path: Vec::new(),
         assets: Vec::new(),
     };
     let json = serde_json::to_string_pretty(&project).expect("serialize");

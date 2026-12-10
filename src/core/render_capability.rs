@@ -47,7 +47,11 @@ pub(crate) fn layer_gpu_motion_blur_params(
     let samples = ((speed * shutter).ceil() as u32).clamp(2, 32);
     let phase_offset = (comp.motion_blur_shutter_phase + 90.0) / 360.0;
     let fps_scale = comp.fps.max(1) as f32 / 24.0;
-    Some(([vel_x * shutter * fps_scale, vel_y * shutter * fps_scale], samples, phase_offset))
+    Some((
+        [vel_x * shutter * fps_scale, vel_y * shutter * fps_scale],
+        samples,
+        phase_offset,
+    ))
 }
 
 #[cfg_attr(not(feature = "wgpu"), allow(dead_code))]
@@ -108,50 +112,50 @@ fn layer_raster_fallback_reason(
     layer: &crate::core::timeline::Layer,
     _frame: u32,
 ) -> Option<&'static str> {
-        if !matches!(
-            layer.blend_mode,
-            crate::core::timeline::BlendMode::Normal
-                | crate::core::timeline::BlendMode::Multiply
-                | crate::core::timeline::BlendMode::Screen
-                | crate::core::timeline::BlendMode::Add
-                | crate::core::timeline::BlendMode::LinearDodge
-                | crate::core::timeline::BlendMode::Behind
-                | crate::core::timeline::BlendMode::Overlay
-                | crate::core::timeline::BlendMode::Darken
-                | crate::core::timeline::BlendMode::Lighten
-                | crate::core::timeline::BlendMode::SoftLight
-                | crate::core::timeline::BlendMode::HardLight
-                | crate::core::timeline::BlendMode::Difference
-                | crate::core::timeline::BlendMode::Exclusion
-                | crate::core::timeline::BlendMode::Divide
-                | crate::core::timeline::BlendMode::Subtract
-                | crate::core::timeline::BlendMode::ColorBurn
-                | crate::core::timeline::BlendMode::LinearBurn
-                | crate::core::timeline::BlendMode::VividLight
-                | crate::core::timeline::BlendMode::ColorDodge
-                | crate::core::timeline::BlendMode::LinearLight
-                | crate::core::timeline::BlendMode::Color
-                | crate::core::timeline::BlendMode::Hue
-                | crate::core::timeline::BlendMode::Saturation
-                | crate::core::timeline::BlendMode::Luminosity
-                | crate::core::timeline::BlendMode::StencilAlpha
-                | crate::core::timeline::BlendMode::StencilLuma
-                | crate::core::timeline::BlendMode::SilhouetteAlpha
-                | crate::core::timeline::BlendMode::SilhouetteLuma
-                | crate::core::timeline::BlendMode::AlphaAdd
-        ) {
-            return Some("unsupported blend mode requires CPU renderer");
-        }
-        if layer.effects_enabled {
-            for effect in &layer.effects {
-                if effect.enabled
-                    && !crate::core::effect_plugin::adapter::has_wgsl_shader_effect(&effect.effect_type)
-                {
-                    return Some("unsupported effect requires CPU renderer");
-                }
+    if !matches!(
+        layer.blend_mode,
+        crate::core::timeline::BlendMode::Normal
+            | crate::core::timeline::BlendMode::Multiply
+            | crate::core::timeline::BlendMode::Screen
+            | crate::core::timeline::BlendMode::Add
+            | crate::core::timeline::BlendMode::LinearDodge
+            | crate::core::timeline::BlendMode::Behind
+            | crate::core::timeline::BlendMode::Overlay
+            | crate::core::timeline::BlendMode::Darken
+            | crate::core::timeline::BlendMode::Lighten
+            | crate::core::timeline::BlendMode::SoftLight
+            | crate::core::timeline::BlendMode::HardLight
+            | crate::core::timeline::BlendMode::Difference
+            | crate::core::timeline::BlendMode::Exclusion
+            | crate::core::timeline::BlendMode::Divide
+            | crate::core::timeline::BlendMode::Subtract
+            | crate::core::timeline::BlendMode::ColorBurn
+            | crate::core::timeline::BlendMode::LinearBurn
+            | crate::core::timeline::BlendMode::VividLight
+            | crate::core::timeline::BlendMode::ColorDodge
+            | crate::core::timeline::BlendMode::LinearLight
+            | crate::core::timeline::BlendMode::Color
+            | crate::core::timeline::BlendMode::Hue
+            | crate::core::timeline::BlendMode::Saturation
+            | crate::core::timeline::BlendMode::Luminosity
+            | crate::core::timeline::BlendMode::StencilAlpha
+            | crate::core::timeline::BlendMode::StencilLuma
+            | crate::core::timeline::BlendMode::SilhouetteAlpha
+            | crate::core::timeline::BlendMode::SilhouetteLuma
+            | crate::core::timeline::BlendMode::AlphaAdd
+    ) {
+        return Some("unsupported blend mode requires CPU renderer");
+    }
+    if layer.effects_enabled {
+        for effect in &layer.effects {
+            if effect.enabled
+                && !crate::core::effect_plugin::adapter::has_wgsl_shader_effect(&effect.effect_type)
+            {
+                return Some("unsupported effect requires CPU renderer");
             }
         }
-        None
+    }
+    None
 }
 
 #[cfg(test)]
@@ -349,12 +353,10 @@ mod tests {
         composition.layers[0].masks.push(mask);
         assert!(!software_preview_required(&composition, 0));
 
-        composition.working_color_space =
-            crate::core::color_science::WorkingColorSpace::AcesCG;
+        composition.working_color_space = crate::core::color_science::WorkingColorSpace::AcesCG;
         assert!(!software_preview_required(&composition, 0));
 
-        composition.working_color_space =
-            crate::core::color_science::WorkingColorSpace::DisplayP3;
+        composition.working_color_space = crate::core::color_science::WorkingColorSpace::DisplayP3;
         assert!(!software_preview_required(&composition, 0));
     }
 }

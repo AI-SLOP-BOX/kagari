@@ -27,10 +27,8 @@ pub fn apply_glow_pro(
         .par_chunks_exact_mut(3)
         .zip(pixels[..n * 4].par_chunks_exact(4))
         .for_each(|(out, px)| {
-            let luma = (px[0] as f32 * 0.2126
-                + px[1] as f32 * 0.7152
-                + px[2] as f32 * 0.0722)
-                / 255.0;
+            let luma =
+                (px[0] as f32 * 0.2126 + px[1] as f32 * 0.7152 + px[2] as f32 * 0.0722) / 255.0;
             if luma > thr {
                 let k = ((luma - thr) * inv_range).min(1.0);
                 out[0] = px[0] as f32 * k;

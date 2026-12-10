@@ -122,10 +122,10 @@ pub struct CropGeometry {
     pub size: [u32; 2],
 }
 
-/// While an Echo sample is being rendered, nested effect application must not
-/// re-enter Echo: each echo renders the layer again, which would multiply into
-/// an exponential recursion. Echo samples deliberately exclude Echo itself
-/// (AE samples the layer content, not the echo of the echo).
+// While an Echo sample is being rendered, nested effect application must not
+// re-enter Echo: each echo renders the layer again, which would multiply into
+// an exponential recursion. Echo samples deliberately exclude Echo itself
+// (AE samples the layer content, not the echo of the echo).
 thread_local! {
     static ECHO_SUPPRESSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -159,9 +159,7 @@ pub fn apply_layer_effects_with_context(
         std::borrow::Cow::Owned(
             effects
                 .iter()
-                .filter(|effect| {
-                    !matches!(effect.effect_type, EffectType::Echo { .. })
-                })
+                .filter(|effect| !matches!(effect.effect_type, EffectType::Echo { .. }))
                 .cloned()
                 .collect(),
         )

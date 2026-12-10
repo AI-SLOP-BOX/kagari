@@ -25,7 +25,7 @@ fn mouse_event(phase: CanvasPointerPhase, x: f64, y: f64) -> CanvasPointerEvent 
 
 #[test]
 fn toggle_text_vertical_action_flips_layer_and_binding() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.screen = Screen::Editor;
     invoke(&mut app, "add_text_layer", None);
     let selected_id = app.selected_layer_id.clone().expect("text layer selected");
@@ -74,7 +74,7 @@ fn toggle_text_vertical_action_flips_layer_and_binding() {
 
 #[test]
 fn timeline_multi_clip_drag_moves_all_selected_clips_together() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.screen = Screen::Editor;
     app.timeline_width = 600.0;
     app.timeline_vertical_scroll = 0.0;
@@ -111,7 +111,11 @@ fn timeline_multi_clip_drag_moves_all_selected_clips_together() {
 
     // Midpoint of l1 ([20..100] over 300 frames on 600px width -> x = 120.0), row 0 -> y = 30.0.
     let start_x = 120.0;
-    assert!(app.handle_timeline_canvas_pointer(mouse_event(CanvasPointerPhase::Down, start_x, 30.0)));
+    assert!(app.handle_timeline_canvas_pointer(mouse_event(
+        CanvasPointerPhase::Down,
+        start_x,
+        30.0
+    )));
     assert!(app.handle_timeline_canvas_pointer(mouse_event(
         CanvasPointerPhase::Moved,
         start_x + 60.0,
@@ -138,7 +142,7 @@ fn timeline_multi_clip_drag_moves_all_selected_clips_together() {
 fn precompose_selected_layers_and_ctrl_shift_d_and_m_shortcuts() {
     use ame_ui::app::App;
 
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.screen = Screen::Editor;
     let comp = app.project_model.active_composition_mut();
     comp.duration_frames = 200;
@@ -172,8 +176,14 @@ fn precompose_selected_layers_and_ctrl_shift_d_and_m_shortcuts() {
         },
     );
     assert_eq!(app.project_model.active_composition().layers.len(), 3);
-    assert_eq!(app.project_model.active_composition().layers[0].out_frame, 49);
-    assert_eq!(app.project_model.active_composition().layers[1].in_frame, 50);
+    assert_eq!(
+        app.project_model.active_composition().layers[0].out_frame,
+        49
+    );
+    assert_eq!(
+        app.project_model.active_composition().layers[1].in_frame,
+        50
+    );
 
     // M key adds a timeline marker at current_frame
     app.on_shortcut("m", KeyModifiers::default());
@@ -191,7 +201,11 @@ fn precompose_selected_layers_and_ctrl_shift_d_and_m_shortcuts() {
     invoke(&mut app, "precompose_selected_layers", None);
 
     let active = app.project_model.active_composition();
-    assert_eq!(active.layers.len(), 2, "p1 + split_id collapsed into 1 PreComp + p2");
+    assert_eq!(
+        active.layers.len(),
+        2,
+        "p1 + split_id collapsed into 1 PreComp + p2"
+    );
     assert_eq!(active.sub_compositions.len(), 1);
     assert_eq!(active.sub_compositions[0].layers.len(), 2);
     assert!(matches!(
@@ -216,7 +230,11 @@ fn precompose_selected_layers_and_ctrl_shift_d_and_m_shortcuts() {
     // Undo restores original layers
     invoke(&mut app, "undo_project", None);
     assert_eq!(app.project_model.active_composition().layers.len(), 3);
-    assert!(app.project_model.active_composition().sub_compositions.is_empty());
+    assert!(app
+        .project_model
+        .active_composition()
+        .sub_compositions
+        .is_empty());
 }
 
 #[test]
@@ -249,18 +267,17 @@ fn layer_gizmo_dimensions_reflects_vertical_text_and_freeform_bezier_bounds() {
     );
     let ((vw, vh), v_centered) = layer_gizmo_dimensions(&comp, &vert_text, 0);
     assert!(!v_centered);
-    assert!(vh > vw * 2.0, "vertical text gizmo should be tall: {vw}x{vh}");
+    assert!(
+        vh > vw * 2.0,
+        "vertical text gizmo should be tall: {vw}x{vh}"
+    );
 
     let bez = kagari_vfx::core::timeline::Layer::new(
         "bz".to_owned(),
         "Bez".to_owned(),
         LayerType::Shape {
             shape_type: kagari_vfx::core::timeline::ShapeType::FreeformBezier {
-                points: vec![
-                    [-150.0, -40.0],
-                    [250.0, -40.0],
-                    [250.0, 90.0],
-                ],
+                points: vec![[-150.0, -40.0], [250.0, -40.0], [250.0, 90.0]],
                 tangents: vec![
                     ([0.0, 0.0], [0.0, 0.0]),
                     ([0.0, 0.0], [0.0, 0.0]),
@@ -285,7 +302,7 @@ fn layer_gizmo_dimensions_reflects_vertical_text_and_freeform_bezier_bounds() {
 
 #[test]
 fn multi_selected_duplicate_split_and_precomp_double_click() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.screen = Screen::Editor;
     app.timeline_width = 600.0;
     app.timeline_vertical_scroll = 0.0;
@@ -336,7 +353,7 @@ fn multi_selected_duplicate_split_and_precomp_double_click() {
 
 #[test]
 fn multi_copy_paste_trim_and_multi_keyframe_retime() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.screen = Screen::Editor;
     app.timeline_width = 600.0;
     app.timeline_vertical_scroll = 0.0;
@@ -409,21 +426,9 @@ fn multi_copy_paste_trim_and_multi_keyframe_retime() {
     assert_eq!(app.selected_keyframe_frames.len(), 2);
 
     // Drag from frame 30 (x=60.0) by +30px (+15 frames) -> frames become 45 and 75
-    assert!(app.handle_timeline_canvas_pointer(mouse_event(
-        CanvasPointerPhase::Down,
-        60.0,
-        36.0,
-    )));
-    assert!(app.handle_timeline_canvas_pointer(mouse_event(
-        CanvasPointerPhase::Moved,
-        90.0,
-        36.0,
-    )));
-    assert!(app.handle_timeline_canvas_pointer(mouse_event(
-        CanvasPointerPhase::Up,
-        90.0,
-        36.0,
-    )));
+    assert!(app.handle_timeline_canvas_pointer(mouse_event(CanvasPointerPhase::Down, 60.0, 36.0,)));
+    assert!(app.handle_timeline_canvas_pointer(mouse_event(CanvasPointerPhase::Moved, 90.0, 36.0,)));
+    assert!(app.handle_timeline_canvas_pointer(mouse_event(CanvasPointerPhase::Up, 90.0, 36.0,)));
 
     let kfs = app.project_model.active_composition().layers[0]
         .transform
@@ -463,7 +468,7 @@ fn multi_copy_paste_trim_and_multi_keyframe_retime() {
 
 #[test]
 fn timeline_marquee_box_selects_keyframes_or_clips() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.screen = Screen::Editor;
     app.timeline_width = 600.0;
     app.timeline_vertical_scroll = 0.0;
@@ -512,11 +517,7 @@ fn timeline_marquee_box_selects_keyframes_or_clips() {
         180.0,
         25.0,
     )));
-    assert!(app.handle_timeline_canvas_pointer(mouse_event(
-        CanvasPointerPhase::Up,
-        180.0,
-        25.0,
-    )));
+    assert!(app.handle_timeline_canvas_pointer(mouse_event(CanvasPointerPhase::Up, 180.0, 25.0,)));
     assert_eq!(app.selected_keyframe_frames.len(), 2);
 
     // Marquee over row 1 clip (y = 90 -> 55, x = 220..300) without keyframes -> selects mq2!
@@ -529,11 +530,7 @@ fn timeline_marquee_box_selects_keyframes_or_clips() {
         300.0,
         55.0,
     )));
-    assert!(app.handle_timeline_canvas_pointer(mouse_event(
-        CanvasPointerPhase::Up,
-        300.0,
-        55.0,
-    )));
+    assert!(app.handle_timeline_canvas_pointer(mouse_event(CanvasPointerPhase::Up, 300.0, 55.0,)));
     assert!(app.align_selected_layer_ids.contains("mq2"));
 }
 
@@ -541,7 +538,7 @@ fn timeline_marquee_box_selects_keyframes_or_clips() {
 fn ctrl_a_escape_and_bulk_visibility_lock_toggles() {
     use ame_ui::app::App;
 
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.screen = Screen::Editor;
     let comp = app.project_model.active_composition_mut();
     comp.layers.clear();
@@ -600,7 +597,7 @@ fn ctrl_a_escape_and_bulk_visibility_lock_toggles() {
 
 #[test]
 fn select_h265_ten_bit_export_codec_updates_index_and_mp4_extension() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.video_output_path = "/tmp/kagari_out.mov".to_owned();
     invoke(
         &mut app,
@@ -613,7 +610,7 @@ fn select_h265_ten_bit_export_codec_updates_index_and_mp4_extension() {
 
 #[test]
 fn bulk_solo_mute_and_prev_next_marker_navigation() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.screen = Screen::Editor;
     let comp = app.project_model.active_composition_mut();
     comp.duration_frames = 200;

@@ -296,7 +296,11 @@ pub fn render_saber_gpu(
         seg_lens.push(l);
         total_len += l;
     }
-    let inv_total = if total_len > 1e-5 { 1.0 / total_len } else { 1.0 };
+    let inv_total = if total_len > 1e-5 {
+        1.0 / total_len
+    } else {
+        1.0
+    };
     let mut acc = 0.0_f32;
     let mut gpu_segs = Vec::with_capacity(seg_lens.len());
     for (w, &l) in points.windows(2).zip(seg_lens.iter()) {
@@ -322,8 +326,18 @@ pub fn render_saber_gpu(
         height,
         seg_count: gpu_segs.len() as u32,
         _pad0: 0,
-        glow_color: [params.glow_color[0], params.glow_color[1], params.glow_color[2], 1.0],
-        core_color: [params.core_color[0], params.core_color[1], params.core_color[2], 1.0],
+        glow_color: [
+            params.glow_color[0],
+            params.glow_color[1],
+            params.glow_color[2],
+            1.0,
+        ],
+        core_color: [
+            params.core_color[0],
+            params.core_color[1],
+            params.core_color[2],
+            1.0,
+        ],
         core_size: params.core_size,
         glow_intensity: params.glow_intensity,
         glow_spread: params.glow_spread,
@@ -500,8 +514,15 @@ mod tests {
         params.distortion_amount = 0.0;
         params.end_offset = 0.5; // Only left half of beam should light up!
 
-        let out = render_saber_gpu(&device, &queue, &[[4.0, 16.0], [28.0, 16.0]], 32, 32, &params)
-            .expect("saber render");
+        let out = render_saber_gpu(
+            &device,
+            &queue,
+            &[[4.0, 16.0], [28.0, 16.0]],
+            32,
+            32,
+            &params,
+        )
+        .expect("saber render");
 
         // Left core pixel (8, 16) is bright white+blue HDR (> 1.5)
         let left = (16 * 32 + 8) * 4;

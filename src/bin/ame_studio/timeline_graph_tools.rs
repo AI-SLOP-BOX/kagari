@@ -3,12 +3,9 @@ use super::*;
 use kagari_vfx::core::keyframe::{BezierControlPoint, InterpolationType, Keyframe};
 use kagari_vfx::core::property::Animatable;
 use kagari_vfx::core::the_smoother::{simplify_rdp_scalar, simplify_rdp_vec2};
-use kagari_vfx::core::the_wiggler::{
-    generate_wiggle_scalar_additive,
-    WiggleNoiseType,
-};
+use kagari_vfx::core::the_wiggler::{generate_wiggle_scalar_additive, WiggleNoiseType};
 
-enum GraphTrackMut<'a> {
+pub(crate) enum GraphTrackMut<'a> {
     Scalar(&'a mut Animatable<f32>),
     Vec2(&'a mut Animatable<[f32; 2]>, usize),
     Vec3(&'a mut Animatable<[f32; 3]>, usize),
@@ -25,7 +22,7 @@ fn simplify_kept_frames<const N: usize>(
     for axis in 0..N {
         let scalar: Vec<Keyframe<f32>> = keyframes
             .iter()
-            .map(|k| Keyframe::new(k.frame, k.value[axis], k.interpolation.clone()))
+            .map(|k| Keyframe::new(k.frame, k.value[axis], k.interpolation))
             .collect();
         kept.extend(
             simplify_rdp_scalar(&scalar, tolerance)
@@ -36,7 +33,7 @@ fn simplify_kept_frames<const N: usize>(
     kept
 }
 
-fn resolve_graph_track_mut<'a>(
+pub(crate) fn resolve_graph_track_mut<'a>(
     layer: &'a mut kagari_vfx::core::timeline::Layer,
     camera: Option<&'a mut kagari_vfx::core::timeline::Camera3D>,
     light: Option<&'a mut kagari_vfx::core::timeline::Light3D>,
@@ -46,24 +43,12 @@ fn resolve_graph_track_mut<'a>(
     channel: GraphChannel,
 ) -> Option<GraphTrackMut<'a>> {
     match channel {
-        GraphChannel::PositionX => {
-            Some(GraphTrackMut::Vec2(&mut layer.transform.position, 0))
-        }
-        GraphChannel::PositionY => {
-            Some(GraphTrackMut::Vec2(&mut layer.transform.position, 1))
-        }
-        GraphChannel::AnchorX => {
-            Some(GraphTrackMut::Vec2(&mut layer.transform.anchor_point, 0))
-        }
-        GraphChannel::AnchorY => {
-            Some(GraphTrackMut::Vec2(&mut layer.transform.anchor_point, 1))
-        }
-        GraphChannel::ScaleX => {
-            Some(GraphTrackMut::Vec2(&mut layer.transform.scale, 0))
-        }
-        GraphChannel::ScaleY => {
-            Some(GraphTrackMut::Vec2(&mut layer.transform.scale, 1))
-        }
+        GraphChannel::PositionX => Some(GraphTrackMut::Vec2(&mut layer.transform.position, 0)),
+        GraphChannel::PositionY => Some(GraphTrackMut::Vec2(&mut layer.transform.position, 1)),
+        GraphChannel::AnchorX => Some(GraphTrackMut::Vec2(&mut layer.transform.anchor_point, 0)),
+        GraphChannel::AnchorY => Some(GraphTrackMut::Vec2(&mut layer.transform.anchor_point, 1)),
+        GraphChannel::ScaleX => Some(GraphTrackMut::Vec2(&mut layer.transform.scale, 0)),
+        GraphChannel::ScaleY => Some(GraphTrackMut::Vec2(&mut layer.transform.scale, 1)),
         GraphChannel::Rotation => Some(GraphTrackMut::Scalar(&mut layer.transform.rotation)),
         GraphChannel::Opacity => Some(GraphTrackMut::Scalar(&mut layer.transform.opacity)),
         GraphChannel::Position3DX => Some(GraphTrackMut::Vec3(&mut layer.transform_3d.position, 0)),
@@ -264,7 +249,7 @@ pub(crate) fn smooth_graph_channel(
             let simplified: Vec<Keyframe<[f32; 3]>> = kfs
                 .iter()
                 .filter(|k| kept_frames.contains(&k.frame))
-                .map(|k| Keyframe::new(k.frame, k.value, interp.clone()))
+                .map(|k| Keyframe::new(k.frame, k.value, interp))
                 .collect();
             let after = simplified.len();
             *anim = Animatable::new_animated(simplified);
@@ -281,7 +266,7 @@ pub(crate) fn smooth_graph_channel(
             let simplified: Vec<Keyframe<[f32; 4]>> = kfs
                 .iter()
                 .filter(|k| kept_frames.contains(&k.frame))
-                .map(|k| Keyframe::new(k.frame, k.value, interp.clone()))
+                .map(|k| Keyframe::new(k.frame, k.value, interp))
                 .collect();
             let after = simplified.len();
             *anim = Animatable::new_animated(simplified);
@@ -411,6 +396,326 @@ pub(crate) fn wiggle_graph_channel(
             *anim = Animatable::new_animated(combined);
             Some(count)
         }
+    }
+}
+
+pub(crate) struct GraphBezierHandlePos {
+    pub(crate) segment_start_frame: u32,
+    pub(crate) start_frame: u32,
+    pub(crate) end_frame: u32,
+    pub(crate) start_val: f32,
+    pub(crate) end_val: f32,
+    pub(crate) is_outgoing: bool,
+    pub(crate) anchor_xy: (f64, f64),
+    pub(crate) handle_xy: (f64, f64),
+}
+
+pub(crate) fn bezier_coords_from_interp(interp: &InterpolationType) -> Option<[f32; 4]> {
+    let InterpolationType::Bezier {
+        outgoing,
+        incoming,
+        custom_bezier,
+    } = interp
+    else {
+        return None;
+    };
+    Some(custom_bezier.unwrap_or_else(|| {
+        if outgoing.speed.abs() <= f32::EPSILON && incoming.speed.abs() <= f32::EPSILON {
+            [
+                outgoing.influence.clamp(0.05, 0.95),
+                0.0,
+                1.0 - incoming.influence.clamp(0.05, 0.95),
+                1.0,
+            ]
+        } else {
+            [0.25, 0.1, 0.25, 1.0]
+        }
+    }))
+}
+
+pub(crate) fn compute_graph_bezier_handles(
+    keys: &[(u32, f32)],
+    left: f64,
+    right: f64,
+    top: f64,
+    bottom: f64,
+    timeline_start: f64,
+    visible_frames: f64,
+    min_value: f32,
+    max_value: f32,
+    get_interp: impl Fn(u32) -> Option<InterpolationType>,
+) -> Vec<GraphBezierHandlePos> {
+    let plot_width = (right - left).max(1.0);
+    let plot_height = (bottom - top).max(1.0);
+    let value_span = f64::from((max_value - min_value).max(f32::EPSILON));
+    let frames_span = visible_frames.max(1.0);
+    let to_screen = |frame_f: f64, val_f: f64| -> (f64, f64) {
+        let sx = left + (frame_f - timeline_start) / frames_span * plot_width;
+        let sy = bottom - (val_f - f64::from(min_value)) / value_span * plot_height;
+        (sx, sy)
+    };
+
+    let mut handles = Vec::new();
+    for pair in keys.windows(2) {
+        let (f0, v0) = pair[0];
+        let (f1, v1) = pair[1];
+        if f1 <= f0 {
+            continue;
+        }
+        let Some(interp) = get_interp(f0) else {
+            continue;
+        };
+        let Some([x1, y1, x2, y2]) = bezier_coords_from_interp(&interp) else {
+            continue;
+        };
+        let df = f64::from(f1 - f0);
+        let dv = f64::from(v1 - v0);
+        let a0 = to_screen(f64::from(f0), f64::from(v0));
+        let h_out = to_screen(
+            f64::from(f0) + f64::from(x1) * df,
+            f64::from(v0) + f64::from(y1) * dv,
+        );
+        handles.push(GraphBezierHandlePos {
+            segment_start_frame: f0,
+            start_frame: f0,
+            end_frame: f1,
+            start_val: v0,
+            end_val: v1,
+            is_outgoing: true,
+            anchor_xy: a0,
+            handle_xy: h_out,
+        });
+
+        let a1 = to_screen(f64::from(f1), f64::from(v1));
+        let h_in = to_screen(
+            f64::from(f0) + f64::from(x2) * df,
+            f64::from(v0) + f64::from(y2) * dv,
+        );
+        handles.push(GraphBezierHandlePos {
+            segment_start_frame: f0,
+            start_frame: f0,
+            end_frame: f1,
+            start_val: v0,
+            end_val: v1,
+            is_outgoing: false,
+            anchor_xy: a1,
+            handle_xy: h_in,
+        });
+    }
+    handles
+}
+
+fn update_keyframe_bezier<T: Clone>(
+    anim: &mut Animatable<T>,
+    segment_start_frame: u32,
+    is_outgoing: bool,
+    nx: f32,
+    ny: f32,
+) -> bool {
+    let Some(kfs) = anim.keyframes_mut() else {
+        return false;
+    };
+    let Some(kf) = kfs.iter_mut().find(|k| k.frame == segment_start_frame) else {
+        return false;
+    };
+    let [mut x1, mut y1, mut x2, mut y2] =
+        bezier_coords_from_interp(&kf.interpolation).unwrap_or([0.333, 0.0, 0.667, 1.0]);
+    if is_outgoing {
+        x1 = nx.clamp(0.02, 0.98);
+        y1 = ny.clamp(-1.5, 2.5);
+    } else {
+        x2 = nx.clamp(0.02, 0.98);
+        y2 = ny.clamp(-1.5, 2.5);
+    }
+    kf.interpolation = InterpolationType::Bezier {
+        outgoing: BezierControlPoint {
+            influence: x1,
+            speed: y1,
+        },
+        incoming: BezierControlPoint {
+            influence: 1.0 - x2,
+            speed: y2 - 1.0,
+        },
+        custom_bezier: Some([x1, y1, x2, y2]),
+    };
+    true
+}
+
+pub(crate) fn set_graph_bezier_handle(
+    layer: &mut kagari_vfx::core::timeline::Layer,
+    camera: Option<&mut kagari_vfx::core::timeline::Camera3D>,
+    light: Option<&mut kagari_vfx::core::timeline::Light3D>,
+    mask_id: Option<&str>,
+    effect_id: Option<&str>,
+    effect_parameter_id: Option<&str>,
+    channel: GraphChannel,
+    segment_start_frame: u32,
+    is_outgoing: bool,
+    nx: f32,
+    ny: f32,
+) -> bool {
+    let Some(track) = resolve_graph_track_mut(
+        layer,
+        camera,
+        light,
+        mask_id,
+        effect_id,
+        effect_parameter_id,
+        channel,
+    ) else {
+        return false;
+    };
+    match track {
+        GraphTrackMut::Scalar(anim) => {
+            update_keyframe_bezier(anim, segment_start_frame, is_outgoing, nx, ny)
+        }
+        GraphTrackMut::Vec2(anim, _) => {
+            update_keyframe_bezier(anim, segment_start_frame, is_outgoing, nx, ny)
+        }
+        GraphTrackMut::Vec3(anim, _) => {
+            update_keyframe_bezier(anim, segment_start_frame, is_outgoing, nx, ny)
+        }
+        GraphTrackMut::Color(anim, _) => {
+            update_keyframe_bezier(anim, segment_start_frame, is_outgoing, nx, ny)
+        }
+    }
+}
+
+impl KagariStudio {
+    pub(crate) fn try_begin_graph_bezier_drag(
+        &mut self,
+        event: &CanvasPointerEvent,
+        timeline_start: f64,
+        visible_frames: f64,
+        (plot_left, plot_right, plot_top, plot_bottom): (f64, f64, f64, f64),
+    ) -> bool {
+        if event.button == Some(ame_ui::event::PointerButton::Secondary) {
+            return false;
+        }
+        let Some(layer_id) = self.selected_layer_id.clone() else {
+            return false;
+        };
+        let (min_value, max_value, hit) = {
+            let comp = self.project_model.active_composition();
+            let Some(layer) = comp.layers.iter().find(|l| l.id == layer_id && !l.locked) else {
+                return false;
+            };
+            let camera = camera_for_layer(comp, layer);
+            let light = light_for_layer(comp, layer);
+            let keys = graph_channel_keys(
+                layer,
+                camera,
+                light,
+                self.selected_mask_id.as_deref(),
+                self.selected_effect_id.as_deref(),
+                self.graph_effect_parameter_id.as_deref(),
+                self.graph_channel,
+            );
+            let (min_v, max_v) = graph_value_range(&keys);
+            let handles = compute_graph_bezier_handles(
+                &keys,
+                plot_left,
+                plot_right,
+                plot_top,
+                plot_bottom,
+                timeline_start,
+                visible_frames,
+                min_v,
+                max_v,
+                |key_frame| {
+                    graph_interpolation_kind(
+                        layer,
+                        camera,
+                        light,
+                        self.selected_mask_id.as_deref(),
+                        self.selected_effect_id.as_deref(),
+                        self.graph_effect_parameter_id.as_deref(),
+                        self.graph_channel,
+                        key_frame,
+                    )
+                },
+            );
+            let best = handles
+                .into_iter()
+                .map(|h| {
+                    let d = (event.x - h.handle_xy.0).hypot(event.y - h.handle_xy.1);
+                    (d, h)
+                })
+                .filter(|(d, _)| *d <= 10.0)
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, h)| h);
+            (min_v, max_v, best)
+        };
+        let Some(handle) = hit else {
+            return false;
+        };
+        self.graph_bezier_drag = Some(GraphBezierDrag {
+            layer_id,
+            channel: self.graph_channel,
+            segment_start_frame: handle.segment_start_frame,
+            is_outgoing: handle.is_outgoing,
+            start_frame: handle.start_frame,
+            end_frame: handle.end_frame,
+            start_val: handle.start_val,
+            end_val: handle.end_val,
+            min_value,
+            max_value,
+            mask_id: self.selected_mask_id.clone(),
+            effect_id: self.selected_effect_id.clone(),
+            effect_parameter_id: self.graph_effect_parameter_id.clone(),
+        });
+        true
+    }
+
+    pub(crate) fn update_graph_bezier_drag(
+        &mut self,
+        event_x: f64,
+        event_y: f64,
+        timeline_start: f64,
+        visible_frames: f64,
+        (plot_left, plot_right, plot_top, plot_bottom): (f64, f64, f64, f64),
+    ) -> bool {
+        let Some(drag) = self.graph_bezier_drag.clone() else {
+            return false;
+        };
+        let plot_w = (plot_right - plot_left).max(1.0);
+        let plot_h = (plot_bottom - plot_top).max(1.0);
+        let time_frac = ((event_x - plot_left) / plot_w).clamp(0.0, 1.0);
+        let val_frac = ((plot_bottom - event_y) / plot_h).clamp(-0.5, 1.5);
+        let frame_f = timeline_start + time_frac * visible_frames.max(1.0);
+        let val_f = drag.min_value + (drag.max_value - drag.min_value) * val_frac as f32;
+        let df = f64::from((drag.end_frame - drag.start_frame).max(1));
+        let nx = ((frame_f - f64::from(drag.start_frame)) / df) as f32;
+        let dv = drag.end_val - drag.start_val;
+        let ny = if dv.abs() > 1e-4 {
+            (val_f - drag.start_val) / dv
+        } else if drag.is_outgoing {
+            0.0
+        } else {
+            1.0
+        };
+        if let Some((layer, camera, light)) =
+            graph_targets_mut(self.project_model.active_composition_mut(), &drag.layer_id)
+        {
+            if set_graph_bezier_handle(
+                layer,
+                camera,
+                light,
+                drag.mask_id.as_deref(),
+                drag.effect_id.as_deref(),
+                drag.effect_parameter_id.as_deref(),
+                drag.channel,
+                drag.segment_start_frame,
+                drag.is_outgoing,
+                nx,
+                ny,
+            ) {
+                self.mark_project_changed();
+                self.sync_selected_layer_controls();
+                self.sync_bindings_logged();
+            }
+        }
+        true
     }
 }
 

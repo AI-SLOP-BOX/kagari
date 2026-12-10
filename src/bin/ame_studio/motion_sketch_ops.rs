@@ -2,7 +2,7 @@ use super::*;
 use kagari_vfx::core::motion_sketch::{build_position_keyframes, record_motion_sketch_sample};
 use kagari_vfx::core::property::Animatable;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn toggle_motion_sketch(&mut self) {
         if self.selected_layer_id.is_none() {
             self.motion_sketch_armed = false;
@@ -51,20 +51,32 @@ impl AfterEffectsStudio {
                 self.current_time = format_timecode(self.current_frame, self.project_fps);
                 self.motion_sketch_recording = true;
                 self.motion_sketch_samples.clear();
-                record_motion_sketch_sample(&mut self.motion_sketch_samples, self.current_frame, pos);
+                record_motion_sketch_sample(
+                    &mut self.motion_sketch_samples,
+                    self.current_frame,
+                    pos,
+                );
                 true
             }
             CanvasPointerPhase::Moved if self.motion_sketch_recording => {
                 let next_frame = (self.current_frame + 1).min(duration.saturating_sub(1));
                 self.current_frame = next_frame;
                 self.current_time = format_timecode(self.current_frame, self.project_fps);
-                record_motion_sketch_sample(&mut self.motion_sketch_samples, self.current_frame, pos);
+                record_motion_sketch_sample(
+                    &mut self.motion_sketch_samples,
+                    self.current_frame,
+                    pos,
+                );
                 true
             }
             CanvasPointerPhase::Up | CanvasPointerPhase::Cancelled
                 if self.motion_sketch_recording =>
             {
-                record_motion_sketch_sample(&mut self.motion_sketch_samples, self.current_frame, pos);
+                record_motion_sketch_sample(
+                    &mut self.motion_sketch_samples,
+                    self.current_frame,
+                    pos,
+                );
                 self.motion_sketch_recording = false;
                 self.motion_sketch_armed = false;
                 let samples = std::mem::take(&mut self.motion_sketch_samples);

@@ -4,11 +4,11 @@
 
 mod flow_bake;
 mod motion_prior;
-mod warp_helpers;
 mod segmentation;
 mod source;
 #[cfg(test)]
 mod tests;
+mod warp_helpers;
 
 pub const ROTO_BRUSH_MATTE_ID: &str = "roto_brush_matte";
 

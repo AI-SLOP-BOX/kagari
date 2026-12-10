@@ -17,21 +17,27 @@ component CompositionHeader() {
         If(viewport_split_wipe_enabled) { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
       }
     } else {
-      HStack(spacing: 3, align_items: center) {
+      Wrap(item_spacing: 3, line_spacing: 3) {
         Caption("{t.vp_comp}")
-        IconButton("step_prev", action: composition_previous, tone: ghost, size: small)
+        IconButton("step_prev", action: composition_previous, tone: ghost, size: small).tooltip("Previous Composition")
         Caption("{composition_position}")
-        IconButton("step_next", action: composition_next, tone: ghost, size: small)
-        IconButton("add", action: composition_add, tone: ghost, size: small)
-        IconButton("copy", action: composition_duplicate, tone: ghost, size: small)
-        If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small) }
+        IconButton("step_next", action: composition_next, tone: ghost, size: small).tooltip("Next Composition")
+        IconButton("add", action: composition_add, tone: ghost, size: small).tooltip("New Composition")
+        IconButton("copy", action: composition_duplicate, tone: ghost, size: small).tooltip("Duplicate Composition")
+        If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).tooltip("Delete Composition") }
         Spacer
         Icon("zoom_in", 12)
-        IconButton("minus", action: composition_zoom_out, tone: ghost, size: small)
+        IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).tooltip("Zoom Out")
         MaxWidth(64) { TextField(zoom, "100%", action: zoom_changed) }
-        IconButton("add", action: composition_zoom_in, tone: ghost, size: small)
-        IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small)
-        If(viewport_split_wipe_enabled) { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
+        IconButton("add", action: composition_zoom_in, tone: ghost, size: small).tooltip("Zoom In")
+        If(wide) {
+          Button("50%", action: composition_zoom_50, tone: ghost, size: small).tooltip("Zoom 50%")
+        }
+        IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).tooltip("Fit / 100%")
+        If(wide) {
+          Button("200%", action: composition_zoom_200, tone: ghost, size: small).tooltip("Zoom 200%")
+        }
+        If(viewport_split_wipe_enabled) { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small).tooltip("Toggle Split Comparison Wipe") } else { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small).tooltip("Toggle Split Comparison Wipe") }
       }
     }
     If(in_sub_composition) {
@@ -125,8 +131,10 @@ component CompositionBasicSettings() {
 
 component CompositionColorSettings() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Text("{t.color_shutter_title}", size: 14)
-    HStack(spacing: 4, align_items: center) {
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 6) { Text("{t.color_shutter_title}", size: 13).weight(semibold) Spacer }
+    }
+    Wrap(item_spacing: 6, line_spacing: 4) {
       Caption("{t.pixel_aspect_lbl}")
       MaxWidth(58) { TextField(composition_pixel_aspect, "1.0", action: composition_pixel_aspect_changed) }
       Caption("{t.shutter_angle_lbl}")
@@ -156,7 +164,9 @@ component CompositionColorSettings() {
 
 component CompositionPreviewSettings() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Text("{t.preview_title}", size: 14)
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 6) { Text("{t.preview_title}", size: 13).weight(semibold) Spacer }
+    }
     Wrap(item_spacing: 4, line_spacing: 4) {
       Caption("{t.preview_res_lbl}")
       If(composition_proxy_full) { Button("Full", action: composition_proxy_full, tone: primary, size: small) } else { Button("Full", action: composition_proxy_full, tone: ghost, size: small) }
@@ -170,7 +180,9 @@ component CompositionPreviewSettings() {
 
 component CompositionRenderSettings() {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
-    Text("{t.render_title}", size: 14)
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 6) { Text("{t.render_title}", size: 13).weight(semibold) Spacer }
+    }
     Wrap(item_spacing: 4, line_spacing: 4) {
       If(composition_blend_linear) { Button("{t.linear_blend_on}", action: toggle_composition_blend_linear, tone: primary, size: small) } else { Button("{t.linear_blend_off}", action: toggle_composition_blend_linear, tone: ghost, size: small) }
       If(composition_dither_output) { Button("{t.dither_on}", action: toggle_composition_dither_output, tone: primary, size: small) } else { Button("{t.dither_off}", action: toggle_composition_dither_output, tone: ghost, size: small) }
@@ -190,29 +202,44 @@ component CompositionSettingsPanel() {
 }
 
 component CompositionViewerPanel() {
-  Padding(2) { VStack(spacing: 2) {
-    If(narrow) {
-      Canvas("kagari.viewport").frame(height: 220)
-    } else {
-      Grow(1) { Canvas("kagari.viewport") }
+  Padding(2) { VStack(spacing: 3) {
+    Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+      If(narrow) {
+        Canvas("kagari.viewport").frame(height: 220)
+      } else {
+        Grow(1) { Canvas("kagari.viewport") }
+      }
     }
     If(preview_worker_failed) { Caption("{t.preview_failed_hint}") }
-    Surface(padding: 4, spacing: 0, radius: 4, border: true, background: "#12151a") {
-      Wrap(item_spacing: 4, line_spacing: 3) {
-        If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).tooltip("{t.tt_grid}") }
-        If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small) } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small) }
-        Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small)
-        Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small)
-        If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small) } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small) }
-        HStack(spacing: 2, align_items: center) {
-          IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).tooltip("{t.tt_prev_frame}")
-          If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: ghost, size: small).tooltip("{t.tt_play}") }
-          IconButton("stop", action: play_stop, tone: ghost, size: small).tooltip("{t.tt_stop}")
-          IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).tooltip("{t.tt_next_frame}")
-          If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).tooltip("{t.tt_loop}") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).tooltip("{t.tt_loop}") }
-          Text("{current_time}", size: 13)
+    Surface(padding: 4, spacing: 0, radius: 6, border: false, background: "#101319") {
+      Wrap(item_spacing: 6, line_spacing: 4) {
+        Surface(padding: 2, spacing: 0, radius: 4, border: false, background: "#0b0e14") {
+          Wrap(item_spacing: 2, line_spacing: 2) {
+            If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).tooltip("{t.tt_grid}") }
+            If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small).tooltip("{t.safe_area_hint}") } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small).tooltip("{t.safe_area_hint}") }
+            If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("Toggle Rule of Thirds Guide") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("Toggle Rule of Thirds Guide") }
+            If(checkerboard_visible) { Button("Alpha", action: toggle_checkerboard, tone: primary, size: small).tooltip("Toggle Transparency Checkerboard") } else { Button("Alpha", action: toggle_checkerboard, tone: ghost, size: small).tooltip("Toggle Transparency Checkerboard") }
+            Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small).tooltip("Cycle Viewport Channel (RGB / R / G / B / Alpha)")
+            Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("Cycle Preview Exposure")
+            If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("Toggle A/B Wipe") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("Toggle A/B Wipe") }
+            If(clean_feed_enabled) { Button("Clean", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("Clean", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+          }
         }
-        Caption("{composition_name}")
+        Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0b0e14") {
+          HStack(spacing: 2, align_items: center) {
+            IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).tooltip("{t.tt_prev_frame}")
+            If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: ghost, size: small).tooltip("{t.tt_play}") }
+            IconButton("stop", action: play_stop, tone: ghost, size: small).tooltip("{t.tt_stop}")
+            IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).tooltip("{t.tt_next_frame}")
+            If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).tooltip("{t.tt_loop}") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).tooltip("{t.tt_loop}") }
+          }
+        }
+        Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#1b140d") {
+          Text("{current_time}", size: 12).weight(semibold)
+        }
+        Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#171c25") {
+          Caption("{composition_name}")
+        }
         If(status_resolution != "") { Caption("· {status_resolution}") }
         If(fps_label != "") { Caption("· {fps_label}") }
       }
@@ -250,6 +277,39 @@ component CompositionRemoveConfirmModal() {
         }
       }
       .context_menu() {
+        Submenu("Transform") {
+          Item("{t.cmd_center_anchor}", action: center_anchor_point, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_center_in_comp}", action: center_selected_layer_in_comp, disabled: !selected_layer || selected_layer_locked)
+          Separator
+          Item("{t.cmd_fit_to_comp}", action: fit_to_comp, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_flip_horizontal}", action: flip_layer_horizontal, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_flip_vertical}", action: flip_layer_vertical, disabled: !selected_layer || selected_layer_locked)
+          Separator
+          Item("{t.cmd_reset_transform}", action: reset_layer_transform, disabled: !selected_layer || selected_layer_locked)
+        }
+        Submenu("Align") {
+          Item("Align Left", action: align_comp_left, disabled: !selected_layer || selected_layer_locked)
+          Item("Center Horizontally", action: align_comp_center_h, disabled: !selected_layer || selected_layer_locked)
+          Item("Align Right", action: align_comp_right, disabled: !selected_layer || selected_layer_locked)
+          Separator
+          Item("Align Top", action: align_comp_top, disabled: !selected_layer || selected_layer_locked)
+          Item("Center Vertically", action: align_comp_center_v, disabled: !selected_layer || selected_layer_locked)
+          Item("Align Bottom", action: align_comp_bottom, disabled: !selected_layer || selected_layer_locked)
+        }
+        Submenu("Time") {
+          Item("{t.cmd_freeze_frame}", action: freeze_frame_at_playhead, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_time_reverse_layer}", action: time_reverse_selected_layer, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_reset_layer_timing}", action: reset_selected_layer_timing, disabled: !selected_layer || selected_layer_locked)
+        }
+        Submenu("Mask") {
+          Item("{t.cmd_invert_masks}", action: invert_selected_layer_masks, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_clear_masks}", action: clear_selected_layer_masks, disabled: !selected_layer || selected_layer_locked)
+        }
+        Separator
+        Item("{t.disp_grid}", action: setting_grid_visible_changed, checked: grid_visible)
+        Item("{t.disp_safe_area}", action: setting_safe_area_changed, checked: safe_area_visible)
+        Item("{t.clean_output}", action: toggle_clean_feed, checked: clean_feed_enabled)
+        Separator
         Item("{t.cmd_palette_item}", action: toggle_command_palette)
       }
     }

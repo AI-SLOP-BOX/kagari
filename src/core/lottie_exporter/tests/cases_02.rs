@@ -93,6 +93,51 @@ fn test_import_minimal_animated_solid() {
     assert_eq!(layer.transform.scale.evaluate(0), [100.0, 100.0]);
     assert_eq!(layer.blend_mode, BlendMode::Screen, "bm=2 → Screen");
 }
+
+#[test]
+fn test_lottie_all_17_blend_modes_roundtrip() {
+    let modes = [
+        BlendMode::Normal,
+        BlendMode::Multiply,
+        BlendMode::Screen,
+        BlendMode::Overlay,
+        BlendMode::Darken,
+        BlendMode::Lighten,
+        BlendMode::ColorDodge,
+        BlendMode::ColorBurn,
+        BlendMode::HardLight,
+        BlendMode::SoftLight,
+        BlendMode::Difference,
+        BlendMode::Exclusion,
+        BlendMode::Hue,
+        BlendMode::Saturation,
+        BlendMode::Color,
+        BlendMode::Luminosity,
+        BlendMode::Add,
+    ];
+    let mut comp = Composition::new("bm_rt".into(), "BM".into(), 100, 100, 24, 10);
+    for (idx, mode) in modes.iter().enumerate() {
+        let mut layer = Layer::new(
+            format!("l{idx}"),
+            format!("L{idx}"),
+            LayerType::Solid {
+                color: [1.0, 0.0, 0.0, 1.0],
+            },
+            10,
+        );
+        layer.blend_mode = *mode;
+        comp.layers.push(layer);
+    }
+    let json = LottieExporter::export_to_json(&comp).expect("export");
+    let imported = LottieImporter::import_from_str(&json).expect("import");
+    assert_eq!(imported.layers.len(), modes.len());
+    for (idx, expected) in modes.iter().enumerate() {
+        assert_eq!(
+            imported.layers[idx].blend_mode, *expected,
+            "blend mode mismatch at index {idx}"
+        );
+    }
+}
 #[test]
 fn test_export_import_roundtrip_preserves_structure() {
     // Build a rich comp: parented text with track matte + masked shape

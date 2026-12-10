@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn update_composition_setting(&mut self, field: &str, input: &str) {
         if field == "duration" {
             let Ok(seconds) = input.trim().parse::<f64>() else {
@@ -183,7 +183,11 @@ impl AfterEffectsStudio {
         let (minimum, maximum, label) = match field {
             "pixel_aspect" => (0.1, 10.0, crate::ame_studio_rust_i18n::tr("ピクセル比")),
             "shutter_angle" => (0.0, 720.0, crate::ame_studio_rust_i18n::tr("シャッター角")),
-            "shutter_phase" => (-360.0, 360.0, crate::ame_studio_rust_i18n::tr("シャッター位相")),
+            "shutter_phase" => (
+                -360.0,
+                360.0,
+                crate::ame_studio_rust_i18n::tr("シャッター位相"),
+            ),
             _ => return,
         };
         if !(minimum..=maximum).contains(&value) {
@@ -217,9 +221,8 @@ impl AfterEffectsStudio {
     pub(crate) fn update_composition_background(&mut self, input: &str) {
         let composition = self.project_model.active_composition_mut();
         let Some(color) = parse_hex_rgb(input, composition.background_color[3]) else {
-            self.composition_settings_status = crate::ame_studio_rust_i18n::tr(
-                "背景色は #RRGGBB 形式で入力してください。",
-            );
+            self.composition_settings_status =
+                crate::ame_studio_rust_i18n::tr("背景色は #RRGGBB 形式で入力してください。");
             return;
         };
         self.composition_settings_status.clear();
@@ -430,7 +433,8 @@ impl AfterEffectsStudio {
 
     pub(crate) fn duplicate_active_composition(&mut self) {
         if self.project_model.compositions.is_empty() {
-            self.asset_status = crate::ame_studio_rust_i18n::tr("複製するコンポジションがありません。");
+            self.asset_status =
+                crate::ame_studio_rust_i18n::tr("複製するコンポジションがありません。");
             return;
         }
         let source_index = self
@@ -464,7 +468,8 @@ impl AfterEffectsStudio {
             suffix += 1;
         }
         let Some(root) = cloned.first_mut() else {
-            self.asset_status = crate::ame_studio_rust_i18n::tr("コンポジションを複製できませんでした。");
+            self.asset_status =
+                crate::ame_studio_rust_i18n::tr("コンポジションを複製できませんでした。");
             return;
         };
         root.name = name.clone();
@@ -492,10 +497,8 @@ impl AfterEffectsStudio {
         self.selected_effect_id = None;
         self.preview_revision = self.preview_revision.wrapping_add(1);
         self.sync_selected_layer_controls();
-        self.asset_status = crate::ame_studio_rust_i18n::trf(
-            "コンポジションを複製しました: {}",
-            &[&name],
-        );
+        self.asset_status =
+            crate::ame_studio_rust_i18n::trf("コンポジションを複製しました: {}", &[&name]);
         self.mark_project_changed();
     }
 

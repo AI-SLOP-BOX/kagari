@@ -100,13 +100,7 @@ pub fn apply_gaussian_blur(pixels: &mut [u8], width: u32, height: u32, radius: u
     }
 }
 
-fn box_blur_line_rgba(
-    src_line: &[u8],
-    dst_line: &mut [u8],
-    len: usize,
-    r: i64,
-    count: f32,
-) {
+fn box_blur_line_rgba(src_line: &[u8], dst_line: &mut [u8], len: usize, r: i64, count: f32) {
     let mut sum = [0u64; 4];
     let last = len as i64 - 1;
     for dx in -r..=r {

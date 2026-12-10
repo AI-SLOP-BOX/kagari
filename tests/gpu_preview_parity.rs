@@ -144,3 +144,9 @@ mod catalog;
 mod three_d;
 #[path = "gpu_preview_parity/two_d.rs"]
 mod two_d;
+#[path = "gpu_preview_parity/two_d_advanced.rs"]
+mod two_d_advanced;
+#[path = "gpu_preview_parity/two_d_effects.rs"]
+mod two_d_effects;
+#[path = "gpu_preview_parity/two_d_extended.rs"]
+mod two_d_extended;

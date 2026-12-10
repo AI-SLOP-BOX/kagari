@@ -1,6 +1,6 @@
 use super::flow_bake::*;
-use super::warp_helpers::{is_plausible_resegment_area, latest_foreground_seed};
 use super::segmentation::*;
+use super::warp_helpers::{is_plausible_resegment_area, latest_foreground_seed};
 use crate::core::keyframe::{InterpolationType, Keyframe};
 use crate::core::mask::Mask;
 use crate::core::property::Animatable;

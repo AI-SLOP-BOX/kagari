@@ -113,46 +113,50 @@ fn box_blur_f32(buf: &mut [f32], width: u32, height: u32, radius: u32) {
     let r = radius as usize;
     let mut tmp = vec![0.0f32; buf.len()];
     // Horizontal: O(1) prefix sum per row in parallel.
-    tmp.par_chunks_exact_mut(w).enumerate().for_each(|(y, out)| {
-        if super::render_cancelled() {
-            return;
-        }
-        let row = &buf[y * w..(y + 1) * w];
-        let mut pref = Vec::with_capacity(w + 1);
-        pref.push(0.0f32);
-        let mut acc = 0.0f32;
-        for &v in row {
-            acc += v;
-            pref.push(acc);
-        }
-        for (x, slot) in out.iter_mut().enumerate() {
-            let lo = x.saturating_sub(r);
-            let hi = (x + r + 1).min(w);
-            *slot = (pref[hi] - pref[lo]) / (hi - lo) as f32;
-        }
-    });
+    tmp.par_chunks_exact_mut(w)
+        .enumerate()
+        .for_each(|(y, out)| {
+            if super::render_cancelled() {
+                return;
+            }
+            let row = &buf[y * w..(y + 1) * w];
+            let mut pref = Vec::with_capacity(w + 1);
+            pref.push(0.0f32);
+            let mut acc = 0.0f32;
+            for &v in row {
+                acc += v;
+                pref.push(acc);
+            }
+            for (x, slot) in out.iter_mut().enumerate() {
+                let lo = x.saturating_sub(r);
+                let hi = (x + r + 1).min(w);
+                *slot = (pref[hi] - pref[lo]) / (hi - lo) as f32;
+            }
+        });
     if super::render_cancelled() {
         return;
     }
     // Vertical: row-parallel sequential accumulation (cache-friendly across x).
-    buf.par_chunks_exact_mut(w).enumerate().for_each(|(y, out)| {
-        if super::render_cancelled() {
-            return;
-        }
-        let lo = y.saturating_sub(r);
-        let hi = (y + r + 1).min(h);
-        let inv = 1.0 / (hi - lo) as f32;
-        out.fill(0.0);
-        for yy in lo..hi {
-            let src_row = &tmp[yy * w..(yy + 1) * w];
-            for (dst_px, &src_px) in out.iter_mut().zip(src_row.iter()) {
-                *dst_px += src_px;
+    buf.par_chunks_exact_mut(w)
+        .enumerate()
+        .for_each(|(y, out)| {
+            if super::render_cancelled() {
+                return;
             }
-        }
-        for dst_px in out.iter_mut() {
-            *dst_px *= inv;
-        }
-    });
+            let lo = y.saturating_sub(r);
+            let hi = (y + r + 1).min(h);
+            let inv = 1.0 / (hi - lo) as f32;
+            out.fill(0.0);
+            for yy in lo..hi {
+                let src_row = &tmp[yy * w..(yy + 1) * w];
+                for (dst_px, &src_px) in out.iter_mut().zip(src_row.iter()) {
+                    *dst_px += src_px;
+                }
+            }
+            for dst_px in out.iter_mut() {
+                *dst_px *= inv;
+            }
+        });
 }
 
 /// Build the caster's outline points in LOCAL layer space (centered origin),

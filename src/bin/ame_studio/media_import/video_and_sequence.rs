@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn import_video_layer(&mut self) {
         if self.reject_media_import_while_busy() {
             return;

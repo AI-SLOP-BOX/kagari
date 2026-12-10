@@ -4,10 +4,19 @@ use crate::core::video_import::frame_path_in_dir;
 
 #[test]
 fn parse_frame_filename_extracts_zero_based_index() {
-    assert_eq!(parse_frame_filename(Path::new("/tmp/a/frame_00000.png")), Some(0));
-    assert_eq!(parse_frame_filename(Path::new("/tmp/a/frame_00015.webp")), Some(15));
+    assert_eq!(
+        parse_frame_filename(Path::new("/tmp/a/frame_00000.png")),
+        Some(0)
+    );
+    assert_eq!(
+        parse_frame_filename(Path::new("/tmp/a/frame_00015.webp")),
+        Some(15)
+    );
     assert_eq!(parse_frame_filename(Path::new("/tmp/a/thumb.png")), None);
-    assert_eq!(parse_frame_filename(Path::new("/tmp/a/frame_abc.png")), None);
+    assert_eq!(
+        parse_frame_filename(Path::new("/tmp/a/frame_abc.png")),
+        None
+    );
 }
 
 #[test]
@@ -84,7 +93,10 @@ fn ondemand_import_and_random_seek_decode_real_mp4_without_disk_pngs() {
     assert_eq!((f0.width, f0.height), (160, 90));
     assert_eq!((f15.width, f15.height), (160, 90));
     assert_eq!((f25.width, f25.height), (160, 90));
-    assert_ne!(f0.pixels, f25.pixels, "random seek frames must differ visually");
+    assert_ne!(
+        f0.pixels, f25.pixels,
+        "random seek frames must differ visually"
+    );
 
     // Repeat fetch hits RAM LRU cache
     let f25_cached = crate::core::image_cache::load_image_shared(
@@ -136,8 +148,7 @@ fn sequential_playback_reuses_persistent_stream_session_without_respawn() {
     )
     .expect("on-demand import should succeed");
     let manifest_raw =
-        std::fs::read_to_string(Path::new(&asset.frames_dir).join(ONDEMAND_MANIFEST_FILE))
-            .unwrap();
+        std::fs::read_to_string(Path::new(&asset.frames_dir).join(ONDEMAND_MANIFEST_FILE)).unwrap();
     let manifest: OnDemandVideoManifest = serde_json::from_str(&manifest_raw).unwrap();
 
     let before_total = stream_spawn_count();

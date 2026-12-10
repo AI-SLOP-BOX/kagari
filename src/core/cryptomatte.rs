@@ -25,8 +25,7 @@ fn murmur3_32(data: &[u8], seed: u32) -> u32 {
     const C1: u32 = 0xCC9E_2D51;
     const C2: u32 = 0x1B87_3593;
     let mut h = seed;
-    let chunks = data.chunks_exact(4);
-    let rem = chunks.remainder();
+    let (chunks, rem) = data.as_chunks::<4>();
 
     for chunk in chunks {
         let mut k = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
@@ -93,7 +92,7 @@ pub fn extract_cryptomatte_matte(
     let selected_bits: Vec<u32> = selected_ids.iter().map(|id| id.to_bits()).collect();
     let mut matte = vec![0.0_f32; count];
 
-    for idx in 0..count {
+    for (idx, matte_slot) in matte.iter_mut().enumerate() {
         let mut cov_sum = 0.0_f32;
         for &layer in rank_layers_rgba {
             let base = idx * 4;
@@ -105,7 +104,7 @@ pub fn extract_cryptomatte_matte(
                 }
             }
         }
-        matte[idx] = cov_sum.clamp(0.0, 1.0);
+        *matte_slot = cov_sum.clamp(0.0, 1.0);
     }
 
     Some(matte)
@@ -127,17 +126,11 @@ mod tests {
         // 2x1 pixels:
         // Pixel 0: Rank0 has (HeroCar 0.6, Road 0.4), Rank1 has (Wheel 0.0, 0.0)
         // Pixel 1: Rank0 has (Road 0.75, Wheel 0.25), Rank1 has (HeroCar 0.15, 0.0)
-        let rank0 = [
-            hero_id, 0.6, bg_id, 0.4,
-            bg_id, 0.75, rim_id, 0.25,
-        ];
-        let rank1 = [
-            0.0, 0.0, 0.0, 0.0,
-            hero_id, 0.15, 0.0, 0.0,
-        ];
+        let rank0 = [hero_id, 0.6, bg_id, 0.4, bg_id, 0.75, rim_id, 0.25];
+        let rank1 = [0.0, 0.0, 0.0, 0.0, hero_id, 0.15, 0.0, 0.0];
 
-        let matte = extract_cryptomatte_matte(&[&rank0, &rank1], 2, 1, &[hero_id, rim_id])
-            .expect("matte");
+        let matte =
+            extract_cryptomatte_matte(&[&rank0, &rank1], 2, 1, &[hero_id, rim_id]).expect("matte");
 
         assert!((matte[0] - 0.6).abs() < 1e-5);
         assert!((matte[1] - 0.40).abs() < 1e-5); // 0.25 (Wheel) + 0.15 (HeroCar)

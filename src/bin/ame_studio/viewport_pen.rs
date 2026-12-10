@@ -65,7 +65,7 @@ fn comp_to_layer_local(
     ]
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn clear_viewport_pen(&mut self) {
         self.viewport_pen_start = None;
         self.viewport_pen_current = None;
@@ -82,8 +82,7 @@ impl AfterEffectsStudio {
     ) -> bool {
         if self.viewport_pen_nodes.len() >= 3 {
             let first = self.viewport_pen_nodes[0].point;
-            let dist_px =
-                ((point[0] - first[0]) * scale_x).hypot((point[1] - first[1]) * scale_y);
+            let dist_px = ((point[0] - first[0]) * scale_x).hypot((point[1] - first[1]) * scale_y);
             if dist_px <= 12.0 {
                 self.commit_pen_bezier_path(true);
                 return true;
@@ -141,8 +140,7 @@ impl AfterEffectsStudio {
         self.viewport_pen_dragging_handle = false;
         if self.viewport_pen_nodes.len() == 1 {
             let start = self.viewport_pen_nodes[0].point;
-            let dist_px =
-                ((point[0] - start[0]) * scale_x).hypot((point[1] - start[1]) * scale_y);
+            let dist_px = ((point[0] - start[0]) * scale_x).hypot((point[1] - start[1]) * scale_y);
             // Quick single drag (Down -> Moved -> Up) creates a 2-point stroke immediately.
             if dist_px > 12.0 {
                 self.clear_viewport_pen();
@@ -196,7 +194,12 @@ impl AfterEffectsStudio {
         let points: Vec<[f32; 2]> = self
             .viewport_pen_nodes
             .iter()
-            .map(|n| [(n.point[0] - origin[0]) as f32, (n.point[1] - origin[1]) as f32])
+            .map(|n| {
+                [
+                    (n.point[0] - origin[0]) as f32,
+                    (n.point[1] - origin[1]) as f32,
+                ]
+            })
             .collect();
         let tangents: Vec<([f32; 2], [f32; 2])> = self
             .viewport_pen_nodes
@@ -208,7 +211,11 @@ impl AfterEffectsStudio {
                 )
             })
             .collect();
-        let name = if closed { "ベジェシェイプ" } else { "ベジェパス" };
+        let name = if closed {
+            "ベジェシェイプ"
+        } else {
+            "ベジェパス"
+        };
         self.add_canvas_layer(
             name.to_owned(),
             LayerType::Shape {
@@ -241,7 +248,12 @@ impl AfterEffectsStudio {
         if self.viewport_pen_nodes.is_empty() {
             return;
         }
-        let to_screen = |pt: [f64; 2]| (x + map_left + pt[0] * scale_x, y + map_top + pt[1] * scale_y);
+        let to_screen = |pt: [f64; 2]| {
+            (
+                x + map_left + pt[0] * scale_x,
+                y + map_top + pt[1] * scale_y,
+            )
+        };
 
         let mut path = BezPath::new();
         let p0 = to_screen(self.viewport_pen_nodes[0].point);
@@ -325,7 +337,10 @@ impl AfterEffectsStudio {
             return;
         };
         let LayerType::Shape {
-            shape_type: ShapeType::FreeformBezier { points, tangents, .. },
+            shape_type:
+                ShapeType::FreeformBezier {
+                    points, tangents, ..
+                },
             ..
         } = &layer.layer_type
         else {
@@ -337,7 +352,10 @@ impl AfterEffectsStudio {
         let rot = layer.transform.rotation.evaluate(self.current_frame);
         let to_screen = |lx: f64, ly: f64| {
             let cp = layer_local_to_comp(lx, ly, pos, anc, scale, rot);
-            (x + map_left + cp[0] * scale_x, y + map_top + cp[1] * scale_y)
+            (
+                x + map_left + cp[0] * scale_x,
+                y + map_top + cp[1] * scale_y,
+            )
         };
         for (idx, pt) in points.iter().enumerate() {
             let s = to_screen(f64::from(pt[0]), f64::from(pt[1]));
@@ -383,11 +401,18 @@ impl AfterEffectsStudio {
             return false;
         };
         let comp = self.project_model.active_composition();
-        let Some(layer) = comp.layers.iter().find(|l| l.id == id && !l.locked && l.visible) else {
+        let Some(layer) = comp
+            .layers
+            .iter()
+            .find(|l| l.id == id && !l.locked && l.visible)
+        else {
             return false;
         };
         let LayerType::Shape {
-            shape_type: ShapeType::FreeformBezier { points, tangents, .. },
+            shape_type:
+                ShapeType::FreeformBezier {
+                    points, tangents, ..
+                },
             ..
         } = &layer.layer_type
         else {
@@ -458,7 +483,10 @@ impl AfterEffectsStudio {
             let rot = layer.transform.rotation.evaluate(frame);
             let local = comp_to_layer_local(comp_point[0], comp_point[1], pos, anc, scale, rot);
             if let LayerType::Shape {
-                shape_type: ShapeType::FreeformBezier { points, tangents, .. },
+                shape_type:
+                    ShapeType::FreeformBezier {
+                        points, tangents, ..
+                    },
                 ..
             } = &mut layer.layer_type
             {

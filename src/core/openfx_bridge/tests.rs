@@ -229,7 +229,7 @@ mod tests {
         let suite_ptr = unsafe {
             crate::core::openfx_bridge::plugin::kagari_fetch_suite(
                 std::ptr::null_mut(),
-                b"OfxParamSuite\0".as_ptr().cast(),
+                c"OfxParamSuite".as_ptr().cast(),
                 1,
             )
         };
@@ -238,8 +238,8 @@ mod tests {
         let rc = unsafe {
             (suite.param_define)(
                 std::ptr::null(),
-                b"OfxParamTypeDouble\0".as_ptr().cast(),
-                b"blurRadius\0".as_ptr().cast(),
+                c"OfxParamTypeDouble".as_ptr().cast(),
+                c"blurRadius".as_ptr().cast(),
                 std::ptr::null_mut(),
             )
         };
@@ -255,7 +255,7 @@ mod tests {
         let mem_ptr = unsafe {
             crate::core::openfx_bridge::plugin::kagari_fetch_suite(
                 std::ptr::null_mut(),
-                b"OfxMemorySuite\0".as_ptr().cast(),
+                c"OfxMemorySuite".as_ptr().cast(),
                 1,
             )
         };
@@ -273,7 +273,7 @@ mod tests {
         let mt_ptr = unsafe {
             crate::core::openfx_bridge::plugin::kagari_fetch_suite(
                 std::ptr::null_mut(),
-                b"OfxMultiThreadSuite\0".as_ptr().cast(),
+                c"OfxMultiThreadSuite".as_ptr().cast(),
                 1,
             )
         };
@@ -306,7 +306,7 @@ mod tests {
         let msg_ptr = unsafe {
             crate::core::openfx_bridge::plugin::kagari_fetch_suite(
                 std::ptr::null_mut(),
-                b"OfxMessageSuite\0".as_ptr().cast(),
+                c"OfxMessageSuite".as_ptr().cast(),
                 2,
             )
         };
@@ -316,9 +316,9 @@ mod tests {
         let rc = unsafe {
             (msg_suite.message)(
                 std::ptr::null_mut(),
-                b"OfxMessageLog\0".as_ptr().cast(),
-                b"test.id\0".as_ptr().cast(),
-                b"OpenFX message suite OK\0".as_ptr().cast(),
+                c"OfxMessageLog".as_ptr().cast(),
+                c"test.id".as_ptr().cast(),
+                c"OpenFX message suite OK".as_ptr().cast(),
             )
         };
         assert_eq!(rc, 0);
@@ -330,7 +330,7 @@ mod tests {
         let prop_ptr = unsafe {
             crate::core::openfx_bridge::plugin::kagari_fetch_suite(
                 std::ptr::null_mut(),
-                b"OfxPropertySuite\0".as_ptr().cast(),
+                c"OfxPropertySuite".as_ptr().cast(),
                 1,
             )
         };
@@ -339,7 +339,7 @@ mod tests {
         let interact_ptr = unsafe {
             crate::core::openfx_bridge::plugin::kagari_fetch_suite(
                 std::ptr::null_mut(),
-                b"OfxInteractSuite\0".as_ptr().cast(),
+                c"OfxInteractSuite".as_ptr().cast(),
                 1,
             )
         };
@@ -358,8 +358,10 @@ mod tests {
     }
 }
 
+use crate::core::openfx_bridge::plugin::host_props::{
+    host_clip_get_property_set, OfxRenderDimsGuard,
+};
 use crate::core::openfx_bridge::properties::{unregister_property_set_handle, OfxPropertySet};
-use crate::core::openfx_bridge::plugin::host_props::{host_clip_get_property_set, OfxRenderDimsGuard};
 
 #[test]
 fn test_clip_properties_report_render_pixel_aspect() {
@@ -372,7 +374,10 @@ fn test_clip_properties_report_render_pixel_aspect() {
         );
         let props = &*prop_handle;
         let par = props.get_double("OfxImageClipPropPixelAspectRatio", 0);
-        assert!((par.unwrap_or(0.0) - 1.5).abs() < 1e-9, "pixel aspect {par:?}");
+        assert!(
+            (par.unwrap_or(0.0) - 1.5).abs() < 1e-9,
+            "pixel aspect {par:?}"
+        );
         let fps = props.get_double("OfxImageEffectPropFrameRate", 0);
         assert!((fps.unwrap_or(0.0) - 25.0).abs() < 1e-9, "fps {fps:?}");
         unregister_property_set_handle(prop_handle);
@@ -390,9 +395,17 @@ fn test_clip_get_image_rejects_times_outside_the_rendered_frame() {
     // tolerance accepts the exact time and rejects neighbours.
     let mut handle: *mut OfxPropertySet = std::ptr::null_mut();
     unsafe {
-        assert_eq!(ofx_clip_get_image(std::ptr::null(), 0.0, std::ptr::null(), &mut handle), 1);
         assert_eq!(
-            ofx_clip_get_image(std::ptr::null(), 0.5 / 30.0 + 1.0, std::ptr::null(), &mut handle),
+            ofx_clip_get_image(std::ptr::null(), 0.0, std::ptr::null(), &mut handle),
+            1
+        );
+        assert_eq!(
+            ofx_clip_get_image(
+                std::ptr::null(),
+                0.5 / 30.0 + 1.0,
+                std::ptr::null(),
+                &mut handle
+            ),
             1
         );
     }

@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_editor_workspace_action(
         &mut self,
         action_name: &str,
@@ -177,12 +177,19 @@ impl AfterEffectsStudio {
                 self.timeline_view = TimelineView::All;
                 true
             }
+            ("workspace_dock", _) => {
+                self.workspace = Workspace::Dock;
+                self.timeline_view = TimelineView::All;
+                true
+            }
+            ("dock_workspace_layout_changed", Some(ActionValue::Text(layout))) => {
+                self.dock_workspace_layout = layout.clone();
+                true
+            }
             ("dock_toggle_swap_sides", _) => {
                 self.dock_swap_sides = !self.dock_swap_sides;
-                let _ = write_preference(
-                    "dock_swap_sides",
-                    serde_json::json!(self.dock_swap_sides),
-                );
+                let _ =
+                    write_preference("dock_swap_sides", serde_json::json!(self.dock_swap_sides));
                 self.sync_bindings_logged();
                 true
             }
@@ -204,6 +211,7 @@ impl AfterEffectsStudio {
                 self.workspace_left_ratios[idx] = WORKSPACE_LEFT_DEFAULTS[idx];
                 self.workspace_center_ratios[idx] = WORKSPACE_CENTER_DEFAULTS[idx];
                 self.workspace_vertical_ratios[idx] = WORKSPACE_VERTICAL_DEFAULT;
+                self.dock_workspace_layout = DEFAULT_DOCK_WORKSPACE_LAYOUT.to_owned();
                 let _ = write_preference("dock_swap_sides", serde_json::json!(false));
                 let _ = write_preference("dock_timeline_top", serde_json::json!(false));
                 let _ = write_preference("dock_left_panel", serde_json::json!("project"));

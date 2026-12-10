@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn handle_navigation_setup_action(
         &mut self,
         action_name: &str,
@@ -128,7 +128,13 @@ impl AfterEffectsStudio {
                 true
             }
             ("quick_start_1080p60", _) => {
-                self.create_project_with_settings("フルHD プロジェクト".to_owned(), 1920, 1080, 60, 10);
+                self.create_project_with_settings(
+                    "フルHD プロジェクト".to_owned(),
+                    1920,
+                    1080,
+                    60,
+                    10,
+                );
                 true
             }
             ("quick_start_4k24", _) => {

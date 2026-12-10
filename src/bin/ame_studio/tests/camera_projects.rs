@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn viewport_light_gizmo_drag_updates_light_position() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     app.selected_tool = "Selection";
     app.viewport_mapping = Some((0.0, 0.0, 1.0, 1.0));
 
@@ -98,7 +98,7 @@ fn viewport_light_gizmo_drag_updates_light_position() {
 
 #[test]
 fn recent_projects_bind_real_data_or_empty_state() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     // Check default recent projects binding state
     assert_eq!(
         app.ui.state("has_recents"),
@@ -114,7 +114,7 @@ fn recent_projects_bind_real_data_or_empty_state() {
 
 #[test]
 fn open_recent_loads_project_file_and_updates_editor_state() {
-    let mut app = AfterEffectsStudio::new().unwrap();
+    let mut app = KagariStudio::new().unwrap();
     assert_eq!(app.screen, Screen::Home);
 
     // Ensure there is a recent project entry to open

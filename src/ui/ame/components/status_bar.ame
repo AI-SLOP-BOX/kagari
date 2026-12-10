@@ -3,10 +3,22 @@ component StatusBar() {
       Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#222732") { Spacer }.frame(height: 1)
       Surface(padding: 5, spacing: 0, radius: 0, border: false, background: "#101216") {
         If(wide) {
-          HStack(spacing: 10, align_items: center) {
+          HStack(spacing: 8, align_items: center) {
             HStack(spacing: 6, align_items: center) {
               Svg("<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><circle cx='4' cy='4' r='3.5' fill='#38bdf8'/></svg>", 8, 8)
               Text("Kagari Studio", size: 12).weight(semibold)
+            }
+            Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#171c26") {
+              Caption("{selected_tool_label}")
+            }
+            If(gpu_enabled) {
+              Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#142620") {
+                Caption("GPU")
+              }
+            } else {
+              Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#1b2029") {
+                Caption("CPU")
+              }
             }
             Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#162436") {
               Caption("{preview_badge}")
@@ -14,6 +26,11 @@ component StatusBar() {
             Caption("{status_resolution}")
             Caption("·")
             Caption("{status_frame}")
+            If(selected_layer) {
+              Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#1b202b") {
+                Caption("{layer_name}")
+              }
+            }
             If(shuttle_label != "") {
               Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#2a1f12") {
                 Caption("{shuttle_label}")
@@ -23,6 +40,7 @@ component StatusBar() {
               Caption("({preview_fallback_reason})")
             }
             Spacer
+            Button("{ram_cache_status}", action: purge_ram_cache, tone: ghost, size: small).tooltip("Purge RAM & Frame Cache")
             Canvas("kagari.vu_meter").frame(width: 88, height: 14)
             Caption("{save_status}")
           }

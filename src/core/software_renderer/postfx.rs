@@ -28,7 +28,10 @@ pub(crate) struct PostFxCtx<'a> {
     pub dof_blur: f32,
 }
 
-fn scale_anim_f32(anim: &crate::core::property::Animatable<f32>, factor: f32) -> crate::core::property::Animatable<f32> {
+fn scale_anim_f32(
+    anim: &crate::core::property::Animatable<f32>,
+    factor: f32,
+) -> crate::core::property::Animatable<f32> {
     match anim {
         crate::core::property::Animatable::Constant(v) => {
             crate::core::property::Animatable::Constant(v * factor)

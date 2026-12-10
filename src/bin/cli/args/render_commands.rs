@@ -1,6 +1,7 @@
 use super::*;
 
 #[derive(Subcommand)]
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum RenderCommands {
     /// Render a composition to PNG sequence or MP4
     Render {

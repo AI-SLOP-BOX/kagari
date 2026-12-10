@@ -1,7 +1,7 @@
 use super::*;
 use ame_studio_preferences_storage::format_cache_size;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_environment_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         for (name, screen) in [
             ("home_page", Screen::Home),
@@ -130,10 +130,8 @@ impl AfterEffectsStudio {
             "openfx_search_paths",
             Value::String(self.openfx_search_paths.clone()),
         )?;
-        self.ui.set_binding(
-            "openfx_status",
-            Value::String(self.openfx_status.clone()),
-        )?;
+        self.ui
+            .set_binding("openfx_status", Value::String(self.openfx_status.clone()))?;
         let frei0r_plugins = self
             .frei0r_plugins
             .iter()
@@ -155,10 +153,8 @@ impl AfterEffectsStudio {
             "frei0r_search_paths",
             Value::String(self.frei0r_search_paths.clone()),
         )?;
-        self.ui.set_binding(
-            "frei0r_status",
-            Value::String(self.frei0r_status.clone()),
-        )?;
+        self.ui
+            .set_binding("frei0r_status", Value::String(self.frei0r_status.clone()))?;
         self.ui
             .set_binding("aegp_status", Value::String(self.aegp_status.clone()))?;
         self.ui.set_binding(
@@ -245,6 +241,14 @@ impl AfterEffectsStudio {
             .set_binding("grid_spacing", Value::Float(self.grid_spacing))?;
         self.ui
             .set_binding("safe_area_visible", Value::Bool(self.safe_area_visible))?;
+        self.ui.set_binding(
+            "thirds_guide_visible",
+            Value::Bool(self.thirds_guide_visible),
+        )?;
+        self.ui.set_binding(
+            "checkerboard_visible",
+            Value::Bool(self.checkerboard_visible),
+        )?;
         self.ui.set_binding(
             "color_management",
             Value::String(self.color_management.clone()),
@@ -348,10 +352,8 @@ impl AfterEffectsStudio {
         // Setup page bindings
         self.ui
             .set_binding("setup_name", Value::String(self.setup_name.clone()))?;
-        self.ui.set_binding(
-            "setup_location",
-            Value::String(self.setup_location.clone()),
-        )?;
+        self.ui
+            .set_binding("setup_location", Value::String(self.setup_location.clone()))?;
         self.ui.set_binding(
             "setup_comp_name",
             Value::String(self.setup_comp_name.clone()),
@@ -373,10 +375,8 @@ impl AfterEffectsStudio {
         };
         self.ui
             .set_binding("setup_preset", Value::String(setup_preset.to_owned()))?;
-        self.ui.set_binding(
-            "setup_advanced_open",
-            Value::Bool(self.setup_advanced_open),
-        )?;
+        self.ui
+            .set_binding("setup_advanced_open", Value::Bool(self.setup_advanced_open))?;
         self.ui
             .set_binding("setup_width", Value::String(self.setup_width.clone()))?;
         self.ui
@@ -484,10 +484,14 @@ impl AfterEffectsStudio {
             -2 => "-2EV",
             _ => "0EV",
         };
-        self.ui
-            .set_binding("viewport_exposure_label", Value::String(ev_label.to_string()))?;
-        self.ui
-            .set_binding("viewport_wipe_enabled", Value::Bool(self.viewport_wipe_enabled))?;
+        self.ui.set_binding(
+            "viewport_exposure_label",
+            Value::String(ev_label.to_string()),
+        )?;
+        self.ui.set_binding(
+            "viewport_wipe_enabled",
+            Value::Bool(self.viewport_wipe_enabled),
+        )?;
         let ofx_params = kagari_vfx::core::openfx_bridge::list_defined_ofx_params();
         self.ui
             .set_binding("has_ofx_params", Value::Bool(!ofx_params.is_empty()))?;
@@ -519,10 +523,15 @@ impl AfterEffectsStudio {
             ("is_layer_style_workspace", Workspace::LayerStyle),
             ("is_color_workspace", Workspace::Color),
             ("is_camera_light_workspace", Workspace::CameraLight),
+            ("is_dock_workspace", Workspace::Dock),
         ] {
             self.ui
                 .set_binding(name, Value::Bool(self.workspace == workspace))?;
         }
+        self.ui.set_binding(
+            "dock_workspace_layout",
+            Value::String(self.dock_workspace_layout.clone()),
+        )?;
         for (name, view) in [
             ("timeline_view_all", TimelineView::All),
             ("timeline_view_animation", TimelineView::Animation),
@@ -554,6 +563,8 @@ impl AfterEffectsStudio {
             .set_binding("graph_wiggle_freq", Value::Float(self.graph_wiggle_freq))?;
         self.ui
             .set_binding("graph_wiggle_amp", Value::Float(self.graph_wiggle_amp))?;
+        self.ui
+            .set_binding("graph_speed_mode", Value::Bool(self.graph_speed_mode))?;
         self.ui.set_binding(
             "mask_auto_trace_threshold",
             Value::Float(self.mask_auto_trace_threshold),
@@ -640,6 +651,10 @@ impl AfterEffectsStudio {
         )?;
         self.ui
             .set_binding("roto_status", Value::String(self.roto_status.clone()))?;
+        self.ui.set_binding(
+            "ram_cache_status",
+            Value::String(self.ram_cache_status_label()),
+        )?;
 
         Ok(())
     }

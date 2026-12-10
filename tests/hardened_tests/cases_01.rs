@@ -3,6 +3,8 @@ fn shader_wgsl_parses_and_has_both_entry_points() {
     let source = concat!(
         include_str!("../../src/core/shader/types.wgsl"),
         include_str!("../../src/core/shader/sampling.wgsl"),
+        include_str!("../../src/core/shader/extended_effects_a.wgsl"),
+        include_str!("../../src/core/shader/extended_effects_b.wgsl"),
         include_str!("../../src/core/shader/layer_styles.wgsl"),
         include_str!("../../src/core/shader/fragment.wgsl"),
     );
@@ -26,6 +28,8 @@ fn shader_bind_groups_within_limits() {
     let source = concat!(
         include_str!("../../src/core/shader/types.wgsl"),
         include_str!("../../src/core/shader/sampling.wgsl"),
+        include_str!("../../src/core/shader/extended_effects_a.wgsl"),
+        include_str!("../../src/core/shader/extended_effects_b.wgsl"),
         include_str!("../../src/core/shader/layer_styles.wgsl"),
         include_str!("../../src/core/shader/fragment.wgsl"),
     );
@@ -48,6 +52,8 @@ fn shader_passes_full_validation() {
     let source = concat!(
         include_str!("../../src/core/shader/types.wgsl"),
         include_str!("../../src/core/shader/sampling.wgsl"),
+        include_str!("../../src/core/shader/extended_effects_a.wgsl"),
+        include_str!("../../src/core/shader/extended_effects_b.wgsl"),
         include_str!("../../src/core/shader/layer_styles.wgsl"),
         include_str!("../../src/core/shader/fragment.wgsl"),
     );

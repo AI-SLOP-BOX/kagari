@@ -114,7 +114,12 @@ impl DeepImage {
     /// Builds a [`DeepImage`] from premultiplied linear `rgba` (`len == w*h*4`)
     /// and scalar `depth` (`len == w*h`). Pixels with `alpha <= 0` or non-finite
     /// depth are omitted.
-    pub fn from_rgba_depth(rgba: &[f32], depth: &[f32], width: u32, height: u32) -> Result<Self, String> {
+    pub fn from_rgba_depth(
+        rgba: &[f32],
+        depth: &[f32],
+        width: u32,
+        height: u32,
+    ) -> Result<Self, String> {
         let count = (width as usize)
             .checked_mul(height as usize)
             .ok_or_else(|| "DeepImage dimensions overflow".to_string())?;
@@ -406,6 +411,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     /// Executes a GPU WGSL compute `DeepMerge` pass over two linear `RGBA32F` + `Z` layers.
     ///
     /// Returns `(merged_rgba, merged_depth)` on success, or `None` if buffer sizes mismatch.
+    #[allow(clippy::too_many_arguments)]
     pub fn deep_merge_gpu(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -592,11 +598,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
     }
 
-    fn read_mapped_f32(
-        device: &wgpu::Device,
-        buf: &wgpu::Buffer,
-        len: usize,
-    ) -> Option<Vec<f32>> {
+    fn read_mapped_f32(device: &wgpu::Device, buf: &wgpu::Buffer, len: usize) -> Option<Vec<f32>> {
         let slice = buf.slice(..);
         let (tx, rx) = std::sync::mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |res| {
@@ -651,31 +653,27 @@ mod tests {
     #[test]
     fn gpu_deep_merge_crosses_depth_ramps() {
         let instance = wgpu::Instance::default();
-        let adapter = pollster_block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
-            .expect("gpu adapter");
+        let adapter =
+            pollster_block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+                .expect("gpu adapter");
         let (device, queue) =
             pollster_block_on(adapter.request_device(&wgpu::DeviceDescriptor::default(), None))
                 .expect("gpu device");
 
         // 4x1 pixels: left half A is closer (z=1 < z=5), right half B is closer (z=9 > z=2)
         let rgba_a = [
-            1.0, 0.0, 0.0, 1.0,
-            1.0, 0.0, 0.0, 1.0,
-            1.0, 0.0, 0.0, 1.0,
-            1.0, 0.0, 0.0, 1.0,
+            1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0,
         ];
         let depth_a = [1.0, 1.0, 9.0, 9.0];
         let rgba_b = [
-            0.0, 0.0, 1.0, 1.0,
-            0.0, 0.0, 1.0, 1.0,
-            0.0, 0.0, 1.0, 1.0,
-            0.0, 0.0, 1.0, 1.0,
+            0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0,
         ];
         let depth_b = [5.0, 5.0, 2.0, 2.0];
 
-        let (out_rgba, out_depth) =
-            gpu::deep_merge_gpu(&device, &queue, &rgba_a, &depth_a, &rgba_b, &depth_b, 4, 1, 0.01)
-                .expect("gpu deep merge");
+        let (out_rgba, out_depth) = gpu::deep_merge_gpu(
+            &device, &queue, &rgba_a, &depth_a, &rgba_b, &depth_b, 4, 1, 0.01,
+        )
+        .expect("gpu deep merge");
 
         // Pixel 0: Red in front (depth 1.0)
         assert!(out_rgba[0] > 0.99 && out_rgba[2] < 0.01);
@@ -691,8 +689,12 @@ mod tests {
         use std::task::{Context, Poll, Wake, Waker};
         struct W(std::thread::Thread);
         impl Wake for W {
-            fn wake(self: Arc<Self>) { self.0.unpark(); }
-            fn wake_by_ref(self: &Arc<Self>) { self.0.unpark(); }
+            fn wake(self: Arc<Self>) {
+                self.0.unpark();
+            }
+            fn wake_by_ref(self: &Arc<Self>) {
+                self.0.unpark();
+            }
         }
         let waker = Waker::from(Arc::new(W(std::thread::current())));
         let mut cx = Context::from_waker(&waker);

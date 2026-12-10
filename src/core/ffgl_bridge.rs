@@ -130,12 +130,18 @@ pub fn discover_all_ffgl_plugins() -> Vec<FfglPluginDescriptor> {
         };
         for entry in rd.flatten() {
             let p = entry.path();
-            let ext_ok = p
-                .extension()
-                .and_then(|e| e.to_str())
-                .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "bundle" | "so" | "dylib" | "dll"));
+            let ext_ok = p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+                matches!(
+                    e.to_ascii_lowercase().as_str(),
+                    "bundle" | "so" | "dylib" | "dll"
+                )
+            });
             if ext_ok {
-                let name = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
+                let name = p
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
                 found.push(FfglPluginDescriptor { name, path: p });
             }
         }
@@ -221,12 +227,21 @@ impl FfglPluginInstance {
         if ptr.is_null() {
             None
         } else {
-            Some(unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned())
+            Some(
+                unsafe { CStr::from_ptr(ptr) }
+                    .to_string_lossy()
+                    .into_owned(),
+            )
         }
     }
 
     /// Process an RGBA32 frame through `FF_INSTANTIATE` -> `FF_PROCESSFRAME` -> `FF_DEINSTANTIATE`.
-    pub fn process_frame_rgba8(&self, pixels: &mut [u8], width: u32, height: u32) -> Result<(), String> {
+    pub fn process_frame_rgba8(
+        &self,
+        pixels: &mut [u8],
+        width: u32,
+        height: u32,
+    ) -> Result<(), String> {
         let expected = (width as usize)
             .checked_mul(height as usize)
             .and_then(|px| px.checked_mul(4))
@@ -263,13 +278,7 @@ impl FfglPluginInstance {
                 inst_id,
             )
         };
-        let _ = unsafe {
-            (self.plug_main)(
-                FF_DEINSTANTIATE,
-                FfMixed { uint_val: 0 },
-                inst_id,
-            )
-        };
+        let _ = unsafe { (self.plug_main)(FF_DEINSTANTIATE, FfMixed { uint_val: 0 }, inst_id) };
         if unsafe { proc_ret.uint_val } as u32 == FF_FAIL {
             return Err("FF_PROCESSFRAME returned FF_FAIL".to_owned());
         }

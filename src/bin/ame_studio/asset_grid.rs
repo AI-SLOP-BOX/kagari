@@ -43,8 +43,10 @@ pub(crate) fn compute_asset_grid_layout(
     (cards, total_h)
 }
 
-impl AfterEffectsStudio {
-    fn filtered_asset_grid_items(&self) -> Vec<(String, String, String, bool, bool, Option<String>)> {
+impl KagariStudio {
+    fn filtered_asset_grid_items(
+        &self,
+    ) -> Vec<(String, String, String, bool, bool, Option<String>)> {
         use kagari_vfx::core::timeline::ProjectItemType;
         let query = self.project_asset_search.trim().to_lowercase();
         let search_all = self.project_asset_search_all_folders && !query.is_empty();
@@ -77,9 +79,12 @@ impl AfterEffectsStudio {
                         Some(asset_image_preview_cache_key(&asset.id, path)),
                     ),
                     ProjectItemType::Audio { .. } => ("AUD".to_owned(), false, true, None),
-                    ProjectItemType::Model3D { path } => {
-                        ("3D".to_owned(), false, true, Some(model_preview_cache_key(path)))
-                    }
+                    ProjectItemType::Model3D { path } => (
+                        "3D".to_owned(),
+                        false,
+                        true,
+                        Some(model_preview_cache_key(path)),
+                    ),
                     ProjectItemType::Composition { comp_idx } => (
                         "COMP".to_owned(),
                         false,
@@ -110,6 +115,7 @@ impl AfterEffectsStudio {
         items
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_asset_grid_canvas(
         &mut self,
         scene: &mut Scene,
@@ -154,7 +160,8 @@ impl AfterEffectsStudio {
                 continue;
             }
             let (_, ref name, ref kind_tag, _, _, ref preview_key) = items[idx];
-            let selected = self.selected_project_asset_id.as_deref() == Some(card.asset_id.as_str());
+            let selected =
+                self.selected_project_asset_id.as_deref() == Some(card.asset_id.as_str());
             let rrect = RoundedRect::from_rect(rect, 6.0);
             scene.fill(
                 Fill::NonZero,
@@ -186,10 +193,7 @@ impl AfterEffectsStudio {
                         width: preview.width,
                         height: preview.height,
                     };
-                    scene.draw_image(
-                        &img,
-                        Affine::translate((tx, ty)) * Affine::scale(scale),
-                    );
+                    scene.draw_image(&img, Affine::translate((tx, ty)) * Affine::scale(scale));
                 } else if !self.asset_render_preview_requested.contains(key)
                     && !self.asset_render_preview_pending.contains_key(key)
                     && !self.asset_preview_worker_failed
@@ -207,7 +211,9 @@ impl AfterEffectsStudio {
                             }
                             ProjectItemType::Video { path, .. } => {
                                 find_video_preview_frame(&self.project_model.compositions, path)
-                                    .map(|f| AssetPreviewJob::Image(f.to_string_lossy().into_owned()))
+                                    .map(|f| {
+                                        AssetPreviewJob::Image(f.to_string_lossy().into_owned())
+                                    })
                             }
                             ProjectItemType::Model3D { path } => {
                                 Some(AssetPreviewJob::Model3D(path.clone()))
@@ -235,7 +241,13 @@ impl AfterEffectsStudio {
                 }
             }
 
-            let badge = RoundedRect::new(rect.x0 + 5.0, rect.y0 + 5.0, rect.x0 + 36.0, rect.y0 + 20.0, 3.0);
+            let badge = RoundedRect::new(
+                rect.x0 + 5.0,
+                rect.y0 + 5.0,
+                rect.x0 + 36.0,
+                rect.y0 + 20.0,
+                3.0,
+            );
             scene.fill(
                 Fill::NonZero,
                 Affine::IDENTITY,
@@ -317,11 +329,8 @@ impl AfterEffectsStudio {
             .iter()
             .map(|(id, _, _, is_folder, placeable, _)| (id.clone(), *is_folder, *placeable))
             .collect();
-        let (cards, _) = compute_asset_grid_layout(
-            self.asset_grid_width,
-            self.asset_grid_scroll,
-            &layout_input,
-        );
+        let (cards, _) =
+            compute_asset_grid_layout(self.asset_grid_width, self.asset_grid_scroll, &layout_input);
         let pt = Point::new(event.x, event.y);
         for card in cards {
             if card.rect.contains(pt) {
@@ -348,11 +357,8 @@ impl AfterEffectsStudio {
             .iter()
             .map(|(id, _, _, is_folder, placeable, _)| (id.clone(), *is_folder, *placeable))
             .collect();
-        let (_, total_h) = compute_asset_grid_layout(
-            self.asset_grid_width.max(100.0),
-            0.0,
-            &layout_input,
-        );
+        let (_, total_h) =
+            compute_asset_grid_layout(self.asset_grid_width.max(100.0), 0.0, &layout_input);
         let max_scroll = (total_h - self.asset_grid_height.max(100.0)).max(0.0);
         self.asset_grid_scroll = (self.asset_grid_scroll - event.delta_y).clamp(0.0, max_scroll);
         true

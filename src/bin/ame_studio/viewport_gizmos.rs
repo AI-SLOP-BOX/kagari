@@ -3,6 +3,13 @@
 use super::*;
 use kagari_vfx::core::timeline::{Composition, Layer, LayerType, ShapeType};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ScaleGizmoAxis {
+    Both,
+    Horizontal,
+    Vertical,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct ViewportRotationDrag {
     pub layer_id: String,
@@ -20,6 +27,19 @@ pub(crate) struct LayerScreenGizmo {
     pub pos: [f32; 2],
     pub scale: [f32; 2],
     pub rotation: f32,
+}
+
+impl LayerScreenGizmo {
+    /// Returns top, right, bottom, and left edge midpoints in screen coordinates.
+    pub(crate) fn edge_midpoints(&self) -> [(f64, f64); 4] {
+        let mid = |a: (f64, f64), b: (f64, f64)| ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5);
+        [
+            mid(self.corners[0], self.corners[1]),
+            mid(self.corners[1], self.corners[2]),
+            mid(self.corners[2], self.corners[3]),
+            mid(self.corners[3], self.corners[0]),
+        ]
+    }
 }
 
 pub(crate) fn layer_gizmo_dimensions(
@@ -223,6 +243,13 @@ pub(crate) fn draw_layer_transform_gizmo(
     }
     box_path.close_path();
     scene.stroke(
+        &Stroke::new(2.8),
+        Affine::IDENTITY,
+        Color::from_rgba8(8, 10, 14, 150),
+        None,
+        &box_path,
+    );
+    scene.stroke(
         &Stroke::new(1.2),
         Affine::IDENTITY,
         Color::from_rgb8(80, 160, 255),
@@ -232,13 +259,21 @@ pub(crate) fn draw_layer_transform_gizmo(
 
     // Stem + circular Rotation Handle
     scene.stroke(
+        &Stroke::new(2.8),
+        Affine::IDENTITY,
+        Color::from_rgba8(8, 10, 14, 150),
+        None,
+        &Line::new(top_mid, rot_handle),
+    );
+    scene.stroke(
         &Stroke::new(1.2),
         Affine::IDENTITY,
         Color::from_rgb8(80, 160, 255),
         None,
         &Line::new(top_mid, rot_handle),
     );
-    let rot_knob = vello::kurbo::Circle::new(rot_handle, if rot_hovered || rotating { 6.0 } else { 4.5 });
+    let rot_knob =
+        vello::kurbo::Circle::new(rot_handle, if rot_hovered || rotating { 6.0 } else { 4.5 });
     scene.fill(
         Fill::NonZero,
         Affine::IDENTITY,
@@ -258,28 +293,35 @@ pub(crate) fn draw_layer_transform_gizmo(
         &rot_knob,
     );
 
-    // Corner Scale Handles
-    for (idx, pt) in corners.into_iter().enumerate() {
-        let corner_hovered = is_hovered(gizmo.corners[idx], 12.0);
-        let half = if corner_hovered { 5.0 } else { 3.5 };
+    // Corner & Edge-Midpoint Scale Handles
+    let draw_handle = |scene: &mut Scene, pt: (f64, f64), half: f64, hovered: bool| {
         let handle = Rect::new(pt.0 - half, pt.1 - half, pt.0 + half, pt.1 + half);
-        scene.fill(
-            Fill::NonZero,
-            Affine::IDENTITY,
-            if corner_hovered {
-                Color::from_rgb8(56, 224, 255)
-            } else {
-                Color::WHITE
-            },
-            None,
-            &handle,
-        );
+        let fill = if hovered {
+            Color::from_rgb8(56, 224, 255)
+        } else {
+            Color::WHITE
+        };
+        scene.fill(Fill::NonZero, Affine::IDENTITY, fill, None, &handle);
         scene.stroke(
             &Stroke::new(1.0),
             Affine::IDENTITY,
             Color::from_rgb8(30, 90, 200),
             None,
             &handle,
+        );
+    };
+    for (idx, pt) in corners.into_iter().enumerate() {
+        let hovered = is_hovered(gizmo.corners[idx], 12.0);
+        draw_handle(scene, pt, if hovered { 5.0 } else { 3.5 }, hovered);
+    }
+    for (idx, raw_pt) in gizmo.edge_midpoints().into_iter().enumerate() {
+        let hovered = is_hovered(raw_pt, 10.0);
+        let _ = idx;
+        draw_handle(
+            scene,
+            shift(raw_pt),
+            if hovered { 4.5 } else { 3.0 },
+            hovered,
         );
     }
 
@@ -312,7 +354,7 @@ pub(crate) fn draw_layer_transform_gizmo(
     );
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn hovered_viewport_cursor(&self, x: f64, y: f64) -> ame_ui::CursorIcon {
         use ame_ui::CursorIcon;
         if self.viewport_wipe_dragging {
@@ -349,8 +391,23 @@ impl AfterEffectsStudio {
                     if (x - g.rotation_handle.0).hypot(y - g.rotation_handle.1) <= 12.0 {
                         return CursorIcon::Crosshair;
                     }
-                    if g.corners.iter().any(|&(cx, cy)| (x - cx).hypot(y - cy) <= 12.0) {
+                    if g.corners
+                        .iter()
+                        .any(|&(cx, cy)| (x - cx).hypot(y - cy) <= 12.0)
+                    {
                         return CursorIcon::NwseResize;
+                    }
+                    if let Some((idx, _)) = g
+                        .edge_midpoints()
+                        .into_iter()
+                        .enumerate()
+                        .find(|(_, (mx, my))| (x - mx).hypot(y - my) <= 10.0)
+                    {
+                        return if idx % 2 == 0 {
+                            CursorIcon::NsResize
+                        } else {
+                            CursorIcon::EwResize
+                        };
                     }
                 }
             }
@@ -363,152 +420,10 @@ impl AfterEffectsStudio {
             _ => CursorIcon::Default,
         }
     }
-
-    pub(crate) fn try_begin_layer_gizmo_drag(
-        &mut self,
-        layer_id: &str,
-        screen_point: [f64; 2],
-        comp_point: [f64; 2],
-        mapping: (f64, f64, f64, f64),
-    ) -> bool {
-        let comp = self.project_model.active_composition();
-        let Some(layer) = comp.layers.iter().find(|l| {
-            l.id == layer_id && !l.locked && l.visible && l.is_active(self.current_frame)
-        }) else {
-            return false;
-        };
-        let gizmo = compute_layer_screen_gizmo(comp, layer, self.current_frame, mapping);
-        if (screen_point[0] - gizmo.rotation_handle.0)
-            .hypot(screen_point[1] - gizmo.rotation_handle.1)
-            <= 12.0
-        {
-            let anchor_comp = [f64::from(gizmo.pos[0]), f64::from(gizmo.pos[1])];
-            let start_angle_rad =
-                (comp_point[1] - anchor_comp[1]).atan2(comp_point[0] - anchor_comp[0]);
-            self.viewport_rotation_drag = Some(ViewportRotationDrag {
-                layer_id: layer_id.to_owned(),
-                anchor_comp,
-                start_rotation: gizmo.rotation,
-                start_angle_rad,
-            });
-            return true;
-        }
-        if gizmo
-            .corners
-            .iter()
-            .any(|&(cx, cy)| (screen_point[0] - cx).hypot(screen_point[1] - cy) <= 12.0)
-        {
-            self.viewport_scale_drag =
-                Some((layer_id.to_owned(), gizmo.pos, gizmo.scale, comp_point));
-            return true;
-        }
-        false
-    }
-
-    pub(crate) fn update_layer_rotation_drag(
-        &mut self,
-        comp_point: [f64; 2],
-        shift_snap: bool,
-    ) -> bool {
-        let Some(drag) = self.viewport_rotation_drag.clone() else {
-            return false;
-        };
-        let cur_angle =
-            (comp_point[1] - drag.anchor_comp[1]).atan2(comp_point[0] - drag.anchor_comp[0]);
-        let mut delta_deg = (cur_angle - drag.start_angle_rad).to_degrees();
-        while delta_deg > 180.0 {
-            delta_deg -= 360.0;
-        }
-        while delta_deg < -180.0 {
-            delta_deg += 360.0;
-        }
-        let mut next_rot = drag.start_rotation + delta_deg as f32;
-        if shift_snap {
-            next_rot = (next_rot / 15.0).round() * 15.0;
-        }
-        if let Some(layer) = self
-            .project_model
-            .active_composition_mut()
-            .layers
-            .iter_mut()
-            .find(|l| l.id == drag.layer_id && !l.locked)
-        {
-            layer
-                .transform
-                .rotation
-                .set_value_at_frame(self.current_frame, next_rot);
-            self.mark_project_changed();
-            self.sync_selected_layer_controls();
-            self.sync_bindings_logged();
-        }
-        true
-    }
-
-    pub(crate) fn update_camera_nav_drag(&mut self, event: &CanvasPointerEvent) -> bool {
-        let Some(drag) = self.camera_nav_drag.clone() else {
-            return false;
-        };
-        let (dx, dy) = if event.locked {
-            (event.delta_x as f32, event.delta_y as f32)
-        } else {
-            (
-                (event.x - drag.start_screen_point[0]) as f32,
-                (event.y - drag.start_screen_point[1]) as f32,
-            )
-        };
-        let comp = self.project_model.active_composition_mut();
-        let cam = comp.resolve_camera_mut();
-        match drag.mode {
-            CameraNavMode::Orbit => {
-                let base_rot = if event.locked {
-                    cam.transform.rotation.evaluate(self.current_frame)
-                } else {
-                    drag.start_rot
-                };
-                let new_rot = [
-                    (base_rot[0] + dy * 0.4).clamp(-89.0, 89.0),
-                    base_rot[1] + dx * 0.4,
-                    base_rot[2],
-                ];
-                cam.transform
-                    .rotation
-                    .set_value_at_frame(self.current_frame, new_rot);
-            }
-            CameraNavMode::Pan => {
-                let base_pos = if event.locked {
-                    cam.transform.position.evaluate(self.current_frame)
-                } else {
-                    drag.start_pos
-                };
-                let new_pos = [
-                    base_pos[0] - dx * 1.5,
-                    base_pos[1] - dy * 1.5,
-                    base_pos[2],
-                ];
-                cam.transform
-                    .position
-                    .set_value_at_frame(self.current_frame, new_pos);
-            }
-            CameraNavMode::Dolly => {
-                let base_pos = if event.locked {
-                    cam.transform.position.evaluate(self.current_frame)
-                } else {
-                    drag.start_pos
-                };
-                let new_pos = [base_pos[0], base_pos[1], base_pos[2] + dy * 3.0];
-                cam.transform
-                    .position
-                    .set_value_at_frame(self.current_frame, new_pos);
-            }
-        }
-        self.mark_project_changed();
-        self.sync_bindings_logged();
-        true
-    }
 }
 
 pub(crate) fn build_viewport_accessibility_items(
-    studio: &AfterEffectsStudio,
+    studio: &KagariStudio,
 ) -> Vec<ame_ui::app::CanvasAccessibilityItem> {
     use ame_ui::app::{CanvasAccessibilityItem, CanvasItemRole};
     let comp = studio.project_model.active_composition();
@@ -530,10 +445,26 @@ pub(crate) fn build_viewport_accessibility_items(
         let is_selected = studio.selected_layer_id.as_deref() == Some(layer.id.as_str());
         let (x, y, width, height) = if let Some(mapping) = studio.viewport_mapping {
             let gizmo = compute_layer_screen_gizmo(comp, layer, frame, mapping);
-            let min_x = gizmo.corners.iter().map(|c| c.0).fold(f64::INFINITY, f64::min);
-            let max_x = gizmo.corners.iter().map(|c| c.0).fold(f64::NEG_INFINITY, f64::max);
-            let min_y = gizmo.corners.iter().map(|c| c.1).fold(f64::INFINITY, f64::min);
-            let max_y = gizmo.corners.iter().map(|c| c.1).fold(f64::NEG_INFINITY, f64::max);
+            let min_x = gizmo
+                .corners
+                .iter()
+                .map(|c| c.0)
+                .fold(f64::INFINITY, f64::min);
+            let max_x = gizmo
+                .corners
+                .iter()
+                .map(|c| c.0)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let min_y = gizmo
+                .corners
+                .iter()
+                .map(|c| c.1)
+                .fold(f64::INFINITY, f64::min);
+            let max_y = gizmo
+                .corners
+                .iter()
+                .map(|c| c.1)
+                .fold(f64::NEG_INFINITY, f64::max);
             (
                 min_x as f32,
                 min_y as f32,
@@ -647,7 +578,7 @@ pub(crate) fn build_viewport_accessibility_items(
 }
 
 pub(crate) fn build_timeline_accessibility_items(
-    studio: &AfterEffectsStudio,
+    studio: &KagariStudio,
 ) -> Vec<ame_ui::app::CanvasAccessibilityItem> {
     use ame_ui::app::{CanvasAccessibilityItem, CanvasItemRole};
     let comp = studio.project_model.active_composition();
@@ -691,3 +622,56 @@ pub(crate) fn build_timeline_accessibility_items(
     }
     items
 }
+
+/// Snaps a dragged layer position to the composition center when within 6 screen pixels (unless Alt is held).
+pub(crate) fn snap_position_to_comp_center(
+    pos: [f32; 2],
+    comp_width: u32,
+    comp_height: u32,
+    scale_x: f64,
+    scale_y: f64,
+    alt_held: bool,
+) -> [f32; 2] {
+    if alt_held {
+        return pos;
+    }
+    let center_x = comp_width.max(1) as f32 * 0.5;
+    let center_y = comp_height.max(1) as f32 * 0.5;
+    let thresh_x = (6.0 / scale_x.max(1e-3)) as f32;
+    let thresh_y = (6.0 / scale_y.max(1e-3)) as f32;
+    let x = if (pos[0] - center_x).abs() <= thresh_x {
+        center_x
+    } else {
+        pos[0]
+    };
+    let y = if (pos[1] - center_y).abs() <= thresh_y {
+        center_y
+    } else {
+        pos[1]
+    };
+    [x, y]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::snap_position_to_comp_center;
+
+    #[test]
+    fn snap_position_to_comp_center_snaps_within_threshold_and_respects_alt() {
+        assert_eq!(
+            snap_position_to_comp_center([964.0, 537.0], 1920, 1080, 1.0, 1.0, false),
+            [960.0, 540.0]
+        );
+        assert_eq!(
+            snap_position_to_comp_center([964.0, 537.0], 1920, 1080, 1.0, 1.0, true),
+            [964.0, 537.0]
+        );
+        assert_eq!(
+            snap_position_to_comp_center([980.0, 540.0], 1920, 1080, 1.0, 1.0, false),
+            [980.0, 540.0]
+        );
+    }
+}
+
+#[path = "viewport_gizmos_drag.rs"]
+mod viewport_gizmos_drag;

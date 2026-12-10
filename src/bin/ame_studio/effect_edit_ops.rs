@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn move_effect(&mut self, effect_id: &str, direction: isize) {
         let Some(layer_id) = self.selected_layer_id.as_deref() else {
             return;

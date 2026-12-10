@@ -238,11 +238,20 @@ pub(super) fn doctor_report_value() -> serde_json::Value {
         .map(|p| kagari_vfx::core::openfx_bridge::discover_ofx_plugins(p).len())
         .sum();
     let gpu_enabled = cfg!(any(feature = "wgpu", feature = "cli-gpu"));
+    let local_ai = kagari_vfx::core::local_ai_models::diagnose_local_ai();
+    let audio_plugins = kagari_vfx::core::hirari_plugin_bridge::discover_installed_audio_plugins();
+    let hirari_worker_ready =
+        kagari_vfx::core::hirari_plugin_bridge::find_hirari_worker_binary().is_some();
     serde_json::json!({
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
         "gpu_compiled": gpu_enabled,
         "openfx_plugins_detected": ofx_count,
+        "hirari_audio_plugins": {
+            "detected_count": audio_plugins.len(),
+            "worker_ready": hirari_worker_ready,
+        },
+        "local_ai": local_ai,
         "subsystems": {
             "aces_color_management": true,
             "deep_compositing": true,
@@ -265,6 +274,9 @@ pub(super) fn doctor_report_value() -> serde_json::Value {
             "premult_guard": true,
             "auto_proxy_lru_cache": true,
             "audio_wav_mixdown": true,
+            "hsl_qualifier_and_power_window": true,
+            "cube_lut_3d_export": true,
+            "audio_waveform_auto_sync": true,
         }
     })
 }
@@ -277,6 +289,22 @@ pub(super) fn cmd_doctor(json: bool) -> Result<(), Box<dyn std::error::Error>> {
         println!(
             "Kagari Doctor: OS={}/{} GPU={} OpenFX={}",
             val["os"], val["arch"], val["gpu_compiled"], val["openfx_plugins_detected"]
+        );
+        let ai = &val["local_ai"];
+        println!(
+            "  Local AI: models={} runner={} dir={}",
+            ai["discovered_models"].as_array().map_or(0, |a| a.len()),
+            ai["runner_label"]
+                .as_str()
+                .unwrap_or("missing (run: python3 -m pip install --user onnxruntime numpy)"),
+            ai["primary_model_dir"]
+                .as_str()
+                .unwrap_or("~/.kagari/models")
+        );
+        println!(
+            "  Hirari Audio: plugins={} worker_ready={}",
+            val["hirari_audio_plugins"]["detected_count"],
+            val["hirari_audio_plugins"]["worker_ready"]
         );
     }
     Ok(())

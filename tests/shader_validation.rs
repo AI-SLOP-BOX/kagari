@@ -4,6 +4,8 @@
 const SHADER: &str = concat!(
     include_str!("../src/core/shader/types.wgsl"),
     include_str!("../src/core/shader/sampling.wgsl"),
+    include_str!("../src/core/shader/extended_effects_a.wgsl"),
+    include_str!("../src/core/shader/extended_effects_b.wgsl"),
     include_str!("../src/core/shader/layer_styles.wgsl"),
     include_str!("../src/core/shader/fragment.wgsl"),
 );

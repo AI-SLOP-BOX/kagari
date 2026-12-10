@@ -1,6 +1,6 @@
 use super::*;
 use kagari_vfx::core::roto_brush_engine::{
-    MAX_ROTO_FRAME_PIXELS, RotoBrushSettings, RotoStroke, RotoStrokeType,
+    RotoBrushSettings, RotoStroke, RotoStrokeType, MAX_ROTO_FRAME_PIXELS,
 };
 
 #[path = "roto_brush/analysis_worker.rs"]
@@ -105,7 +105,7 @@ impl RotoLiveStroke {
     }
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn begin_roto_stroke_from_event(
         &mut self,
         point: [f64; 2],
@@ -157,7 +157,8 @@ impl AfterEffectsStudio {
         }
         self.roto_live_stroke = None;
         if had_roto_operation {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("プロジェクト変更に伴いロト処理を破棄しました");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("プロジェクト変更に伴いロト処理を破棄しました");
         }
     }
 
@@ -185,34 +186,45 @@ impl AfterEffectsStudio {
         if self.roto_job_busy() {
             return Err(crate::ame_studio_rust_i18n::tr("ロト処理が実行中です"));
         }
-        let event_sender = self
-            .app_event_sender
-            .clone()
-            .ok_or_else(|| crate::ame_studio_rust_i18n::tr("UIイベントループが初期化されていません"))?;
+        let event_sender = self.app_event_sender.clone().ok_or_else(|| {
+            crate::ame_studio_rust_i18n::tr("UIイベントループが初期化されていません")
+        })?;
         let composition = self.project_model.active_composition().clone();
         let layer_index = composition
             .layers
             .iter()
             .position(|layer| Some(layer.id.as_str()) == self.selected_layer_id.as_deref())
-            .ok_or_else(|| crate::ame_studio_rust_i18n::tr("伝播する素材レイヤーを選択してください"))?;
+            .ok_or_else(|| {
+                crate::ame_studio_rust_i18n::tr("伝播する素材レイヤーを選択してください")
+            })?;
         let layer = &composition.layers[layer_index];
         if layer.locked {
-            return Err(crate::ame_studio_rust_i18n::tr("レイヤーのロックを解除してください"));
+            return Err(crate::ame_studio_rust_i18n::tr(
+                "レイヤーのロックを解除してください",
+            ));
         }
         let mask = layer
             .masks
             .iter()
             .find(|mask| mask.id == kagari_vfx::core::roto_assist::ROTO_BRUSH_MATTE_ID)
-            .ok_or_else(|| crate::ame_studio_rust_i18n::tr("先にロトストロークからマットを作成してください"))?
+            .ok_or_else(|| {
+                crate::ame_studio_rust_i18n::tr("先にロトストロークからマットを作成してください")
+            })?
             .clone();
         let start_frame = layer.in_frame;
         let end_frame = layer.out_frame.saturating_sub(1).max(start_frame);
         let anchor_frame = self.current_frame;
         if anchor_frame < start_frame || anchor_frame > end_frame {
-            return Err(crate::ame_studio_rust_i18n::tr("再生ヘッドをレイヤーの表示範囲内へ移動してください"));
+            return Err(crate::ame_studio_rust_i18n::tr(
+                "再生ヘッドをレイヤーの表示範囲内へ移動してください",
+            ));
         }
-        let source_layer_snapshot = serde_json::to_vec(layer)
-            .map_err(|error| crate::ame_studio_rust_i18n::trf("素材レイヤーを記録できません: {}", &[&error.to_string()]))?;
+        let source_layer_snapshot = serde_json::to_vec(layer).map_err(|error| {
+            crate::ame_studio_rust_i18n::trf(
+                "素材レイヤーを記録できません: {}",
+                &[&error.to_string()],
+            )
+        })?;
         let source_strokes = layer.roto_brush_strokes.clone();
         let layer_id = layer.id.clone();
         let mask_id = mask.id.clone();
@@ -224,14 +236,18 @@ impl AfterEffectsStudio {
         let project_generation = self.project_generation;
         let source_comp =
             kagari_vfx::core::roto_assist::prepare_roto_brush_source(&composition, layer_index)
-                .ok_or_else(|| crate::ame_studio_rust_i18n::tr("選択した素材レイヤーを解析できません"))?;
+                .ok_or_else(|| {
+                    crate::ame_studio_rust_i18n::tr("選択した素材レイヤーを解析できません")
+                })?;
         let (width, height) = (source_comp.width, source_comp.height);
         let expected_pixels = (width as usize)
             .checked_mul(height as usize)
             .and_then(|pixels| pixels.checked_mul(4))
             .ok_or_else(|| crate::ame_studio_rust_i18n::tr("コンポジションサイズが大きすぎます"))?;
         if expected_pixels == 0 || expected_pixels > MAX_ROTO_FRAME_PIXELS.saturating_mul(4) {
-            return Err(crate::ame_studio_rust_i18n::tr("ロト伝播のコンポジションサイズが上限を超えています"));
+            return Err(crate::ame_studio_rust_i18n::tr(
+                "ロト伝播のコンポジションサイズが上限を超えています",
+            ));
         }
         let settings = RotoBrushSettings {
             feather_radius: self.roto_feather_radius.clamp(0.0, 32.0) as f32,
@@ -320,7 +336,8 @@ impl AfterEffectsStudio {
                 return;
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                self.roto_status = crate::ame_studio_rust_i18n::tr("ロト伝播ワーカーが停止しました");
+                self.roto_status =
+                    crate::ame_studio_rust_i18n::tr("ロト伝播ワーカーが停止しました");
                 self.sync_bindings_logged();
                 return;
             }
@@ -338,7 +355,8 @@ impl AfterEffectsStudio {
             || completion.composition_fps != active_composition.fps
             || completion.composition_duration_frames != active_composition.duration_frames
         {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("プロジェクトが変わったため伝播結果を破棄しました");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("プロジェクトが変わったため伝播結果を破棄しました");
             self.sync_bindings_logged();
             return;
         }
@@ -349,7 +367,9 @@ impl AfterEffectsStudio {
             .iter()
             .position(|layer| layer.id == completion.layer_id)
         else {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("素材レイヤーが削除されたため伝播結果を破棄しました");
+            self.roto_status = crate::ame_studio_rust_i18n::tr(
+                "素材レイヤーが削除されたため伝播結果を破棄しました",
+            );
             self.sync_bindings_logged();
             return;
         };
@@ -358,7 +378,8 @@ impl AfterEffectsStudio {
         if serde_json::to_vec(layer).ok().as_deref()
             != Some(completion.source_layer_snapshot.as_slice())
         {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("素材が変更されたため伝播結果を破棄しました");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("素材が変更されたため伝播結果を破棄しました");
             self.sync_bindings_logged();
             return;
         }
@@ -367,7 +388,8 @@ impl AfterEffectsStudio {
             .iter_mut()
             .find(|mask| mask.id == completion.mask_id)
         else {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("ロトマットが削除されたため伝播結果を破棄しました");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("ロトマットが削除されたため伝播結果を破棄しました");
             self.sync_bindings_logged();
             return;
         };
@@ -382,19 +404,22 @@ impl AfterEffectsStudio {
         };
         mask.path.vertices = baked;
         self.mark_project_changed();
-        self.roto_status = crate::ame_studio_rust_i18n::tr("ロトマットをレイヤー範囲へ伝播しました");
+        self.roto_status =
+            crate::ame_studio_rust_i18n::tr("ロトマットをレイヤー範囲へ伝播しました");
         self.sync_selected_layer_controls();
         self.sync_bindings_logged();
     }
 
     pub(crate) fn clear_roto_brush(&mut self) {
         if self.roto_job_busy() || self.roto_live_stroke.is_some() {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("ロト操作が完了してから消去してください");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("ロト操作が完了してから消去してください");
             self.sync_bindings_logged();
             return;
         }
         let Some(layer_id) = self.selected_layer_id.as_deref() else {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("消去するレイヤーを選択してください");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("消去するレイヤーを選択してください");
             self.sync_bindings_logged();
             return;
         };
@@ -405,7 +430,8 @@ impl AfterEffectsStudio {
             .iter_mut()
             .find(|layer| layer.id == layer_id && !layer.locked)
         else {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("選択レイヤーが見つからないか、ロックされています");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("選択レイヤーが見つからないか、ロックされています");
             self.sync_bindings_logged();
             return;
         };
@@ -433,12 +459,14 @@ impl AfterEffectsStudio {
         background: bool,
     ) {
         if self.roto_job_busy() {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("マット解析中です。完了後に続けてください");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("マット解析中です。完了後に続けてください");
             self.sync_bindings_logged();
             return;
         }
         let Some(layer_id) = self.selected_layer_id.clone() else {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("先に画像・動画レイヤーを選択してください");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("先に画像・動画レイヤーを選択してください");
             self.sync_bindings_logged();
             return;
         };
@@ -449,7 +477,8 @@ impl AfterEffectsStudio {
             return;
         };
         if layer.locked {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("レイヤーのロックを解除してください");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("レイヤーのロックを解除してください");
             self.sync_bindings_logged();
             return;
         }
@@ -459,12 +488,16 @@ impl AfterEffectsStudio {
                 | kagari_vfx::core::timeline::LayerType::Video { .. }
                 | kagari_vfx::core::timeline::LayerType::PreComp { .. }
         ) {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("ロトブラシは画像・動画・プリコンポジションに使えます");
+            self.roto_status = crate::ame_studio_rust_i18n::tr(
+                "ロトブラシは画像・動画・プリコンポジションに使えます",
+            );
             self.sync_bindings_logged();
             return;
         }
         if !layer.is_active(self.current_frame) {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("選択レイヤーの表示範囲内へ再生ヘッドを移動してください");
+            self.roto_status = crate::ame_studio_rust_i18n::tr(
+                "選択レイヤーの表示範囲内へ再生ヘッドを移動してください",
+            );
             self.sync_bindings_logged();
             return;
         }
@@ -493,7 +526,8 @@ impl AfterEffectsStudio {
             },
         };
         if !live.add_point(point, pressure, width, height) {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("コンポジション内からストロークを開始してください");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("コンポジション内からストロークを開始してください");
             self.sync_bindings_logged();
             return;
         }
@@ -522,8 +556,9 @@ impl AfterEffectsStudio {
                 || live.composition_height != height
         }) {
             self.roto_live_stroke = None;
-            self.roto_status =
-                crate::ame_studio_rust_i18n::tr("コンポジション設定が変わったためストロークを破棄しました");
+            self.roto_status = crate::ame_studio_rust_i18n::tr(
+                "コンポジション設定が変わったためストロークを破棄しました",
+            );
             self.sync_bindings_logged();
             return;
         }
@@ -531,7 +566,9 @@ impl AfterEffectsStudio {
             return;
         };
         if !live.add_point(point, pressure, width, height) {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("ストローク上限に達しました。離して解析してください");
+            self.roto_status = crate::ame_studio_rust_i18n::tr(
+                "ストローク上限に達しました。離して解析してください",
+            );
         }
     }
 
@@ -545,8 +582,9 @@ impl AfterEffectsStudio {
             || composition.width != live.composition_width
             || composition.height != live.composition_height
         {
-            self.roto_status =
-                crate::ame_studio_rust_i18n::tr("コンポジション設定が変わったためストロークを破棄しました");
+            self.roto_status = crate::ame_studio_rust_i18n::tr(
+                "コンポジション設定が変わったためストロークを破棄しました",
+            );
             self.sync_bindings_logged();
             return;
         }
@@ -566,7 +604,9 @@ impl AfterEffectsStudio {
             .iter()
             .position(|layer| layer.id == live.layer_id && !layer.locked)
         else {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("選択レイヤーが変わったためストロークを破棄しました");
+            self.roto_status = crate::ame_studio_rust_i18n::tr(
+                "選択レイヤーが変わったためストロークを破棄しました",
+            );
             self.sync_bindings_logged();
             return;
         };
@@ -609,7 +649,8 @@ impl AfterEffectsStudio {
                 return;
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                self.roto_status = crate::ame_studio_rust_i18n::tr("ロト解析ワーカーが停止しました");
+                self.roto_status =
+                    crate::ame_studio_rust_i18n::tr("ロト解析ワーカーが停止しました");
                 self.sync_bindings_logged();
                 return;
             }
@@ -627,7 +668,8 @@ impl AfterEffectsStudio {
             || completion.composition_fps != active_composition.fps
             || completion.composition_duration_frames != active_composition.duration_frames
         {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("プロジェクトが変わったため解析結果を破棄しました");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("プロジェクトが変わったため解析結果を破棄しました");
             self.sync_bindings_logged();
             return;
         }
@@ -638,7 +680,9 @@ impl AfterEffectsStudio {
             .iter()
             .position(|layer| layer.id == completion.layer_id)
         else {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("素材レイヤーが削除されたため解析結果を破棄しました");
+            self.roto_status = crate::ame_studio_rust_i18n::tr(
+                "素材レイヤーが削除されたため解析結果を破棄しました",
+            );
             self.sync_bindings_logged();
             return;
         };
@@ -648,15 +692,17 @@ impl AfterEffectsStudio {
                 .as_deref()
                 == Some(completion.source_layer_snapshot.as_slice());
         if !layer_matches {
-            self.roto_status = crate::ame_studio_rust_i18n::tr("素材が変更されたため解析結果を破棄しました");
+            self.roto_status =
+                crate::ame_studio_rust_i18n::tr("素材が変更されたため解析結果を破棄しました");
             self.sync_bindings_logged();
             return;
         }
         let polygon = match completion.result {
             Ok(Some(polygon)) => polygon,
             Ok(None) => {
-                self.roto_status =
-                    crate::ame_studio_rust_i18n::tr("輪郭を作れませんでした。前景／背景ストロークを追加してください");
+                self.roto_status = crate::ame_studio_rust_i18n::tr(
+                    "輪郭を作れませんでした。前景／背景ストロークを追加してください",
+                );
                 self.sync_bindings_logged();
                 return;
             }
@@ -692,7 +738,10 @@ impl AfterEffectsStudio {
             layer.masks.push(mask);
         }
         self.mark_project_changed();
-        self.roto_status = crate::ame_studio_rust_i18n::trf("{}フレームのマットを更新しました", &[&completion.frame.to_string()]);
+        self.roto_status = crate::ame_studio_rust_i18n::trf(
+            "{}フレームのマットを更新しました",
+            &[&completion.frame.to_string()],
+        );
         self.sync_selected_layer_controls();
         self.sync_bindings_logged();
     }

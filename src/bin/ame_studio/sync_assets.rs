@@ -43,7 +43,7 @@ fn project_asset_folder_path_indexed(
     path
 }
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_project_asset_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let current_folder = self
             .asset_folder_id
@@ -127,11 +127,14 @@ impl AfterEffectsStudio {
                                 composition.width,
                                 composition.height,
                                 composition.fps,
-                                T::trf("{} 秒", &[&format!(
-                                    "{:.1}",
-                                    composition.duration_frames as f64
-                                        / composition.fps.max(1) as f64
-                                )]),
+                                T::trf(
+                                    "{} 秒",
+                                    &[&format!(
+                                        "{:.1}",
+                                        composition.duration_frames as f64
+                                            / composition.fps.max(1) as f64
+                                    )]
+                                ),
                                 T::trf("{} レイヤー", &[&composition.layers.len().to_string()])
                             )
                         })
@@ -152,10 +155,7 @@ impl AfterEffectsStudio {
                         let size_suffix = file_size(path)
                             .map(|size| format!(" · {size}"))
                             .unwrap_or_default();
-                        T::trf(
-                            "{:.1} 秒{}",
-                            &[&format!("{duration_sec:.1}"), &size_suffix],
-                        )
+                        T::trf("{:.1} 秒{}", &[&format!("{duration_sec:.1}"), &size_suffix])
                     }
                     ProjectItemType::Audio { path, duration_sec } => {
                         let duration_sec = self
@@ -166,26 +166,20 @@ impl AfterEffectsStudio {
                         let size_suffix = file_size(path)
                             .map(|size| format!(" · {size}"))
                             .unwrap_or_default();
-                        T::trf(
-                            "{:.1} 秒{}",
-                            &[&format!("{duration_sec:.1}"), &size_suffix],
-                        )
+                        T::trf("{:.1} 秒{}", &[&format!("{duration_sec:.1}"), &size_suffix])
                     }
                     ProjectItemType::Model3D { path } => file_size(path)
-                        .map(|size| {
-                            T::trf("3Dモデル · {size}", &[&size])
-                        })
+                        .map(|size| T::trf("3Dモデル · {size}", &[&size]))
                         .unwrap_or_else(|| T::tr("3Dモデル")),
                     ProjectItemType::Solid { color } => {
-                        let hex = |v: f32| format!("{:02X}", (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+                        let hex =
+                            |v: f32| format!("{:02X}", (v.clamp(0.0, 1.0) * 255.0).round() as u8);
                         T::trf(
                             "色 #{:02X}{:02X}{:02X}",
                             &[&hex(color[0]), &hex(color[1]), &hex(color[2])],
                         )
                     }
-                    ProjectItemType::Folder { .. } => {
-                        crate::ame_studio_rust_i18n::tr("フォルダー")
-                    }
+                    ProjectItemType::Folder { .. } => crate::ame_studio_rust_i18n::tr("フォルダー"),
                 }
             })
             .unwrap_or_default();
@@ -473,7 +467,10 @@ impl AfterEffectsStudio {
                     ("id".to_owned(), Value::String(item.id.clone())),
                     ("name".to_owned(), Value::String(item.name.clone())),
                     ("kind".to_owned(), Value::String(kind.to_owned())),
-                    ("kind_label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(kind))),
+                    (
+                        "kind_label".to_owned(),
+                        Value::String(crate::ame_studio_rust_i18n::tr(kind)),
+                    ),
                     ("source".to_owned(), Value::String(source)),
                     (
                         "usage_count".to_owned(),

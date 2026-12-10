@@ -316,9 +316,12 @@ pub fn import_video_with_cancel(
     decode_webp
         .arg("-y")
         .args(["-v", "error"])
+        .args(["-threads", "0"])
+        .args(["-hwaccel", "auto"])
         .arg("-i")
         .arg(src)
         .args(["-vf", &format!("fps={}", fps)])
+        .args(["-fps_mode", "cfr"])
         .args([
             "-c:v",
             "libwebp",
@@ -363,6 +366,7 @@ pub fn import_video_with_cancel(
             .arg("-i")
             .arg(src)
             .args(["-vf", &format!("fps={}", fps)])
+            .args(["-fps_mode", "cfr"])
             .args(["-start_number", "0"])
             .arg("--")
             .arg(&png_pattern);
@@ -436,6 +440,7 @@ pub fn import_video_with_cancel(
                 .args(["-v", "error"])
                 .arg("-i")
                 .arg(src)
+                .args(["-af", "aresample=async=1:first_pts=0"])
                 .args(["-vn", "-acodec", "pcm_s16le", "-ar", "44100", "-ac", "2"])
                 .arg("--")
                 .arg(&wav);

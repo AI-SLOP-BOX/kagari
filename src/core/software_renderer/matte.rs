@@ -407,7 +407,14 @@ mod tests {
         let flag = Arc::new(AtomicBool::new(true));
 
         let matte = super::super::with_render_cancel_flag(flag, || {
-            render_matte_buffer(&comp, &layer, 0, 8, 8, super::super::resolution::RenderScale::FULL)
+            render_matte_buffer(
+                &comp,
+                &layer,
+                0,
+                8,
+                8,
+                super::super::resolution::RenderScale::FULL,
+            )
         });
 
         assert!(matte.is_err());

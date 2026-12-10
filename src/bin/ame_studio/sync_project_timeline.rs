@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_project_timeline_bindings(
         &mut self,
     ) -> Result<Vec<kagari_vfx::core::timeline::Layer>, Box<dyn std::error::Error>> {
@@ -232,19 +232,15 @@ impl AfterEffectsStudio {
                 active_composition.width, active_composition.height,
             )),
         )?;
-        let (preview_badge, preview_reason) = if self.gpu_enabled
-            && kagari_vfx::core::compute_pipeline::gpu_effects_enabled()
-        {
-            (
-                "GPU プレビュー",
-                "GPU コンピュートエフェクト経路が有効です",
-            )
-        } else {
-            (
-                "CPU プレビュー",
-                "現行のプレビュー生成はCPUレンダー経路を使用します",
-            )
-        };
+        let (preview_badge, preview_reason) =
+            if self.gpu_enabled && kagari_vfx::core::compute_pipeline::gpu_effects_enabled() {
+                ("GPU プレビュー", "GPU コンピュートエフェクト経路が有効です")
+            } else {
+                (
+                    "CPU プレビュー",
+                    "現行のプレビュー生成はCPUレンダー経路を使用します",
+                )
+            };
         self.ui
             .set_binding("preview_badge", Value::String(preview_badge.to_owned()))?;
         self.ui.set_binding(
@@ -278,18 +274,14 @@ impl AfterEffectsStudio {
             "timeline_zoom_label",
             Value::String(format!("{:.0}%", self.timeline_zoom * 100.0)),
         )?;
-        self.ui.set_binding(
-            "timeline_nle_mode",
-            Value::Bool(self.timeline_nle_mode),
-        )?;
+        self.ui
+            .set_binding("timeline_nle_mode", Value::Bool(self.timeline_nle_mode))?;
         self.ui.set_binding(
             "timeline_height_expanded",
             Value::Bool(self.timeline_height_expanded),
         )?;
-        self.ui.set_binding(
-            "clean_feed_enabled",
-            Value::Bool(self.clean_feed_enabled),
-        )?;
+        self.ui
+            .set_binding("clean_feed_enabled", Value::Bool(self.clean_feed_enabled))?;
         self.ui.set_binding(
             "has_layer_attribute_clipboard",
             Value::Bool(self.layer_attribute_clipboard.is_some()),
@@ -311,10 +303,8 @@ impl AfterEffectsStudio {
             "export_lufs_normalize",
             Value::Bool(self.export_lufs_normalize),
         )?;
-        self.ui.set_binding(
-            "export_auto_ducking",
-            Value::Bool(self.export_auto_ducking),
-        )?;
+        self.ui
+            .set_binding("export_auto_ducking", Value::Bool(self.export_auto_ducking))?;
         let total_frames = active_composition.duration_frames.max(1) as f64;
         let visible_frames = (total_frames / self.timeline_zoom).clamp(1.0, total_frames);
         let timeline_start = self

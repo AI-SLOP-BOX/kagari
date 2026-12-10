@@ -208,10 +208,8 @@ fn mat4_mul_3d(a: [[f32; 4]; 4], b: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
     let mut out = [[0.0f32; 4]; 4];
     for c in 0..4 {
         for r in 0..4 {
-            out[c][r] = a[0][r] * b[c][0]
-                + a[1][r] * b[c][1]
-                + a[2][r] * b[c][2]
-                + a[3][r] * b[c][3];
+            out[c][r] =
+                a[0][r] * b[c][0] + a[1][r] * b[c][1] + a[2][r] * b[c][2] + a[3][r] * b[c][3];
         }
     }
     out
@@ -248,11 +246,7 @@ impl WgpuRenderer {
         let base_scale = (w.min(h) as f32 * 0.72 / extent).max(0.001);
         let position = layer.transform_3d.position.evaluate(frame);
         let rotation = layer.transform_3d.rotation.evaluate(frame);
-        let model_scale = layer
-            .transform_3d
-            .scale
-            .evaluate(frame)
-            .map(|v| v / 100.0);
+        let model_scale = layer.transform_3d.scale.evaluate(frame).map(|v| v / 100.0);
 
         let [rx, ry, rz] = rotation.map(f32::to_radians);
         let (sx, cx) = rx.sin_cos();
@@ -322,7 +316,7 @@ impl WgpuRenderer {
 
         let mut verts = Vec::with_capacity(mesh.indices.len());
         let mut tri_indices = Vec::with_capacity(mesh.indices.len());
-        for (tri_idx, tri) in mesh.indices.chunks_exact(3).enumerate() {
+        for (tri_idx, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
             let mat = mesh
                 .material_indices
                 .get(tri_idx)
@@ -341,7 +335,11 @@ impl WgpuRenderer {
                 let idx = vi as usize;
                 let pos = mesh.vertices.get(idx).copied().unwrap_or([0.0; 3]);
                 let normal = mesh.normals.get(idx).copied().unwrap_or([0.0, 0.0, 1.0]);
-                let vcol = mesh.colors.get(idx).copied().unwrap_or([1.0, 1.0, 1.0, 1.0]);
+                let vcol = mesh
+                    .colors
+                    .get(idx)
+                    .copied()
+                    .unwrap_or([1.0, 1.0, 1.0, 1.0]);
                 let uv = mesh.uvs.get(idx).copied().unwrap_or([0.0, 0.0]);
                 let color = [
                     vcol[0] * mat_col[0],
@@ -385,10 +383,10 @@ impl WgpuRenderer {
                 contents: bytemuck::bytes_of(&u_data),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
-        let albedo_img = mesh
-            .materials
-            .iter()
-            .find_map(|m| m.albedo_texture_index.and_then(|i| mesh.embedded_textures.get(i)));
+        let albedo_img = mesh.materials.iter().find_map(|m| {
+            m.albedo_texture_index
+                .and_then(|i| mesh.embedded_textures.get(i))
+        });
         let (albedo_w, albedo_h, albedo_pixels): (u32, u32, &[u8]) = if let Some(img) = albedo_img {
             (img.width.max(1), img.height.max(1), &img.pixels)
         } else {
@@ -511,28 +509,29 @@ impl WgpuRenderer {
         }
         self.queue.submit(std::iter::once(encoder.finish()));
 
-        let tex_bg = std::sync::Arc::new(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("model3d_tex_bg"),
-            layout: &self.texture_bind_group_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&color_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&color_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-            ],
-        }));
+        let tex_bg =
+            std::sync::Arc::new(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("model3d_tex_bg"),
+                layout: &self.texture_bind_group_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&color_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(&color_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                ],
+            }));
         Some((w, h, tex_bg))
     }
 }
@@ -540,6 +539,7 @@ impl WgpuRenderer {
 /// Evaluates `mograph_cloner` instances into `(mvp, model_matrix)` pairs ready for
 /// Element 3D V2-style instanced `Model3D` rendering.
 #[allow(dead_code)]
+#[allow(clippy::type_complexity)]
 pub(crate) fn eval_cloner_model3d_mvps(
     mode: &crate::core::mograph_cloner::ClonerMode,
     effectors: &[crate::core::mograph_cloner::Effector],

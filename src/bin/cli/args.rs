@@ -26,6 +26,7 @@ pub(super) enum OutputFormat {
 }
 
 #[derive(Subcommand)]
+#[allow(clippy::large_enum_variant)]
 pub(super) enum Commands {
     #[command(flatten)]
     Render(RenderCommands),
@@ -154,6 +155,12 @@ pub(super) enum Commands {
         /// Emit machine-readable JSON
         #[arg(long)]
         json: bool,
+    },
+
+    /// Scan, set up, or run local AI models (ONNX / CoreML / SafeTensors)
+    Ai {
+        #[command(subcommand)]
+        command: AiCommands,
     },
 
     /// List built-in timeline and Animation Composer motion presets
@@ -615,5 +622,36 @@ pub(super) enum Commands {
         /// Visual theme: cyberpunk, cinematic, anime, corporate, minimal
         #[arg(long, default_value = "cinematic")]
         theme: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub(super) enum AiCommands {
+    /// Diagnose local AI runner and scan discovered models
+    Scan {
+        /// Emit machine-readable JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Create ~/.kagari/models and README_MODELS.txt (optionally install Python onnxruntime)
+    Setup {
+        /// Also run `python3 -m pip install --user onnxruntime numpy`
+        #[arg(long)]
+        install_runner: bool,
+        /// Emit machine-readable JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run a local AI image model on a PNG file
+    Run {
+        /// Model name substring or explicit path to .onnx / .mlpackage / .safetensors
+        #[arg(short, long)]
+        model: String,
+        /// Input PNG path
+        #[arg(short, long)]
+        input: String,
+        /// Output PNG path
+        #[arg(short, long)]
+        output: String,
     },
 }

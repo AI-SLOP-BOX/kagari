@@ -199,7 +199,19 @@ pub fn render_frame_to_pixels_preview(
 ) -> Vec<u8> {
     let _preview_guard = RenderPreviewGuard::install();
     if comp.width == width && comp.height == height {
-        render_frame_to_pixels(comp, frame, width, height, exposure_ev, lut_mode)
+        frame::render_frame_to_pixels_filtered_scaled(
+            comp,
+            frame,
+            frame::RenderFrameConfig {
+                width,
+                height,
+                exposure_ev,
+                lut_mode,
+                only_layer_idx: None,
+                render_scale: resolution::RenderScale::FULL,
+                apply_node_graph: false,
+            },
+        )
     } else if preview_can_render_at_target_resolution(comp) {
         let Some(render_scale) =
             resolution::RenderScale::from_dimensions([comp.width, comp.height], [width, height])
@@ -216,6 +228,7 @@ pub fn render_frame_to_pixels_preview(
                 lut_mode,
                 only_layer_idx: None,
                 render_scale,
+                apply_node_graph: false,
             },
         )
     } else if width <= MAX_RENDER_DIMENSION
@@ -225,8 +238,19 @@ pub fn render_frame_to_pixels_preview(
         && comp.height <= MAX_RENDER_DIMENSION
         && rgba_buffer_size(comp.width, comp.height).is_some()
     {
-        let full =
-            render_frame_to_pixels(comp, frame, comp.width, comp.height, exposure_ev, lut_mode);
+        let full = frame::render_frame_to_pixels_filtered_scaled(
+            comp,
+            frame,
+            frame::RenderFrameConfig {
+                width: comp.width,
+                height: comp.height,
+                exposure_ev,
+                lut_mode,
+                only_layer_idx: None,
+                render_scale: resolution::RenderScale::FULL,
+                apply_node_graph: false,
+            },
+        );
         if rgba_buffer_size(comp.width, comp.height) == Some(full.len()) {
             resize_preview_rgba(full, comp.width, comp.height, width, height).unwrap_or_default()
         } else {
@@ -336,7 +360,13 @@ pub fn resize_preview_rgba_for_test(
     target_width: u32,
     target_height: u32,
 ) -> Option<Vec<u8>> {
-    resize_preview_rgba(pixels, source_width, source_height, target_width, target_height)
+    resize_preview_rgba(
+        pixels,
+        source_width,
+        source_height,
+        target_width,
+        target_height,
+    )
 }
 
 fn resize_preview_rgba(
@@ -356,22 +386,20 @@ fn resize_preview_rgba(
     // bleed into visible edge pixels during downsampling.
     {
         use rayon::prelude::*;
-        pixels
-            .par_chunks_exact_mut(4)
-            .for_each(|pixel| {
-                let alpha = u16::from(pixel[3]);
-                for channel in &mut pixel[..3] {
-                    *channel = ((u16::from(*channel) * alpha + 127) / 255) as u8;
-                }
-            });
+        pixels.par_chunks_exact_mut(4).for_each(|pixel| {
+            let alpha = u16::from(pixel[3]);
+            for channel in &mut pixel[..3] {
+                *channel = ((u16::from(*channel) * alpha + 127) / 255) as u8;
+            }
+        });
     }
     // Integer-factor downscales use a parallel box average: exactly aligned
     // blocks reproduce the Triangle filter's low-pass behaviour for preview
     // purposes at a fraction of the single-threaded cost, and preview scales
     // (Full/Half/Quarter viewport presets) hit this path far more often than
     // arbitrary ratios.
-    let exact_x = source_width % target_width == 0;
-    let exact_y = source_height % target_height == 0;
+    let exact_x = source_width.is_multiple_of(target_width);
+    let exact_y = source_height.is_multiple_of(target_height);
     let factor_x = if exact_x {
         (source_width / target_width) as usize
     } else {
@@ -414,12 +442,13 @@ fn resize_preview_rgba(
                         *channel = ((value + block as u32 / 2) / block as u32).min(255) as u8;
                     }
                     let alpha = u16::from(dst[3]);
+                    #[allow(clippy::manual_checked_ops)]
                     if alpha == 0 {
                         dst[..3].fill(0);
                     } else {
                         for channel in &mut dst[..3] {
-                            *channel = ((u16::from(*channel) * 255 + alpha / 2) / alpha)
-                                .min(255) as u8;
+                            *channel =
+                                ((u16::from(*channel) * 255 + alpha / 2) / alpha).min(255) as u8;
                         }
                     }
                 }

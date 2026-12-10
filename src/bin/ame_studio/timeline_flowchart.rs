@@ -8,6 +8,7 @@ pub(crate) struct FlowchartDragWireView {
     pub(crate) is_matte: bool,
 }
 
+#[allow(dead_code)]
 pub(crate) fn draw_flowchart(
     scene: &mut Scene,
     x: f64,

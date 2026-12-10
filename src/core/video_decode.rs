@@ -290,7 +290,11 @@ fn manifest_for_dir(dir: &Path) -> Option<(u64, OnDemandVideoManifest)> {
         std::fs::read_to_string(&manifest_path)
             .ok()
             .and_then(|txt| serde_json::from_str::<OnDemandVideoManifest>(&txt).ok())
-            .filter(|m| m.version == 1 && m.frame_count > 0 && dimensions_within_import_budget(m.width, m.height))
+            .filter(|m| {
+                m.version == 1
+                    && m.frame_count > 0
+                    && dimensions_within_import_budget(m.width, m.height)
+            })
             .map(|m| (rev, m))
     } else {
         None
@@ -391,7 +395,9 @@ fn take_matching_session(
 
 fn park_streaming_session(session: StreamingVideoSession) {
     let mut guard = ondemand_state().lock().unwrap_or_else(|e| e.into_inner());
-    guard.sessions.retain(|existing| existing.key != session.key);
+    guard
+        .sessions
+        .retain(|existing| existing.key != session.key);
     while guard.sessions.len() >= MAX_STREAM_SESSIONS {
         guard.sessions.remove(0);
     }
@@ -494,19 +500,27 @@ fn spawn_streaming_session(
     if let Some(accel) = hwaccel {
         cmd.args(["-hwaccel", accel]);
     }
-    cmd.args(["-ss", &format!("{seek_secs:.6}"), "-i", &manifest.source_path])
-        .args([
-            "-vf",
-            &format!("fps={},scale={}:{}", manifest.fps, manifest.width, manifest.height),
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "rgba",
-            "-",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+    cmd.args([
+        "-ss",
+        &format!("{seek_secs:.6}"),
+        "-i",
+        &manifest.source_path,
+    ])
+    .args([
+        "-vf",
+        &format!(
+            "fps={},scale={}:{}",
+            manifest.fps, manifest.width, manifest.height
+        ),
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgba",
+        "-",
+    ])
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::null());
     let mut child = cmd.spawn().ok()?;
     let stdout = child.stdout.take()?;
     STREAM_SPAWN_COUNT.fetch_add(1, Ordering::Relaxed);

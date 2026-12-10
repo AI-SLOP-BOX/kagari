@@ -1,6 +1,6 @@
 use super::*;
 
-impl AfterEffectsStudio {
+impl KagariStudio {
     pub(crate) fn sync_graph_layer_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let selected_layer = self.selected_layer_id.as_deref().and_then(|id| {
             self.project_model
@@ -203,7 +203,10 @@ impl AfterEffectsStudio {
             Value::String(if selected_keyframes.is_empty() {
                 crate::ame_studio_rust_i18n::tr("選択レイヤーにキーなし")
             } else {
-                crate::ame_studio_rust_i18n::trf("{} キー", &[&selected_keyframes.len().to_string()])
+                crate::ame_studio_rust_i18n::trf(
+                    "{} キー",
+                    &[&selected_keyframes.len().to_string()],
+                )
             }),
         )?;
         let graph_effect = selected_layer.and_then(|layer| {
@@ -319,7 +322,7 @@ impl AfterEffectsStudio {
                                     | GraphChannel::EffectColorAlpha
                             ) || !graph_effect_colors.is_empty())
                     })
-            .map(|(index, channel)| {
+                    .map(|(index, channel)| {
                         let label = if *channel == GraphChannel::EffectParameter {
                             selected_layer
                                 .and_then(|layer| {
@@ -360,7 +363,10 @@ impl AfterEffectsStudio {
                         };
                         Value::Record(std::collections::BTreeMap::from([
                             ("id".to_owned(), Value::String(index.to_string())),
-                            ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(&label))),
+                            (
+                                "label".to_owned(),
+                                Value::String(crate::ame_studio_rust_i18n::tr(&label)),
+                            ),
                             (
                                 "selected".to_owned(),
                                 Value::Bool(*channel == self.graph_channel),
@@ -414,7 +420,10 @@ impl AfterEffectsStudio {
                     };
                     Value::Record(std::collections::BTreeMap::from([
                         ("id".to_owned(), Value::String(id.clone())),
-                        ("label".to_owned(), Value::String(crate::ame_studio_rust_i18n::tr(&label))),
+                        (
+                            "label".to_owned(),
+                            Value::String(crate::ame_studio_rust_i18n::tr(&label)),
+                        ),
                         (
                             "selected".to_owned(),
                             Value::Bool(

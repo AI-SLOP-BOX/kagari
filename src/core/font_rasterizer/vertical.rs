@@ -137,6 +137,6 @@ mod tests {
             .expect("vertical rasterize should succeed");
         assert!(w > 32, "two columns should exceed single font_size width");
         assert!(h > 32, "vertical column height should exceed single glyph");
-        assert!(pixels.chunks_exact(4).any(|px| px[3] > 0));
+        assert!(pixels.as_chunks::<4>().0.iter().any(|px| px[3] > 0));
     }
 }

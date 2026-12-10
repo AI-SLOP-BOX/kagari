@@ -237,12 +237,18 @@ pub(super) fn warp_points_with_flow_consensus(
     let mut reliable_dy = Vec::new();
     let mut candidates = Vec::with_capacity(points.len());
     for point in points {
-        let forward = super::warp_helpers::sample_dense_flow(flow, point[0], point[1], width, height);
+        let forward =
+            super::warp_helpers::sample_dense_flow(flow, point[0], point[1], width, height);
         let dx = forward[0] * scale_x;
         let dy = forward[1] * scale_y;
         let mapped = [point[0] + dx, point[1] + dy];
-        let backward =
-            super::warp_helpers::sample_dense_flow(reverse_flow, mapped[0], mapped[1], width, height);
+        let backward = super::warp_helpers::sample_dense_flow(
+            reverse_flow,
+            mapped[0],
+            mapped[1],
+            width,
+            height,
+        );
         let round_trip_error = (forward[0] + backward[0]).hypot(forward[1] + backward[1]);
         let tolerance = 1.5 + forward[0].hypot(forward[1]) * 0.5;
         let reliable = round_trip_error.is_finite()
@@ -273,11 +279,12 @@ pub(super) fn warp_points_with_flow_consensus(
         scale_y,
         fallback_flow,
     );
-    let consensus = interior_consensus
-        .or_else(|| match (median_f32(&mut reliable_dx), median_f32(&mut reliable_dy)) {
+    let consensus = interior_consensus.or_else(|| {
+        match (median_f32(&mut reliable_dx), median_f32(&mut reliable_dy)) {
             (Some(dx), Some(dy)) => Some([dx, dy]),
             _ => fallback_flow,
-        });
+        }
+    });
     if let Some([cdx, cdy]) = interior_consensus {
         // Rigid consensus warp: the re-segmentation pass reshapes the boundary
         // every frame anyway, so translating the whole polygon by the
@@ -312,6 +319,7 @@ pub(super) fn warp_points_with_flow_consensus(
 /// Median forward flow over reliable samples inside the polygon interior.
 /// Returns `None` when too few interior samples are reliable (tiny or
 /// degenerate polygons keep the previous behaviour).
+#[allow(clippy::too_many_arguments)]
 fn polygon_interior_flow_consensus(
     points: &[[f32; 2]],
     flow: &crate::core::optical_flow_timewarp::DenseFlowField,
@@ -322,7 +330,7 @@ fn polygon_interior_flow_consensus(
     scale_y: f32,
     preferred_velocity: Option<[f32; 2]>,
 ) -> Option<[f32; 2]> {
-    if points.len() < 3 || flow.width == 0 || flow.height != flow.height {
+    if points.len() < 3 || flow.width == 0 || flow.height == 0 {
         return None;
     }
     let mut samples_x = Vec::new();
@@ -375,7 +383,7 @@ fn polygon_interior_flow_consensus(
 }
 
 pub(super) fn point_in_polygon_pub(polygon: &[[f32; 2]], x: f32, y: f32) -> bool {
-        point_in_polygon(polygon, x, y)
+    point_in_polygon(polygon, x, y)
 }
 
 fn point_in_polygon(polygon: &[[f32; 2]], x: f32, y: f32) -> bool {
@@ -395,7 +403,13 @@ fn point_in_polygon(polygon: &[[f32; 2]], x: f32, y: f32) -> bool {
     inside
 }
 
-pub(super) fn rgb_at_public(pixels: &[u8], width: u32, height: u32, x: f32, y: f32) -> Option<[u8; 3]> {
+pub(super) fn rgb_at_public(
+    pixels: &[u8],
+    width: u32,
+    height: u32,
+    x: f32,
+    y: f32,
+) -> Option<[u8; 3]> {
     rgb_at(pixels, width, height, x, y)
 }
 
@@ -529,18 +543,25 @@ pub(super) fn polygon_centroid(polygon: &[[f32; 2]]) -> Option<[f32; 2]> {
     Some([sx * inv, sy * inv])
 }
 
-pub(super) fn translate_polygon(polygon: &[[f32; 2]], delta: [f32; 2], width: u32, height: u32) -> Vec<[f32; 2]> {
+pub(super) fn translate_polygon(
+    polygon: &[[f32; 2]],
+    delta: [f32; 2],
+    width: u32,
+    height: u32,
+) -> Vec<[f32; 2]> {
     polygon
         .iter()
-        .map(|&[x, y]| [
-            (x + delta[0]).clamp(0.0, width as f32),
-            (y + delta[1]).clamp(0.0, height as f32),
-        ])
+        .map(|&[x, y]| {
+            [
+                (x + delta[0]).clamp(0.0, width as f32),
+                (y + delta[1]).clamp(0.0, height as f32),
+            ]
+        })
         .collect()
 }
 
 pub(super) fn ensure_foreground_seed_in_boundary(
-    strokes: &mut Vec<RotoStroke>,
+    strokes: &mut [RotoStroke],
     boundary: &[[f32; 2]],
     pixels: &[u8],
     width: u32,
