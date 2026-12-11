@@ -486,6 +486,7 @@ pub struct KagariStudio {
     viewport_ime_preedit: String,
     viewport_text_cursor: usize,
     viewport_text_anchor: Option<usize>,
+    canvas_last_fingerprints: std::collections::HashMap<String, u64>,
 }
 
 #[path = "ame_studio/types.rs"]

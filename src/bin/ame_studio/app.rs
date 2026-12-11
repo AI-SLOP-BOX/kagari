@@ -400,6 +400,10 @@ impl App for KagariStudio {
         }
     }
 
+    fn canvas_scene_dirty(&self, canvas_id: &str) -> bool {
+        self.canvas_scene_dirty_inner(canvas_id)
+    }
+
     fn draw_canvas(
         &mut self,
         canvas_id: &str,

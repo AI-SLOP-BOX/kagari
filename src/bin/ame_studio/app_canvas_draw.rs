@@ -12,6 +12,98 @@ pub(crate) fn composition_asset_preview_cache_key(
 }
 
 impl KagariStudio {
+    fn canvas_state_fingerprint(&self, canvas_id: &str) -> Option<u64> {
+        use std::hash::{Hash, Hasher};
+        if self.is_playing
+            || self.viewport_preview_inflight
+            || self.render_refresh_ticks > 0
+            || self.viewport_text_editing
+            || self.motion_sketch_recording
+            || self.viewport_wipe_dragging
+            || self.viewport_drag.is_some()
+            || self.viewport_scale_drag.is_some()
+            || self.viewport_rotation_drag.is_some()
+            || self.viewport_pan_drag.is_some()
+            || self.mask_vertex_drag.is_some()
+            || self.bezier_shape_vertex_drag.is_some()
+            || self.corner_pin_drag.is_some()
+            || self.puppet_pin_drag.is_some()
+            || self.light_gizmo_drag.is_some()
+            || self.camera_nav_drag.is_some()
+            || self.roto_live_stroke.is_some()
+            || self.roto_analysis_job.is_some()
+            || self.roto_propagation_job.is_some()
+            || self.viewport_pen_current.is_some()
+            || self.timeline_scrubbing
+            || self.timeline_clip_drag.is_some()
+            || self.timeline_work_area_drag.is_some()
+            || self.timeline_pan_drag.is_some()
+            || self.timeline_prop_drag.is_some()
+            || self.timeline_marquee.is_some()
+            || self.graph_scrubbing
+            || self.graph_pan_drag.is_some()
+            || self.graph_key_drag.is_some()
+            || self.graph_bezier_drag.is_some()
+            || self.node_graph_drag_node.is_some()
+            || self.node_graph_pan_drag.is_some()
+            || self.node_graph_drag_wire.is_some()
+            || self.flowchart_pan_drag.is_some()
+            || self.flowchart_wire_drag.is_some()
+            || self.color_wheel_drag.is_some()
+            || self.audio_console_drag_layer_id.is_some()
+        {
+            return None;
+        }
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        canvas_id.hash(&mut h);
+        (self.screen as u8).hash(&mut h);
+        self.project_generation.hash(&mut h);
+        self.preview_revision.hash(&mut h);
+        self.current_frame.hash(&mut h);
+        self.project_fps.hash(&mut h);
+        self.selected_layer_id.hash(&mut h);
+        self.selected_mask_id.hash(&mut h);
+        self.selected_effect_id.hash(&mut h);
+        self.selected_tool.hash(&mut h);
+        self.zoom.hash(&mut h);
+        self.viewport_pan[0].to_bits().hash(&mut h);
+        self.viewport_pan[1].to_bits().hash(&mut h);
+        self.preview_cache.len().hash(&mut h);
+        self.asset_render_preview_cache.len().hash(&mut h);
+        self.waveform_cache.len().hash(&mut h);
+        self.waveform_cache_revisions.len().hash(&mut h);
+        self.audio_console_scroll.to_bits().hash(&mut h);
+        self.node_graph_selected_id.hash(&mut h);
+        self.node_graph_pan[0].to_bits().hash(&mut h);
+        self.node_graph_pan[1].to_bits().hash(&mut h);
+        self.node_graph_zoom.to_bits().hash(&mut h);
+        self.flowchart_pan[0].to_bits().hash(&mut h);
+        self.flowchart_pan[1].to_bits().hash(&mut h);
+        self.flowchart_zoom.to_bits().hash(&mut h);
+        (self.timeline_view as u8).hash(&mut h);
+        self.timeline_snap_enabled.hash(&mut h);
+        self.hide_shy_layers.hash(&mut h);
+        self.ui_theme.hash(&mut h);
+        self.ui_scale.hash(&mut h);
+        self.ui_locale.hash(&mut h);
+        if let Some(pos) = self.viewport_hover_pos {
+            pos[0].to_bits().hash(&mut h);
+            pos[1].to_bits().hash(&mut h);
+        }
+        if let Some(pos) = self.timeline_hover_pos {
+            pos[0].to_bits().hash(&mut h);
+            pos[1].to_bits().hash(&mut h);
+        }
+        Some(h.finish())
+    }
+
+    pub(crate) fn canvas_scene_dirty_inner(&self, canvas_id: &str) -> bool {
+        let Some(fp) = self.canvas_state_fingerprint(canvas_id) else {
+            return true;
+        };
+        self.canvas_last_fingerprints.get(canvas_id) != Some(&fp)
+    }
+
     pub(crate) fn draw_canvas_inner(
         &mut self,
         canvas_id: &str,
@@ -23,6 +115,12 @@ impl KagariStudio {
     ) {
         self.advance_playback();
         self.maybe_autosave();
+        if let Some(fp) = self.canvas_state_fingerprint(canvas_id) {
+            self.canvas_last_fingerprints
+                .insert(canvas_id.to_owned(), fp);
+        } else {
+            self.canvas_last_fingerprints.remove(canvas_id);
+        }
         let x = f64::from(bounds.x);
         let y = f64::from(bounds.y);
         let width = f64::from(bounds.width.max(1.0));

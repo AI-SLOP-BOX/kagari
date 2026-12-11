@@ -670,6 +670,7 @@ impl KagariStudio {
             viewport_ime_preedit: String::new(),
             viewport_text_cursor: 0,
             viewport_text_anchor: None,
+            canvas_last_fingerprints: std::collections::HashMap::new(),
             audio_playback: if cfg!(test) {
                 kagari_vfx::core::audio_playback::AudioPlaybackEngine::new_headless(48_000)
             } else {
