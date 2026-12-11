@@ -12,7 +12,7 @@ pub(crate) fn composition_asset_preview_cache_key(
 }
 
 impl KagariStudio {
-    fn canvas_state_fingerprint(&self, canvas_id: &str) -> Option<u64> {
+    pub(crate) fn canvas_state_fingerprint(&self, canvas_id: &str) -> Option<u64> {
         use std::hash::{Hash, Hasher};
         if self.is_playing
             || self.viewport_preview_inflight

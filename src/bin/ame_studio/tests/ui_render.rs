@@ -555,3 +555,40 @@ fn command_palette_context_menus_and_navigation_e2e() {
         before_remove - 1
     );
 }
+
+#[test]
+fn canvas_scene_dirty_is_false_only_in_steady_state() {
+    let mut app = KagariStudio::new().unwrap();
+    let id = "kagari.viewport";
+
+    // Never painted: no stored fingerprint, so the canvas must repaint.
+    assert!(app.canvas_scene_dirty_inner(id));
+
+    // Record the fingerprint as a paint would; unchanged state is clean.
+    let fp = app
+        .canvas_state_fingerprint(id)
+        .expect("idle studio has a stable fingerprint");
+    app.canvas_last_fingerprints.insert(id.to_owned(), fp);
+    assert!(!app.canvas_scene_dirty_inner(id));
+
+    // Moving the playhead changes the fingerprint and dirties the canvas.
+    app.current_frame = app.current_frame.wrapping_add(1);
+    assert!(app.canvas_scene_dirty_inner(id));
+    app.current_frame = app.current_frame.wrapping_sub(1);
+    assert!(!app.canvas_scene_dirty_inner(id));
+
+    // A project edit (generation bump) dirties the canvas.
+    app.project_generation += 1;
+    assert!(app.canvas_scene_dirty_inner(id));
+    app.project_generation -= 1;
+
+    // Playback and active drags never allow scene reuse.
+    app.is_playing = true;
+    assert!(app.canvas_state_fingerprint(id).is_none());
+    assert!(app.canvas_scene_dirty_inner(id));
+    app.is_playing = false;
+    app.timeline_scrubbing = true;
+    assert!(app.canvas_scene_dirty_inner(id));
+    app.timeline_scrubbing = false;
+    assert!(!app.canvas_scene_dirty_inner(id));
+}
