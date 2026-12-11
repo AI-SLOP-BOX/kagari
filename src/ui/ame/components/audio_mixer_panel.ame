@@ -1,0 +1,55 @@
+component AudioMixerPanel() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    Surface(padding: 5, spacing: 0, radius: 5, border: false, background: "#14181f") {
+      HStack(spacing: 6, align_items: center) {
+        Text("{t.mixer_title}", size: 14).weight(semibold)
+        Canvas("kagari.vu_meter").frame(width: 88, height: 14)
+        Spacer
+        If(has_audio_tracks) {
+          Button("{t.audio_to_keys}", action: audio_to_keyframes, tone: ghost, size: small)
+          Button("Beat Markers", action: beat_markers_from_audio, tone: ghost, size: small).tooltip("Detect Audio Beats & Add Comp Markers")
+          Button("Auto Cut", action: auto_silence_cut_selected, tone: ghost, size: small).tooltip("Auto Cut Silence on Selected Audio")
+          Button("Auto Sync", action: auto_sync_audio_layers, tone: secondary, size: small, disabled: !selected_layer).tooltip("Auto-Sync Selected Layer by Waveform Cross-Correlation")
+        }
+        Button("Scan Plugins", action: scan_hirari_audio_plugins, tone: ghost, size: small).tooltip("Scan CLAP / VST3 / AU Audio Plugins (Hirari Bridge)")
+        If(has_audio_tracks) {
+          Button("+ FX", action: attach_hirari_audio_plugin, tone: ghost, size: small, disabled: !selected_layer).tooltip("Attach Audio Plugin to Selected Layer")
+          Button("Bypass FX", action: toggle_hirari_audio_plugin_bypass, tone: ghost, size: small, disabled: selected_audio_plugin_rack == "").tooltip("Toggle Last Audio Plugin Bypass")
+        }
+        If(selected_audio_plugin_rack != "") {
+          Caption("{selected_audio_plugin_rack}")
+        } else {
+          If(audio_plugin_status != "") {
+            Caption("{audio_plugin_status}")
+          } else {
+            Caption("{t.mixer_hint}")
+          }
+        }
+      }
+    }
+    If(has_audio_tracks) {
+      Surface(padding: 2, spacing: 0, radius: 6, border: true, background: "#0b0d12") {
+        Canvas("kagari.audio_console").frame(height: 156)
+      }
+      VirtualList(audio_tracks, track, key: id, height: 300, row_height: 54, overscan: 4) {
+        Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#14181f") {
+          VStack(spacing: 3) {
+            HStack(spacing: 5, align_items: center) {
+              If(track.selected) { Button("{track.name}", action: select_layer, tone: primary, size: small) } else { Button("{track.name}", action: select_layer, tone: ghost, size: small) }
+              Caption("{track.source_kind}")
+              Spacer
+            }
+            HStack(spacing: 5, align_items: center) {
+              If(track.has_volume) { If(track.locked) { Caption("{track.volume} dB · {t.locked_lbl}") } else { TextField(track.volume, "0.0", action: audio_track_volume_changed) Caption("dB") If(track.keyframe_here) { IconButton("diamond", action: audio_track_volume_keyframe, tone: primary, size: small) } else { IconButton("diamond", action: audio_track_volume_keyframe, tone: ghost, size: small) } } }
+              Spacer
+              If(track.muted) { Button("{t.mute_lbl}", action: toggle_audio_mute, tone: primary, size: small) } else { Button("{t.mute_lbl}", action: toggle_audio_mute, tone: ghost, size: small) }
+              If(track.solo) { Button("{t.solo_lbl}", action: toggle_layer_solo, tone: primary, size: small) } else { Button("{t.solo_lbl}", action: toggle_layer_solo, tone: ghost, size: small) }
+            }
+          }
+        }
+      }
+    } else {
+      Caption("{t.no_audio_tracks}")
+    }
+  } } }
+}

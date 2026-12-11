@@ -1,0 +1,81 @@
+component SettingsFilepathPage() {
+  VStack(spacing: 12) {
+    VStack(spacing: 4) { Title("{t.sec_filepath}") Caption("{t.settings_filepath_hint}") }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.project_lbl}", size: 13)
+      VStack(spacing: 4) {
+        Caption("{t.project_path}")
+        AttachedButton("{t.browse_btn}", action: setting_project_dir_browse) {
+          TextField(project_dir, "{t.project_folder}", action: setting_project_dir_changed)
+        }
+      }
+      SettingsRow("{t.fp_auto_naming}", label_width: 170) {
+        Checkbox("{t.auto_name_new}", auto_project_names, action: setting_auto_project_names_changed)
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.cache_temp_files}", size: 13)
+      VStack(spacing: 4) {
+        Caption("{t.media_cache_lbl}")
+        AttachedButton("{t.browse_btn}", action: setting_cache_path_browse) {
+          TextField(cache_path, "{t.media_cache_lbl}", action: setting_cache_path_changed)
+        }
+      }
+      VStack(spacing: 4) {
+        Caption("{t.preview_cache}")
+        AttachedButton("{t.browse_btn}", action: setting_preview_cache_browse) {
+          TextField(preview_cache_dir, "{t.preview_cache}", action: setting_preview_cache_changed)
+        }
+      }
+      VStack(spacing: 4) {
+        Caption("{t.temp_files}")
+        AttachedButton("{t.browse_btn}", action: setting_temp_dir_browse) {
+          TextField(temp_dir, "{t.temp_files}", action: setting_temp_dir_changed)
+        }
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.autosave_backup}", size: 13)
+      VStack(spacing: 4) {
+        Caption("{t.autosave_path}")
+        AttachedButton("{t.browse_btn}", action: setting_autosave_dir_browse) {
+          TextField(autosave_dir, "{t.settings_gen_autosave}", action: setting_autosave_dir_changed)
+        }
+      }
+      SettingsRow("{t.fp_autosave_interval}", label_width: 170) {
+        Select(autosave_interval, action: setting_autosave_interval_changed) {
+          Option("0", "{t.settings_autosave_off}")
+          Option("30", "{t.settings_autosave_30}")
+          Option("60", "{t.settings_autosave_60}")
+          Option("180", "{t.settings_autosave_180}")
+          Option("300", "{t.settings_autosave_300}")
+          Option("600", "{t.settings_autosave_600}")
+          Option("900", "{t.settings_autosave_900}")
+          Option("1800", "{t.settings_autosave_1800}")
+        }
+      }
+      VStack(spacing: 4) {
+        Caption("{t.backup_path}")
+        AttachedButton("{t.browse_btn}", action: setting_backup_dir_browse) {
+          TextField(backup_dir, "{t.backup_lbl}", action: setting_backup_dir_changed)
+        }
+      }
+      SettingsRow("{t.fp_backup_gens}", label_width: 170) {
+        HStack(spacing: 6, align_items: center) { DragValue(backup_generations, min: 1.0, max: 100.0, action: setting_backup_generations_changed) Caption("{t.fp_generations}") }
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.assets_lib}", size: 13)
+      VStack(spacing: 4) {
+        Caption("{t.user_assets_path}")
+        AttachedButton("{t.browse_btn}", action: setting_asset_library_browse) {
+          TextField(asset_library_dir, "{t.assets_lib}", action: setting_asset_library_changed)
+        }
+      }
+    }
+  }
+}

@@ -205,45 +205,52 @@ pub fn apply_turbulent_displace(
         return pixels.to_vec();
     }
 
+    use rayon::prelude::*;
     let mut out_pixels = vec![0u8; num_pixels * 4];
     let w_f32 = width as f32;
     let h_f32 = height as f32;
+    let row_bytes = (width as usize) * 4;
 
-    for y in 0..height {
-        for x in 0..width {
-            let (dx, dy) = compute_turbulent_offset(x as f32, y as f32, width, height, options);
+    out_pixels
+        .par_chunks_exact_mut(row_bytes)
+        .enumerate()
+        .take(height as usize)
+        .for_each(|(y, out_row)| {
+            let y = y as u32;
+            for x in 0..width {
+                let (dx, dy) = compute_turbulent_offset(x as f32, y as f32, width, height, options);
 
-            let src_x = (x as f32 + dx).clamp(0.0, w_f32 - 1.0);
-            let src_y = (y as f32 + dy).clamp(0.0, h_f32 - 1.0);
+                let src_x = (x as f32 + dx).clamp(0.0, w_f32 - 1.0);
+                let src_y = (y as f32 + dy).clamp(0.0, h_f32 - 1.0);
 
-            let x0 = src_x.floor() as u32;
-            let y0 = src_y.floor() as u32;
-            let x1 = (x0 + 1).min(width - 1);
-            let y1 = (y0 + 1).min(height - 1);
+                let x0 = src_x.floor() as u32;
+                let y0 = src_y.floor() as u32;
+                let x1 = (x0 + 1).min(width - 1);
+                let y1 = (y0 + 1).min(height - 1);
 
-            let tx = src_x - x0 as f32;
-            let ty = src_y - y0 as f32;
+                let tx = src_x - x0 as f32;
+                let ty = src_y - y0 as f32;
 
-            let idx00 = ((y0 * width + x0) * 4) as usize;
-            let idx10 = ((y0 * width + x1) * 4) as usize;
-            let idx01 = ((y1 * width + x0) * 4) as usize;
-            let idx11 = ((y1 * width + x1) * 4) as usize;
-            let out_idx = ((y * width + x) * 4) as usize;
+                let idx00 = ((y0 * width + x0) * 4) as usize;
+                let idx10 = ((y0 * width + x1) * 4) as usize;
+                let idx01 = ((y1 * width + x0) * 4) as usize;
+                let idx11 = ((y1 * width + x1) * 4) as usize;
+                let out_idx = (x as usize) * 4;
 
-            for c in 0..4 {
-                let p00 = pixels[idx00 + c] as f32;
-                let p10 = pixels[idx10 + c] as f32;
-                let p01 = pixels[idx01 + c] as f32;
-                let p11 = pixels[idx11 + c] as f32;
+                for c in 0..4 {
+                    let p00 = pixels[idx00 + c] as f32;
+                    let p10 = pixels[idx10 + c] as f32;
+                    let p01 = pixels[idx01 + c] as f32;
+                    let p11 = pixels[idx11 + c] as f32;
 
-                let top = p00 + (p10 - p00) * tx;
-                let bottom = p01 + (p11 - p01) * tx;
-                let val = top + (bottom - top) * ty;
+                    let top = p00 + (p10 - p00) * tx;
+                    let bottom = p01 + (p11 - p01) * tx;
+                    let val = top + (bottom - top) * ty;
 
-                out_pixels[out_idx + c] = val.round().clamp(0.0, 255.0) as u8;
+                    out_row[out_idx + c] = val.round().clamp(0.0, 255.0) as u8;
+                }
             }
-        }
-    }
+        });
 
     out_pixels
 }

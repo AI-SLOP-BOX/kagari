@@ -1,0 +1,240 @@
+use super::*;
+
+impl KagariStudio {
+    pub(crate) fn draw_checkerboard_background(&self, scene: &mut Scene, frame: Rect) {
+        if frame.width() <= 2.0 || frame.height() <= 2.0 {
+            return;
+        }
+        scene.push_clip_layer(Fill::NonZero, Affine::IDENTITY, &frame);
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            Color::from_rgb8(26, 30, 38),
+            None,
+            &frame,
+        );
+        let cell = 12.0;
+        let light = Color::from_rgb8(37, 43, 55);
+        let cols = (frame.width() / cell).ceil() as usize;
+        let rows = (frame.height() / cell).ceil() as usize;
+        for row in 0..rows {
+            let y0 = frame.y0 + row as f64 * cell;
+            let y1 = (y0 + cell).min(frame.y1);
+            for col in ((row % 2)..cols).step_by(2) {
+                let x0 = frame.x0 + col as f64 * cell;
+                let x1 = (x0 + cell).min(frame.x1);
+                scene.fill(
+                    Fill::NonZero,
+                    Affine::IDENTITY,
+                    light,
+                    None,
+                    &Rect::new(x0, y0, x1, y1),
+                );
+            }
+        }
+        scene.pop_layer();
+    }
+
+    pub(crate) fn draw_thirds_guide_overlay(
+        &self,
+        scene: &mut Scene,
+        frame: Rect,
+        draw_width: f64,
+        draw_height: f64,
+    ) {
+        let guide_color = Color::from_rgba8(96, 224, 255, 92);
+        let power_color = Color::from_rgba8(255, 200, 96, 150);
+        let x1 = frame.x0 + draw_width / 3.0;
+        let x2 = frame.x0 + draw_width * (2.0 / 3.0);
+        let y1 = frame.y0 + draw_height / 3.0;
+        let y2 = frame.y0 + draw_height * (2.0 / 3.0);
+        for (p0, p1) in [
+            ((x1, frame.y0), (x1, frame.y1)),
+            ((x2, frame.y0), (x2, frame.y1)),
+            ((frame.x0, y1), (frame.x1, y1)),
+            ((frame.x0, y2), (frame.x1, y2)),
+        ] {
+            scene.stroke(
+                &Stroke::new(1.0),
+                Affine::IDENTITY,
+                guide_color,
+                None,
+                &Line::new(p0, p1),
+            );
+        }
+        for pt in [(x1, y1), (x2, y1), (x1, y2), (x2, y2)] {
+            scene.stroke(
+                &Stroke::new(1.2),
+                Affine::IDENTITY,
+                power_color,
+                None,
+                &Circle::new(pt, 4.0),
+            );
+        }
+    }
+
+    pub(crate) fn draw_viewport_status_hud(&self, scene: &mut Scene, x: f64, y: f64, width: f64) {
+        if width < 120.0 {
+            return;
+        }
+        let mut cursor_x = x + width - 10.0;
+        let pill_y = y + 10.0;
+        let mut draw_pill = |bg: Color, border: Color, glyph_kind: u8| {
+            let w = 22.0;
+            let h = 16.0;
+            let px = cursor_x - w;
+            let rect = RoundedRect::new(px, pill_y, cursor_x, pill_y + h, 4.0);
+            scene.fill(Fill::NonZero, Affine::IDENTITY, bg, None, &rect);
+            scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, border, None, &rect);
+            let cx = px + w * 0.5;
+            let cy = pill_y + h * 0.5;
+            match glyph_kind {
+                0 => {
+                    scene.fill(
+                        Fill::NonZero,
+                        Affine::IDENTITY,
+                        border,
+                        None,
+                        &Circle::new((cx, cy), 3.6),
+                    );
+                }
+                1 => {
+                    scene.stroke(
+                        &Stroke::new(1.2),
+                        Affine::IDENTITY,
+                        border,
+                        None,
+                        &Circle::new((cx, cy), 3.5),
+                    );
+                    scene.stroke(
+                        &Stroke::new(1.2),
+                        Affine::IDENTITY,
+                        border,
+                        None,
+                        &Line::new((cx - 5.5, cy), (cx + 5.5, cy)),
+                    );
+                }
+                2 => {
+                    scene.stroke(
+                        &Stroke::new(1.4),
+                        Affine::IDENTITY,
+                        border,
+                        None,
+                        &Line::new((cx, pill_y + 3.0), (cx, pill_y + h - 3.0)),
+                    );
+                    scene.fill(
+                        Fill::NonZero,
+                        Affine::IDENTITY,
+                        border,
+                        None,
+                        &Circle::new((cx - 4.0, cy), 1.8),
+                    );
+                    scene.fill(
+                        Fill::NonZero,
+                        Affine::IDENTITY,
+                        Color::WHITE,
+                        None,
+                        &Circle::new((cx + 4.0, cy), 1.8),
+                    );
+                }
+                3 | 4 => {
+                    let dir = if glyph_kind == 3 { 1.0 } else { -1.0 };
+                    for offset in [-3.0, 2.5] {
+                        let mut tri = BezPath::new();
+                        tri.move_to((cx + offset - 2.5 * dir, cy - 3.5));
+                        tri.line_to((cx + offset + 3.0 * dir, cy));
+                        tri.line_to((cx + offset - 2.5 * dir, cy + 3.5));
+                        tri.close_path();
+                        scene.fill(Fill::NonZero, Affine::IDENTITY, border, None, &tri);
+                    }
+                }
+                _ => {}
+            }
+            cursor_x = px - 5.0;
+        };
+
+        if self.viewport_split_wipe_enabled {
+            draw_pill(
+                Color::from_rgba8(14, 34, 48, 200),
+                Color::from_rgb8(96, 224, 255),
+                2,
+            );
+        }
+        if self.viewport_exposure_ev.abs() > 0.01 {
+            let border = if self.viewport_exposure_ev > 0.0 {
+                Color::from_rgb8(255, 184, 88)
+            } else {
+                Color::from_rgb8(110, 178, 255)
+            };
+            draw_pill(Color::from_rgba8(24, 22, 18, 200), border, 1);
+        }
+        if self.viewport_channel_mode != "RGBA" {
+            let border = match self.viewport_channel_mode.as_str() {
+                "R" => Color::from_rgb8(255, 92, 92),
+                "G" => Color::from_rgb8(82, 228, 128),
+                "B" => Color::from_rgb8(88, 158, 255),
+                "A" => Color::from_rgb8(235, 240, 248),
+                "Zebra" => Color::from_rgb8(255, 214, 68),
+                _ => Color::from_rgb8(180, 192, 210),
+            };
+            draw_pill(Color::from_rgba8(18, 22, 30, 200), border, 0);
+        }
+        if self.shuttle_speed.abs() > 0.01 {
+            draw_pill(
+                Color::from_rgba8(38, 26, 14, 200),
+                Color::from_rgb8(245, 140, 75),
+                if self.shuttle_speed > 0.0 { 3 } else { 4 },
+            );
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_viewport_monitor_hud(
+    scene: &mut Scene,
+    context: &mut CanvasContext<'_>,
+    bounds: &CanvasBounds,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    frame: u32,
+    fps: u32,
+    comp_width: u32,
+    comp_height: u32,
+    zoom: &str,
+) {
+    if width < 220.0 || height < 80.0 {
+        return;
+    }
+    let tc = format_timecode(frame, fps.max(1));
+    let label = format!("{tc} · {comp_width}×{comp_height} · {zoom}");
+    let hud_w = (label.chars().count() as f64 * 6.5 + 16.0).min(width - 20.0);
+    let hx0 = x + width - hud_w - 10.0;
+    let hy0 = y + height - 30.0;
+    let rect = RoundedRect::new(hx0, hy0, hx0 + hud_w, hy0 + 20.0, 4.0);
+    scene.fill(
+        Fill::NonZero,
+        Affine::IDENTITY,
+        Color::from_rgba8(12, 15, 20, 185),
+        None,
+        &rect,
+    );
+    scene.stroke(
+        &Stroke::new(1.0),
+        Affine::IDENTITY,
+        Color::from_rgba8(64, 76, 96, 150),
+        None,
+        &rect,
+    );
+    context.draw_text(
+        scene,
+        bounds,
+        &label,
+        hx0 + 8.0,
+        hy0 + 3.5,
+        10.5,
+        Color::from_rgb8(210, 222, 240),
+        None,
+    );
+}

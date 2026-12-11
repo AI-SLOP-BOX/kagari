@@ -1,0 +1,86 @@
+component SettingsDisplayPage() {
+  VStack(spacing: 12) {
+    VStack(spacing: 4) { Title("{t.menu_view}") Caption("{t.settings_display_hint}") }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.sec_ui}", size: 13)
+      SettingsRow("{t.ui_scale}", label_width: 180) {
+        Select(ui_scale, action: setting_ui_scale_changed) {
+          Option("85", "{t.settings_scale_compact}")
+          Option("100", "{t.settings_scale_standard}")
+          Option("115", "{t.settings_scale_comfy}")
+          Option("125", "{t.settings_scale_large}")
+        }
+      }
+      SettingsRow("{t.theme_lbl}", label_width: 180) {
+        Select(ui_theme, action: setting_theme_changed) {
+          Option("dark", "{t.settings_gen_theme_dark}")
+          Option("light", "{t.settings_gen_theme_light}")
+        }
+      }
+      SettingsRow("{t.disp_accent}", label_width: 180) {
+        ColorSwatches(selected: accent_color) {
+          Swatch("#f39c29")
+          Swatch("#2b82f6")
+          Swatch("#8b5cf6")
+          Swatch("#ec4899")
+          Swatch("#ef4444")
+          Swatch("#eab308")
+          Swatch("#22c55e")
+          Swatch("#06b6d4")
+        }
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.sec_preview}", size: 13)
+      SettingsRow("{t.disp_preview_res}", label_width: 180) {
+        Select(preview_resolution, action: setting_preview_resolution_changed) {
+          Option("auto", "{t.settings_colorspace_auto}")
+          Option("full", "Full")
+          Option("half", "1/2")
+          Option("quarter", "1/4")
+        }
+      }
+      SettingsRow("{t.disp_hq_preview}", label_width: 180) {
+        Checkbox("{t.hq_when_possible}", high_quality_preview, action: setting_high_quality_changed)
+      }
+      SettingsRow("{t.disp_safe_area}", label_width: 180) {
+        Checkbox("{t.safe_area_hint}", safe_area_visible, action: setting_safe_area_changed)
+      }
+      SettingsRow("{t.disp_grid}", label_width: 180) {
+        VStack(spacing: 6) {
+          Checkbox("{t.grid_on}", grid_visible, action: setting_grid_visible_changed)
+          HStack(spacing: 8, align_items: center) {
+            Caption("{t.disp_spacing}")
+            Grow(1) { DragValue(grid_spacing, min: 8.0, max: 512.0, action: setting_grid_spacing_changed) }
+            Caption("px")
+          }
+        }
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.color_output}", size: 13)
+      SettingsRow("{t.disp_working_space}", label_width: 180) {
+        Select(color_management, action: setting_color_management_changed) {
+          Option("project", "{t.follow_project_srgb}")
+          Option("aces", "{t.tone_map_acescg}")
+          Option("rec709", "{t.disp_rec709}")
+          Option("srgb", "{t.disp_srgb}")
+        }
+      }
+      SettingsRow("{t.disp_gamma}", label_width: 180) {
+        Select(gamma, action: setting_gamma_changed) {
+          Option("2.2", "{t.settings_gamma_srgb}")
+          Option("2.4", "2.4 (Broadcast)")
+          Option("1.8", "1.8 (Soft)")
+          Option("1.0", "1.0 (Linear)")
+        }
+      }
+      SettingsRow("{t.disp_hdr_tonemap}", label_width: 180) {
+        Checkbox("{t.highlight_compress}", hdr_enabled, action: setting_hdr_changed)
+      }
+    }
+  }
+}

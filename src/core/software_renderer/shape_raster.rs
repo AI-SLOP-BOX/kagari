@@ -7,6 +7,9 @@ use crate::core::timeline::LayerType;
 
 /// Rasterize a shape layer into its local buffer (plus pre-effect mask).
 pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
+    if super::render_cancelled() {
+        return;
+    }
     let RasterCtx {
         layer,
         effective_frame,
@@ -17,6 +20,8 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
         bh,
         cx,
         cy,
+        cos_r,
+        sin_r,
         bounds_x,
         bounds_y,
         base_color,
@@ -34,8 +39,14 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
     else {
         return;
     };
+    let render_scale_r = super::resolution::RenderScale::from_dimensions(
+        [ctx.comp.width, ctx.comp.height],
+        [ctx.width, ctx.height],
+    )
+    .map(|s| s.radius())
+    .unwrap_or(1.0);
     let sc = *stroke_color;
-    let sw = *stroke_width;
+    let sw = *stroke_width * render_scale_r;
     let ft = fill_type;
     // Check for MergePaths effect to enable boolean operations
     let merge_op = layer.effects.iter().find_map(|e| {
@@ -52,7 +63,24 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
     if merge_op.is_some() {
         // MergePaths: render shape SDF into a second buffer, then combine with boolean
         let merge_op_val = merge_op.unwrap_or(0);
-        let mut second_buf = vec![0u8; (bw * bh * 4) as usize];
+        let Some(second_size) = (bw as usize)
+            .checked_mul(bh as usize)
+            .and_then(|pixels| pixels.checked_mul(4))
+        else {
+            log::error!(
+                "[Renderer] Merge-path raster dimensions overflow for {}",
+                layer.id
+            );
+            super::mark_render_allocation_failed();
+            return;
+        };
+        let Some(mut second_buf) = super::try_zeroed_buffer(second_size) else {
+            log::error!(
+                "[Renderer] Could not allocate {second_size} bytes for merge paths on {}",
+                layer.id
+            );
+            return;
+        };
         // Render a copy shifted by 20% for visual demonstration of boolean op
         let shift_x = bounds_x * 0.3;
         let shift_y = bounds_y * 0.2;
@@ -96,11 +124,20 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
             layer.trim_paths.as_ref(),
         );
         // Combine using boolean SDF: modify layer_buf alpha based on second_buf
-        for i in (3..layer_buf.len()).step_by(4) {
-            let a1 = layer_buf[i] as f32 / 255.0;
-            let a2 = second_buf[i] as f32 / 255.0;
-            let combined = sdf_boolean_op(merge_op_val, a1, a2);
-            layer_buf[i] = (combined.clamp(0.0, 1.0) * 255.0) as u8;
+        for py in 0..bh {
+            if super::render_cancelled() {
+                return;
+            }
+            for px in 0..bw {
+                let i = (((py * bw + px) * 4) + 3) as usize;
+                if i >= layer_buf.len() {
+                    continue;
+                }
+                let a1 = layer_buf[i] as f32 / 255.0;
+                let a2 = second_buf[i] as f32 / 255.0;
+                let combined = sdf_boolean_op(merge_op_val, a1, a2);
+                layer_buf[i] = (combined.clamp(0.0, 1.0) * 255.0) as u8;
+            }
         }
     } else if let Some(repeater) = &layer.shape_repeater {
         // Repeater: render shape multiple times with transforms
@@ -109,10 +146,21 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
             effective_frame,
         );
         for instance in &instances {
-            // Apply repeater transform to center position
+            if super::render_cancelled() {
+                return;
+            }
+            // Apply repeater transform to center position. The matrix
+            // translation is authored in composition pixels while cx/cy are
+            // render-space, so the translation is scaled into render space
+            // (the factor is 1 in full renders, keeping legacy output).
             let m = &instance.transform_matrix;
-            let rx = cx * m[0][0] + cy * m[0][1] + m[0][2];
-            let ry = cx * m[1][0] + cy * m[1][1] + m[1][2];
+            let (tsx, tsy) = super::resolution::RenderScale::from_dimensions(
+                [ctx.comp.width, ctx.comp.height],
+                [ctx.width, ctx.height],
+            )
+            .map_or((m[0][2], m[1][2]), |rs| (m[0][2] * rs.x, m[1][2] * rs.y));
+            let rx = cx * m[0][0] + cy * m[0][1] + tsx;
+            let ry = cx * m[1][0] + cy * m[1][1] + tsy;
             let copy_bounds_x = bounds_x * (m[0][0].hypot(m[1][0]).max(0.0001));
             let copy_bounds_y = bounds_y * (m[0][1].hypot(m[1][1]).max(0.0001));
             let mut copy_color = base_color;
@@ -139,8 +187,10 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
             );
         }
     } else {
+        let rotation_deg = sin_r.atan2(cos_r).to_degrees();
         if *extrusion_depth > 0.1 {
-            let steps = (*extrusion_depth as usize).min(64);
+            let max_steps = if super::is_preview_render() { 8 } else { 64 };
+            let steps = (*extrusion_depth as usize).min(max_steps);
             let side_col = [
                 base_color[0] * 0.65,
                 base_color[1] * 0.65,
@@ -150,7 +200,7 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
             // Render back-to-front extrusion slices with isometric/perspective depth
             for step in (1..=steps).rev() {
                 let offset_d = step as f32;
-                rasterize_shape_sdf(
+                rasterize_shape_sdf_with_rotation(
                     &mut *layer_buf,
                     bw,
                     bh,
@@ -168,10 +218,11 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
                     shape_type,
                     effective_frame,
                     layer.trim_paths.as_ref(),
+                    rotation_deg,
                 );
             }
         }
-        rasterize_shape_sdf(
+        rasterize_shape_sdf_with_rotation(
             &mut *layer_buf,
             bw,
             bh,
@@ -189,6 +240,7 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
             shape_type,
             effective_frame,
             layer.trim_paths.as_ref(),
+            rotation_deg,
         );
         // Pre-effect mask (isolate): shape rasterization has no
         // baked mask, so multiply it here before effects run.
@@ -202,8 +254,8 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
                         continue;
                     }
                     let cov = compute_combined_mask_coverage(
-                        (min_x + lx) as f32,
-                        (min_y + ly) as f32,
+                        (min_x + lx) as f32 + 0.5,
+                        (min_y + ly) as f32 + 0.5,
                         masks,
                     );
                     layer_buf[lidx + 3] = (layer_buf[lidx + 3] as f32 * cov) as u8;

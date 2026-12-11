@@ -10,10 +10,41 @@ pub(crate) struct CpuMaskEntry {
     /// Vertices with mask expansion already applied (expanded once per
     /// layer render, never per pixel).
     pub(crate) vertices: Vec<[f32; 2]>,
+    /// Bounds expanded by the feather radius for pixel-level early rejection.
+    pub(crate) bounds: [f32; 4],
     pub(crate) feather: f32,
     pub(crate) opacity: f32,
     pub(crate) inverted: bool,
     pub(crate) mode: MaskMode,
+}
+
+pub(crate) fn polygon_bounds(vertices: &[[f32; 2]], padding: f32) -> [f32; 4] {
+    let mut bounds = [
+        f32::INFINITY,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        f32::NEG_INFINITY,
+    ];
+    for point in vertices
+        .iter()
+        .filter(|point| point.iter().all(|v| v.is_finite()))
+    {
+        bounds[0] = bounds[0].min(point[0]);
+        bounds[1] = bounds[1].min(point[1]);
+        bounds[2] = bounds[2].max(point[0]);
+        bounds[3] = bounds[3].max(point[1]);
+    }
+    let padding = if padding.is_finite() {
+        padding.max(0.0)
+    } else {
+        0.0
+    };
+    [
+        bounds[0] - padding,
+        bounds[1] - padding,
+        bounds[2] + padding,
+        bounds[3] + padding,
+    ]
 }
 
 /// Offset a polygon's vertices along their outward normals by `expansion` pixels.
@@ -107,8 +138,14 @@ pub(crate) fn compute_combined_mask_coverage(px: f32, py: f32, masks: &[CpuMaskE
         if mask.vertices.len() < 3 {
             continue;
         }
-        let inside = point_in_polygon(px, py, &mask.vertices);
-        let mut cov = if mask.feather >= 0.5 {
+        let outside_bounds = px < mask.bounds[0]
+            || py < mask.bounds[1]
+            || px > mask.bounds[2]
+            || py > mask.bounds[3];
+        let inside = !outside_bounds && point_in_polygon(px, py, &mask.vertices);
+        let mut cov = if outside_bounds {
+            0.0
+        } else if mask.feather >= 0.5 {
             let dist = distance_to_polygon(px, py, &mask.vertices);
             let signed = if inside { dist } else { -dist };
             (0.5 + signed / (2.0 * mask.feather.max(0.5))).clamp(0.0, 1.0)
@@ -121,13 +158,24 @@ pub(crate) fn compute_combined_mask_coverage(px: f32, py: f32, masks: &[CpuMaskE
         if mask.inverted {
             cov = 1.0 - cov;
         }
-        if first && mask.mode == MaskMode::Subtract {
-            acc = 1.0;
+        if first {
+            if mask.mode == MaskMode::Subtract {
+                // A leading subtract mask carves from a full-frame matte.
+                acc = 1.0;
+            } else {
+                // The first mask establishes the matte. Starting Intersect,
+                // Darken, or Difference from transparent would erase it.
+                acc = cov;
+                first = false;
+                continue;
+            }
         }
         acc = match mask.mode {
-            MaskMode::Add | MaskMode::Lighten => acc + (cov * (1.0 - acc)),
+            MaskMode::Add => acc + (cov * (1.0 - acc)),
+            MaskMode::Lighten => acc.max(cov),
             MaskMode::Subtract => acc * (1.0 - cov),
-            MaskMode::Intersect | MaskMode::Darken => acc.min(cov),
+            MaskMode::Intersect => acc * cov,
+            MaskMode::Darken => acc.min(cov),
             MaskMode::Difference => (acc - cov).abs(),
             MaskMode::None => acc,
         };
@@ -141,8 +189,10 @@ mod tests {
     use super::*;
 
     fn rect_mask(feather: f32, opacity: f32, inverted: bool) -> CpuMaskEntry {
+        let vertices = vec![[2.0, 2.0], [8.0, 2.0], [8.0, 8.0], [2.0, 8.0]];
         CpuMaskEntry {
-            vertices: vec![[2.0, 2.0], [8.0, 2.0], [8.0, 8.0], [2.0, 8.0]],
+            bounds: polygon_bounds(&vertices, feather),
+            vertices,
             feather,
             opacity,
             inverted,
@@ -169,5 +219,30 @@ mod tests {
 
         assert!((normal - 0.25).abs() < f32::EPSILON);
         assert!((inverted - 0.75).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn lighten_and_intersect_differ_from_add_and_darken_at_partial_opacity() {
+        let mk = |mode| {
+            let m1 = rect_mask(0.0, 0.5, false);
+            let mut m2 = rect_mask(0.0, 0.5, false);
+            m2.mode = mode;
+            [m1, m2]
+        };
+
+        let add_cov = compute_combined_mask_coverage(5.0, 5.0, &mk(MaskMode::Add));
+        assert!((add_cov - 0.75).abs() < 1e-6, "add={add_cov}");
+
+        let lighten_cov = compute_combined_mask_coverage(5.0, 5.0, &mk(MaskMode::Lighten));
+        assert!((lighten_cov - 0.5).abs() < 1e-6, "lighten={lighten_cov}");
+
+        let intersect_cov = compute_combined_mask_coverage(5.0, 5.0, &mk(MaskMode::Intersect));
+        assert!(
+            (intersect_cov - 0.25).abs() < 1e-6,
+            "intersect={intersect_cov}"
+        );
+
+        let darken_cov = compute_combined_mask_coverage(5.0, 5.0, &mk(MaskMode::Darken));
+        assert!((darken_cov - 0.5).abs() < 1e-6, "darken={darken_cov}");
     }
 }

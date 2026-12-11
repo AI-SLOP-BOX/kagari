@@ -1,0 +1,48 @@
+component ActivityPanel() {
+    HStack(spacing: 0) {
+      Align(stretch) { HomeNavRail() }
+      Grow(1) {
+        ScrollView(2400) {
+          Padding(horizontal: 24, vertical: 16) {
+            VStack(spacing: 14) {
+              Surface(padding: 12, spacing: 0, radius: 8, border: true, background: "#14181f") {
+                HStack(spacing: 10, align_items: center) {
+                  VStack(spacing: 3) {
+                    Text("{t.act_history}", size: 22).weight(bold)
+                    Caption("{t.activity_hint}")
+                  }
+                  Spacer
+                  Button("{t.go_home_btn}", action: go_home, tone: secondary, size: small)
+                }
+              }
+              ForEach(recent_project_items, project, key: path) {
+                Card(padding: 12, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
+                  HStack(spacing: 12, align_items: center) {
+                    AssetImage("kagari.nav.documents", 1, 16, 16)
+                    VStack(spacing: 4) {
+                      Text("{project.name}{t.updated_tpl_post}", size: 14).weight(semibold)
+                      HStack(spacing: 8) {
+                        Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#10151e") { Caption("{project.specs}") }
+                        Caption("{project.info}")
+                      }
+                      Caption("{project.location}")
+                    }
+                    Spacer
+                    Caption("{project.date}")
+                    Button("{t.doc_open_arrow}", action: open_recent_project, tone: secondary, size: small)
+                  }
+                }
+              }
+              If(!has_recents) {
+                Card(padding: 18, spacing: 8, hover_strength: 0.0, hover_elevation: 0.0) {
+                  Text("{t.no_activity}", size: 16).weight(semibold)
+                  Caption("{t.activity_empty_hint}")
+                  Button("{t.open_project_btn}", action: open_project, tone: primary, size: small)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }

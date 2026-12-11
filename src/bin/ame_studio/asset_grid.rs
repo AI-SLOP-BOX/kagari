@@ -1,0 +1,386 @@
+use super::*;
+use crate::ame_studio_app_canvas_draw::composition_asset_preview_cache_key;
+
+#[derive(Debug, Clone)]
+pub(crate) struct AssetGridCardLayout {
+    pub asset_id: String,
+    pub rect: Rect,
+    pub place_rect: Rect,
+    pub is_folder: bool,
+    pub placeable: bool,
+}
+
+pub(crate) fn compute_asset_grid_layout(
+    width: f64,
+    scroll: f64,
+    items: &[(String, bool, bool)],
+) -> (Vec<AssetGridCardLayout>, f64) {
+    let padding = 8.0;
+    let gap = 8.0;
+    let usable_w = (width - padding * 2.0).max(80.0);
+    let cols = ((usable_w / 104.0).floor() as usize).clamp(2, 5);
+    let card_w = ((usable_w - gap * (cols.saturating_sub(1)) as f64) / cols as f64).max(60.0);
+    let card_h = 84.0;
+    let rows = items.len().div_ceil(cols);
+    let total_h = padding * 2.0 + rows as f64 * (card_h + gap);
+
+    let mut cards = Vec::with_capacity(items.len());
+    for (idx, (id, is_folder, placeable)) in items.iter().enumerate() {
+        let col = idx % cols;
+        let row = idx / cols;
+        let cx = padding + col as f64 * (card_w + gap);
+        let cy = padding + row as f64 * (card_h + gap) - scroll;
+        let rect = Rect::new(cx, cy, cx + card_w, cy + card_h);
+        let place_rect = Rect::new(cx + card_w - 22.0, cy + 4.0, cx + card_w - 4.0, cy + 22.0);
+        cards.push(AssetGridCardLayout {
+            asset_id: id.clone(),
+            rect,
+            place_rect,
+            is_folder: *is_folder,
+            placeable: *placeable,
+        });
+    }
+    (cards, total_h)
+}
+
+impl KagariStudio {
+    fn filtered_asset_grid_items(
+        &self,
+    ) -> Vec<(String, String, String, bool, bool, Option<String>)> {
+        use kagari_vfx::core::timeline::ProjectItemType;
+        let query = self.project_asset_search.trim().to_lowercase();
+        let search_all = self.project_asset_search_all_folders && !query.is_empty();
+        let mut items: Vec<(String, String, String, bool, bool, Option<String>)> = self
+            .project_model
+            .assets
+            .iter()
+            .filter(|asset| {
+                if !search_all && asset.parent_folder != self.asset_folder_id {
+                    return false;
+                }
+                if query.is_empty() {
+                    return true;
+                }
+                asset.name.to_lowercase().contains(&query)
+            })
+            .map(|asset| {
+                let (kind_tag, is_folder, placeable, preview_key) = match &asset.item_type {
+                    ProjectItemType::Folder { .. } => ("DIR".to_owned(), true, false, None),
+                    ProjectItemType::Video { path, .. } => {
+                        let key = find_video_preview_frame(&self.project_model.compositions, path)
+                            .map(|f| asset_image_preview_cache_key(&asset.id, &f.to_string_lossy()))
+                            .unwrap_or_else(|| asset_image_preview_cache_key(&asset.id, path));
+                        ("VID".to_owned(), false, true, Some(key))
+                    }
+                    ProjectItemType::Image { path, .. } => (
+                        "IMG".to_owned(),
+                        false,
+                        true,
+                        Some(asset_image_preview_cache_key(&asset.id, path)),
+                    ),
+                    ProjectItemType::Audio { .. } => ("AUD".to_owned(), false, true, None),
+                    ProjectItemType::Model3D { path } => (
+                        "3D".to_owned(),
+                        false,
+                        true,
+                        Some(model_preview_cache_key(path)),
+                    ),
+                    ProjectItemType::Composition { comp_idx } => (
+                        "COMP".to_owned(),
+                        false,
+                        true,
+                        Some(composition_asset_preview_cache_key(
+                            &asset.id,
+                            self.preview_revision,
+                            self.project_model.compositions.get(*comp_idx),
+                        )),
+                    ),
+                    ProjectItemType::Solid { .. } => ("SLD".to_owned(), false, true, None),
+                };
+                (
+                    asset.id.clone(),
+                    asset.name.clone(),
+                    kind_tag,
+                    is_folder,
+                    placeable,
+                    preview_key,
+                )
+            })
+            .collect();
+        if self.project_assets_sort_by_type {
+            items.sort_by(|a, b| a.2.cmp(&b.2).then_with(|| a.1.cmp(&b.1)));
+        } else {
+            items.sort_by(|a, b| a.3.cmp(&b.3).reverse().then_with(|| a.1.cmp(&b.1)));
+        }
+        items
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_asset_grid_canvas(
+        &mut self,
+        scene: &mut Scene,
+        context: &mut CanvasContext<'_>,
+        bounds: &CanvasBounds,
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+    ) {
+        self.asset_grid_width = width;
+        self.asset_grid_height = height;
+        let bg = Rect::new(x, y, x + width, y + height);
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            Color::from_rgb8(13, 15, 19),
+            None,
+            &bg,
+        );
+
+        let items = self.filtered_asset_grid_items();
+        let layout_input: Vec<(String, bool, bool)> = items
+            .iter()
+            .map(|(id, _, _, is_folder, placeable, _)| (id.clone(), *is_folder, *placeable))
+            .collect();
+        let (cards, total_h) =
+            compute_asset_grid_layout(width, self.asset_grid_scroll, &layout_input);
+        let max_scroll = (total_h - height).max(0.0);
+        self.asset_grid_scroll = self.asset_grid_scroll.clamp(0.0, max_scroll);
+
+        let _ = self.update_asset_preview_results();
+
+        for (idx, card) in cards.iter().enumerate() {
+            let rect = Rect::new(
+                x + card.rect.x0,
+                y + card.rect.y0,
+                x + card.rect.x1,
+                y + card.rect.y1,
+            );
+            if rect.y1 < y || rect.y0 > y + height {
+                continue;
+            }
+            let (_, ref name, ref kind_tag, _, _, ref preview_key) = items[idx];
+            let selected =
+                self.selected_project_asset_id.as_deref() == Some(card.asset_id.as_str());
+            let rrect = RoundedRect::from_rect(rect, 6.0);
+            scene.fill(
+                Fill::NonZero,
+                Affine::IDENTITY,
+                if selected {
+                    Color::from_rgb8(30, 44, 68)
+                } else {
+                    Color::from_rgb8(21, 24, 31)
+                },
+                None,
+                &rrect,
+            );
+
+            // Queue thumbnail if missing and visible
+            if let Some(key) = preview_key {
+                if let Some(Some(preview)) = self.asset_render_preview_cache.get(key) {
+                    let thumb_h = rect.height() - 24.0;
+                    let thumb_w = rect.width() - 8.0;
+                    let scale = (thumb_w / f64::from(preview.width.max(1)))
+                        .min(thumb_h / f64::from(preview.height.max(1)));
+                    let dw = f64::from(preview.width) * scale;
+                    let dh = f64::from(preview.height) * scale;
+                    let tx = rect.x0 + 4.0 + (thumb_w - dw) * 0.5;
+                    let ty = rect.y0 + 4.0 + (thumb_h - dh) * 0.5;
+                    let img = vello::peniko::ImageData {
+                        data: vello::peniko::Blob::new(preview.pixels.clone()),
+                        format: vello::peniko::ImageFormat::Rgba8,
+                        alpha_type: vello::peniko::ImageAlphaType::Alpha,
+                        width: preview.width,
+                        height: preview.height,
+                    };
+                    scene.draw_image(&img, Affine::translate((tx, ty)) * Affine::scale(scale));
+                } else if !self.asset_render_preview_requested.contains(key)
+                    && !self.asset_render_preview_pending.contains_key(key)
+                    && !self.asset_preview_worker_failed
+                {
+                    if let Some(asset) = self
+                        .project_model
+                        .assets
+                        .iter()
+                        .find(|a| a.id == card.asset_id)
+                    {
+                        use kagari_vfx::core::timeline::ProjectItemType;
+                        let job = match &asset.item_type {
+                            ProjectItemType::Image { path, .. } => {
+                                Some(AssetPreviewJob::Image(path.clone()))
+                            }
+                            ProjectItemType::Video { path, .. } => {
+                                find_video_preview_frame(&self.project_model.compositions, path)
+                                    .map(|f| {
+                                        AssetPreviewJob::Image(f.to_string_lossy().into_owned())
+                                    })
+                            }
+                            ProjectItemType::Model3D { path } => {
+                                Some(AssetPreviewJob::Model3D(path.clone()))
+                            }
+                            ProjectItemType::Composition { comp_idx } => self
+                                .project_model
+                                .compositions
+                                .get(*comp_idx)
+                                .cloned()
+                                .map(|c| AssetPreviewJob::Composition(Box::new(c))),
+                            _ => None,
+                        };
+                        if let Some(job) = job {
+                            if self
+                                .asset_render_preview_request_tx
+                                .try_send((key.clone(), job.clone()))
+                                .is_ok()
+                            {
+                                self.asset_render_preview_requested.insert(key.clone());
+                            } else {
+                                self.asset_render_preview_pending.insert(key.clone(), job);
+                            }
+                        }
+                    }
+                }
+            }
+
+            let badge = RoundedRect::new(
+                rect.x0 + 5.0,
+                rect.y0 + 5.0,
+                rect.x0 + 36.0,
+                rect.y0 + 20.0,
+                3.0,
+            );
+            scene.fill(
+                Fill::NonZero,
+                Affine::IDENTITY,
+                Color::from_rgba8(14, 18, 26, 210),
+                None,
+                &badge,
+            );
+            context.draw_text(
+                scene,
+                bounds,
+                kind_tag,
+                rect.x0 + 8.0,
+                rect.y0 + 6.0,
+                9.0,
+                Color::from_rgb8(170, 206, 255),
+                None,
+            );
+
+            if card.placeable {
+                let pr = RoundedRect::new(
+                    x + card.place_rect.x0,
+                    y + card.place_rect.y0,
+                    x + card.place_rect.x1,
+                    y + card.place_rect.y1,
+                    4.0,
+                );
+                scene.fill(
+                    Fill::NonZero,
+                    Affine::IDENTITY,
+                    Color::from_rgba8(54, 114, 214, 220),
+                    None,
+                    &pr,
+                );
+                context.draw_text(
+                    scene,
+                    bounds,
+                    "+",
+                    x + card.place_rect.x0 + 5.0,
+                    y + card.place_rect.y0 + 1.0,
+                    12.0,
+                    Color::WHITE,
+                    None,
+                );
+            }
+
+            let max_chars = ((rect.width() - 10.0) / 6.8).floor().max(3.0) as usize;
+            let short_name: String = name.chars().take(max_chars).collect();
+            context.draw_text(
+                scene,
+                bounds,
+                &short_name,
+                rect.x0 + 5.0,
+                rect.y1 - 16.0,
+                10.0,
+                Color::from_rgb8(232, 236, 244),
+                None,
+            );
+
+            scene.stroke(
+                &Stroke::new(if selected { 1.6 } else { 1.0 }),
+                Affine::IDENTITY,
+                if selected {
+                    Color::from_rgb8(92, 168, 255)
+                } else {
+                    Color::from_rgb8(42, 48, 60)
+                },
+                None,
+                &rrect,
+            );
+        }
+    }
+
+    pub(crate) fn handle_asset_grid_pointer(&mut self, event: CanvasPointerEvent) -> bool {
+        if event.phase != CanvasPointerPhase::Down || self.asset_grid_width <= 0.0 {
+            return false;
+        }
+        let items = self.filtered_asset_grid_items();
+        let layout_input: Vec<(String, bool, bool)> = items
+            .iter()
+            .map(|(id, _, _, is_folder, placeable, _)| (id.clone(), *is_folder, *placeable))
+            .collect();
+        let (cards, _) =
+            compute_asset_grid_layout(self.asset_grid_width, self.asset_grid_scroll, &layout_input);
+        let pt = Point::new(event.x, event.y);
+        for card in cards {
+            if card.rect.contains(pt) {
+                self.selected_project_asset_id = Some(card.asset_id.clone());
+                if card.is_folder {
+                    self.asset_folder_id = Some(card.asset_id);
+                    self.asset_grid_scroll = 0.0;
+                } else if card.placeable && card.place_rect.contains(pt) {
+                    self.place_project_asset(&card.asset_id, false);
+                }
+                self.sync_bindings_logged();
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(crate) fn handle_asset_grid_scroll(&mut self, event: CanvasScrollEvent) -> bool {
+        if !event.delta_y.is_finite() {
+            return false;
+        }
+        let items = self.filtered_asset_grid_items();
+        let layout_input: Vec<(String, bool, bool)> = items
+            .iter()
+            .map(|(id, _, _, is_folder, placeable, _)| (id.clone(), *is_folder, *placeable))
+            .collect();
+        let (_, total_h) =
+            compute_asset_grid_layout(self.asset_grid_width.max(100.0), 0.0, &layout_input);
+        let max_scroll = (total_h - self.asset_grid_height.max(100.0)).max(0.0);
+        self.asset_grid_scroll = (self.asset_grid_scroll - event.delta_y).clamp(0.0, max_scroll);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asset_grid_layout_places_cards_in_columns() {
+        let items = vec![
+            ("a1".into(), false, true),
+            ("a2".into(), false, true),
+            ("a3".into(), false, true),
+            ("a4".into(), true, false),
+        ];
+        let (cards, total_h) = compute_asset_grid_layout(340.0, 0.0, &items);
+        assert_eq!(cards.len(), 4);
+        assert!(total_h > 80.0);
+        assert!(cards[1].rect.x0 > cards[0].rect.x0);
+        assert!(cards[3].rect.y0 > cards[0].rect.y0);
+    }
+}

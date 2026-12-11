@@ -1,0 +1,147 @@
+component MaskProperties() {
+  If(selected_layer) {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    HStack(spacing: 5, align_items: center) {
+      Caption("{t.sec_mask}")
+      Spacer
+      Button("{t.path_lbl}", action: mask_path_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked || !has_layer_masks)
+      Button("{t.mask_rect}", action: add_rect_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      Button("{t.mask_ellipse}", action: add_ellipse_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      If(has_layer_masks) {
+        Button("{t.mask_invert}", action: invert_selected_layer_masks, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Invert All Masks")
+        IconButton("trash", action: clear_selected_layer_masks, tone: destructive, size: small, disabled: selected_layer_locked).tooltip("Clear All Masks")
+      }
+    }
+    Wrap(item_spacing: 5, line_spacing: 4) {
+      Button("{t.auto_trace}", action: auto_trace_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+      If(selected_layer_locked) { Caption("{mask_auto_trace_threshold}") } else { DragValue(mask_auto_trace_threshold, min: 0.05, max: 0.95, action: mask_auto_trace_threshold_changed, compact: compact) }
+      Button("{t.mask_caf_fill}", action: content_aware_fill_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked || !has_layer_masks)
+      If(selected_layer_locked) {
+        Caption("{mask_caf_mode}")
+      } else {
+        Select(mask_caf_mode, action: select_mask_caf_mode) {
+          Option("オブジェクト", "{t.mask_object}")
+          Option("表面", "{t.mask_surface}")
+          Option("エッジブレンド", "{t.edge_blend}")
+        }
+      }
+    }
+    If(has_layer_masks) {
+      ForEach(layer_masks, mask, key: id, height: 150, row_height: 54, overscan: 4) {
+        HStack(spacing: 4, align_items: center) {
+          Button("{mask.name}", action: select_mask, tone: ghost, size: small, disabled: selected_layer_locked)
+          Caption("{mask.mode}")
+          If(mask.enabled) { Button("{t.mask_show}", action: toggle_mask_enabled, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.off}", action: toggle_mask_enabled, tone: ghost, size: small, disabled: selected_layer_locked) }
+          Button("{t.mask_delete}", action: remove_mask, tone: destructive, size: small, disabled: selected_layer_locked)
+        }
+      }
+      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.opt_name}") } If(selected_layer_locked) { Caption("{selected_mask_name}") } else { TextField(selected_mask_name, "Mask 1", action: mask_name_changed) } }
+      HStack(spacing: 5, align_items: center) {
+        Caption("{t.ws_layer_style}")
+        If(selected_layer_locked) {
+          Caption("{mask_mode_label}")
+        } else {
+          Select(mask_mode_label, action: select_mask_mode) {
+            Option("加算", "{t.mask_mode_add}")
+            Option("減算", "{t.mask_mode_subtract}")
+            Option("交差", "{t.mask_mode_intersect}")
+            Option("明るく", "{t.bm_lighten}")
+            Option("暗く", "{t.bm_darken}")
+            Option("差分", "{t.mask_mode_difference}")
+            Option("なし", "{t.none_lbl}")
+          }
+        }
+        Button("{t.mask_invert}", action: toggle_mask_inverted, tone: ghost, size: small, disabled: selected_layer_locked)
+      }
+      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_feather}") } If(selected_layer_locked) { Caption("{mask_feather}") } else { TextField(mask_feather, "0", action: mask_feather_changed) } Caption("px") IconButton("diamond", action: mask_feather_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
+      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_opacity}") } If(selected_layer_locked) { Caption("{mask_opacity}") } else { TextField(mask_opacity, "100", action: mask_opacity_changed) } Caption("%") IconButton("diamond", action: mask_opacity_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
+      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_expansion}") } If(selected_layer_locked) { Caption("{mask_expansion}") } else { TextField(mask_expansion, "0", action: mask_expansion_changed) } Caption("px") IconButton("diamond", action: mask_expansion_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
+      Caption("{t.mask_canvas_hint}")
+    } else {
+      Caption("{t.mask_add_hint}")
+    }
+  } } }
+  } else {
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { Caption("{t.mask_pick_hint}") } }
+  }
+}
+
+component LayerOptionsProperties() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    Caption("{t.sec_layer_switches}")
+    Wrap(item_spacing: 4, line_spacing: 4) {
+      If(layer_preserve_transparency) { Button("{t.preserve_transparency}", action: toggle_preserve_transparency, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.preserve_transparency}", action: toggle_preserve_transparency, tone: ghost, size: small, disabled: selected_layer_locked) }
+      If(layer_effects_enabled) { Button("{t.fx_enabled}", action: toggle_layer_effects, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.fx_disabled}", action: toggle_layer_effects, tone: ghost, size: small, disabled: selected_layer_locked) }
+    }
+    Wrap(item_spacing: 4, line_spacing: 4) {
+      Button("{t.guide_layer}", action: toggle_guide_layer, tone: ghost, size: small, disabled: selected_layer_locked)
+      Button("{t.shy_lbl}", action: toggle_shy_layer, tone: ghost, size: small, disabled: selected_layer_locked)
+      If(selected_is_video) { If(layer_frame_blending) { Button("{t.frame_interp_on}", action: toggle_frame_blending, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.frame_interp_off}", action: toggle_frame_blending, tone: ghost, size: small, disabled: selected_layer_locked) } }
+    }
+    Wrap(item_spacing: 4, line_spacing: 4) {
+      If(layer_motion_blur) { Button("{t.motion_blur}", action: toggle_selected_layer_motion_blur, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.motion_blur}", action: toggle_selected_layer_motion_blur, tone: ghost, size: small, disabled: selected_layer_locked) }
+      Caption("{t.use_comp_shutter}")
+    }
+    Wrap(item_spacing: 5, line_spacing: 3) {
+      Caption("{t.auto_orient}")
+      If(selected_layer_locked) {
+        HStack(spacing: 5, align_items: center) {
+          Caption("{layer_auto_orient_label}")
+          Caption("{t.label_prefix} {layer_label_color_label}")
+        }
+      } else {
+        Wrap(item_spacing: 5, line_spacing: 3) {
+          Select(layer_auto_orient_label, action: select_auto_orient) {
+            Option("なし", "{t.none_lbl}")
+            Option("パスに沿う", "{t.mask_follow_path}")
+            Option("点を向く", "{t.point_at}")
+          }
+          Select(layer_label_color_label, action: select_layer_label_color) {
+            Option("なし", "{t.none_lbl}")
+            Option("赤", "{t.lbl_red}")
+            Option("黄", "{t.lbl_yellow}")
+            Option("水色", "{t.lbl_aqua}")
+            Option("桃", "{t.lbl_pink}")
+            Option("藤", "{t.lbl_lavender}")
+            Option("橙", "{t.lbl_peach}")
+            Option("緑", "{t.lbl_green}")
+            Option("青", "{t.lbl_blue}")
+            Option("紫", "{t.lbl_purple}")
+          }
+        }
+      }
+    }
+    If(layer_auto_orient_label == "点を向く") {
+      HStack(spacing: 5, align_items: center) {
+        Caption("{t.look_at}")
+        If(selected_layer_locked) { Caption("{layer_auto_orient_point_x}") } else { TextField(layer_auto_orient_point_x, "960", action: auto_orient_point_x_changed) }
+        If(selected_layer_locked) { Caption("{layer_auto_orient_point_y}") } else { TextField(layer_auto_orient_point_y, "540", action: auto_orient_point_y_changed) }
+      }
+    }
+  } } }
+}
+
+component LayerMarkerProperties() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    HStack(spacing: 5, align_items: center) {
+      Caption("{t.sec_layer_markers}")
+      Spacer
+      Button("{t.btn_playhead}", action: add_layer_marker, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
+    }
+    If(has_layer_markers) {
+      Wrap(item_spacing: 4, line_spacing: 4) {
+        ForEach(layer_markers, marker, key: id) {
+          Button("{marker.time} · {marker.label}", action: go_layer_marker, tone: ghost, size: small)
+        }
+      }
+      If(has_selected_layer_marker) {
+        HStack(spacing: 5, align_items: center) {
+          If(selected_layer_locked) { Caption("{layer_marker_label}") } else { TextField(layer_marker_label, "{t.marker_name}", action: layer_marker_label_changed) }
+          Button("{t.mask_delete}", action: remove_layer_marker, tone: destructive, size: small, disabled: selected_layer_locked)
+        }
+      } else { Caption("{t.marker_pick_hint}") }
+    } else {
+      Caption("{t.markers_hint}")
+    }
+  } } }
+}

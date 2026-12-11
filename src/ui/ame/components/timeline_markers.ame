@@ -1,0 +1,75 @@
+component TimelineMarkers() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(4) { VStack(spacing: 4) {
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      Wrap(item_spacing: 4, line_spacing: 4) {
+        Caption("{t.comp_markers}")
+        Button("{t.btn_playhead}", action: add_timeline_marker, tone: ghost, size: small).tooltip("{t.cmd_add_comp_marker}")
+        Button("120 BPM", action: generate_bpm_markers_120, tone: ghost, size: small).tooltip("Generate 120 BPM Beat Markers")
+        If(has_timeline_markers) {
+          Wrap(item_spacing: 4, line_spacing: 4) {
+            IconButton("step_prev", action: prev_timeline_marker, tone: ghost, size: small).tooltip("{t.cmd_jump_prev_marker}")
+            IconButton("step_next", action: next_timeline_marker, tone: ghost, size: small).tooltip("{t.cmd_jump_next_marker}")
+            IconButton("trash", action: clear_comp_markers, tone: destructive, size: small).tooltip("{t.cmd_clear_comp_markers}")
+            If(has_selected_timeline_marker) {
+              HStack(spacing: 4, align_items: center) {
+                MinWidth(110) { MaxWidth(190) { TextField(timeline_marker_label, "{t.marker_name}", action: timeline_marker_label_changed) } }
+                MinWidth(56) { MaxWidth(72) { TextField(timeline_marker_frame, "{t.frame_lbl}", action: timeline_marker_frame_changed) } }
+                Button("{t.delete_lbl}", action: remove_timeline_marker, tone: destructive, size: small)
+              }
+            } else { Caption("{t.marker_pick_hint}") }
+          }
+        }
+      }
+    }
+    If(has_timeline_markers) {
+      HorizontalVirtualList(timeline_markers, marker, key: id, width: 280, height: 32, item_width: auto, overscan: 4) {
+        If(marker.selected) { Button("{marker.time}  {marker.label}", action: go_timeline_marker, tone: primary, size: small) } else { Button("{marker.time}  {marker.label}", action: go_timeline_marker, tone: ghost, size: small) }
+      }
+    } else { Caption("{t.no_markers_hint}") }
+  } } }
+}
+
+component LayerMarkerTrackList() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(4) { VStack(spacing: 4) {
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 5, align_items: center) {
+        Caption("{t.tmk_edit_layer}")
+        Spacer
+        If(selected_layer) { Button("{t.btn_playhead}", action: add_layer_marker, tone: ghost, size: small, disabled: selected_layer_locked) } else { Caption("{t.tmk_pick_layer}") }
+      }
+    }
+    If(has_timeline_layers) {
+      ForEach(timeline_layers, layer, key: id, height: 200, row_height: 52, overscan: 5) {
+            HStack(spacing: 5, align_items: center) {
+              If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small) } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small) }
+              Caption("{layer.kind_label}")
+              Spacer
+              If(layer.selected) { Caption("{t.selected_now}") }
+            }
+      }
+    } else {
+      Caption("{t.no_layer_markers_hint}")
+    }
+    Spacer
+    HStack(spacing: 5) {
+      Caption("{t.sel_layer_markers}")
+      Spacer
+      If(has_layer_markers) { Caption("{t.marker_go_playhead}") }
+    }
+    If(has_layer_markers) {
+      HorizontalVirtualList(layer_markers, marker, key: id, width: 280, height: 32, item_width: auto, overscan: 4) {
+        If(marker.selected) { Button("{marker.time} · {marker.label}", action: go_layer_marker, tone: primary, size: small) } else { Button("{marker.time} · {marker.label}", action: go_layer_marker, tone: ghost, size: small) }
+      }
+      If(has_selected_layer_marker) {
+        HStack(spacing: 5, align_items: center) {
+          If(selected_layer_locked) { Caption("{layer_marker_label}") } else { TextField(layer_marker_label, "{t.marker_name}", action: layer_marker_label_changed) }
+          MaxWidth(82) { If(selected_layer_locked) { Caption("{layer_marker_frame}") } else { TextField(layer_marker_frame, "{t.frame_lbl}", action: layer_marker_frame_changed) } }
+          Button("{t.delete_lbl}", action: remove_layer_marker, tone: destructive, size: small, disabled: selected_layer_locked)
+        }
+      } else { Caption("{t.marker_pick_hint}") }
+    } else {
+      Caption("{t.sel_layer_no_markers}")
+    }
+  } } }
+}
+

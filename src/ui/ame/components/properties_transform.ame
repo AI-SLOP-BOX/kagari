@@ -1,0 +1,166 @@
+component TransformProperties() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(4) { VStack(spacing: 3) {
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 4, align_items: center) {
+        Text("{t.transform_title}", size: 12).weight(semibold)
+        Spacer
+        If(selected_layer_locked) {
+          Caption("🔒")
+        } else {
+          IconButton("maximize", action: fit_to_comp, tone: ghost, size: small).tooltip("{t.cmd_fit_to_comp}")
+          If(wide) {
+            Button("Anc", action: center_anchor_point, tone: ghost, size: small).tooltip("{t.cmd_center_anchor}")
+          }
+          IconButton("refresh", action: reset_layer_transform, tone: ghost, size: small).tooltip("{t.cmd_reset_transform}")
+        }
+      }
+    }
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") { VStack(spacing: 2) {
+      HStack(spacing: 4, align_items: center) {
+        MinWidth(56) { Caption("{t.pos_xy}") }
+        If(selected_layer_locked) { Caption("{position_x} , {position_y}") }
+        Spacer
+        IconButton("diamond", action: keyframe_position_2d, tone: ghost, size: small, disabled: selected_layer_locked)
+      }
+      If(!selected_layer_locked) {
+        VStack(spacing: 2) {
+          If(narrow) {
+            DragValue(position_x, min: -100000.0, max: 100000.0, action: position_x_changed, compact: true)
+            DragValue(position_y, min: -100000.0, max: 100000.0, action: position_y_changed, compact: true)
+          } else {
+            HStack(spacing: 4, align_items: center) { Caption("X") Grow(1) { DragValue(position_x, min: -100000.0, max: 100000.0, action: position_x_changed, compact: true) } }
+            HStack(spacing: 4, align_items: center) { Caption("Y") Grow(1) { DragValue(position_y, min: -100000.0, max: 100000.0, action: position_y_changed, compact: true) } }
+          }
+        }
+      }
+      HStack(spacing: 4, align_items: center) {
+        MinWidth(56) { Caption("{t.anchor_xy}") }
+        If(selected_layer_locked) { Caption("{anchor_x} , {anchor_y}") }
+        Spacer
+        IconButton("diamond", action: keyframe_anchor_point, tone: ghost, size: small, disabled: selected_layer_locked)
+      }
+      If(!selected_layer_locked) {
+        VStack(spacing: 2) {
+          If(narrow) {
+            DragValue(anchor_x, min: -100000.0, max: 100000.0, action: anchor_x_changed, compact: true)
+            DragValue(anchor_y, min: -100000.0, max: 100000.0, action: anchor_y_changed, compact: true)
+          } else {
+            HStack(spacing: 4, align_items: center) { Caption("X") Grow(1) { DragValue(anchor_x, min: -100000.0, max: 100000.0, action: anchor_x_changed, compact: true) } }
+            HStack(spacing: 4, align_items: center) { Caption("Y") Grow(1) { DragValue(anchor_y, min: -100000.0, max: 100000.0, action: anchor_y_changed, compact: true) } }
+          }
+        }
+      }
+    } }
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") { VStack(spacing: 3) {
+      HStack(spacing: 4, align_items: center) {
+        MinWidth(56) { Caption("{t.scale_pct}") }
+        If(selected_layer_locked) { Caption("{scale_x}% × {scale_y}%") }
+        Spacer
+        IconButton("diamond", action: keyframe_scale_2d, tone: ghost, size: small, disabled: selected_layer_locked)
+      }
+      If(!selected_layer_locked) {
+        VStack(spacing: 2) {
+          If(narrow) {
+            DragValue(scale_x, min: 0.1, max: 1000.0, action: scale_x_changed, compact: true)
+            DragValue(scale_y, min: 0.1, max: 1000.0, action: scale_y_changed, compact: true)
+          } else {
+            HStack(spacing: 4, align_items: center) { Caption("X") Grow(1) { DragValue(scale_x, min: 0.1, max: 1000.0, action: scale_x_changed, compact: true) } }
+            HStack(spacing: 4, align_items: center) { Caption("Y") Grow(1) { DragValue(scale_y, min: 0.1, max: 1000.0, action: scale_y_changed, compact: true) } }
+          }
+        }
+      }
+      HStack(spacing: 4, align_items: center) {
+        Caption("{t.rotation_deg}")
+        Spacer
+        IconButton("diamond", action: keyframe_rotation_2d, tone: ghost, size: small, disabled: selected_layer_locked)
+      }
+      If(selected_layer_locked) { Caption("{rotation_degrees}°") } else { DragValue(rotation_degrees, min: -36000.0, max: 36000.0, action: rotation_changed, compact: true) }
+      HStack(spacing: 4, align_items: center) {
+        Caption("{t.opacity_pct}")
+        Spacer
+        IconButton("diamond", action: keyframe_opacity, tone: ghost, size: small, disabled: selected_layer_locked)
+      }
+      If(selected_layer_locked) { Caption("{opacity}%") } else { DragValue(opacity, min: 0.0, max: 100.0, action: opacity_changed, compact: true) }
+    } }
+  } } }
+}
+
+component LayerConstraintsProperties() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { VStack(spacing: 4) {
+    Caption("{t.resize_follow}")
+    VStack(spacing: 2) {
+      Caption("{t.h_dir}")
+      If(selected_layer_locked) {
+        Caption("{layer_constraint_horizontal}")
+      } else {
+        Select(layer_constraint_horizontal, action: select_constraint_horizontal) {
+          Option("左固定", "{t.opt_left}")
+          Option("中央固定", "{t.opt_center}")
+          Option("右固定", "{t.opt_right}")
+          Option("幅に比例", "{t.fit_proportional}")
+        }
+      }
+    }
+    VStack(spacing: 2) {
+      Caption("{t.v_dir}")
+      If(selected_layer_locked) {
+        Caption("{layer_constraint_vertical}")
+      } else {
+        Select(layer_constraint_vertical, action: select_constraint_vertical) {
+          Option("上固定", "{t.opt_top}")
+          Option("中央固定", "{t.opt_center}")
+          Option("下固定", "{t.opt_bottom}")
+          Option("高さに比例", "{t.fit_proportional}")
+        }
+      }
+    }
+    Caption("{t.resize_follow_hint}")
+  } }
+}
+
+component Transform3DProperties() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 4, align_items: center) {
+        Text("{t.pt_3d_title}", size: 12).weight(semibold)
+        Spacer
+        If(!selected_layer_locked) {
+          IconButton("refresh", action: reset_selected_layer_3d_transform, tone: ghost, size: small).tooltip("Reset 3D Transform")
+        }
+      }
+    }
+    HStack(spacing: 4, align_items: center) { Caption("{t.pt_position}") Spacer IconButton("diamond", action: keyframe_position_3d, tone: ghost, size: small, disabled: selected_layer_locked) }
+    VStack(spacing: 3) {
+      HStack(spacing: 4, align_items: center) { Caption("X") If(selected_layer_locked) { Caption("{position_3d_x}") } else { Grow(1) { DragValue(position_3d_x, min: -100000.0, max: 100000.0, action: position_3d_x_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("Y") If(selected_layer_locked) { Caption("{position_3d_y}") } else { Grow(1) { DragValue(position_3d_y, min: -100000.0, max: 100000.0, action: position_3d_y_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("Z") If(selected_layer_locked) { Caption("{position_3d_z}") } else { Grow(1) { DragValue(position_3d_z, min: -100000.0, max: 100000.0, action: position_3d_z_changed, compact: compact) } } }
+    }
+    HStack(spacing: 4, align_items: center) { Caption("{t.rotation_deg2}") Spacer IconButton("diamond", action: keyframe_rotation_3d, tone: ghost, size: small, disabled: selected_layer_locked) }
+    VStack(spacing: 3) {
+      HStack(spacing: 4, align_items: center) { Caption("X") If(selected_layer_locked) { Caption("{rotation_3d_x}") } else { Grow(1) { DragValue(rotation_3d_x, min: -36000.0, max: 36000.0, action: rotation_3d_x_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("Y") If(selected_layer_locked) { Caption("{rotation_3d_y}") } else { Grow(1) { DragValue(rotation_3d_y, min: -36000.0, max: 36000.0, action: rotation_3d_y_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("Z") If(selected_layer_locked) { Caption("{rotation_3d_z}") } else { Grow(1) { DragValue(rotation_3d_z, min: -36000.0, max: 36000.0, action: rotation_3d_z_changed, compact: compact) } } }
+    }
+    HStack(spacing: 4, align_items: center) { Caption("{t.pt_scale_pct}") Spacer IconButton("diamond", action: keyframe_scale_3d, tone: ghost, size: small, disabled: selected_layer_locked) }
+    VStack(spacing: 3) {
+      HStack(spacing: 4, align_items: center) { Caption("X") If(selected_layer_locked) { Caption("{scale_3d_x}") } else { Grow(1) { DragValue(scale_3d_x, min: 0.1, max: 1000.0, action: scale_3d_x_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("Y") If(selected_layer_locked) { Caption("{scale_3d_y}") } else { Grow(1) { DragValue(scale_3d_y, min: 0.1, max: 1000.0, action: scale_3d_y_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("Z") If(selected_layer_locked) { Caption("{scale_3d_z}") } else { Grow(1) { DragValue(scale_3d_z, min: 0.1, max: 1000.0, action: scale_3d_z_changed, compact: compact) } } }
+    }
+    Caption("{t.material_lighting}")
+    VStack(spacing: 3) {
+      HStack(spacing: 4, align_items: center) { Caption("{t.light_ambient}") If(selected_layer_locked) { Caption("{material_ambient}") } else { Grow(1) { DragValue(material_ambient, min: 0.0, max: 1.0, action: material_ambient_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("{t.pt_diffuse}") If(selected_layer_locked) { Caption("{material_diffuse}") } else { Grow(1) { DragValue(material_diffuse, min: 0.0, max: 1.0, action: material_diffuse_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("{t.pt_specular}") If(selected_layer_locked) { Caption("{material_specular}") } else { Grow(1) { DragValue(material_specular, min: 0.0, max: 1.0, action: material_specular_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("{t.sharpness}") If(selected_layer_locked) { Caption("{material_specular_exponent}") } else { Grow(1) { DragValue(material_specular_exponent, min: 1.0, max: 256.0, action: material_specular_exponent_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("{t.pt_emission}") If(selected_layer_locked) { Caption("{material_emission}") } else { Grow(1) { DragValue(material_emission, min: 0.0, max: 1.0, action: material_emission_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("{t.pt_metalness}") If(selected_layer_locked) { Caption("{material_metalness}") } else { Grow(1) { DragValue(material_metalness, min: 0.0, max: 1.0, action: material_metalness_changed, compact: compact) } } }
+      HStack(spacing: 4, align_items: center) { Caption("{t.pt_transmission_pct}") If(selected_layer_locked) { Caption("{material_light_transmission}") } else { Grow(1) { DragValue(material_light_transmission, min: 0.0, max: 100.0, action: material_light_transmission_changed, compact: compact) } } }
+    }
+    Wrap(item_spacing: 4, line_spacing: 4) {
+      If(material_cast_shadows) { Button("{t.cast_shadows}", action: toggle_material_cast_shadows, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.cast_shadows}", action: toggle_material_cast_shadows, tone: ghost, size: small, disabled: selected_layer_locked) }
+      If(material_accepts_shadows) { Button("{t.receive_shadows}", action: toggle_material_accepts_shadows, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.receive_shadows}", action: toggle_material_accepts_shadows, tone: ghost, size: small, disabled: selected_layer_locked) }
+      If(material_accepts_lights) { Button("{t.receive_lights}", action: toggle_material_accepts_lights, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.receive_lights}", action: toggle_material_accepts_lights, tone: ghost, size: small, disabled: selected_layer_locked) }
+    }
+  } } }
+}
