@@ -195,7 +195,7 @@ component EffectPanel() {
         If(has_selected_effect_color) {
           Wrap(item_spacing: 5, line_spacing: 2) {
             MinWidth(72) { Caption("{t.fx_cat_color}") }
-            If(selected_layer_locked) { Caption("{selected_effect_color}") } else { ColorPicker(selected_effect_color, action: effect_color_changed) }
+            If(selected_layer_locked) { Caption("{selected_effect_color}") } else { ColorPicker(selected_effect_color, action: effect_color_changed).a11y_label("{t.fx_cat_color}") }
           }
         }
       }

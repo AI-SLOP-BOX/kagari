@@ -140,7 +140,7 @@ component CompositionColorSettings() {
       Caption("{t.shutter_angle_lbl}")
       MaxWidth(58) { TextField(composition_shutter_angle, "180", action: composition_shutter_angle_changed) }
       Caption("{t.comp_bg}")
-      ColorPicker(composition_background, action: composition_background_changed)
+      ColorPicker(composition_background, action: composition_background_changed).a11y_label("{t.comp_bg}")
       Select(composition_bit_depth, action: select_composition_bit_depth) {
         Option("8 bpc", "8 bpc")
         Option("16 bpc", "16 bpc")

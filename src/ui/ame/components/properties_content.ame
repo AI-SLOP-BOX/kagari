@@ -23,7 +23,7 @@ component LightProperties() {
         Option("平行光", "{t.light_parallel}")
       }
     }
-    Wrap(item_spacing: 4, line_spacing: 2) { Caption("{t.color}") If(selected_layer_locked) { Caption("{selected_light_color}") } else { ColorPicker(selected_light_color, action: selected_light_color_changed) } }
+    Wrap(item_spacing: 4, line_spacing: 2) { Caption("{t.color}") If(selected_layer_locked) { Caption("{selected_light_color}") } else { ColorPicker(selected_light_color, action: selected_light_color_changed).a11y_label("{t.color}") } }
     HStack(spacing: 4, align_items: center) { Caption("{t.intensity_lbl}") If(selected_layer_locked) { Caption("{selected_light_intensity}") } else { DragValue(selected_light_intensity, min: 0.0, max: 500.0, action: selected_light_intensity_changed, compact: compact) } Caption("%") IconButton("diamond", action: keyframe_light_intensity, tone: ghost, size: small, disabled: selected_layer_locked) }
     If(selected_light_is_spot) {
       HStack(spacing: 4, align_items: center) { Caption("{t.light_cone_angle}") If(selected_layer_locked) { Caption("{selected_light_cone_angle}") } else { DragValue(selected_light_cone_angle, min: 0.0, max: 180.0, action: selected_light_cone_angle_changed, compact: compact) } Caption("°") }
@@ -73,7 +73,7 @@ component TextProperties() {
       If(text_font_search != "") { Caption("{t.no_font_match}") }
     }
     HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.size_short}") } Grow(1) { If(selected_layer_locked) { Caption("{text_font_size}") } else { TextField(text_font_size, "48", action: text_font_size_changed) } } }
-    Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.text_color}") } If(selected_layer_locked) { Caption("{text_color}") } else { ColorPicker(text_color, action: text_color_changed) } }
+    Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.text_color}") } If(selected_layer_locked) { Caption("{text_color}") } else { ColorPicker(text_color, action: text_color_changed).a11y_label("{t.text_color}") } }
     HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.tracking}") } Grow(1) { If(selected_layer_locked) { Caption("{text_tracking}") } else { TextField(text_tracking, "0", action: text_tracking_changed) } } Caption("px") }
     HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.leading}") } Grow(1) { If(selected_layer_locked) { Caption("{text_leading}") } else { TextField(text_leading, "1.2", action: text_leading_changed) } } Caption("×") }
     HStack(spacing: 5, align_items: center) {
@@ -83,7 +83,7 @@ component TextProperties() {
       If(text_align_right) { Button("{t.opt_right}", action: text_align_right, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.opt_right}", action: text_align_right, tone: ghost, size: small, disabled: selected_layer_locked) }
     }
     HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.stroke_lbl}") } Grow(1) { If(selected_layer_locked) { Caption("{text_stroke_width}") } else { TextField(text_stroke_width, "0", action: text_stroke_width_changed) } } Caption("px") }
-    Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.edge_color}") } If(selected_layer_locked) { Caption("{text_stroke_color}") } else { ColorPicker(text_stroke_color, action: text_stroke_color_changed) } }
+    Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.edge_color}") } If(selected_layer_locked) { Caption("{text_stroke_color}") } else { ColorPicker(text_stroke_color, action: text_stroke_color_changed).a11y_label("{t.edge_color}") } }
     Wrap(item_spacing: 4, line_spacing: 2) {
       MinWidth(72) { Caption("{t.style_lbl}") }
       If(text_faux_bold) { Button("B", action: toggle_text_faux_bold, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("B", action: toggle_text_faux_bold, tone: ghost, size: small, disabled: selected_layer_locked) }
@@ -282,11 +282,11 @@ component ShapeProperties() {
       }
     }
     If(selected_shape_solid) {
-      Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.fill_color}") } If(selected_layer_locked) { Caption("{shape_color}") } else { ColorPicker(shape_color, action: shape_color_changed) } }
+      Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.fill_color}") } If(selected_layer_locked) { Caption("{shape_color}") } else { ColorPicker(shape_color, action: shape_color_changed).a11y_label("{t.fill_color}") } }
     }
     If(selected_shape_gradient) {
-      Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.grad_start_color}") } If(selected_layer_locked) { Caption("{shape_gradient_start_color}") } else { ColorPicker(shape_gradient_start_color, action: shape_gradient_start_color_changed) } }
-      Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.grad_end_color}") } If(selected_layer_locked) { Caption("{shape_gradient_end_color}") } else { ColorPicker(shape_gradient_end_color, action: shape_gradient_end_color_changed) } }
+      Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.grad_start_color}") } If(selected_layer_locked) { Caption("{shape_gradient_start_color}") } else { ColorPicker(shape_gradient_start_color, action: shape_gradient_start_color_changed).a11y_label("{t.grad_start_color}") } }
+      Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.grad_end_color}") } If(selected_layer_locked) { Caption("{shape_gradient_end_color}") } else { ColorPicker(shape_gradient_end_color, action: shape_gradient_end_color_changed).a11y_label("{t.grad_end_color}") } }
       If(shape_fill_type_label == "線形グラデーション") {
         HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.angle}") } Grow(1) { If(selected_layer_locked) { Caption("{shape_gradient_angle}") } else { TextField(shape_gradient_angle, "0", action: shape_gradient_angle_changed) } } Caption("°") }
       }
@@ -295,7 +295,7 @@ component ShapeProperties() {
       }
       Caption("{t.gradient_center_hint}")
     }
-    Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.stroke_color}") } If(selected_layer_locked) { Caption("{shape_stroke_color}") } else { ColorPicker(shape_stroke_color, action: shape_stroke_color_changed) } }
+    Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.stroke_color}") } If(selected_layer_locked) { Caption("{shape_stroke_color}") } else { ColorPicker(shape_stroke_color, action: shape_stroke_color_changed).a11y_label("{t.stroke_color}") } }
     HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.stroke_width}") } Grow(1) { If(selected_layer_locked) { Caption("{shape_stroke_width}") } else { TextField(shape_stroke_width, "0", action: shape_stroke_width_changed) } } Caption("px") }
     HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.extrusion_lbl}") } Grow(1) { If(selected_layer_locked) { Caption("{shape_extrusion_depth}") } else { TextField(shape_extrusion_depth, "0", action: shape_extrusion_depth_changed) } } Caption("px") }
     HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.bevel_lbl}") } Grow(1) { If(selected_layer_locked) { Caption("{shape_bevel_depth}") } else { TextField(shape_bevel_depth, "0", action: shape_bevel_depth_changed) } } Caption("px") }
@@ -333,7 +333,7 @@ component ShapeProperties() {
 component SolidProperties() {
   Padding(4) { VStack(spacing: 4) {
     Caption("{t.sec_solid}")
-    Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.color}") } If(selected_layer_locked) { Caption("{solid_color}") } else { ColorPicker(solid_color, action: solid_color_changed) } }
+    Wrap(item_spacing: 5, line_spacing: 2) { MinWidth(72) { Caption("{t.color}") } If(selected_layer_locked) { Caption("{solid_color}") } else { ColorPicker(solid_color, action: solid_color_changed).a11y_label("{t.color}") } }
     Caption("{t.solid_hint}")
   } }
 }

@@ -135,7 +135,7 @@ component LayerStylesProperties() {
               If(selected_layer_locked) {
                 Caption("{parameter.value}")
               } else {
-                ColorPicker(parameter.value, action: layer_style_parameter_changed)
+                ColorPicker(parameter.value, action: layer_style_parameter_changed).a11y_label("{parameter.label}")
               }
             }
             Caption("{parameter.unit}")
