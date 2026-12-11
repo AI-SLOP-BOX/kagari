@@ -351,6 +351,14 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("kagari_hirari_ipc_test_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
+        struct CacheAndDirGuard(std::path::PathBuf);
+        impl Drop for CacheAndDirGuard {
+            fn drop(&mut self) {
+                worker_ipc::clear_worker_cache();
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup_guard = CacheAndDirGuard(dir.clone());
         let mock_worker = dir.join("mock_worker.py");
         let py = r#"#!/usr/bin/env python3
 import mmap, os, struct, sys

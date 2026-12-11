@@ -97,6 +97,16 @@ const MAP_SHARED: i32 = 1;
 const MAP_FAILED: *mut c_void = !0usize as *mut c_void;
 
 #[cfg(unix)]
+fn set_cloexec(fd: i32) {
+    unsafe {
+        let flags = fcntl(fd, F_GETFD);
+        if flags >= 0 {
+            let _ = fcntl(fd, F_SETFD, flags | 1);
+        }
+    }
+}
+
+#[cfg(unix)]
 fn clear_cloexec(fd: i32) {
     unsafe {
         let flags = fcntl(fd, F_GETFD);
@@ -112,6 +122,8 @@ fn make_pipe() -> Option<(OwnedFd, OwnedFd)> {
     if unsafe { pipe(fds.as_mut_ptr()) } != 0 {
         return None;
     }
+    set_cloexec(fds[0]);
+    set_cloexec(fds[1]);
     unsafe { Some((OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1]))) }
 }
 
@@ -325,6 +337,15 @@ impl Drop for WorkerDspHost {
 #[allow(clippy::type_complexity)]
 static WORKER_CACHE: OnceLock<Mutex<HashMap<(String, String, u32), WorkerDspHost>>> =
     OnceLock::new();
+
+#[cfg(all(unix, test))]
+pub(super) fn clear_worker_cache() {
+    if let Some(cache) = WORKER_CACHE.get() {
+        if let Ok(mut guard) = cache.lock() {
+            guard.clear();
+        }
+    }
+}
 
 #[cfg(unix)]
 pub(super) fn process_external_slot_via_worker(
