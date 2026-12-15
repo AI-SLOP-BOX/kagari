@@ -580,9 +580,9 @@
   bind text_animator_expression: String = "";
   bind has_text_animator_parameters: Bool = false;
   bind text_animator_parameters: List<EffectParameter> = [];
-  bind shape_width: String = "100";
-  bind shape_height: String = "100";
-  bind shape_corner_radius: String = "0";
+  bind shape_width: Float = 100.0;
+  bind shape_height: Float = 100.0;
+  bind shape_corner_radius: Float = 0.0;
   bind shape_color: String = "#FF6B1A";
   bind shape_fill_type_label: String = "単色";
   bind shape_gradient_start_color: String = "#FF6B1A";
@@ -590,9 +590,9 @@
   bind shape_gradient_angle: String = "0";
   bind shape_gradient_radius: String = "960";
   bind shape_trim_enabled: Bool = false;
-  bind shape_trim_start: String = "0";
-  bind shape_trim_end: String = "100";
-  bind shape_trim_offset: String = "0";
+  bind shape_trim_start: Float = 0.0;
+  bind shape_trim_end: Float = 100.0;
+  bind shape_trim_offset: Float = 0.0;
   bind shape_repeater_enabled: Bool = false;
   bind shape_repeater_copies: String = "3";
   bind shape_repeater_x: String = "100";
@@ -604,7 +604,7 @@
   bind shape_repeater_end_opacity: String = "100";
   bind shape_repeater_composite_below: Bool = true;
   bind shape_stroke_color: String = "#FFFFFF";
-  bind shape_stroke_width: String = "0";
+  bind shape_stroke_width: Float = 0.0;
   bind shape_extrusion_depth: String = "0";
   bind shape_bevel_depth: String = "0";
   bind selected_is_star: Bool = false;

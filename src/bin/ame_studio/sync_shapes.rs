@@ -314,14 +314,8 @@ impl KagariStudio {
                 0.0,
             ),
         ] {
-            self.ui.set_binding(
-                name,
-                Value::String(
-                    value
-                        .map(|value| format!("{value:.1}"))
-                        .unwrap_or_else(|| fallback.to_string()),
-                ),
-            )?;
+            self.ui
+                .set_binding(name, Value::Float(f64::from(value.unwrap_or(fallback))))?;
         }
         self.ui.set_binding(
             "shape_repeater_enabled",
@@ -393,28 +387,24 @@ impl KagariStudio {
         for (name, value) in [
             (
                 "shape_width",
-                shape_properties
-                    .as_ref()
-                    .and_then(|shape| shape.0)
-                    .map(|value| format!("{value:.2}"))
-                    .unwrap_or_else(|| "100".to_owned()),
+                f64::from(shape_properties.as_ref().and_then(|s| s.0).unwrap_or(100.0)),
             ),
             (
                 "shape_height",
-                shape_properties
-                    .as_ref()
-                    .and_then(|shape| shape.1)
-                    .map(|value| format!("{value:.2}"))
-                    .unwrap_or_else(|| "100".to_owned()),
+                f64::from(shape_properties.as_ref().and_then(|s| s.1).unwrap_or(100.0)),
             ),
             (
                 "shape_corner_radius",
-                shape_properties
-                    .as_ref()
-                    .and_then(|shape| shape.2)
-                    .map(|value| format!("{value:.2}"))
-                    .unwrap_or_else(|| "0".to_owned()),
+                f64::from(shape_properties.as_ref().and_then(|s| s.2).unwrap_or(0.0)),
             ),
+            (
+                "shape_stroke_width",
+                f64::from(shape_properties.as_ref().map(|s| s.7).unwrap_or(0.0)),
+            ),
+        ] {
+            self.ui.set_binding(name, Value::Float(value))?;
+        }
+        for (name, value) in [
             (
                 "shape_color",
                 shape_properties
@@ -428,13 +418,6 @@ impl KagariStudio {
                     .as_ref()
                     .map(|shape| shape.6.clone())
                     .unwrap_or_else(|| "#FFFFFF".to_owned()),
-            ),
-            (
-                "shape_stroke_width",
-                shape_properties
-                    .as_ref()
-                    .map(|shape| format!("{:.2}", shape.7))
-                    .unwrap_or_else(|| "0".to_owned()),
             ),
             (
                 "shape_extrusion_depth",

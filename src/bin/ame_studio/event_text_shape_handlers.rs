@@ -189,6 +189,10 @@ impl KagariStudio {
                 };
                 true
             }
+            ("shape_width_changed", Some(ActionValue::Number(value))) => {
+                self.update_selected_shape_property("width", &value.to_string());
+                true
+            }
             ("shape_width_changed", Some(ActionValue::Text(value))) => {
                 self.update_selected_shape_property("width", &value);
                 true
@@ -197,12 +201,20 @@ impl KagariStudio {
                 self.add_selected_shape_keyframe(GraphChannel::ShapeWidth);
                 true
             }
+            ("shape_height_changed", Some(ActionValue::Number(value))) => {
+                self.update_selected_shape_property("height", &value.to_string());
+                true
+            }
             ("shape_height_changed", Some(ActionValue::Text(value))) => {
                 self.update_selected_shape_property("height", &value);
                 true
             }
             ("shape_height_keyframe", _) => {
                 self.add_selected_shape_keyframe(GraphChannel::ShapeHeight);
+                true
+            }
+            ("shape_corner_radius_changed", Some(ActionValue::Number(value))) => {
+                self.update_selected_shape_property("corner_radius", &value.to_string());
                 true
             }
             ("shape_corner_radius_changed", Some(ActionValue::Text(value))) => {
@@ -245,12 +257,24 @@ impl KagariStudio {
                 self.toggle_selected_shape_trim_paths();
                 true
             }
+            ("shape_trim_start_changed", Some(ActionValue::Number(value))) => {
+                self.update_selected_shape_trim_path("start", &value.to_string());
+                true
+            }
             ("shape_trim_start_changed", Some(ActionValue::Text(value))) => {
                 self.update_selected_shape_trim_path("start", &value);
                 true
             }
+            ("shape_trim_end_changed", Some(ActionValue::Number(value))) => {
+                self.update_selected_shape_trim_path("end", &value.to_string());
+                true
+            }
             ("shape_trim_end_changed", Some(ActionValue::Text(value))) => {
                 self.update_selected_shape_trim_path("end", &value);
+                true
+            }
+            ("shape_trim_offset_changed", Some(ActionValue::Number(value))) => {
+                self.update_selected_shape_trim_path("offset", &value.to_string());
                 true
             }
             ("shape_trim_offset_changed", Some(ActionValue::Text(value))) => {
@@ -343,6 +367,10 @@ impl KagariStudio {
             }
             ("shape_stroke_color_changed", Some(ActionValue::Text(value))) => {
                 self.update_selected_shape_property("stroke_color", &value);
+                true
+            }
+            ("shape_stroke_width_changed", Some(ActionValue::Number(value))) => {
+                self.update_selected_shape_property("stroke_width", &value.to_string());
                 true
             }
             ("shape_stroke_width_changed", Some(ActionValue::Text(value))) => {
