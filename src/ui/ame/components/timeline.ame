@@ -277,29 +277,23 @@ component TimelinePanel() {
                 Caption("{fps_label}")
               }
               If(!timeline_view_flowchart) {
-                Wrap(item_spacing: 3, line_spacing: 2) {
-                  IconButton("diamond", action: add_keyframe, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_add_key}").tooltip("{t.tt_add_key}")
-                  Button("{t.btn_ease_f9}", action: ease_selected_layer, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.btn_ease_f9}")
+                Wrap(item_spacing: 2, line_spacing: 2) {
+                  IconButton("diamond", action: add_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_add_key}").tooltip("{t.tt_add_key}")
+                  Button("{t.btn_ease_f9}", action: ease_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.btn_ease_f9}")
                   KeyframeNavigation()
                   Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
                   Button("{t.btn_split}", action: split_selected_layer_at_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_split}")
-                  IconButton("folder_open", action: precompose_selected_layers, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_precompose}").tooltip("{t.tt_precompose}")
+                  IconButton("folder_open", action: precompose_selected_layers, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_precompose}").tooltip("{t.tt_precompose}")
                   If(selected_is_precomp) { Button("{t.btn_open}", action: open_selected_precomp, tone: primary, size: small) }
                   Button("[ In", action: layer_in_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_in}").tooltip("{t.tt_set_in}")
                   Button("Out ]", action: layer_out_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_out}").tooltip("{t.tt_set_out}")
-                  IconButton("copy", action: duplicate_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_duplicate}").tooltip("{t.ctx_duplicate} ({shortcut_duplicate})")
-                  IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_move_layer_up}").tooltip("{t.tt_move_layer_up}")
-                  IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_move_layer_down}").tooltip("{t.tt_move_layer_down}")
                   Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
-                  If(hide_shy_layers) { IconButton("eye_off", action: toggle_shy_visibility, tone: primary, size: small).a11y_label("{t.tt_shy}").tooltip("{t.tt_shy}") } else { IconButton("eye_off", action: toggle_shy_visibility, tone: secondary, size: small).a11y_label("{t.tt_shy}").tooltip("{t.tt_shy}") }
-                  If(timeline_nle_mode) { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: primary, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") } else { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: secondary, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") }
-                  If(timeline_height_expanded) { IconButton("maximize", action: toggle_timeline_height, tone: primary, size: small).a11y_label("{t.tt_tl_height_std}").tooltip("{t.tt_tl_height_std}") } else { IconButton("maximize", action: toggle_timeline_height, tone: secondary, size: small).a11y_label("{t.tt_tl_height_expand}").tooltip("{t.tt_tl_height_expand}") }
+                  If(timeline_nle_mode) { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: primary, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") } else { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: ghost, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") }
                   If(timeline_snap_enabled) { IconButton("magnet", action: toggle_timeline_snap, tone: primary, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") } else { IconButton("magnet", action: toggle_timeline_snap, tone: ghost, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") }
                   IconButton("minus", action: timeline_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
                   Caption("{timeline_zoom_label}")
                   IconButton("add", action: timeline_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
-                  Button("{t.btn_fit}", action: timeline_zoom_fit, tone: secondary, size: small).tooltip("{t.tt_fit_all}")
-                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
+                  Button("{t.btn_fit}", action: timeline_zoom_fit, tone: ghost, size: small).tooltip("{t.tt_fit_all}")
                   If(selected_layer) {
                     Surface(padding: 2, spacing: 0, radius: 4, border: true, background: "#111620") {
                       HStack(spacing: 2, align_items: center) {
@@ -334,6 +328,11 @@ component TimelinePanel() {
                 Accordion("{t.tl_more_tools}") {
                   VStack(spacing: 3) {
                     Wrap(item_spacing: 3, line_spacing: 2) {
+                      IconButton("copy", action: duplicate_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_duplicate}").tooltip("{t.ctx_duplicate} ({shortcut_duplicate})")
+                      IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_move_layer_up}").tooltip("{t.tt_move_layer_up}")
+                      IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_move_layer_down}").tooltip("{t.tt_move_layer_down}")
+                      If(hide_shy_layers) { IconButton("eye_off", action: toggle_shy_visibility, tone: primary, size: small).a11y_label("{t.tt_shy}").tooltip("{t.tt_shy}") } else { IconButton("eye_off", action: toggle_shy_visibility, tone: ghost, size: small).a11y_label("{t.tt_shy}").tooltip("{t.tt_shy}") }
+                      If(timeline_height_expanded) { IconButton("maximize", action: toggle_timeline_height, tone: primary, size: small).a11y_label("{t.tt_tl_height_std}").tooltip("{t.tt_tl_height_std}") } else { IconButton("maximize", action: toggle_timeline_height, tone: ghost, size: small).a11y_label("{t.tt_tl_height_expand}").tooltip("{t.tt_tl_height_expand}") }
                       Button("{t.tl_fit_layers}", action: fit_work_area_to_all_layers, tone: secondary, size: small).tooltip("{t.export_fit_range_tip}")
                       Button("120 BPM", action: generate_bpm_markers_120, tone: ghost, size: small).tooltip("{t.tt_tl_bpm_markers}")
                       Button("{t.tl_add_marker}", action: add_comp_marker_at_playhead, tone: ghost, size: small).tooltip("{t.cmd_add_comp_marker}")

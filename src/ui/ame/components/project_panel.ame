@@ -2,12 +2,10 @@ component ProjectPanel() {
   If(ui_locale != "") {
     Card(padding: 6, spacing: 5, hover_strength: 0.0, hover_elevation: 0.0) {
       VStack(spacing: 5) {
-          Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
-            HStack(spacing: 5, align_items: center) {
-              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='#f58c4b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'/><polyline points='2 17 12 22 22 17'/><polyline points='2 12 12 17 22 12'/></svg>", 14, 14)
-              Text("{t.panel_scene}", size: 14).weight(semibold)
-              Spacer
-            }
+          HStack(spacing: 6, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='#f58c4b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'/><polyline points='2 17 12 22 22 17'/><polyline points='2 12 12 17 22 12'/></svg>", 13, 13)
+            Text("{t.panel_scene}", size: 13).weight(semibold)
+            Spacer
           }
           Accordion("{t.accordion_add_layer3d}") {
             VStack(spacing: 4) {
@@ -31,7 +29,8 @@ component ProjectPanel() {
               }
             }
           }
-          HStack(spacing: 4) {
+          HStack(spacing: 4, align_items: center) {
+            Icon("search", 12)
             Grow(1) { TextField(search, "{t.scene_search2_ph}", action: search_changed) }
             If(search != "") { IconButton("close", action: clear_scene_search, tone: ghost, size: small).a11y_label("{t.sp_clear_search}").tooltip("{t.sp_clear_search}") }
           }

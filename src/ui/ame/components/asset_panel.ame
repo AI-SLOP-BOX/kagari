@@ -21,16 +21,14 @@ component AssetImportPanel() {
 }
 
 component ProjectAssetPanel() {
-  Card(padding: 6, spacing: 5, hover_strength: 0.0, hover_elevation: 0.0) { VStack(spacing: 6) {
-    Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
-      HStack(spacing: 5, align_items: center) {
-        Icon("folder_open", 14)
-        If(project_assets_missing_only) { Text("{t.missing_assets_only}", size: 14).weight(semibold) } else {
-          If(asset_folder_has_parent) { Text("{t.proj_assets_title} / {asset_folder_name}", size: 14).weight(semibold) } else { Text("{t.proj_assets_title}", size: 14).weight(semibold) }
-        }
-        If(asset_folder_has_parent && !project_assets_missing_only) { IconButton("arrow_up", action: leave_project_asset_folder, tone: ghost, size: small).a11y_label("{t.ap_parent_folder}").tooltip("{t.ap_parent_folder}") }
-        Spacer
+  Card(padding: 8, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) { VStack(spacing: 6) {
+    HStack(spacing: 5, align_items: center) {
+      Icon("folder_open", 13)
+      If(project_assets_missing_only) { Text("{t.missing_assets_only}", size: 13).weight(semibold) } else {
+        If(asset_folder_has_parent) { Text("{t.proj_assets_title} / {asset_folder_name}", size: 13).weight(semibold) } else { Text("{t.proj_assets_title}", size: 13).weight(semibold) }
       }
+      If(asset_folder_has_parent && !project_assets_missing_only) { IconButton("arrow_up", action: leave_project_asset_folder, tone: ghost, size: small).a11y_label("{t.ap_parent_folder}").tooltip("{t.ap_parent_folder}") }
+      Spacer
     }
     Accordion("{t.new_folder_acc}") {
       HStack(spacing: 5) {
