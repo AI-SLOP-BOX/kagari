@@ -46,6 +46,8 @@ mod tests {
     mod graph_keyframe_buttons;
     #[path = "graph_navigation_tracker.rs"]
     mod graph_navigation_tracker;
+    #[path = "harness_interactions.rs"]
+    mod harness_interactions;
     #[path = "ime_repro.rs"]
     mod ime_repro;
     #[path = "playback_actions.rs"]
