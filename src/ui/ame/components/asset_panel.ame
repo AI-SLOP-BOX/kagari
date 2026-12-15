@@ -1,6 +1,6 @@
 component AssetImportPanel() {
   DropTarget(action: import_dropped_file) {
-    Padding(horizontal: 6, vertical: 4) { VStack(spacing: 6) {
+    Padding(horizontal: 6, vertical: 2) { VStack(spacing: 4) {
       HStack(spacing: 6, align_items: center) {
         Svg("<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg>", 13, 13)
         Text("{t.panel_import_assets}", size: 13).weight(semibold)
@@ -21,7 +21,7 @@ component AssetImportPanel() {
 }
 
 component ProjectAssetPanel() {
-  Padding(horizontal: 6, vertical: 4) { VStack(spacing: 6) {
+  Padding(horizontal: 6, vertical: 2) { VStack(spacing: 5) {
     HStack(spacing: 5, align_items: center) {
       Icon("folder_open", 13)
       If(project_assets_missing_only) { Text("{t.missing_assets_only}", size: 13).weight(semibold) } else {
@@ -135,7 +135,7 @@ component ProjectAssetPanel() {
 }
 
 component ProjectAssetBrowser() {
-  VStack(spacing: 6) {
+  VStack(spacing: 4) {
     Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#1b212c") { Spacer }.frame(height: 1)
     AssetImportPanel()
     Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#1b212c") { Spacer }.frame(height: 1)

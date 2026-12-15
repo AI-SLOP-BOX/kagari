@@ -307,18 +307,18 @@ component CompositionEmptyState() {
     }
   } else {
     Center {
-      Surface(padding: 14, spacing: 8, radius: 8, border: true, background: "#111720") {
-        VStack(spacing: 8) {
-          HStack(spacing: 7, align_items: center) {
-            Icon("particle", 22)
+      Surface(padding: 12, spacing: 6, radius: 10, border: true, background: "#0f131b") {
+        VStack(spacing: 6) {
+          HStack(spacing: 8, align_items: center) {
+            Icon("particle", 20)
             Text("{t.canvas_empty_title}", size: 15).weight(semibold)
           }
           MaxWidth(360) { Caption("{t.canvas_empty_hint}") }
-          Wrap(item_spacing: 5, line_spacing: 5) {
+          Wrap(item_spacing: 6, line_spacing: 6) {
             Button("{t.canvas_add_text}", action: add_text_layer, tone: primary, size: small)
             Button("{t.canvas_add_particles}", action: add_particle_layer, tone: secondary, size: small)
             Button("{t.canvas_add_shape}", action: add_shape_layer, tone: secondary, size: small)
-            Button("{t.canvas_import_image}", action: import_image_layer, tone: ghost, size: small)
+            Button("{t.canvas_import_image}", action: import_image_layer, tone: secondary, size: small)
           }
         }
       }
