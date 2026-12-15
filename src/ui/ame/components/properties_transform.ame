@@ -105,7 +105,19 @@ component LayerConstraintsProperties() {
     VStack(spacing: 2) {
       Caption("{t.h_dir}")
       If(selected_layer_locked) {
-        Caption("{layer_constraint_horizontal}")
+        If(layer_constraint_horizontal == "中央固定") {
+          Caption("{t.opt_center}")
+        } else {
+          If(layer_constraint_horizontal == "右固定") {
+            Caption("{t.opt_right}")
+          } else {
+            If(layer_constraint_horizontal == "幅に比例") {
+              Caption("{t.fit_proportional}")
+            } else {
+              Caption("{t.opt_left}")
+            }
+          }
+        }
       } else {
         Select(layer_constraint_horizontal, action: select_constraint_horizontal) {
           Option("左固定", "{t.opt_left}")
@@ -118,7 +130,19 @@ component LayerConstraintsProperties() {
     VStack(spacing: 2) {
       Caption("{t.v_dir}")
       If(selected_layer_locked) {
-        Caption("{layer_constraint_vertical}")
+        If(layer_constraint_vertical == "中央固定") {
+          Caption("{t.opt_center}")
+        } else {
+          If(layer_constraint_vertical == "下固定") {
+            Caption("{t.opt_bottom}")
+          } else {
+            If(layer_constraint_vertical == "高さに比例") {
+              Caption("{t.fit_proportional}")
+            } else {
+              Caption("{t.opt_top}")
+            }
+          }
+        }
       } else {
         Select(layer_constraint_vertical, action: select_constraint_vertical) {
           Option("上固定", "{t.opt_top}")

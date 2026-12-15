@@ -18,7 +18,15 @@ component MaskProperties() {
       If(selected_layer_locked) { Caption("{mask_auto_trace_threshold}") } else { DragValue(mask_auto_trace_threshold, min: 0.05, max: 0.95, action: mask_auto_trace_threshold_changed, compact: compact) }
       Button("{t.mask_caf_fill}", action: content_aware_fill_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked || !has_layer_masks)
       If(selected_layer_locked) {
-        Caption("{mask_caf_mode}")
+        If(mask_caf_mode == "表面") {
+          Caption("{t.mask_surface}")
+        } else {
+          If(mask_caf_mode == "エッジブレンド") {
+            Caption("{t.edge_blend}")
+          } else {
+            Caption("{t.mask_object}")
+          }
+        }
       } else {
         Select(mask_caf_mode, action: select_mask_caf_mode) {
           Option("オブジェクト", "{t.mask_object}")
@@ -40,7 +48,31 @@ component MaskProperties() {
       HStack(spacing: 5, align_items: center) {
         Caption("{t.ws_layer_style}")
         If(selected_layer_locked) {
-          Caption("{mask_mode_label}")
+          If(mask_mode_label == "減算") {
+            Caption("{t.mask_mode_subtract}")
+          } else {
+            If(mask_mode_label == "交差") {
+              Caption("{t.mask_mode_intersect}")
+            } else {
+              If(mask_mode_label == "明るく") {
+                Caption("{t.bm_lighten}")
+              } else {
+                If(mask_mode_label == "暗く") {
+                  Caption("{t.bm_darken}")
+                } else {
+                  If(mask_mode_label == "差分") {
+                    Caption("{t.mask_mode_difference}")
+                  } else {
+                    If(mask_mode_label == "なし") {
+                      Caption("{t.none_lbl}")
+                    } else {
+                      Caption("{t.mask_mode_add}")
+                    }
+                  }
+                }
+              }
+            }
+          }
         } else {
           Select(mask_mode_label, action: select_mask_mode) {
             Option("加算", "{t.mask_mode_add}")
@@ -92,8 +124,15 @@ component LayerOptionsProperties() {
       Caption("{t.auto_orient}")
       If(selected_layer_locked) {
         HStack(spacing: 5, align_items: center) {
-          Caption("{layer_auto_orient_label}")
-          Caption("{t.label_prefix} {layer_label_color_label}")
+          If(layer_auto_orient_label == "パスに沿う") {
+            Caption("{t.mask_follow_path}")
+          } else {
+            If(layer_auto_orient_label == "点を向く") {
+              Caption("{t.point_at}")
+            } else {
+              Caption("{t.none_lbl}")
+            }
+          }
         }
       } else {
         Wrap(item_spacing: 5, line_spacing: 3) {
