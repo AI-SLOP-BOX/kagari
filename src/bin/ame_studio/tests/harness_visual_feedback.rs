@@ -230,3 +230,53 @@ fn harness_scale_and_rotation_drag_coalesce_and_show_hud() {
         .join()
         .unwrap();
 }
+
+#[test]
+fn harness_shape_and_mask_drag_value_updates_model() {
+    use ame_ui::lang::Value;
+    use kagari_vfx::core::timeline::{LayerType, ShapeType};
+
+    let mut app = KagariStudio::new().expect("studio should initialize");
+    app.background_render = false;
+    invoke(&mut app, "back_to_editor", None);
+    app.add_shape_at([960.0, 540.0]);
+    invoke(&mut app, "toggle_shape_trim_paths", None);
+    invoke(
+        &mut app,
+        "shape_width_changed",
+        Some(ActionValue::Number(240.0)),
+    );
+    invoke(
+        &mut app,
+        "shape_trim_start_changed",
+        Some(ActionValue::Number(25.0)),
+    );
+    invoke(&mut app, "add_rect_mask", None);
+    invoke(
+        &mut app,
+        "mask_feather_changed",
+        Some(ActionValue::Number(18.5)),
+    );
+    app.sync_bindings().expect("sync bindings");
+
+    let comp = app.project_model.active_composition();
+    let layer = &comp.layers[0];
+    if let LayerType::Shape {
+        shape_type: ShapeType::Rectangle { width, .. },
+        ..
+    } = &layer.layer_type
+    {
+        assert!((width.evaluate(0) - 240.0).abs() < 0.01);
+    } else {
+        panic!("expected rectangle shape layer");
+    }
+    let trim = layer.trim_paths.as_ref().expect("trim paths enabled");
+    assert!((trim.start.evaluate(0) - 25.0).abs() < 0.01);
+    assert!((layer.masks[0].feather.evaluate(0) - 18.5).abs() < 0.01);
+    assert_eq!(app.ui.binding("shape_width"), Some(&Value::Float(240.0)));
+    assert_eq!(
+        app.ui.binding("shape_trim_start"),
+        Some(&Value::Float(25.0))
+    );
+    assert_eq!(app.ui.binding("mask_feather"), Some(&Value::Float(18.5)));
+}
