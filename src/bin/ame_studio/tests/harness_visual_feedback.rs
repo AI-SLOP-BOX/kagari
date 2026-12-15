@@ -17,6 +17,7 @@ fn harness_viewport_drag_center_snap_draws_smart_guide_lines() {
                 layer.transform.scale =
                     kagari_vfx::core::timeline::Animatable::new_constant([400.0, 400.0]);
             }
+            app.mark_project_changed();
             app.sync_bindings().expect("sync bindings");
 
             let mut harness = UiTestHarness::new(
@@ -87,6 +88,112 @@ fn harness_viewport_drag_center_snap_draws_smart_guide_lines() {
                 start_x - 30.0 * scale_x,
                 start_y - 30.0 * scale_y,
                 KeyModifiers::default(),
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn harness_scale_and_rotation_drag_coalesce_and_show_hud() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            app.add_shape_at([960.0, 540.0]);
+            {
+                let layer = &mut app.project_model.active_composition_mut().layers[0];
+                layer.transform.scale =
+                    kagari_vfx::core::timeline::Animatable::new_constant([400.0, 400.0]);
+            }
+            app.mark_project_changed();
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            let _ = harness.capture_snapshot().expect("initial draw");
+            let mapping = harness
+                .app()
+                .viewport_mapping
+                .expect("viewport mapping populated");
+            let comp = harness.app().project_model.active_composition();
+            let gizmo = crate::ame_studio_viewport_gizmos::compute_layer_screen_gizmo(
+                comp,
+                &comp.layers[0],
+                0,
+                mapping,
+            );
+            let initial_scale = comp.layers[0].transform.scale.evaluate(0);
+
+            // Drag top-left corner handle outward -> scale increases + single undo restores it.
+            let corner = gizmo.corners[0];
+            assert!(harness
+                .canvas_drag(
+                    "kagari.viewport",
+                    corner,
+                    (corner.0 - 30.0, corner.1 - 30.0),
+                    8,
+                )
+                .expect("scale corner drag"));
+            let scaled = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .scale
+                .evaluate(0);
+            assert!(
+                scaled[0] > initial_scale[0] && scaled[1] > initial_scale[1],
+                "corner drag must scale layer up: {initial_scale:?} -> {scaled:?}"
+            );
+            harness.app_mut().undo_project();
+            assert_eq!(
+                harness.app().project_model.active_composition().layers[0]
+                    .transform
+                    .scale
+                    .evaluate(0),
+                initial_scale,
+                "single undo must restore pre-scale size"
+            );
+
+            // Drag rotation handle -> rotation changes + single undo restores 0.0.
+            let _ = harness.capture_snapshot().expect("refresh gizmo");
+            let rot_handle = gizmo.rotation_handle;
+            let initial_rot = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .rotation
+                .evaluate(0);
+            assert!(harness
+                .canvas_drag(
+                    "kagari.viewport",
+                    rot_handle,
+                    (rot_handle.0 + 45.0, rot_handle.1 + 15.0),
+                    8,
+                )
+                .expect("rotation handle drag"));
+            let rotated = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .rotation
+                .evaluate(0);
+            assert_ne!(
+                rotated, initial_rot,
+                "rotation handle drag must rotate layer"
+            );
+            harness.app_mut().undo_project();
+            assert_eq!(
+                harness.app().project_model.active_composition().layers[0]
+                    .transform
+                    .rotation
+                    .evaluate(0),
+                initial_rot,
+                "single undo must restore pre-rotation angle"
             );
         })
         .unwrap()

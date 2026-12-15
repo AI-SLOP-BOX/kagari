@@ -156,6 +156,7 @@ impl KagariStudio {
                     if self.corner_pin_drag.is_some() =>
                 {
                     self.corner_pin_drag = None;
+                    self.finish_history_interaction("コーナーピン編集");
                     return true;
                 }
                 _ => {}

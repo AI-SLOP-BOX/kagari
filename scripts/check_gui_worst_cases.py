@@ -132,6 +132,33 @@ def scan_rust_drag_and_scrub_traps() -> list[str]:
                 f"[drag-missing-history-finish] {rs_file.relative_to(ROOT)}: "
                 "clears `*_drag = None` and mutates project without `finish_history_interaction`"
             )
+    # 3. Every project-mutating *_drag field must be registered in layer_controls.rs interaction_active
+    layer_controls = (STUDIO_DIR / "layer_controls.rs").read_text(encoding="utf-8", errors="ignore")
+    m_active = re.search(r"let interaction_active = (.*?);", layer_controls, re.DOTALL)
+    if m_active:
+        active_block = m_active.group(1)
+        for drag_field in (
+            "timeline_clip_drag",
+            "timeline_work_area_drag",
+            "timeline_prop_drag",
+            "graph_key_drag",
+            "graph_bezier_drag",
+            "viewport_drag",
+            "viewport_scale_drag",
+            "viewport_rotation_drag",
+            "mask_vertex_drag",
+            "bezier_shape_vertex_drag",
+            "corner_pin_drag",
+            "light_gizmo_drag",
+            "camera_nav_drag",
+            "color_wheel_drag",
+            "puppet_pin_drag",
+        ):
+            if f"self.{drag_field}.is_some()" not in active_block:
+                findings.append(
+                    f"[drag-missing-interaction-active] src/bin/ame_studio/layer_controls.rs: "
+                    f"`self.{drag_field}.is_some()` missing from `interaction_active` (breaks undo coalescing)"
+                )
     return findings
 
 

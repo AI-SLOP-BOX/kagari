@@ -133,6 +133,10 @@ impl KagariStudio {
             || self.bezier_shape_vertex_drag.is_some()
             || self.light_gizmo_drag.is_some()
             || self.camera_nav_drag.is_some()
+            || self.timeline_work_area_drag.is_some()
+            || self.timeline_prop_drag.is_some()
+            || self.graph_bezier_drag.is_some()
+            || self.corner_pin_drag.is_some()
             || self.color_wheel_drag.is_some()
             || self.puppet_pin_drag.is_some();
         if interaction_active && self.history_interaction_snapshot.is_none() {
