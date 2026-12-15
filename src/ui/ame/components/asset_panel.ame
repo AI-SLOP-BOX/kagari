@@ -1,12 +1,10 @@
 component AssetImportPanel() {
   DropTarget(action: import_dropped_file) {
-    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(10) { VStack(spacing: 6) {
-      Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
-        HStack(spacing: 6, align_items: center) {
-          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg>", 14, 14)
-          Text("{t.panel_import_assets}", size: 14).weight(semibold)
-          Spacer
-        }
+    Card(padding: 8, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) { VStack(spacing: 6) {
+      HStack(spacing: 6, align_items: center) {
+        Svg("<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg>", 13, 13)
+        Text("{t.panel_import_assets}", size: 13).weight(semibold)
+        Spacer
       }
       Wrap(item_spacing: 4, line_spacing: 4) {
         Button("{t.import_image}", action: import_image_layer, tone: secondary, size: small)
@@ -18,7 +16,7 @@ component AssetImportPanel() {
         Button("{t.import_audio}", action: import_audio_layer, tone: secondary, size: small)
       }
       Caption("{t.drop_hint}")
-    } } }
+    } }
   }
 }
 
@@ -40,8 +38,7 @@ component ProjectAssetPanel() {
         Button("{t.new_folder_btn}", action: create_project_asset_folder, tone: secondary, size: small)
       }
     }
-    Wrap(item_spacing: 6, line_spacing: 4) {
-      Caption("{t.sort_by}")
+    Wrap(item_spacing: 4, line_spacing: 4) {
       Select(project_assets_sort_mode, action: project_assets_sort_changed) {
         Option("name", "{t.opt_name}")
         Option("type", "{t.opt_type}")
@@ -49,7 +46,8 @@ component ProjectAssetPanel() {
       If(project_asset_grid_mode) { Button("{t.view_list}", action: toggle_project_asset_view_mode, tone: secondary, size: small) } else { Button("{t.view_grid}", action: toggle_project_asset_view_mode, tone: secondary, size: small) }
       If(project_assets_missing_only) { Button("{t.missing_assets_only}", action: toggle_project_assets_missing_only, tone: primary, size: small) } else { Button("{t.missing_assets_only}", action: toggle_project_assets_missing_only, tone: ghost, size: small) }
     }
-    HStack(spacing: 4) {
+    HStack(spacing: 4, align_items: center) {
+      Icon("search", 12)
       Grow(1) { TextField(project_asset_search, "{t.scene_search_ph}", action: project_asset_search_changed) }
       If(project_asset_search != "") {
         HStack(spacing: 4, align_items: center) {

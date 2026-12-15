@@ -60,13 +60,13 @@ component ToolBar() {
               }
               Spacer
               CommandSearchIconButton()
-              Button("{t.btn_save}", action: save_project, tone: primary, size: small)
+              Button("{t.btn_save}", action: save_project, tone: ghost, size: small)
                 .tooltip("{t.menu_save}")
                 .context_menu() {
                   Item("{t.menu_save}", action: save_project)
                   Item("{t.menu_export}", action: go_export)
                 }
-              Button("{t.nav_export}", action: go_export, tone: ghost, size: small)
+              Button("{t.nav_export}", action: go_export, tone: primary, size: small)
             }
           } else {
             VStack(spacing: 4) {

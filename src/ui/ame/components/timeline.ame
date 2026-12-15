@@ -285,8 +285,8 @@ component TimelinePanel() {
                   Button("{t.btn_split}", action: split_selected_layer_at_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_split}")
                   IconButton("folder_open", action: precompose_selected_layers, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_precompose}").tooltip("{t.tt_precompose}")
                   If(selected_is_precomp) { Button("{t.btn_open}", action: open_selected_precomp, tone: primary, size: small) }
-                  Button("{t.ctx_set_in}", action: layer_in_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_set_in}").tooltip("{t.tt_set_in}")
-                  Button("{t.ctx_set_out}", action: layer_out_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_set_out}").tooltip("{t.tt_set_out}")
+                  Button("[ In", action: layer_in_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_in}").tooltip("{t.tt_set_in}")
+                  Button("Out ]", action: layer_out_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_out}").tooltip("{t.tt_set_out}")
                   IconButton("copy", action: duplicate_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_duplicate}").tooltip("{t.ctx_duplicate} ({shortcut_duplicate})")
                   IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_move_layer_up}").tooltip("{t.tt_move_layer_up}")
                   IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_move_layer_down}").tooltip("{t.tt_move_layer_down}")
@@ -300,22 +300,19 @@ component TimelinePanel() {
                   IconButton("add", action: timeline_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
                   Button("{t.btn_fit}", action: timeline_zoom_fit, tone: secondary, size: small).tooltip("{t.tt_fit_all}")
                   Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
-                  Surface(padding: 2, spacing: 0, radius: 4, border: true, background: "#111620") {
-                    HStack(spacing: 2, align_items: center) {
-                      If(selected_layer) {
+                  If(selected_layer) {
+                    Surface(padding: 2, spacing: 0, radius: 4, border: true, background: "#111620") {
+                      HStack(spacing: 2, align_items: center) {
                         Button("{t.tl_prop_position_label}", action: timeline_solo_prop_position, tone: ghost, size: small).a11y_label("{t.tt_tl_prop_position}").tooltip("{t.tt_tl_prop_position}")
                         Button("{t.tl_prop_anchor_label}", action: timeline_solo_prop_anchor, tone: ghost, size: small).a11y_label("{t.tt_tl_prop_anchor}").tooltip("{t.tt_tl_prop_anchor}")
                         Button("{t.tl_prop_scale_label}", action: timeline_solo_prop_scale, tone: ghost, size: small).a11y_label("{t.tt_tl_prop_scale}").tooltip("{t.tt_tl_prop_scale}")
                         Button("{t.tl_prop_rotation_label}", action: timeline_solo_prop_rotation, tone: ghost, size: small).a11y_label("{t.tt_tl_prop_rotation}").tooltip("{t.tt_tl_prop_rotation}")
                         Button("{t.tl_prop_opacity_label}", action: timeline_solo_prop_opacity, tone: ghost, size: small).a11y_label("{t.tt_tl_prop_opacity}").tooltip("{t.tt_tl_prop_opacity}")
                       }
-                      Button("{t.tl_prop_animated_label}", action: timeline_filter_animated, tone: ghost, size: small).a11y_label("{t.tt_tl_animated_filter}").tooltip("{t.tt_tl_animated_filter}")
-                      Button("{t.filter_all}", action: timeline_filter_all, tone: ghost, size: small).tooltip("{t.tt_tl_all_props}")
-                      IconButton("chevron_down", action: expand_all_timeline_layers, tone: ghost, size: small).a11y_label("{t.tt_tl_expand_props}").tooltip("{t.tt_tl_expand_props}")
-                      IconButton("chevron_right", action: collapse_all_timeline_layers, tone: ghost, size: small).a11y_label("{t.tt_tl_collapse_props}").tooltip("{t.tt_tl_collapse_props}")
                     }
                   }
-                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
+                  IconButton("chevron_down", action: expand_all_timeline_layers, tone: ghost, size: small).a11y_label("{t.tt_tl_expand_props}").tooltip("{t.tt_tl_expand_props}")
+                  IconButton("chevron_right", action: collapse_all_timeline_layers, tone: ghost, size: small).a11y_label("{t.tt_tl_collapse_props}").tooltip("{t.tt_tl_collapse_props}")
                 }
                 If(timeline_nle_mode) {
                   Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#111620") {

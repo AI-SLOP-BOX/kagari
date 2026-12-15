@@ -505,9 +505,16 @@ app KagariStudio {
                   Button("Esc", action: toggle_command_palette, tone: ghost, size: small)
                 }
                 Grow(1) {
-                  ScrollView(360) {
+                  ScrollView(330) {
                     CommandPaletteList()
-                  }.frame(height: 360)
+                  }.frame(height: 330)
+                }
+                Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#232a36") { Spacer }.frame(height: 1)
+                HStack(spacing: 10, align_items: center) {
+                  Caption("↑↓")
+                  Caption("↵")
+                  Spacer
+                  Caption("Esc")
                 }
               }
               .padding(16)
