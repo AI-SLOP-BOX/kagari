@@ -166,7 +166,7 @@ component TimelineRows() {
     } }
     } else {
       MinWidth(320) {
-        Surface(padding: 12, spacing: 6, radius: 6, border: true, background: "#12161e") {
+        Surface(padding: 12, spacing: 6, radius: 6, border: false, background: "#0b0e14") {
           If(ui_locale != "") {
             VStack(spacing: 6) {
               TimelineEmptyState()

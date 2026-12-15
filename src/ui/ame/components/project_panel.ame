@@ -1,6 +1,6 @@
 component ProjectPanel() {
   If(ui_locale != "") {
-    Card(padding: 6, spacing: 5, hover_strength: 0.0, hover_elevation: 0.0) {
+    Padding(horizontal: 6, vertical: 4) {
       VStack(spacing: 5) {
           HStack(spacing: 6, align_items: center) {
             Svg("<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='#f58c4b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'/><polyline points='2 17 12 22 22 17'/><polyline points='2 12 12 17 22 12'/></svg>", 13, 13)
