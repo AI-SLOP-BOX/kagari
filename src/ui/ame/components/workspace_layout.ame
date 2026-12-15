@@ -16,7 +16,7 @@ component DefaultLeftDock() {
         If(dock_left_is_assets) {
           Grow(1) { ScrollView(760) { ProjectAssetBrowser() } }
         } else {
-          ScrollView(380) { ProjectPanel() }.relative_frame(height: 0.48, min_height: 220, max_height: 380)
+          ScrollView(230) { ProjectPanel() }
           Grow(1) { ScrollView(440) { ProjectAssetBrowser() } }
         }
       }
@@ -437,7 +437,7 @@ component WorkAreaWide() {
   If(is_audio_workspace) {
     SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
       VStack(spacing: 5) {
-        ScrollView(380) { ProjectPanel() }.relative_frame(height: 0.48, min_height: 220, max_height: 380)
+        ScrollView(230) { ProjectPanel() }
         Grow(1) { ScrollView(440) { ProjectAssetBrowser() } }
       }
       SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
@@ -452,7 +452,7 @@ component WorkAreaWide() {
   If(is_effects_workspace) {
     SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
       VStack(spacing: 5) {
-        ScrollView(380) { ProjectPanel() }.relative_frame(height: 0.48, min_height: 220, max_height: 380)
+        ScrollView(230) { ProjectPanel() }
         Grow(1) { ScrollView(440) { ProjectAssetBrowser() } }
       }.opacity(spotlight_left_opacity)
       SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {

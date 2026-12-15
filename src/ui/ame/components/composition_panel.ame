@@ -75,10 +75,10 @@ component CompositionHeader() {
 }
 
 component PlaybackTransport(is_compact: Bool) {
-  Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0b0e14") {
+  Surface(padding: 2, spacing: 0, radius: 6, border: true, background: "#0b0e14") {
     HStack(spacing: 2, align_items: center) {
       IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).a11y_label("{t.tt_prev_frame}").tooltip("{t.tt_prev_frame}")
-      If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).a11y_label("{t.tt_pause}").tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: ghost, size: small).a11y_label("{t.tt_play}").tooltip("{t.tt_play}") }
+      If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).a11y_label("{t.tt_pause}").tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: secondary, size: small).a11y_label("{t.tt_play}").tooltip("{t.tt_play}") }
       If(!is_compact) { IconButton("stop", action: play_stop, tone: ghost, size: small).a11y_label("{t.tt_stop}").tooltip("{t.tt_stop}") }
       IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).a11y_label("{t.tt_next_frame}").tooltip("{t.tt_next_frame}")
       If(!is_compact) { If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).a11y_label("{t.tt_loop}").tooltip("{t.tt_loop}") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).a11y_label("{t.tt_loop}").tooltip("{t.tt_loop}") } }
@@ -255,29 +255,42 @@ component CompositionViewerPanel() {
     }
     If(preview_worker_failed) { Caption("{t.preview_failed_hint}") }
     Surface(padding: 4, spacing: 0, radius: 6, border: false, background: "#101319") {
-      Wrap(item_spacing: 6, line_spacing: 4) {
-        Surface(padding: 2, spacing: 0, radius: 4, border: false, background: "#0b0e14") {
-          Wrap(item_spacing: 2, line_spacing: 2) {
-            If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") }
-            If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small).tooltip("{t.safe_area_hint}") } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small).tooltip("{t.safe_area_hint}") }
-            If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") }
-            If(checkerboard_visible) { Button("Alpha", action: toggle_checkerboard, tone: primary, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") } else { Button("Alpha", action: toggle_checkerboard, tone: ghost, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") }
-            Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small).tooltip("{t.tt_cycle_viewport_channel_rgb_r_g_b_alpha}")
-            Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("{t.tt_cycle_preview_exposure}")
-            If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_a_b_wipe}") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_a_b_wipe}") }
-            If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+      If(narrow) {
+        Wrap(item_spacing: 4, line_spacing: 4) {
+          Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#0b0e14") {
+            Wrap(item_spacing: 2, line_spacing: 2) {
+              If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") }
+              If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small).tooltip("{t.safe_area_hint}") } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small).tooltip("{t.safe_area_hint}") }
+              If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") }
+              If(checkerboard_visible) { Button("Alpha", action: toggle_checkerboard, tone: primary, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") } else { Button("Alpha", action: toggle_checkerboard, tone: ghost, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") }
+              Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small).tooltip("{t.tt_cycle_viewport_channel_rgb_r_g_b_alpha}")
+              Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("{t.tt_cycle_preview_exposure}")
+              If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_a_b_wipe}") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_a_b_wipe}") }
+              If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+            }
           }
+          PlaybackTransport(is_compact: false)
         }
-        PlaybackTransport(is_compact: false)
-        If(!narrow) {
-          Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#1b140d") {
+      } else {
+        HStack(spacing: 6, align_items: center) {
+          Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#0b0e14") {
+            HStack(spacing: 1, align_items: center) {
+              If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") }
+              If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small).tooltip("{t.safe_area_hint}") } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small).tooltip("{t.safe_area_hint}") }
+              If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") }
+              If(checkerboard_visible) { Button("Alpha", action: toggle_checkerboard, tone: primary, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") } else { Button("Alpha", action: toggle_checkerboard, tone: ghost, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") }
+              Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small).tooltip("{t.tt_cycle_viewport_channel_rgb_r_g_b_alpha}")
+              Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("{t.tt_cycle_preview_exposure}")
+              If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_a_b_wipe}") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_a_b_wipe}") }
+              If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+            }
+          }
+          Spacer
+          PlaybackTransport(is_compact: false)
+          Surface(padding: 4, spacing: 0, radius: 5, border: true, background: "#141821") {
             Text("{current_time}", size: 12).weight(semibold)
           }
-          Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#171c25") {
-            Caption("{composition_name}")
-          }
-          If(status_resolution != "") { Caption("· {status_resolution}") }
-          If(fps_label != "") { Caption("· {fps_label}") }
+          If(fps_label != "") { Caption("{fps_label}") }
         }
       }
     }.material(GlassCard)

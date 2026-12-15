@@ -463,16 +463,18 @@ app KagariStudio {
     If(narrow) {
       Padding(horizontal: 12, vertical: 0) {
         MinWidth(360) {
-          Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#181d25", border_color: "#2b3240") {
+          Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#131720", border_color: "#2b3547") {
             VStack(spacing: 10) {
               HStack(spacing: 8, align_items: center) {
+                Icon("search", 14)
                 If(ui_locale != "") {
                   Text("{t.cmd_palette_title}")
                     .font_size(14)
                     .weight(semibold)
                 }
                 Spacer
-                Button("Esc", action: toggle_command_palette, tone: secondary, size: small)
+                Caption("⌘K")
+                Button("Esc", action: toggle_command_palette, tone: ghost, size: small)
               }
               Grow(1) {
                 ScrollView(210) {
@@ -489,16 +491,18 @@ app KagariStudio {
       Padding(horizontal: 24, vertical: 0) {
         MinWidth(560) {
           MaxWidth(620) {
-            Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#181d25", border_color: "#2b3240") {
-              VStack(spacing: 12) {
+            Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#131720", border_color: "#2b3547") {
+              VStack(spacing: 10) {
                 HStack(spacing: 8, align_items: center) {
+                  Icon("search", 14)
                   If(ui_locale != "") {
                     Text("{t.cmd_palette_title}")
                       .font_size(14)
                       .weight(semibold)
                   }
                   Spacer
-                  Button("Esc", action: toggle_command_palette, tone: secondary, size: small)
+                  Caption("⌘K")
+                  Button("Esc", action: toggle_command_palette, tone: ghost, size: small)
                 }
                 Grow(1) {
                   ScrollView(360) {
