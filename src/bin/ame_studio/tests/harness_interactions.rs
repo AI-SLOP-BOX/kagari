@@ -160,3 +160,235 @@ fn harness_viewport_scroll_pans_and_zooms_headlessly() {
         .join()
         .unwrap();
 }
+
+#[test]
+fn harness_viewport_drag_coalesces_into_single_undo_step() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "add_solid_layer", None);
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            let _ = harness.capture_snapshot().expect("initial draw");
+            let (left, top, scale_x, scale_y) = harness
+                .app()
+                .viewport_mapping
+                .expect("viewport mapping populated");
+            let comp = harness.app().project_model.active_composition();
+            let start_x = left + f64::from(comp.width) * 0.5 * scale_x + 40.0;
+            let start_y = top + f64::from(comp.height) * 0.5 * scale_y + 40.0;
+            let initial_pos = comp.layers[0].transform.position.evaluate(0);
+
+            assert!(harness
+                .canvas_drag(
+                    "kagari.viewport",
+                    (start_x, start_y),
+                    (start_x + 120.0, start_y + 60.0),
+                    12,
+                )
+                .expect("viewport drag"));
+            let moved_pos = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(0);
+            assert_ne!(moved_pos, initial_pos);
+
+            // A 12-step continuous drag must undo in a single Ctrl+Z step, not 12 micro-steps.
+            harness.app_mut().undo_project();
+            let undone_pos = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(0);
+            assert_eq!(
+                undone_pos, initial_pos,
+                "single undo after multi-step drag must restore pre-drag position"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn harness_locked_layer_ignores_viewport_drag() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "add_solid_layer", None);
+            let layer_id = app.project_model.active_composition().layers[0].id.clone();
+            invoke(
+                &mut app,
+                "toggle_layer_lock",
+                Some(ActionValue::Text(layer_id)),
+            );
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            let _ = harness.capture_snapshot().expect("initial draw");
+            let (left, top, scale_x, scale_y) = harness
+                .app()
+                .viewport_mapping
+                .expect("viewport mapping populated");
+            let comp = harness.app().project_model.active_composition();
+            assert!(comp.layers[0].locked);
+            let start_x = left + f64::from(comp.width) * 0.5 * scale_x + 40.0;
+            let start_y = top + f64::from(comp.height) * 0.5 * scale_y + 40.0;
+            let initial_pos = comp.layers[0].transform.position.evaluate(0);
+
+            let _ = harness
+                .canvas_drag(
+                    "kagari.viewport",
+                    (start_x, start_y),
+                    (start_x + 120.0, start_y + 60.0),
+                    8,
+                )
+                .expect("locked viewport drag");
+            let after_pos = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(0);
+            assert_eq!(
+                after_pos, initial_pos,
+                "locked layer must never move on viewport drag"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn harness_resize_keeps_viewport_mapping_accurate_for_drag() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "add_solid_layer", None);
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            let _ = harness.capture_snapshot().expect("initial 1440x900 draw");
+            let before_mapping = harness.app().viewport_mapping.expect("mapping at 1440x900");
+
+            harness
+                .resize(Viewport {
+                    width: 1024,
+                    height: 768,
+                })
+                .expect("resize to 1024x768");
+            let _ = harness.capture_snapshot().expect("redraw at 1024x768");
+            let after_mapping = harness.app().viewport_mapping.expect("mapping at 1024x768");
+            assert_ne!(
+                after_mapping, before_mapping,
+                "viewport mapping must update after window resize"
+            );
+
+            let comp = harness.app().project_model.active_composition();
+            let start_x = after_mapping.0 + f64::from(comp.width) * 0.5 * after_mapping.2 + 30.0;
+            let start_y = after_mapping.1 + f64::from(comp.height) * 0.5 * after_mapping.3 + 30.0;
+            let initial_pos = comp.layers[0].transform.position.evaluate(0);
+
+            assert!(harness
+                .canvas_drag(
+                    "kagari.viewport",
+                    (start_x, start_y),
+                    (start_x + 90.0, start_y + 45.0),
+                    10,
+                )
+                .expect("post-resize viewport drag"));
+            let moved_pos = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(0);
+            assert!(
+                moved_pos[0] > initial_pos[0] && moved_pos[1] > initial_pos[1],
+                "post-resize drag must still hit and move layer: {initial_pos:?} -> {moved_pos:?}"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn harness_focused_textfield_blocks_playback_and_delete_shortcuts() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "workspace_text", None);
+            invoke(&mut app, "add_text_layer", None);
+            invoke(&mut app, "properties_section_content", None);
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            assert!(
+                harness
+                    .type_text_in_field("テキストを入力", "Hello World")
+                    .unwrap_or(false),
+                "text field must accept spaces without triggering playback"
+            );
+            assert!(
+                !harness.app().is_playing,
+                "typing Space inside TextField must not toggle playback"
+            );
+            assert!(
+                harness
+                    .press_text_key_in_field("テキストを入力", "Backspace", KeyModifiers::default())
+                    .unwrap_or(false),
+                "Backspace inside TextField must edit text"
+            );
+            assert_eq!(
+                harness
+                    .app()
+                    .project_model
+                    .active_composition()
+                    .layers
+                    .len(),
+                1,
+                "Backspace inside TextField must not delete the selected layer"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
