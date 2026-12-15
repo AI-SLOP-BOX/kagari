@@ -11,13 +11,28 @@ import sys
 import tempfile
 import time
 
-AMEC = os.environ.get("AMEC_BIN", "/home/aislopbox/AmeUI/target/debug/amec")
+AMEC = os.environ.get("AMEC_BIN", "/home/aislopbox/work/ameui/target/debug/amec")
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "/home/aislopbox/kagari-linux-check/src/ui/ame"
 
 
 def size_for(name, rel):
     if rel.startswith("components/settings/"):
         return (560, 720, True)
+    if name in (
+        "CompactCompositionPreview", "CompactWorkContent", "ResponsiveWorkScroll",
+        "CompositionEmptyState",
+    ):
+        return (640, 480, name != "CompositionEmptyState")
+    if name in (
+        "DocumentsScrollContent", "DocsDetailScrollContent", "ExportScrollContent",
+        "HomeScrollContent", "HomeShowreelHero", "ProjectSetupForm",
+        "ProjectSetupScrollContent", "ProjectRecentListContent",
+    ):
+        return (640, 480, True)
+    if name in ("WorkAreaWide", "DockSpaceWorkspace"):
+        return (960, 680, True)
+    if name == "DefaultCenterDock":
+        return (720, 560, True)
     if name in (
         "AppBar", "ToolBar", "StatusBar", "WorkspaceTabs", "TimelinePanel", "TimelineRows",
         "TimelineRuler", "TimelineMarkers", "LayerMarkerTrackList", "FlowchartPanel",
@@ -46,27 +61,28 @@ def size_for(name, rel):
 
 POP_BINDS = {
     "selected_layer": "true",
-    "selected_is_3d": "true",
-    "selected_is_camera": "true",
-    "selected_camera_dof_enabled": "true",
-    "selected_is_light": "true",
-    "selected_light_is_spot": "true",
+    "selected_is_3d": "false",
+    "selected_is_solid": "false",
+    "selected_is_camera": "false",
+    "selected_camera_dof_enabled": "false",
+    "selected_is_light": "false",
+    "selected_light_is_spot": "false",
     "selected_is_text": "true",
-    "selected_is_shape": "true",
-    "selected_is_sized_shape": "true",
-    "selected_is_rectangle": "true",
-    "selected_is_star": "true",
-    "selected_is_polygon": "true",
-    "selected_shape_solid": "true",
-    "selected_shape_gradient": "true",
-    "shape_trim_enabled": "true",
-    "shape_repeater_enabled": "true",
-    "selected_is_particle": "true",
+    "selected_is_shape": "false",
+    "selected_is_sized_shape": "false",
+    "selected_is_rectangle": "false",
+    "selected_is_star": "false",
+    "selected_is_polygon": "false",
+    "selected_shape_solid": "false",
+    "selected_shape_gradient": "false",
+    "shape_trim_enabled": "false",
+    "shape_repeater_enabled": "false",
+    "selected_is_particle": "false",
     "emitter_shape_circle": "true",
-    "selected_is_video": "true",
-    "selected_is_image": "true",
-    "selected_is_audio": "true",
-    "selected_is_precomp": "true",
+    "selected_is_video": "false",
+    "selected_is_image": "false",
+    "selected_is_audio": "false",
+    "selected_is_precomp": "false",
     "selected_time_remap": "true",
     "video_posterize_present": "true",
     "video_posterize_enabled": "true",
@@ -128,16 +144,16 @@ POP_BINDS = {
     "layer_proxy_can_generate": "true",
     "proxy_generation_active": "true",
     "proxy_status": "プロキシ生成中 42%",
-    "scene_layers": json.dumps([{"id": "l1", "name": "メインタイトル・ネオン発光テキスト", "kind": "テキスト", "label": "赤", "indent": "", "selected": True, "align_selected": True, "has_children": True, "collapsed": False, "visible": True, "locked": False, "solo": False, "motion_blur": True, "has_audio": True, "audio_muted": False, "blend_mode": "Screen", "track_matte": "AlphaMatte"}], ensure_ascii=False),
-    "timeline_layers": json.dumps([{"id": "l1", "name": "メインタイトル・ネオン発光テキスト", "kind": "テキスト", "label": "赤", "indent": "", "selected": True, "align_selected": True, "has_children": True, "collapsed": False, "visible": True, "locked": False, "solo": False, "motion_blur": True, "has_audio": True, "audio_muted": False, "blend_mode": "Screen", "track_matte": "AlphaMatte"}], ensure_ascii=False),
+    "scene_layers": json.dumps([{"id": "l1", "name": "メインタイトル・ネオン発光テキスト", "kind": "テキスト", "kind_label": "テキスト", "label": "赤", "indent": "", "selected": True, "align_selected": True, "has_children": True, "collapsed": False, "visible": True, "locked": False, "solo": False, "motion_blur": True, "has_audio": True, "audio_muted": False, "blend_mode": "Screen", "track_matte": "AlphaMatte"}], ensure_ascii=False),
+    "timeline_layers": json.dumps([{"id": "l1", "name": "メインタイトル・ネオン発光テキスト", "kind": "テキスト", "kind_label": "テキスト", "label": "赤", "indent": "", "selected": True, "align_selected": True, "has_children": True, "collapsed": False, "visible": True, "locked": False, "solo": False, "motion_blur": True, "has_audio": True, "audio_muted": False, "blend_mode": "Screen", "track_matte": "AlphaMatte"}], ensure_ascii=False),
     "parent_candidates": json.dumps([{"id": "p1", "name": "Null Controller 01", "selected": True}], ensure_ascii=False),
     "effect_items": json.dumps([{"id": "e1", "name": "Glow Pro (光学グロー)", "kind": "glow", "enabled": True, "selected": True, "can_move_up": True, "can_move_down": True}], ensure_ascii=False),
-    "effect_catalog_items": json.dumps([{"id": "c1", "label": "Glow Pro (光学グロー)"}], ensure_ascii=False),
-    "effect_parameters": json.dumps([{"id": "ep1", "label": "拡散半径", "value": "24.0", "unit": "px", "normalized": 0.5, "is_numeric": True}], ensure_ascii=False),
-    "text_animator_parameters": json.dumps([{"id": "tp1", "label": "開始位置", "value": "15", "unit": "%", "normalized": 0.15, "is_numeric": True}], ensure_ascii=False),
+    "effect_catalog_items": json.dumps([{"id": "c1", "label": "Glow Pro (光学グロー)", "category": "Stylize", "favorite": False}], ensure_ascii=False),
+    "effect_parameters": json.dumps([{"id": "ep1", "choice_kind": "", "label": "拡散半径", "value": "24.0", "value_label": "24.0", "unit": "px", "normalized": 0.5, "is_numeric": True}], ensure_ascii=False),
+    "text_animator_parameters": json.dumps([{"id": "tp1", "choice_kind": "", "label": "開始位置", "value": "15", "value_label": "15", "unit": "%", "normalized": 0.15, "is_numeric": True}], ensure_ascii=False),
     "text_font_families": json.dumps([{"id": "f1", "name": "Hiragino Sans", "selected": True}], ensure_ascii=False),
     "layer_style_items": json.dumps([{"id": "ls1", "label": "ドロップシャドウ", "enabled": True}], ensure_ascii=False),
-    "layer_style_parameters": json.dumps([{"id": "lsp1", "label": "距離", "value": "12", "unit": "px", "normalized": 0.4, "is_numeric": True}], ensure_ascii=False),
+    "layer_style_parameters": json.dumps([{"id": "lsp1", "choice_kind": "", "label": "距離", "value": "12", "value_label": "12", "unit": "px", "normalized": 0.4, "is_numeric": True}], ensure_ascii=False),
     "ofx_param_items": json.dumps([{"id": "ox1", "name": "GlowIntensity", "param_type": "Double"}], ensure_ascii=False),
     "animation_preset_items": json.dumps([{"id": "ap1", "label": "フェードイン・スライド", "category": "Text"}], ensure_ascii=False),
     "audio_tracks": json.dumps([{"id": "a1", "name": "BGM_Master_48kHz.wav", "source_kind": "Audio", "selected": True, "locked": False, "solo": False, "muted": False, "has_volume": True, "volume": "-3.5", "keyframe_here": True}], ensure_ascii=False),
@@ -147,18 +163,85 @@ POP_BINDS = {
     "layer_masks": json.dumps([{"id": "mk1", "name": "Mask 1", "selected": True, "enabled": True, "mode": "加算", "inverted": False}], ensure_ascii=False),
     "tracker_items": json.dumps([{"id": "tr1", "name": "Tracker 1", "points_count": "4", "selected": True}], ensure_ascii=False),
     "tracker_target_layers": json.dumps([{"id": "tt1", "name": "Null Target 1", "selected": True}], ensure_ascii=False),
-    "scene_assets": json.dumps([{"id": "sa1", "name": "bg_cyberpunk_4k.mov", "kind": "動画", "source": "1920x1080 30fps", "source_path": "/tmp/bg.mov", "selected": True, "locked": False, "missing": True}], ensure_ascii=False),
-    "project_assets": json.dumps([{"id": "pa1", "name": "bg_cyberpunk_4k.mov", "kind": "動画", "source": "1920x1080", "usage_count": "2回使用", "parent_path": "/", "missing": False, "placeable": True, "is_folder": False, "is_composition": False, "removable": True, "selected": True}], ensure_ascii=False),
+    "scene_assets": json.dumps([{"id": "sa1", "name": "bg_cyberpunk_4k.mov", "kind": "動画", "kind_label": "動画", "source": "1920x1080 30fps", "source_path": "/tmp/bg.mov", "selected": True, "locked": False, "missing": True}], ensure_ascii=False),
+    "project_assets": json.dumps([{"id": "pa1", "name": "bg_cyberpunk_4k.mov", "kind": "動画", "kind_label": "動画", "source": "1920x1080", "usage_count": "2回使用", "parent_path": "/", "missing": False, "placeable": True, "is_folder": False, "is_composition": False, "removable": True, "selected": True}], ensure_ascii=False),
     "composition_items": json.dumps([{"id": "cp1", "name": "Main Comp", "selected": True}, {"id": "cp2", "name": "SubComp 1", "selected": False}], ensure_ascii=False),
     "graph_channels": json.dumps([{"id": "gc1", "label": "位置 X", "selected": True}], ensure_ascii=False),
     "graph_parameter_items": json.dumps([{"id": "gp1", "label": "不透明度", "selected": False}], ensure_ascii=False),
-    "recent_project_items": json.dumps([{"path": "/p1", "name": "Cyberpunk Intro 2026", "info": "3コンポ · 24レイヤー", "specs": "4K · 60fps", "location": "~/Projects/Cyberpunk", "date": "2026-11-26", "selected": True}], ensure_ascii=False),
-    "project_items": json.dumps([{"path": "/p1", "name": "Cyberpunk Intro 2026", "info": "3コンポ · 24レイヤー", "specs": "4K · 60fps", "location": "~/Projects/Cyberpunk", "date": "2026-11-26", "selected": True}], ensure_ascii=False),
+    "recent_project_items": json.dumps([{"path": "/p1", "name": "Cyberpunk Intro 2026", "info": "3コンポ · 24レイヤー", "specs": "4K · 60fps", "location": "~/Projects/Cyberpunk", "date": "2026-11-26", "selected": True, "preview_index": 0}], ensure_ascii=False),
+    "project_items": json.dumps([{"path": "/p1", "name": "Cyberpunk Intro 2026", "info": "3コンポ · 24レイヤー", "specs": "4K · 60fps", "location": "~/Projects/Cyberpunk", "date": "2026-11-26", "selected": True, "preview_index": 0}], ensure_ascii=False),
     "openfx_plugins": json.dumps([{"name": "Sapphire Glow", "path": "/Library/OFX/Plugins/Sapphire.ofx.bundle", "status": "検出済み (読込可能)"}], ensure_ascii=False),
     "frei0r_plugins": json.dumps([{"name": "glow", "path": "/usr/lib/frei0r-1/glow.so", "status": "検出済み (f0r_* 読込可能)"}], ensure_ascii=False),
     "shortcut_items": json.dumps([{"id": "save_project", "category": "ファイル", "label": "プロジェクトを保存（編集画面）", "keys": "Ctrl+S"}], ensure_ascii=False),
     "git_commits": json.dumps([{"hash": "abc123456789", "short_hash": "abc1234", "subject": "feat: vertical text & 10-bit export", "date": "2026-11-26"}], ensure_ascii=False),
 }
+
+
+LAYER_TYPE_FLAGS = (
+    "selected_is_3d", "selected_is_solid", "selected_is_camera", "selected_is_light", "selected_is_text",
+    "selected_is_shape", "selected_is_particle", "selected_is_video", "selected_is_image",
+    "selected_is_audio", "selected_is_precomp",
+)
+COMPONENT_LAYER_TYPES = {
+    "CameraProperties": "selected_is_camera",
+    "CameraLightWorkspacePanel": "selected_is_camera",
+    "LightProperties": "selected_is_light",
+    "ParticleProperties": "selected_is_particle",
+    "TextProperties": "selected_is_text",
+    "TextAnimatorProperties": "selected_is_text",
+    "ShapeProperties": "selected_is_shape",
+    "SolidProperties": "selected_is_shape",
+    "VideoProperties": "selected_is_video",
+    "ImageProperties": "selected_is_image",
+    "AudioProperties": "selected_is_audio",
+    "PreCompProperties": "selected_is_precomp",
+    "Transform3DProperties": "selected_is_3d",
+    "SolidProperties": "selected_is_solid",
+}
+
+
+def component_fixture_binds(name):
+    binds = dict(POP_BINDS)
+    selected_type = COMPONENT_LAYER_TYPES.get(name, "selected_is_text")
+    for flag in LAYER_TYPE_FLAGS:
+        binds[flag] = str(flag == selected_type).lower()
+    is_camera = selected_type == "selected_is_camera"
+    is_light = selected_type == "selected_is_light"
+    is_text = selected_type == "selected_is_text"
+    is_shape = selected_type == "selected_is_shape"
+    is_video = selected_type == "selected_is_video"
+    binds["selected_camera_dof_enabled"] = str(is_camera).lower()
+    binds["selected_light_is_spot"] = str(is_light).lower()
+    binds["selected_is_sized_shape"] = str(is_shape).lower()
+    binds["selected_is_rectangle"] = str(is_shape).lower()
+    binds["selected_is_star"] = "false"
+    binds["selected_is_polygon"] = "false"
+    binds["selected_shape_solid"] = str(is_shape).lower()
+    binds["selected_shape_gradient"] = "false"
+    binds["shape_trim_enabled"] = str(is_shape).lower()
+    binds["shape_repeater_enabled"] = str(is_shape).lower()
+    binds["selected_time_remap"] = "false"
+    binds["video_posterize_present"] = str(is_video).lower()
+    binds["video_posterize_enabled"] = str(is_video).lower()
+    binds["text_animator_present"] = str(is_text).lower()
+    binds["text_animator_enabled"] = str(is_text).lower()
+    binds["has_text_animator_parameters"] = str(is_text).lower()
+    binds["has_text_font_families"] = str(is_text).lower()
+    layer_kind = {
+        "selected_is_3d": "3Dモデル", "selected_is_solid": "平面",
+        "selected_is_camera": "カメラ", "selected_is_light": "ライト",
+        "selected_is_text": "テキスト", "selected_is_shape": "シェイプ",
+        "selected_is_particle": "パーティクル", "selected_is_video": "動画",
+        "selected_is_image": "画像", "selected_is_audio": "音声",
+        "selected_is_precomp": "プリコンポーズ",
+    }[selected_type]
+    for key in ("scene_layers", "timeline_layers"):
+        rows = json.loads(binds[key])
+        rows[0]["kind"] = layer_kind
+        rows[0]["kind_label"] = layer_kind
+        rows[0]["has_audio"] = selected_type == "selected_is_audio"
+        binds[key] = json.dumps(rows, ensure_ascii=False)
+    return binds
 
 
 def main():
@@ -172,9 +255,14 @@ def main():
         for m in re.finditer(r'^\s*component\s+([A-Za-z0-9_]+)\s*\(\s*\)\s*\{', open(path).read(), re.M):
             components.append((m.group(1), rel))
 
-    bind_args = []
-    for k, v in POP_BINDS.items():
-        bind_args += ["--bindings", f"{k}={v}"]
+    component_filter = os.environ.get("COMPONENT_FILTER", "").strip()
+    if component_filter:
+        components = [
+            item for item in components
+            if any(pattern.strip().lower() in item[0].lower() for pattern in component_filter.split(","))
+        ]
+        if not components:
+            raise SystemExit(f"COMPONENT_FILTER matched no components: {component_filter}")
 
     out_dir = tempfile.mkdtemp(prefix="kagari_comp_probe_")
     try:
@@ -199,11 +287,23 @@ def main():
 }}
 """
             open(ame_path, "w").write(src)
-            case_binds = list(bind_args)
-            if name in ("WorkArea", "ToolBar"):
-                case_binds += ["--bindings", "wide=false", "--bindings", "compact=true"]
+            case_binds = []
+            for key, value in component_fixture_binds(name).items():
+                case_binds += ["--bindings", f"{key}={value}"]
+            for key, value in (
+                ("wide", w >= 1500 and h >= 850),
+                ("medium", w >= 1240),
+                ("compact", w < 1300 or h < 760),
+                ("narrow", w < 950),
+                ("tiny_height", h < 560),
+            ):
+                case_binds += ["--bindings", f"{key}={str(value).lower()}"]
+            measure_args = [AMEC, "measure", ame_path, "--width", str(w), "--height", str(h), "--output", "summary"] + case_binds
+            if name == os.environ.get("SNAPSHOT_COMPONENT"):
+                snapshot_path = f"/tmp/kagari_component_{name}.png"
+                measure_args[measure_args.index("--output"):measure_args.index("--output")] = ["--snapshot", snapshot_path]
             proc = subprocess.run(
-                [AMEC, "measure", ame_path, "--width", str(w), "--height", str(h), "--output", "summary"] + case_binds,
+                measure_args,
                 capture_output=True, text=True, timeout=60,
             )
             if proc.returncode != 0:

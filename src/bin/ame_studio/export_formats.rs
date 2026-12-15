@@ -1,6 +1,59 @@
 use super::*;
 
 impl KagariStudio {
+    pub(crate) fn export_color_wheel_cube_lut(&mut self) {
+        let Some(layer) = self.selected_layer_id.as_deref().and_then(|layer_id| {
+            self.project_model
+                .active_composition()
+                .layers
+                .iter()
+                .find(|layer| layer.id == layer_id)
+        }) else {
+            return;
+        };
+        let layer_name = layer.name.trim().replace(['/', '\\', ':'], "_");
+        let lut_title = if layer_name.is_empty() {
+            "Kagari Look"
+        } else {
+            layer_name.as_str()
+        };
+        let default_name = if layer_name.is_empty() {
+            "Kagari Look.cube".to_owned()
+        } else {
+            format!("{layer_name}.cube")
+        };
+        let Some(mut path) = rfd::FileDialog::new()
+            .add_filter("3D LUT", &["cube"])
+            .set_file_name(default_name)
+            .save_file()
+        else {
+            return;
+        };
+        if !path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("cube"))
+        {
+            path.set_extension("cube");
+        }
+
+        let (lift, gamma, gain, hue_shift) = self.current_color_wheel_values();
+        let cube = kagari_vfx::core::color_qualifier_lut::export_film_emulation_to_cube_lut(
+            lift, gamma, gain, hue_shift, 33, lut_title,
+        );
+        let result = kagari_vfx::core::atomic_file::write_atomic(&path, cube.as_bytes());
+        self.render_status = match result {
+            Ok(()) => crate::ame_studio_rust_i18n::trf(
+                "3D LUT を保存しました: {}",
+                &[&path.display().to_string()],
+            ),
+            Err(error) => crate::ame_studio_rust_i18n::trf(
+                "3D LUT を保存できませんでした: {}",
+                &[&error.to_string()],
+            ),
+        };
+    }
+
     pub(crate) fn export_mogrt(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .add_filter("Kagari Motion Template", &["kgtpl"])
@@ -313,7 +366,7 @@ impl KagariStudio {
                 return;
             }
         };
-        self.video_output_path = path.to_string_lossy().into_owned();
+        self.begin_alternate_export(&path);
         self.render_progress = 0;
         self.render_status = tr_msg("GIF を書き出しています…");
         self.render_events = Some(receiver);

@@ -54,6 +54,23 @@ impl KagariStudio {
             layer_type,
             composition.duration_frames,
         );
+        use kagari_vfx::core::timeline::{LayerType, ShapeType};
+        if matches!(layer.layer_type, LayerType::Solid { .. }) {
+            layer.transform.anchor_point = kagari_vfx::core::timeline::Animatable::new_constant([
+                composition.width as f32 * 0.5,
+                composition.height as f32 * 0.5,
+            ]);
+        }
+        layer.shape_pixel_units = matches!(
+            layer.layer_type,
+            LayerType::Shape {
+                shape_type: ShapeType::Rectangle { .. }
+                    | ShapeType::Ellipse { .. }
+                    | ShapeType::Star { .. }
+                    | ShapeType::Polygon { .. },
+                ..
+            }
+        );
         layer.transform.position = kagari_vfx::core::timeline::Animatable::new_constant([
             position[0] as f32,
             position[1] as f32,
@@ -65,14 +82,61 @@ impl KagariStudio {
     }
 
     pub(crate) fn add_text_at(&mut self, position: [f64; 2]) {
+        self.insert_default_text(Some(position));
+    }
+
+    pub(crate) fn add_text_layer(&mut self) {
+        self.insert_default_text(None);
+    }
+
+    fn insert_default_text(&mut self, point: Option<[f64; 2]>) {
         use kagari_vfx::core::timeline::LayerType;
+        let text = "新しいテキスト";
+        let family = "Inter";
+        let mut font_size = 48;
+        // A canvas click specifies the bitmap origin. Toolbar insertion centers visible ink.
+        let position = point.unwrap_or_else(|| {
+            let comp = self.project_model.active_composition();
+            kagari_vfx::core::font_rasterizer::with_font_rasterizer(|fonts| {
+                let resolved = fonts.resolve_text_family(family, text);
+                loop {
+                    let (w, h, pixels) = fonts
+                        .rasterize_text(&resolved, text, font_size as f32, [1.0; 4], 0.0)
+                        .unwrap_or((
+                            font_size * text.chars().count() as u32,
+                            font_size,
+                            Vec::new(),
+                        ));
+                    let fit = (comp.width as f64 / w.max(1) as f64)
+                        .min(comp.height as f64 / h.max(1) as f64)
+                        * 0.9;
+                    if fit >= 1.0 || font_size <= 1 {
+                        let (mut left, mut top, mut right, mut bottom) = (w, h, 0, 0);
+                        for (i, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
+                            if pixel[3] != 0 {
+                                let (x, y) = (i as u32 % w, i as u32 / w);
+                                left = left.min(x);
+                                top = top.min(y);
+                                right = right.max(x + 1);
+                                bottom = bottom.max(y + 1);
+                            }
+                        }
+                        return [
+                            (comp.width as f64 - f64::from(left + right)) * 0.5,
+                            (comp.height as f64 - f64::from(top + bottom)) * 0.5,
+                        ];
+                    }
+                    font_size = ((font_size as f64 * fit) as u32).clamp(1, font_size - 1);
+                }
+            })
+        });
         self.add_canvas_layer(
             "テキスト".to_owned(),
             LayerType::Text {
-                text: "新しいテキスト".to_owned(),
-                font_size: 48,
+                text: text.to_owned(),
+                font_size,
                 color: [1.0, 1.0, 1.0, 1.0],
-                font_family: "Inter".to_owned(),
+                font_family: family.to_owned(),
                 tracking: 0.0,
                 leading: 1.2,
                 align: 0,

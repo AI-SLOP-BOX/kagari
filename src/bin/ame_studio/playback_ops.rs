@@ -44,6 +44,14 @@ impl KagariStudio {
             });
     }
 
+    fn playback_bounds(&self, last: u32) -> (u32, u32) {
+        if let (true, Some((start, end))) = (self.playback_loop, self.playback_range) {
+            let start = start.min(last);
+            return (start, end.clamp(start, last));
+        }
+        (0, last)
+    }
+
     pub(crate) fn begin_playback(&mut self) {
         if !self.is_playing {
             let duration = self
@@ -51,22 +59,22 @@ impl KagariStudio {
                 .active_composition()
                 .duration_frames
                 .max(1);
-            if self.playback_loop {
-                if let Some((start, end)) = self.playback_range {
-                    let last = duration.saturating_sub(1);
-                    let start = start.min(last);
-                    let end = end.min(last).max(start);
-                    self.current_frame = self.current_frame.clamp(start, end);
-                }
-            }
-            if self.playback_start_mode == "beginning"
-                || (!self.playback_loop && self.current_frame >= duration.saturating_sub(1))
+            let last = duration - 1;
+            let (start, end) = self.playback_bounds(last);
+            let prior = self.current_frame;
+            self.current_frame = if self.playback_start_mode == "beginning"
+                || (!self.playback_loop && prior >= last)
             {
-                self.current_frame = 0;
-                self.current_time = format_timecode(
-                    self.current_frame,
-                    self.project_model.active_composition().fps.max(1),
-                );
+                start
+            } else {
+                prior.clamp(start, end)
+            };
+            self.current_time = format_timecode(
+                self.current_frame,
+                self.project_model.active_composition().fps.max(1),
+            );
+            if self.current_frame != prior {
+                self.sync_selected_layer_controls();
             }
             self.playback_anchor = Some((std::time::Instant::now(), self.current_frame));
             self.start_audio_stream_at_current_frame();
@@ -130,17 +138,19 @@ impl KagariStudio {
         if start == 0 && new_duration == old_duration {
             return false;
         }
-        {
-            let comp = self.project_model.active_composition_mut();
-            comp.duration_frames = new_duration;
-            for layer in &mut comp.layers {
-                layer.trim_for_work_area(start, new_duration);
-            }
-            comp.markers.retain(|m| m.frame >= start && m.frame <= end);
-            for marker in &mut comp.markers {
-                marker.frame -= start;
-            }
-        }
+        self.project_model
+            .active_composition_mut()
+            .trim_work_area(start, new_duration);
+        let rebase = |frame: u32| (start..=end).contains(&frame).then(|| frame - start);
+        self.selected_marker_frame = self.selected_marker_frame.and_then(rebase);
+        self.selected_layer_marker_frame = self.selected_layer_marker_frame.and_then(rebase);
+        self.selected_keyframe_frames = std::mem::take(&mut self.selected_keyframe_frames)
+            .into_iter()
+            .filter_map(|(id, frame)| rebase(frame).map(|frame| (id, frame)))
+            .collect();
+        self.timeline_start_frame = (self.timeline_start_frame - f64::from(start)).max(0.);
+        self.timeline_start_frame = self.timeline_window(new_duration).0;
+        self.timeline_snap_frame = None;
         self.playback_range = None;
         self.current_frame = self
             .current_frame
@@ -163,7 +173,10 @@ impl KagariStudio {
         let Some(layer) = comp.layers.iter().find(|l| l.id == layer_id) else {
             return false;
         };
-        let start = layer.in_frame.min(last);
+        if layer.in_frame > last || layer.out_frame <= layer.in_frame {
+            return false;
+        }
+        let start = layer.in_frame;
         let end = layer.out_frame.saturating_sub(1).max(start).min(last);
         self.playback_range = Some((start, end));
         true
@@ -243,13 +256,10 @@ impl KagariStudio {
             .active_composition()
             .duration_frames
             .max(1);
-        self.current_frame = if direction < 0 {
-            self.current_frame.saturating_sub(1)
-        } else {
-            self.current_frame
-                .saturating_add(1)
-                .min(duration.saturating_sub(1))
-        };
+        self.current_frame = self
+            .current_frame
+            .saturating_add_signed(direction)
+            .min(duration - 1);
         self.current_time = format_timecode(
             self.current_frame,
             self.project_model.active_composition().fps.max(1),
@@ -277,28 +287,22 @@ impl KagariStudio {
             .audio_playback
             .playback_elapsed_secs()
             .unwrap_or_else(|| started_at.elapsed().as_secs_f64());
-        let elapsed_frames = (elapsed_secs * f64::from(fps)).floor() as u32;
-        let next_frame = start_frame.saturating_add(elapsed_frames);
+        let elapsed_frames = (elapsed_secs * f64::from(fps)).floor() as u64;
+        let (start, end) = self.playback_bounds(frame_count - 1);
+        let offset =
+            u64::from(start_frame.clamp(start, end) - start).saturating_add(elapsed_frames);
+        let length = u64::from(end - start) + 1;
         if self.playback_loop {
-            if let Some((start, end)) = self.playback_range {
-                let last = frame_count.saturating_sub(1);
-                let start = start.min(last);
-                let end = end.min(last).max(start);
-                let range_len = end.saturating_sub(start).saturating_add(1).max(1);
-                self.current_frame =
-                    start.saturating_add(next_frame.saturating_sub(start) % range_len);
-            } else {
-                self.current_frame = next_frame % frame_count;
-            }
+            self.current_frame = start + (offset % length) as u32;
         } else {
-            let last_frame = frame_count.saturating_sub(1);
-            self.current_frame = next_frame.min(last_frame);
-            if next_frame >= last_frame {
+            // The final frame still owns a full frame of audio.
+            self.current_frame = offset.min(u64::from(end)) as u32;
+            if offset >= length {
                 self.stop_playback();
             }
         }
         self.current_time = format_timecode(self.current_frame, fps);
-        if self.current_frame != prior_frame {
+        if self.current_frame != prior_frame || !self.is_playing {
             self.sync_selected_layer_controls();
             self.sync_bindings_logged();
         }
@@ -326,6 +330,14 @@ impl KagariStudio {
                 self.stop_playback();
                 true
             }
+            ("step_ten_frames_backward", _) => {
+                self.step_playhead(-10);
+                true
+            }
+            ("step_ten_frames_forward", _) => {
+                self.step_playhead(10);
+                true
+            }
             ("step_frame_backward", _) => {
                 self.step_playhead(-1);
                 true
@@ -337,6 +349,15 @@ impl KagariStudio {
             ("toggle_playback_loop", _) => {
                 self.playback_loop = !self.playback_loop;
                 if self.is_playing {
+                    let last = self
+                        .project_model
+                        .active_composition()
+                        .duration_frames
+                        .saturating_sub(1);
+                    let (start, end) = self.playback_bounds(last);
+                    self.current_frame = self.current_frame.clamp(start, end);
+                    self.current_time = format_timecode(self.current_frame, self.project_fps);
+                    self.sync_selected_layer_controls();
                     self.playback_anchor = Some((std::time::Instant::now(), self.current_frame));
                     self.start_audio_stream_at_current_frame();
                 }

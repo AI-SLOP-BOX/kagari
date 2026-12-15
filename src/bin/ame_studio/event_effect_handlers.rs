@@ -8,12 +8,58 @@ impl KagariStudio {
         selected_row_id: Option<String>,
     ) -> bool {
         match (action_name, action_value) {
+            ("effect_browser_toggle", _) => {
+                self.effect_browser_expanded = !self.effect_browser_expanded;
+                true
+            }
+            ("effect_browser_open", _) => {
+                self.effect_browser_expanded = true;
+                self.effect_category = "all";
+                self.effect_search.clear();
+                self.effect_catalog_expanded = false;
+                true
+            }
             ("effect_search_changed", Some(ActionValue::Text(value))) => {
                 self.effect_search = value;
+                self.effect_catalog_expanded = false;
+                true
+            }
+            ("effect_search_clear", _) => {
+                self.effect_search.clear();
+                self.effect_catalog_expanded = false;
+                true
+            }
+            ("effect_favorite_toggle", _) => {
+                if let Some(effect_id) = selected_row_id.as_deref() {
+                    if self
+                        .favorite_effect_ids
+                        .iter()
+                        .any(|favorite| favorite == effect_id)
+                    {
+                        self.favorite_effect_ids
+                            .retain(|favorite| favorite != effect_id);
+                    } else if !effect_id.is_empty() && effect_id.len() <= 64 {
+                        self.favorite_effect_ids.push(effect_id.to_owned());
+                    }
+                    if let Err(error) = write_preference(
+                        "favorite_effects",
+                        serde_json::json!(&self.favorite_effect_ids),
+                    ) {
+                        log::warn!("Could not save favorite effects: {error}");
+                    }
+                }
+                true
+            }
+            ("effect_catalog_toggle_expand", _) => {
+                self.effect_catalog_expanded = !self.effect_catalog_expanded;
                 true
             }
             ("animation_preset_search_changed", Some(ActionValue::Text(value))) => {
                 self.animation_preset_search = value;
+                true
+            }
+            ("animation_preset_search_clear", _) => {
+                self.animation_preset_search.clear();
                 true
             }
             ("apply_animation_preset", _) => {
@@ -24,7 +70,13 @@ impl KagariStudio {
             }
             ("add_effect_catalog", _) => {
                 if let Some(effect_id) = selected_row_id.as_deref() {
+                    let previous_effect = self.selected_effect_id.clone();
                     self.add_effect(effect_id);
+                    if self.selected_effect_id != previous_effect {
+                        self.effect_search.clear();
+                        self.effect_catalog_expanded = false;
+                        self.effect_browser_expanded = false;
+                    }
                 };
                 true
             }
@@ -189,7 +241,8 @@ impl KagariStudio {
                 true
             }
             ("toggle_effect", _) => {
-                if let Some(effect_id) = selected_row_id {
+                if let Some(effect_id) = selected_row_id.or_else(|| self.selected_effect_id.clone())
+                {
                     let layer_id = self.selected_layer_id.clone();
                     let changed = layer_id
                         .as_deref()
@@ -215,21 +268,22 @@ impl KagariStudio {
                 true
             }
             ("move_effect_up", _) => {
-                if let Some(effect_id) = selected_row_id.as_deref() {
-                    self.move_effect(effect_id, -1);
+                if let Some(effect_id) = selected_row_id.or(self.selected_effect_id.clone()) {
+                    self.move_effect(&effect_id, -1);
                 };
                 true
             }
             ("move_effect_down", _) => {
-                if let Some(effect_id) = selected_row_id.as_deref() {
-                    self.move_effect(effect_id, 1);
+                if let Some(effect_id) = selected_row_id.or(self.selected_effect_id.clone()) {
+                    self.move_effect(&effect_id, 1);
                 };
                 true
             }
             ("remove_effect", _) => {
-                if let (Some(layer_id), Some(effect_id)) =
-                    (self.selected_layer_id.clone(), selected_row_id)
-                {
+                if let (Some(layer_id), Some(effect_id)) = (
+                    self.selected_layer_id.clone(),
+                    selected_row_id.or(self.selected_effect_id.clone()),
+                ) {
                     if let Some(layer) = self
                         .project_model
                         .active_composition_mut()
@@ -237,11 +291,17 @@ impl KagariStudio {
                         .iter_mut()
                         .find(|layer| layer.id == layer_id && !layer.locked)
                     {
-                        let old_len = layer.effects.len();
-                        layer.effects.retain(|effect| effect.id != effect_id);
-                        if layer.effects.len() != old_len {
+                        if let Some(index) = layer
+                            .effects
+                            .iter()
+                            .position(|effect| effect.id == effect_id)
+                        {
+                            layer.effects.remove(index);
                             if self.selected_effect_id.as_deref() == Some(effect_id.as_str()) {
-                                self.selected_effect_id = None;
+                                self.selected_effect_id = layer
+                                    .effects
+                                    .get(index.min(layer.effects.len().saturating_sub(1)))
+                                    .map(|effect| effect.id.clone());
                             }
                             self.mark_project_changed();
                         }
@@ -365,6 +425,29 @@ impl KagariStudio {
             }
             ("effect_color_changed", Some(ActionValue::Text(value))) => {
                 self.update_selected_effect_color(&value);
+                true
+            }
+            ("effect_color_parameter_changed", Some(ActionValue::Text(value))) => {
+                if let Some(parameter_id) = selected_row_id.as_deref() {
+                    self.update_selected_effect_color_parameter(parameter_id, &value);
+                }
+                true
+            }
+            ("effect_color_picker_toggle", _) => {
+                if let Some(parameter_id) = selected_row_id.as_deref() {
+                    let is_open = matches!(
+                        self.ui.binding("active_effect_color_picker"),
+                        Some(Value::String(active_id)) if active_id == parameter_id
+                    );
+                    let next_id = if is_open {
+                        String::new()
+                    } else {
+                        parameter_id.to_owned()
+                    };
+                    let _ = self
+                        .ui
+                        .set_binding("active_effect_color_picker", Value::String(next_id));
+                }
                 true
             }
             ("color_scope_parade", _) => {

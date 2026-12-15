@@ -7,7 +7,7 @@ use kagari_vfx::core::timeline::Layer;
 pub(crate) const TIMELINE_LAYER_ROW_HEIGHT: f64 = 28.0;
 pub(crate) const TIMELINE_PROP_ROW_HEIGHT: f64 = 20.0;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum TimelinePropKind {
     Position,
     Anchor,
@@ -26,7 +26,7 @@ impl TimelinePropKind {
     ];
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub(crate) enum TimelinePropFilter {
     #[default]
     All,

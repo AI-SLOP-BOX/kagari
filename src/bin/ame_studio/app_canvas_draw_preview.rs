@@ -52,8 +52,11 @@ impl KagariStudio {
                 _ => None,
             }
         });
-        self.asset_render_preview_pending
-            .retain(|key, _| selected_render_key.as_ref() == Some(key));
+        // The grid shares this queue with the selected asset preview.
+        if !self.project_asset_grid_mode {
+            self.asset_render_preview_pending
+                .retain(|key, _| selected_render_key.as_ref() == Some(key));
+        }
         if self.update_asset_preview_results() {
             self.sync_bindings_logged();
         }

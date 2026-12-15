@@ -60,6 +60,7 @@ impl KagariStudio {
         self.project_generation.hash(&mut h);
         self.preview_revision.hash(&mut h);
         self.current_frame.hash(&mut h);
+        self.playback_range.hash(&mut h);
         self.project_fps.hash(&mut h);
         self.selected_layer_id.hash(&mut h);
         self.selected_mask_id.hash(&mut h);
@@ -68,7 +69,7 @@ impl KagariStudio {
         self.zoom.hash(&mut h);
         self.viewport_pan[0].to_bits().hash(&mut h);
         self.viewport_pan[1].to_bits().hash(&mut h);
-        self.preview_cache.len().hash(&mut h);
+        self.preview_cache.generation().hash(&mut h);
         self.asset_render_preview_cache.len().hash(&mut h);
         self.waveform_cache.len().hash(&mut h);
         self.waveform_cache_revisions.len().hash(&mut h);
@@ -81,6 +82,37 @@ impl KagariStudio {
         self.flowchart_pan[1].to_bits().hash(&mut h);
         self.flowchart_zoom.to_bits().hash(&mut h);
         (self.timeline_view as u8).hash(&mut h);
+        if matches!(canvas_id, "kagari.timeline" | "kagari.graph") {
+            self.timeline_zoom.to_bits().hash(&mut h);
+            self.timeline_start_frame.to_bits().hash(&mut h);
+            self.timeline_snap_frame.hash(&mut h);
+            self.selected_keyframe_frames.hash(&mut h);
+            self.graph_speed_mode.hash(&mut h);
+            (self.graph_channel as u8).hash(&mut h);
+            self.graph_effect_parameter_id.hash(&mut h);
+        }
+        if canvas_id == "kagari.timeline" {
+            self.timeline_vertical_scroll.to_bits().hash(&mut h);
+            self.timeline_nle_mode.hash(&mut h);
+            self.timeline_prop_filter.hash(&mut h);
+            self.selected_layer_marker_frame.hash(&mut h);
+            for id in &self.expanded_timeline_layers {
+                id.hash(&mut h);
+            }
+        }
+        if matches!(canvas_id, "kagari.asset_grid" | "kagari.asset_preview") {
+            self.selected_project_asset_id.hash(&mut h);
+            self.asset_grid_scroll.to_bits().hash(&mut h);
+            self.asset_folder_id.hash(&mut h);
+            self.project_asset_search.hash(&mut h);
+            self.project_asset_search_all_folders.hash(&mut h);
+            self.project_assets_missing_only.hash(&mut h);
+            self.project_assets_sort_by_type.hash(&mut h);
+        }
+        self.viewport_wipe_enabled.hash(&mut h);
+        self.viewport_wipe_split.to_bits().hash(&mut h);
+        self.viewport_split_wipe_enabled.hash(&mut h);
+        self.viewport_split_wipe_pos.to_bits().hash(&mut h);
         self.timeline_snap_enabled.hash(&mut h);
         self.hide_shy_layers.hash(&mut h);
         self.ui_theme.hash(&mut h);
@@ -113,8 +145,6 @@ impl KagariStudio {
         _viewport: Viewport,
         _tree: &ViewTree,
     ) {
-        self.advance_playback();
-        self.maybe_autosave();
         if let Some(fp) = self.canvas_state_fingerprint(canvas_id) {
             self.canvas_last_fingerprints
                 .insert(canvas_id.to_owned(), fp);

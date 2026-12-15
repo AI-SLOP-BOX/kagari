@@ -411,6 +411,61 @@ mod engine_hub_tests {
     }
 
     #[test]
+    fn catalog_add_returns_to_selected_effect_controls_only_on_success() {
+        let mut app = KagariStudio::new().expect("studio app");
+        app.add_shape_layer();
+        let layer_id = app.project_model.active_composition().layers[0].id.clone();
+        app.selected_layer_id = Some(layer_id);
+        app.effect_search = "glow".to_owned();
+        app.effect_browser_expanded = true;
+        app.effect_catalog_expanded = true;
+
+        assert!(app.handle_effect_action("add_effect_catalog", None, Some("unknown".to_owned())));
+        assert_eq!(app.effect_search, "glow");
+        assert!(app.effect_browser_expanded);
+        assert!(app.handle_effect_action("add_effect_catalog", None, Some("glow".to_owned())));
+        assert!(app.selected_effect_id.is_some());
+        assert!(app.effect_search.is_empty());
+        assert!(!app.effect_browser_expanded);
+        assert!(!app.effect_catalog_expanded);
+        app.sync_effect_bindings().expect("sync selected effect");
+        assert_eq!(
+            app.ui.binding("has_selected_effect"),
+            Some(&Value::Bool(true))
+        );
+    }
+
+    #[test]
+    fn effect_browser_open_resets_filters_and_toggle_tracks_visibility() {
+        let mut app = KagariStudio::new().expect("studio app");
+        app.effect_category = "texture";
+        app.effect_search = "grain".to_owned();
+        app.effect_catalog_expanded = true;
+
+        app.handle_action(HostAction {
+            name: "effect_browser_open".to_owned(),
+            value: None,
+            target: None,
+        })
+        .unwrap();
+
+        assert!(app.effect_browser_expanded);
+        assert_eq!(app.effect_category, "all");
+        assert!(app.effect_search.is_empty());
+        assert!(!app.effect_catalog_expanded);
+
+        for expected in [false, true] {
+            app.handle_action(HostAction {
+                name: "effect_browser_toggle".to_owned(),
+                value: None,
+                target: None,
+            })
+            .unwrap();
+            assert_eq!(app.effect_browser_expanded, expected);
+        }
+    }
+
+    #[test]
     fn node_graph_reorder_works() {
         let mut app = KagariStudio::new().expect("studio app");
         app.handle_action(HostAction {

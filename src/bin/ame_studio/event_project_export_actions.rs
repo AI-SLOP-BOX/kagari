@@ -33,6 +33,7 @@ impl KagariStudio {
             ("video_output_changed", Some(ActionValue::Text(value))) => {
                 if !self.export_in_progress() {
                     self.video_output_path = value;
+                    self.render_status.clear();
                     self.video_overwrite_pending = false;
                     self.video_overwrite_identity_pending = None;
                 }
@@ -57,7 +58,12 @@ impl KagariStudio {
             ("choose_output_file", _) => {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter("PNG画像", &["png"])
-                    .set_file_name("Particle_Study.png")
+                    .set_file_name(
+                        std::path::Path::new(&self.output_path)
+                            .file_name()
+                            .and_then(|name| name.to_str())
+                            .unwrap_or("Particle_Study.png"),
+                    )
                     .save_file()
                 {
                     self.output_path = path.display().to_string();
@@ -71,7 +77,12 @@ impl KagariStudio {
                 if !self.export_in_progress() {
                     if let Some(path) = rfd::FileDialog::new()
                         .add_filter("動画", &["mp4", "mov", "m4v"])
-                        .set_file_name("Kagari_export.mp4")
+                        .set_file_name(
+                            std::path::Path::new(&self.video_output_path)
+                                .file_name()
+                                .and_then(|name| name.to_str())
+                                .unwrap_or("Kagari_export.mp4"),
+                        )
                         .save_file()
                     {
                         self.video_output_path = path.display().to_string();
@@ -93,7 +104,8 @@ impl KagariStudio {
             ("render_still_cancel_overwrite", _) => {
                 self.still_overwrite_pending = false;
                 self.still_overwrite_identity_pending = None;
-                self.still_status = "PNGの上書きを取り消しました。".to_owned();
+                self.still_status =
+                    crate::ame_studio_rust_i18n::tr("PNGの上書きを取り消しました。");
                 true
             }
             ("render_start", _) => {
@@ -115,7 +127,7 @@ impl KagariStudio {
             ("render_cancel_overwrite", _) => {
                 self.video_overwrite_pending = false;
                 self.video_overwrite_identity_pending = None;
-                self.render_status = "上書きを取り消しました。".to_owned();
+                self.render_status = crate::ame_studio_rust_i18n::tr("上書きを取り消しました。");
                 true
             }
             ("render_stop", _) => {
@@ -134,8 +146,22 @@ impl KagariStudio {
                 self.search.clear();
                 true
             }
+            ("timeline_search_changed", Some(ActionValue::Text(value))) => {
+                self.timeline_search = value;
+                self.timeline_vertical_scroll = 0.0;
+                true
+            }
+            ("timeline_search_clear", _) => {
+                self.timeline_search.clear();
+                self.timeline_vertical_scroll = 0.0;
+                true
+            }
             ("project_search_changed", Some(ActionValue::Text(value))) => {
                 self.project_search = value;
+                true
+            }
+            ("project_search_clear", _) => {
+                self.project_search.clear();
                 true
             }
             _ => false,

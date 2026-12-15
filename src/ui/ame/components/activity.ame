@@ -2,8 +2,22 @@ component ActivityPanel() {
     HStack(spacing: 0) {
       Align(stretch) { HomeNavRail() }
       Grow(1) {
-        ScrollView(2400) {
-          Padding(horizontal: 24, vertical: 16) {
+                If(home_scroll_tier == "tiny") { ScrollView(360) { ActivityScrollContent() } } else {
+          If(home_scroll_tier == "short") { ScrollView(480) { ActivityScrollContent() } } else {
+            If(home_scroll_tier == "medium") { ScrollView(640) { ActivityScrollContent() } } else {
+              If(home_scroll_tier == "tall") { ScrollView(760) { ActivityScrollContent() } } else {
+                ScrollView(920) { ActivityScrollContent() }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+
+component ActivityScrollContent() {
+          Padding(horizontal: 16, vertical: 16) {
             VStack(spacing: 14) {
               Surface(padding: 12, spacing: 0, radius: 8, border: true, background: "#14181f") {
                 HStack(spacing: 10, align_items: center) {
@@ -16,22 +30,32 @@ component ActivityPanel() {
                 }
               }
               ForEach(recent_project_items, project, key: path) {
-                Card(padding: 12, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
-                  HStack(spacing: 12, align_items: center) {
-                    AssetImage("kagari.nav.documents", 1, 16, 16)
-                    VStack(spacing: 4) {
-                      Text("{project.name}{t.updated_tpl_post}", size: 14).weight(semibold)
-                      HStack(spacing: 8) {
-                        Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#10151e") { Caption("{project.specs}") }
-                        Caption("{project.info}")
+                HitArea("open_recent_project", action: open_recent_project) {
+                  Card(padding: 12, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
+                    HStack(spacing: 12, align_items: center) {
+                      AssetImage("kagari.nav.documents", 1, 16, 16)
+                      If(narrow) {
+                        VStack(spacing: 3) {
+                          Text("{project.name}{t.updated_tpl_post}", size: 14).weight(semibold)
+                          Caption("{project.specs} · {project.info}")
+                          Caption("{project.location}")
+                          Caption("{project.date}")
+                        }
+                      } else {
+                        VStack(spacing: 4) {
+                          Text("{project.name}{t.updated_tpl_post}", size: 14).weight(semibold)
+                          HStack(spacing: 8) {
+                            Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#10151e") { Caption("{project.specs}") }
+                            Caption("{project.info}")
+                          }
+                          Caption("{project.location}")
+                        }
                       }
-                      Caption("{project.location}")
+                      Spacer
+                      Surface(padding: 8, spacing: 0, radius: 6, border: true, background: "#1b222d") { Caption("{t.doc_open_arrow}") }
                     }
-                    Spacer
-                    Caption("{project.date}")
-                    Button("{t.doc_open_arrow}", action: open_recent_project, tone: secondary, size: small)
                   }
-                }
+                }.a11y_label("{project.name}, {t.open_enter}").tooltip("{t.open_enter}")
               }
               If(!has_recents) {
                 Card(padding: 18, spacing: 8, hover_strength: 0.0, hover_elevation: 0.0) {
@@ -42,7 +66,5 @@ component ActivityPanel() {
               }
             }
           }
-        }
-      }
-    }
-  }
+
+}

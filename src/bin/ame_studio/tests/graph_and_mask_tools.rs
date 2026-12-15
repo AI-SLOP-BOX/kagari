@@ -548,6 +548,27 @@ fn graph_keyframe_copy_paste_and_nudge_work_via_actions_and_alt_arrows() {
 
     invoke(&mut app, "graph_nudge_keyframe_left", None);
     assert_eq!(app.current_frame, 25);
+    let mods = ame_ui::event::KeyModifiers {
+        shift: true,
+        alt: true,
+        ..Default::default()
+    };
+    assert!(app.on_shortcut("Named(PageDown)", mods));
+    assert_eq!(app.current_frame, 35);
+    assert!(app.on_shortcut_repeat("pagedown", mods));
+    assert_eq!(app.current_frame, 39);
+    invoke(&mut app, "graph_nudge_keyframe_right", None);
+    assert_eq!(app.current_frame, 39);
+    let keys = app.project_model.active_composition().layers[0]
+        .transform
+        .opacity
+        .keyframes()
+        .unwrap();
+    assert_eq!(keys.len(), 3);
+    assert_eq!(keys[1].interpolation, custom_interp);
+    assert_eq!(keys[2].value, 100.0);
+    assert!(app.on_shortcut("Named(PageUp)", mods));
+    assert_eq!(app.current_frame, 29);
 }
 
 #[test]

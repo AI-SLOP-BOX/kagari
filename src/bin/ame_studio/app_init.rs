@@ -9,6 +9,37 @@ impl KagariStudio {
         )?;
         let recents = load_recent_items();
         let saved = read_preferences();
+        let mut recent_effect_ids: Vec<String> = Vec::with_capacity(4);
+        if let Some(saved_effects) = saved
+            .get("recent_effects")
+            .and_then(serde_json::Value::as_array)
+        {
+            for id in saved_effects.iter().filter_map(serde_json::Value::as_str) {
+                if !id.is_empty()
+                    && id.len() <= 64
+                    && !recent_effect_ids.iter().any(|recent| recent == id)
+                {
+                    recent_effect_ids.push(id.to_owned());
+                }
+                if recent_effect_ids.len() == 4 {
+                    break;
+                }
+            }
+        }
+        let mut favorite_effect_ids: Vec<String> = Vec::new();
+        if let Some(saved_favorites) = saved
+            .get("favorite_effects")
+            .and_then(serde_json::Value::as_array)
+        {
+            for id in saved_favorites.iter().filter_map(serde_json::Value::as_str) {
+                if !id.is_empty()
+                    && id.len() <= 64
+                    && !favorite_effect_ids.iter().any(|favorite| favorite == id)
+                {
+                    favorite_effect_ids.push(id.to_owned());
+                }
+            }
+        }
         let workspace_left_ratios = read_workspace_ratios(
             &saved,
             "workspace_left_ratios",
@@ -257,6 +288,13 @@ impl KagariStudio {
                 include_bytes!("../../../assets/kagari_logo.webp").as_slice(),
             )?),
         );
+        assets.insert(
+            AssetKey::new("kagari.home.vfx_showcase", 1)?,
+            Ok(AssetData::new(
+                AssetMime::Png,
+                include_bytes!("../../../assets/home/kagari_vfx_showcase_hero.png").as_slice(),
+            )?),
+        );
         ame_studio_app_icon_assets::insert_ui_icons(&mut assets)?;
         let (waveform_request_tx, waveform_result_rx) = spawn_waveform_decoder();
         let (asset_render_preview_request_tx, asset_render_preview_result_rx) =
@@ -307,6 +345,7 @@ impl KagariStudio {
             aegp_status: "待機中 (C-ABI PF_Cmd_RENDER ブリッジ準備完了)".to_owned(),
             settings_open: false,
             command_palette_open: false,
+            workspace_picker_open: false,
             exit_confirm_open: false,
             project_switch_confirm_open: false,
             composition_remove_confirm_open: false,
@@ -373,12 +412,17 @@ impl KagariStudio {
             backup_generations,
             asset_library_dir,
             shortcut_filter,
+            shortcut_search: String::new(),
             shortcut_preset,
             custom_shortcuts,
             compact: false,
             narrow: false,
+            tiny_height: false,
+            home_hero_large: true,
+            home_hero_xlarge: true,
             medium: false,
             wide: true,
+            home_scroll_tier: "full".to_owned(),
             render_queue: false,
             workspace: Workspace::Default,
             selected_tool: "Selection",
@@ -386,17 +430,17 @@ impl KagariStudio {
             roto_brush_radius: 8.0,
             roto_feather_radius: 3.0,
             roto_status: "前景をなぞってマットを作成".to_owned(),
-            layer_name: "Emitter · Main".to_owned(),
+            layer_name: String::new(),
             search: String::new(),
+            timeline_search: String::new(),
             project_search: String::new(),
             project_sort: "updated".to_owned(),
             project_sort_desc: true,
-            project_view_grid: false,
             selected_project_paths: std::collections::BTreeSet::new(),
             active_project_path: None,
-            current_time: format_timecode(132, 30),
+            current_time: format_timecode(0, 30),
             zoom_manually_adjusted: false,
-            current_frame: 132,
+            current_frame: 0,
             timeline_width: 0.0,
             timeline_canvas_height: 0.0,
             graph_canvas_width: 0.0,
@@ -450,7 +494,7 @@ impl KagariStudio {
             viewport_hover_pos: None,
             timeline_hover_pos: None,
             preview_revision: 0,
-            preview_cache: std::collections::HashMap::new(),
+            preview_cache: Default::default(),
             viewport_mapping: None,
             viewport_drag: None,
             mask_vertex_drag: None,
@@ -564,6 +608,7 @@ impl KagariStudio {
             playback_anchor: None,
             last_autosave_at: std::time::Instant::now(),
             autosave_job: None,
+            last_snapshot: None,
             zoom: "100%".to_owned(),
             position_x: 960.0,
             position_y: 540.0,
@@ -574,6 +619,10 @@ impl KagariStudio {
             scale_y: 20.0,
             opacity: 100.0,
             effect_search: String::new(),
+            recent_effect_ids,
+            favorite_effect_ids,
+            effect_catalog_expanded: false,
+            effect_browser_expanded: false,
             animation_preset_search: String::new(),
             animation_preset_status: String::new(),
             text_font_search: String::new(),
@@ -582,6 +631,7 @@ impl KagariStudio {
             new_asset_folder_name: String::new(),
             project_asset_search: String::new(),
             project_asset_search_all_folders: false,
+            project_assets_missing_only: false,
             project_assets_sort_by_type: false,
             timeline_nle_mode: false,
             timeline_height_expanded: false,
@@ -597,7 +647,7 @@ impl KagariStudio {
             export_lufs_normalize: true,
             export_auto_ducking: false,
             selected_project_asset_id: None,
-            selected_layer: true,
+            selected_layer: false,
             selected_layer_id: None,
             selected_mask_id: None,
             selected_tracker_idx: 0,
@@ -617,6 +667,10 @@ impl KagariStudio {
             still_status: String::new(),
             still_export_events: None,
             video_output_path: "~/Movies/Kagari_export.mp4".to_owned(),
+            active_render_destination: None,
+            batch_export_state: None,
+            previous_render_running: false,
+            previous_still_running: false,
             video_export_codec_idx: 0,
             video_export_quality: 85,
             video_export_audio_enabled: true,
@@ -652,7 +706,7 @@ impl KagariStudio {
             playback_loop: false,
             playback_range: None,
             render_progress: 0,
-            render_status: "未実行".to_owned(),
+            render_status: crate::ame_studio_rust_i18n::tr("未実行"),
             render_events: None,
             render_terminal_event: None,
             render_cancel: None,

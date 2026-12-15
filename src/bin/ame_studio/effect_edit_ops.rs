@@ -49,6 +49,12 @@ impl KagariStudio {
             return;
         };
         let frame = self.current_frame;
+        let source_layer_max = self
+            .project_model
+            .active_composition()
+            .layers
+            .len()
+            .saturating_sub(1) as f32;
         let changed =
             self.project_model
                 .active_composition_mut()
@@ -62,248 +68,109 @@ impl KagariStudio {
                         .find(|effect| effect.id == effect_id)
                 })
                 .and_then(|effect| {
-                    let explicit =
-                        match &mut effect.effect_type {
-                            kagari_vfx::core::timeline::EffectType::GaussianBlur {
-                                blur_radius,
-                            } if parameter == "blur_radius" => Some(set_animatable_at_frame(
-                                blur_radius,
-                                frame,
-                                value.clamp(0.0, 256.0),
-                            )),
-                            kagari_vfx::core::timeline::EffectType::ColorTint {
-                                intensity, ..
-                            } if parameter == "intensity" => Some(set_animatable_at_frame(
-                                intensity,
-                                frame,
-                                value.clamp(0.0, 100.0),
-                            )),
-                            kagari_vfx::core::timeline::EffectType::DropShadow {
-                                opacity,
-                                direction,
-                                distance,
-                                softness,
-                                ..
-                            } => match parameter {
-                                "opacity" => Some(set_animatable_at_frame(
-                                    opacity,
-                                    frame,
-                                    value.clamp(0.0, 100.0),
-                                )),
-                                "direction" => Some(set_animatable_at_frame(
-                                    direction,
-                                    frame,
-                                    value.clamp(-360.0, 360.0),
-                                )),
-                                "distance" => Some(set_animatable_at_frame(
-                                    distance,
-                                    frame,
-                                    value.clamp(0.0, 1000.0),
-                                )),
-                                "softness" => Some(set_animatable_at_frame(
-                                    softness,
-                                    frame,
-                                    value.clamp(0.0, 256.0),
-                                )),
-                                _ => None,
-                            },
-                            kagari_vfx::core::timeline::EffectType::Vignette {
-                                intensity,
-                                roundness,
-                                feather,
-                                ..
-                            } => match parameter {
-                                "intensity" => Some(set_animatable_at_frame(
-                                    intensity,
-                                    frame,
-                                    value.clamp(0.0, 100.0),
-                                )),
-                                "roundness" => Some(set_animatable_at_frame(
-                                    roundness,
-                                    frame,
-                                    value.clamp(0.1, 10.0),
-                                )),
-                                "feather" => Some(set_animatable_at_frame(
-                                    feather,
-                                    frame,
-                                    value.clamp(0.0, 100.0),
-                                )),
-                                _ => None,
-                            },
-                            kagari_vfx::core::timeline::EffectType::HueSaturation {
-                                hue_shift,
-                                saturation,
-                                lightness,
-                            } => match parameter {
-                                "hue_shift" => Some(set_animatable_at_frame(
-                                    hue_shift,
-                                    frame,
-                                    value.clamp(-180.0, 180.0),
-                                )),
-                                "saturation" => Some(set_animatable_at_frame(
-                                    saturation,
-                                    frame,
-                                    value.clamp(-100.0, 100.0),
-                                )),
-                                "lightness" => Some(set_animatable_at_frame(
-                                    lightness,
-                                    frame,
-                                    value.clamp(-100.0, 100.0),
-                                )),
-                                _ => None,
-                            },
-                            kagari_vfx::core::timeline::EffectType::Levels {
-                                input_black,
-                                input_white,
-                                gamma,
-                                output_black,
-                                output_white,
-                            } => match parameter {
-                                "input_black" => Some(set_animatable_at_frame(
+                    let discrete_value = matches!(
+                        effect_parameter_choice_kind(&effect.effect_type, parameter),
+                        Some("integer" | "seed")
+                    );
+                    let (parameter_min, parameter_max) = if parameter == "source_layer_idx" {
+                        (0.0, source_layer_max)
+                    } else {
+                        effect_parameter_range(&effect.effect_type, parameter)
+                    };
+                    let explicit = match &mut effect.effect_type {
+                        kagari_vfx::core::timeline::EffectType::Levels {
+                            input_black,
+                            input_white,
+                            output_black,
+                            output_white,
+                            ..
+                        } => match parameter {
+                            "input_black" => {
+                                let upper = input_white
+                                    .evaluate(frame)
+                                    .clamp(parameter_min, parameter_max);
+                                Some(set_animatable_at_frame(
                                     input_black,
                                     frame,
-                                    value.clamp(0.0, input_white.evaluate(frame).clamp(0.0, 1.0)),
-                                )),
-                                "input_white" => Some(set_animatable_at_frame(
+                                    value.clamp(parameter_min, upper),
+                                ))
+                            }
+                            "input_white" => {
+                                let lower = input_black
+                                    .evaluate(frame)
+                                    .clamp(parameter_min, parameter_max);
+                                Some(set_animatable_at_frame(
                                     input_white,
                                     frame,
-                                    value.clamp(input_black.evaluate(frame).clamp(0.0, 1.0), 1.0),
-                                )),
-                                "gamma" => Some(set_animatable_at_frame(
-                                    gamma,
-                                    frame,
-                                    value.clamp(0.01, 10.0),
-                                )),
-                                "output_black" => Some(set_animatable_at_frame(
+                                    value.clamp(lower, parameter_max),
+                                ))
+                            }
+                            "output_black" => {
+                                let upper = output_white
+                                    .evaluate(frame)
+                                    .clamp(parameter_min, parameter_max);
+                                Some(set_animatable_at_frame(
                                     output_black,
                                     frame,
-                                    value.clamp(0.0, output_white.evaluate(frame).clamp(0.0, 1.0)),
-                                )),
-                                "output_white" => Some(set_animatable_at_frame(
+                                    value.clamp(parameter_min, upper),
+                                ))
+                            }
+                            "output_white" => {
+                                let lower = output_black
+                                    .evaluate(frame)
+                                    .clamp(parameter_min, parameter_max);
+                                Some(set_animatable_at_frame(
                                     output_white,
                                     frame,
-                                    value.clamp(output_black.evaluate(frame).clamp(0.0, 1.0), 1.0),
-                                )),
-                                _ => None,
-                            },
-                            kagari_vfx::core::timeline::EffectType::Glow {
-                                threshold,
-                                radius,
-                                intensity,
-                                ..
-                            } => match parameter {
-                                "threshold" => Some(set_animatable_at_frame(
-                                    threshold,
-                                    frame,
-                                    value.clamp(0.0, 100.0),
-                                )),
-                                "radius" => Some(set_animatable_at_frame(
-                                    radius,
-                                    frame,
-                                    value.clamp(0.0, 256.0),
-                                )),
-                                "intensity" => Some(set_animatable_at_frame(
-                                    intensity,
-                                    frame,
-                                    value.clamp(0.0, 100.0),
-                                )),
-                                _ => None,
-                            },
-                            kagari_vfx::core::timeline::EffectType::GlowPro {
-                                threshold,
-                                radius,
-                                intensity,
-                            } => match parameter {
-                                "threshold" => Some(set_animatable_at_frame(
-                                    threshold,
-                                    frame,
-                                    value.clamp(0.0, 1.0),
-                                )),
-                                "radius" => Some(set_animatable_at_frame(
-                                    radius,
-                                    frame,
-                                    value.clamp(0.0, 128.0),
-                                )),
-                                "intensity" => Some(set_animatable_at_frame(
-                                    intensity,
-                                    frame,
-                                    value.clamp(0.0, 4.0),
-                                )),
-                                _ => None,
-                            },
-                            kagari_vfx::core::timeline::EffectType::MotionBlur {
-                                shutter_angle,
-                                ..
-                            } if parameter == "shutter_angle" => Some(set_animatable_at_frame(
-                                shutter_angle,
-                                frame,
-                                value.clamp(0.0, 720.0),
-                            )),
-                            kagari_vfx::core::timeline::EffectType::FilmGrain {
-                                intensity, ..
-                            } if parameter == "intensity" => Some(set_animatable_at_frame(
-                                intensity,
-                                frame,
-                                value.clamp(0.0, 100.0),
-                            )),
-                            kagari_vfx::core::timeline::EffectType::Posterize { levels }
-                                if parameter == "levels" =>
-                            {
-                                Some(set_animatable_at_frame(
-                                    levels,
-                                    frame,
-                                    value.clamp(2.0, 256.0).round(),
-                                ))
-                            }
-                            kagari_vfx::core::timeline::EffectType::DirectionalBlur {
-                                angle,
-                                length,
-                            } => match parameter {
-                                "angle" => Some(set_animatable_at_frame(
-                                    angle,
-                                    frame,
-                                    value.clamp(-360.0, 360.0),
-                                )),
-                                "length" => Some(set_animatable_at_frame(
-                                    length,
-                                    frame,
-                                    value.clamp(0.0, 256.0),
-                                )),
-                                _ => None,
-                            },
-                            kagari_vfx::core::timeline::EffectType::RadialBlur { amount }
-                                if parameter == "amount" =>
-                            {
-                                Some(set_animatable_at_frame(
-                                    amount,
-                                    frame,
-                                    value.clamp(0.0, 1.0),
-                                ))
-                            }
-                            kagari_vfx::core::timeline::EffectType::Sharpen { amount }
-                                if parameter == "amount" =>
-                            {
-                                Some(set_animatable_at_frame(
-                                    amount,
-                                    frame,
-                                    value.clamp(0.0, 5.0),
+                                    value.clamp(lower, parameter_max),
                                 ))
                             }
                             _ => None,
-                        };
+                        },
+                        kagari_vfx::core::timeline::EffectType::MatteChoker {
+                            gray_level, ..
+                        } if parameter == "gray_level" => Some(set_animatable_at_frame(
+                            gray_level,
+                            frame,
+                            value.clamp(parameter_min, parameter_max) / 100.0,
+                        )),
+                        kagari_vfx::core::timeline::EffectType::MatteChokeSpread {
+                            expand, ..
+                        } if parameter == "expand" => {
+                            let next = value >= 0.5;
+                            let changed = *expand != next;
+                            *expand = next;
+                            Some(changed)
+                        }
+                        kagari_vfx::core::timeline::EffectType::AlphaFromLuminance { invert }
+                        | kagari_vfx::core::timeline::EffectType::SobelEdges { invert }
+                        | kagari_vfx::core::timeline::EffectType::FindEdges { invert }
+                            if parameter == "invert" =>
+                        {
+                            let next = value >= 0.5;
+                            let changed = *invert != next;
+                            *invert = next;
+                            Some(changed)
+                        }
+                        _ => None,
+                    };
                     explicit.or_else(|| {
                         use kagari_vfx::core::effect_params::ParamRef;
                         effect.effect_type.animatable_params().into_iter().find_map(
                             |(id, param_ref)| {
                                 if !effect_param_id_matches(id, parameter) {
-                                    None
-                                } else {
-                                    match param_ref {
-                                        ParamRef::Scalar(track) => {
-                                            Some(set_animatable_at_frame(track, frame, value))
-                                        }
-                                        _ => None,
+                                    return None;
+                                }
+                                match param_ref {
+                                    ParamRef::Scalar(track) => {
+                                        let next = if discrete_value {
+                                            value.round().clamp(parameter_min, parameter_max)
+                                        } else {
+                                            value.clamp(parameter_min, parameter_max)
+                                        };
+                                        Some(set_animatable_at_frame(track, frame, next))
                                     }
+                                    _ => None,
                                 }
                             },
                         )
@@ -316,6 +183,36 @@ impl KagariStudio {
     }
 
     pub(crate) fn update_selected_effect_color(&mut self, input: &str) {
+        let parameter_id = self
+            .selected_layer_id
+            .as_deref()
+            .and_then(|layer_id| {
+                self.project_model
+                    .active_composition()
+                    .layers
+                    .iter()
+                    .find(|layer| layer.id == layer_id)
+            })
+            .and_then(|layer| {
+                self.selected_effect_id.as_deref().and_then(|effect_id| {
+                    layer.effects.iter().find(|effect| effect.id == effect_id)
+                })
+            })
+            .and_then(|effect| {
+                effect_panel_color_specs(&effect.effect_type, self.current_frame)
+                    .first()
+                    .map(|(id, _, _)| *id)
+            });
+        if let Some(parameter_id) = parameter_id {
+            self.update_selected_effect_color_parameter(parameter_id, input);
+        }
+    }
+
+    pub(crate) fn update_selected_effect_color_parameter(
+        &mut self,
+        parameter_id: &str,
+        input: &str,
+    ) {
         let (Some(layer_id), Some(effect_id)) = (
             self.selected_layer_id.clone(),
             self.selected_effect_id.clone(),
@@ -336,18 +233,28 @@ impl KagariStudio {
                     .find(|effect| effect.id == effect_id)
             })
             .and_then(|effect| {
-                use kagari_vfx::core::timeline::EffectType;
-                let track = match &mut effect.effect_type {
-                    EffectType::ColorTint { color, .. }
-                    | EffectType::DropShadow { color, .. }
-                    | EffectType::Vignette { color, .. }
-                    | EffectType::Glow { color, .. }
-                    | EffectType::LensFlare { color, .. } => color,
-                    _ => return None,
-                };
-                let current = track.evaluate(frame);
-                let next = parse_hex_rgb(input, current[3])?;
-                (current != next).then(|| set_animatable_at_frame(track, frame, next))
+                use kagari_vfx::core::effect_params::ParamRef;
+                let parameter = effect
+                    .effect_type
+                    .animatable_params()
+                    .into_iter()
+                    .find_map(|(id, parameter)| {
+                        effect_param_id_matches(id, parameter_id).then_some(parameter)
+                    })?;
+                match parameter {
+                    ParamRef::Vec4Color(track) => {
+                        let current = track.evaluate(frame);
+                        let next = parse_hex_rgb(input, current[3])?;
+                        (current != next).then(|| set_animatable_at_frame(track, frame, next))
+                    }
+                    ParamRef::Vec3(track) => {
+                        let current = track.evaluate(frame);
+                        let rgba = parse_hex_rgb(input, 1.0)?;
+                        let next = [rgba[0], rgba[1], rgba[2]];
+                        (current != next).then(|| set_animatable_at_frame(track, frame, next))
+                    }
+                    _ => None,
+                }
             })
             .unwrap_or(false);
         if changed {
@@ -377,6 +284,12 @@ impl KagariStudio {
             })
             .is_some_and(|effect| {
                 use kagari_vfx::core::effect_params::ParamRef;
+                let interpolation =
+                    if effect_parameter_choice_kind(&effect.effect_type, parameter_id).is_some() {
+                        kagari_vfx::core::keyframe::InterpolationType::Hold
+                    } else {
+                        kagari_vfx::core::keyframe::InterpolationType::Linear
+                    };
                 let Some((_, parameter)) = effect
                     .effect_type
                     .animatable_params()
@@ -386,7 +299,9 @@ impl KagariStudio {
                     return false;
                 };
                 match parameter {
-                    ParamRef::Scalar(track) => add_current_keyframe(track, frame),
+                    ParamRef::Scalar(track) => {
+                        add_current_keyframe_with_interpolation(track, frame, interpolation)
+                    }
                     ParamRef::Vec2(track) => add_current_keyframe(track, frame),
                     ParamRef::Vec3(track) => add_current_keyframe(track, frame),
                     ParamRef::Vec4Color(track) => add_current_keyframe(track, frame),

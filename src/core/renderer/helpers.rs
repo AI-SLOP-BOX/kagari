@@ -34,16 +34,17 @@ pub(super) fn rgba8_to_rgba16f_bytes(pixels: &[u8]) -> Option<Vec<u8>> {
     if !pixels.len().is_multiple_of(4) {
         return None;
     }
-    let output_len = num_pixels.checked_mul(8)?;
     let mut out = Vec::new();
-    out.try_reserve_exact(output_len).ok()?;
-    for pixel in pixels.as_chunks::<4>().0 {
-        for channel in 0..3 {
-            out.extend_from_slice(&premultiplied_lut[pixel[3] as usize][pixel[channel] as usize]);
-        }
-        out.extend_from_slice(&alpha_lut[pixel[3] as usize]);
+    out.try_reserve_exact(num_pixels).ok()?;
+    for &[r, g, b, a] in pixels.as_chunks::<4>().0 {
+        let table = &premultiplied_lut[a as usize];
+        let [r0, r1] = table[r as usize];
+        let [g0, g1] = table[g as usize];
+        let [b0, b1] = table[b as usize];
+        let [a0, a1] = alpha_lut[a as usize];
+        out.push([r0, r1, g0, g1, b0, b1, a0, a1]);
     }
-    Some(out)
+    Some(out.into_flattened())
 }
 
 /// Convert a single RGBA8 color to RGBA16Float bytes.

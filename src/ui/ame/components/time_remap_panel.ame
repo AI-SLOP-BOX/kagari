@@ -33,7 +33,10 @@ component TimeRemapPanel() {
         Caption("{t.tr_hint}")
       }
     } else {
-      Caption("{t.tr_pick_hint}")
+      VStack(spacing: 6) {
+        Caption("{t.tr_pick_hint}")
+        If(narrow) { Button("{t.an_open_scene_workspace}", action: workspace_scene, tone: secondary, size: small) }
+      }
     }
   } } }
 }

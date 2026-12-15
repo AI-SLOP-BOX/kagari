@@ -132,10 +132,12 @@ impl KagariStudio {
             kagari_vfx::core::timeline::LayerType::Image { path: source_path },
             layer_frames,
         );
-        layer.transform.position = kagari_vfx::core::timeline::Animatable::new_constant([
-            composition.width as f32 * 0.5,
-            composition.height as f32 * 0.5,
-        ]);
+        Self::center_new_media(
+            &mut layer,
+            [image_width, image_height],
+            [composition.width, composition.height],
+            false,
+        );
         composition.add_layer(layer);
         self.selected_layer_id = Some(id);
         self.sync_selected_layer_controls();
@@ -212,6 +214,10 @@ impl KagariStudio {
             layer.transform.opacity = kagari_vfx::core::timeline::Animatable::new_constant(
                 (f32::from(psd_layer.opacity) / 255.0) * 100.0,
             );
+            layer.transform.anchor_point = kagari_vfx::core::timeline::Animatable::new_constant([
+                psd_layer.width as f32 * 0.5,
+                psd_layer.height as f32 * 0.5,
+            ]);
             layer.transform.position = kagari_vfx::core::timeline::Animatable::new_constant([
                 psd_layer.left as f32 + psd_layer.width as f32 * 0.5,
                 psd_layer.top as f32 + psd_layer.height as f32 * 0.5,

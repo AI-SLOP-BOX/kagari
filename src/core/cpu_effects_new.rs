@@ -51,6 +51,13 @@ mod ca_radial_tests {
     use super::*;
 
     #[test]
+    fn shift_channels_supports_off_and_on_for_each_output() {
+        let mut pixels = vec![12, 34, 56, 78];
+        apply_shift_channels(&mut pixels, 1, 1, 5.0, 4.0, 0.0, 5.0);
+        assert_eq!(pixels, [255, 0, 12, 255]);
+    }
+
+    #[test]
     fn compound_blur_uses_external_layer_as_intensity_map() {
         let mut target = vec![0u8, 0, 0, 255, 255, 0, 0, 255, 0, 0, 0, 255];
         let map = vec![0u8, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255];

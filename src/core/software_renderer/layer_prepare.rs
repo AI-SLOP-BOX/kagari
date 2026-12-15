@@ -1,6 +1,5 @@
 use super::*;
 
-#[derive(Default)]
 pub(super) struct LayerRenderData {
     pub(super) source_frame: u32,
     pub(super) pos: [f32; 2],
@@ -8,7 +7,6 @@ pub(super) struct LayerRenderData {
     pub(super) rotation: f32,
     pub(super) l_opacity: f32,
     pub(super) masks: Vec<CpuMaskEntry>,
-    pub(super) skip: bool,
     pub(super) dof_blur: f32,
 }
 
@@ -20,7 +18,7 @@ pub(super) fn prepare_layer_render_data(
     cancel_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     audio_data: crate::core::expression_engine::AudioExprData,
     render_scale: super::resolution::RenderScale,
-) -> Vec<LayerRenderData> {
+) -> Vec<Option<LayerRenderData>> {
     use rayon::prelude::*;
     comp.layers
         .par_iter()
@@ -30,10 +28,10 @@ pub(super) fn prepare_layer_render_data(
                     .as_ref()
                     .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
                 {
-                    return LayerRenderData::default();
+                    return None;
                 }
                 if !layer.is_active(frame) || (has_solo && !layer.solo) || !layer.visible {
-                    return LayerRenderData::default(); // skip=true
+                    return None;
                 }
 
                 let source_frame = layer.effective_render_frame(frame, comp.fps);
@@ -42,7 +40,7 @@ pub(super) fn prepare_layer_render_data(
                 let scale = [scale[0] * render_scale.x, scale[1] * render_scale.y];
                 let l_opacity = (opacity / 100.0).clamp(0.0, 1.0);
                 if l_opacity < 0.001 {
-                    return LayerRenderData::default();
+                    return None;
                 }
 
                 // ── Depth of field: circle-of-confusion for 3D layers ──
@@ -64,12 +62,14 @@ pub(super) fn prepare_layer_render_data(
                 };
 
                 let mut masks = Vec::new();
-                for mask in &layer.masks {
+                // The first path guides the glyphs. Only later masks clip them.
+                let guides = usize::from(crate::core::render_capability::uses_text_path(layer));
+                for mask in layer.masks.iter().skip(guides) {
                     if cancel_flag
                         .as_ref()
                         .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
                     {
-                        return LayerRenderData::default();
+                        return None;
                     }
                     if mask.enabled && mask.mode != MaskMode::None {
                         let vertices = wiggle_polygon(
@@ -102,16 +102,15 @@ pub(super) fn prepare_layer_render_data(
                     }
                 }
 
-                LayerRenderData {
+                Some(LayerRenderData {
                     source_frame,
                     pos,
                     scale,
                     rotation,
                     l_opacity,
                     masks,
-                    skip: false,
                     dof_blur,
-                }
+                })
             })
         })
         .collect()

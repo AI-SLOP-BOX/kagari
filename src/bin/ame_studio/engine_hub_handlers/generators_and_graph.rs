@@ -426,7 +426,7 @@ impl KagariStudio {
         &self,
         w: u32,
         h: u32,
-        rgba8: Vec<u8>,
+        mut rgba8: Vec<u8>,
         fps: u32,
         pixel_aspect: f32,
         output_id: u64,
@@ -472,14 +472,14 @@ impl KagariStudio {
         let res = eval_graph.evaluate(&inputs, target_id, None);
         #[cfg(not(feature = "wgpu"))]
         let res = eval_graph.evaluate(&inputs, target_id);
-        match res {
-            Ok(out) => out
-                .rgba
-                .into_iter()
-                .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
-                .collect(),
-            Err(_) => rgba8,
+        if let Ok(out) = res {
+            if out.width == w && out.height == h && out.rgba.len() == rgba8.len() {
+                for (dst, value) in rgba8.iter_mut().zip(out.rgba) {
+                    *dst = (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+                }
+            }
         }
+        rgba8
     }
 
     pub(crate) fn node_graph_insert_before_out(

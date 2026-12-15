@@ -5,7 +5,7 @@
 //! sources supported).
 
 use super::{render_frame_to_pixels, render_precomp_layers};
-use crate::core::sdf::rasterize_shape_sdf;
+use crate::core::sdf::rasterize_shape_sdf_with_rotation;
 use crate::core::timeline::{Composition, Layer, LayerType, ShapeType, TrackMatteMode};
 
 /// Render the track-matte source for `layer` (or `None` when it uses
@@ -96,7 +96,7 @@ pub(crate) fn render_matte_buffer(
                         let tk = *tracking;
                         let family = font_family.clone();
                         with_font_rasterizer(|rasterizer| {
-                            let family_name = rasterizer.resolve_family(&family);
+                            let family_name = rasterizer.resolve_text_family(&family, &text_str);
                             if let Some((tw, th, text_pixels)) = rasterizer.rasterize_text(
                                 &family_name,
                                 &text_str,
@@ -144,7 +144,17 @@ pub(crate) fn render_matte_buffer(
                         fill_type,
                         ..
                     } => {
+                        let normalized = if matte_layer.shape_pixel_units {
+                            super::shape_raster::pixel_sdf(shape_type, source_frame)
+                        } else {
+                            None
+                        };
                         let (shape_w, shape_h) = match shape_type {
+                            _ if normalized.is_some() => {
+                                let span =
+                                    super::shape_raster::pixel_span(shape_type, source_frame);
+                                (span, span)
+                            }
                             ShapeType::Rectangle { width, height, .. }
                             | ShapeType::Ellipse { width, height } => {
                                 (width.evaluate(source_frame), height.evaluate(source_frame))
@@ -168,7 +178,19 @@ pub(crate) fn render_matte_buffer(
                         };
                         let bounds_x = (shape_w.abs() * (m_scale[0].abs() / 100.0) * 0.5).max(0.0);
                         let bounds_y = (shape_h.abs() * (m_scale[1].abs() / 100.0) * 0.5).max(0.0);
-                        rasterize_shape_sdf(
+                        let ([m_cx, m_cy], rotation, stroke) = if normalized.is_some() {
+                            let center = super::layer_center_from_anchor(
+                                m_pos,
+                                m_scale,
+                                m_rot,
+                                matte_layer.transform.anchor_point.evaluate(frame),
+                                [0.0; 2],
+                            );
+                            (center, m_rot, *stroke_width * render_scale.radius())
+                        } else {
+                            ([m_cx, m_cy], 0.0, *stroke_width)
+                        };
+                        rasterize_shape_sdf_with_rotation(
                             &mut m_buf,
                             m_bw,
                             m_bh,
@@ -181,11 +203,12 @@ pub(crate) fn render_matte_buffer(
                             *color,
                             fill_type,
                             *stroke_color,
-                            *stroke_width,
+                            stroke,
                             m_opacity,
-                            shape_type,
+                            normalized.as_ref().unwrap_or(shape_type),
                             source_frame,
                             matte_layer.trim_paths.as_ref(),
+                            rotation,
                         );
                     }
                     LayerType::Image { .. } | LayerType::Video { .. } => {
@@ -399,6 +422,52 @@ mod tests {
     use crate::core::timeline::Composition;
     use std::sync::atomic::AtomicBool;
     use std::sync::Arc;
+
+    #[test]
+    fn pixel_shape_matte_respects_anchor_and_rotation() {
+        use crate::core::timeline::{Animatable, ShapeFillType};
+        let mut comp = Composition::new("m".into(), "Matte".into(), 128, 128, 30, 1);
+        let mut mask = Layer::new(
+            "mask".into(),
+            "Mask".into(),
+            LayerType::Shape {
+                shape_type: ShapeType::Rectangle {
+                    width: Animatable::new_constant(60.0),
+                    height: Animatable::new_constant(16.0),
+                    corner_radius: Animatable::new_constant(0.0),
+                },
+                color: [1.0; 4],
+                stroke_color: [0.0; 4],
+                stroke_width: 0.0,
+                fill_type: ShapeFillType::Solid,
+                extrusion_depth: 0.0,
+                bevel_depth: 0.0,
+            },
+            1,
+        );
+        mask.shape_pixel_units = true;
+        mask.transform.position = Animatable::new_constant([64.0, 64.0]);
+        mask.transform.anchor_point = Animatable::new_constant([20.0, 0.0]);
+        mask.transform.rotation = Animatable::new_constant(90.0);
+        comp.layers.push(mask);
+        let mut layer = Layer::new("layer".into(), "Content".into(), LayerType::Null, 1);
+        layer.track_matte = TrackMatteMode::AlphaMatte;
+        layer.track_matte_layer_id = Some("mask".into());
+        let pixels = render_matte_buffer(
+            &comp,
+            &layer,
+            0,
+            128,
+            128,
+            super::super::resolution::RenderScale::FULL,
+        )
+        .unwrap()
+        .unwrap();
+        let alpha = |x: usize, y: usize| pixels[(y * 128 + x) * 4 + 3];
+        assert!(alpha(64, 22) > 200);
+        assert_eq!(alpha(64, 84), 0);
+        assert_eq!(alpha(85, 44), 0);
+    }
 
     #[test]
     fn cancelled_matte_render_returns_without_a_buffer() {

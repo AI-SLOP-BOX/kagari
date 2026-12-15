@@ -7,13 +7,12 @@ pub(super) fn audio_source_timing(
     output_fps: f32,
     source_frame_rate: f32,
 ) -> (f64, f64) {
-    let source_start = layer.remap_frame_at_time(frame);
-    let source_rate = layer.remap_frame_at_time(frame + 1.0) - source_start;
-    let source_time =
-        (f64::from(source_start) - f64::from(layer.in_frame)) / f64::from(source_fps.max(1.0));
+    let source_start = layer.audio_source_frame(frame);
+    let source_rate = layer.audio_source_frame(frame + 1.0) - source_start;
+    let source_time = source_start / f64::from(source_fps.max(1.0));
     let sample_rate_scale = f64::from(source_frame_rate) * f64::from(output_fps)
         / f64::from(source_fps.max(1.0))
-        * f64::from(source_rate);
+        * source_rate;
     (source_time, sample_rate_scale)
 }
 

@@ -273,16 +273,16 @@ impl KagariStudio {
                         .and_then(|item| item.media_path())
                         .map(str::to_owned);
                     if let Some(old_path) = old_path {
-                        if let Some(item) = self
-                            .project_model
-                            .assets
-                            .iter_mut()
-                            .find(|item| item.id == asset_id)
-                        {
-                            item.item_type = kagari_vfx::core::timeline::ProjectItemType::Video {
-                                path: asset.source_path.clone(),
-                                duration_sec: asset.frame_count as f32 / job.fps.max(1) as f32,
-                            };
+                        for item in &mut self.project_model.assets {
+                            if matches!(&item.item_type, kagari_vfx::core::timeline::ProjectItemType::Video { path, .. } if path == &old_path)
+                            {
+                                item.item_type =
+                                    kagari_vfx::core::timeline::ProjectItemType::Video {
+                                        path: asset.source_path.clone(),
+                                        duration_sec: asset.frame_count as f32
+                                            / job.fps.max(1) as f32,
+                                    };
+                            }
                         }
                         replace_project_video_references(
                             &mut self.project_model.compositions,
@@ -375,12 +375,6 @@ impl KagariStudio {
                     }
                 } else {
                     let composition = self.project_model.active_composition_mut();
-                    let comp_width = composition.width as f32;
-                    let comp_height = composition.height as f32;
-                    let fit = (comp_width / asset.width.max(1) as f32)
-                        .min(comp_height / asset.height.max(1) as f32)
-                        .min(1.0)
-                        * 100.0;
                     let mut layer = kagari_vfx::core::timeline::Layer::new(
                         job.layer_id.clone(),
                         job.source_name.clone(),
@@ -394,13 +388,12 @@ impl KagariStudio {
                         },
                         asset.frame_count.max(1),
                     );
-                    layer.transform.position =
-                        kagari_vfx::core::timeline::Animatable::new_constant([
-                            comp_width * 0.5,
-                            comp_height * 0.5,
-                        ]);
-                    layer.transform.scale =
-                        kagari_vfx::core::timeline::Animatable::new_constant([fit, fit]);
+                    Self::center_new_media(
+                        &mut layer,
+                        [asset.width, asset.height],
+                        [composition.width, composition.height],
+                        false,
+                    );
                     composition.add_layer(layer);
                     self.selected_layer_id = Some(job.layer_id);
                     self.asset_status = if job.is_image_sequence {

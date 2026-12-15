@@ -38,6 +38,8 @@ fn ondemand_import_and_random_seek_decode_real_mp4_without_disk_pngs() {
             "lavfi",
             "-i",
             "testsrc=duration=1:size=160x90:rate=30",
+            "-c:v",
+            "mpeg4",
             "-pix_fmt",
             "yuv420p",
         ])
@@ -97,6 +99,14 @@ fn ondemand_import_and_random_seek_decode_real_mp4_without_disk_pngs() {
         f0.pixels, f25.pixels,
         "random seek frames must differ visually"
     );
+
+    let path = frame_path_in_dir(&asset.frames_dir, 25);
+    let preview = load_video_frame(&path.to_string_lossy(), Some((80, 45))).unwrap();
+    assert_eq!((preview.width, preview.height), (80, 45));
+    let zoomed = load_video_frame(&path.to_string_lossy(), Some((81, 45))).unwrap();
+    assert!(Arc::ptr_eq(&f25, &zoomed));
+    let repeat = load_video_frame(&path.to_string_lossy(), Some((70, 40))).unwrap();
+    assert!(Arc::ptr_eq(&preview, &repeat));
 
     // Repeat fetch hits RAM LRU cache
     let f25_cached = crate::core::image_cache::load_image_shared(
@@ -175,4 +185,39 @@ fn sequential_playback_reuses_persistent_stream_session_without_respawn() {
     );
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn seek_batches_fit_the_frame_cache_at_large_resolutions() {
+    assert_eq!(seek_batch_frames(1920, 1080), 16);
+    assert_eq!(seek_batch_frames(3840, 2160), 8);
+    assert_eq!(seek_batch_frames(7680, 4320), 2);
+    assert_eq!(seek_batch_frames(16384, 16384), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn truncated_stream_never_returns_the_previous_frame_for_a_seek() {
+    let mut child = std::process::Command::new("sh")
+        .args(["-c", "printf ABCDxy"])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let key = DecodeKey {
+        revision: 1,
+        fps_bits: 24f32.to_bits(),
+        width: 1,
+        height: 1,
+    };
+    let mut session = StreamingVideoSession {
+        key: ("truncated-stream-test".into(), key),
+        next_frame: 0,
+        frame_bytes: 4,
+        width: 1,
+        height: 1,
+        stdout: child.stdout.take().unwrap(),
+        child,
+    };
+    assert!(advance_streaming_session(&mut session, 1, key).is_none());
+    assert_eq!(session.next_frame, 1);
 }

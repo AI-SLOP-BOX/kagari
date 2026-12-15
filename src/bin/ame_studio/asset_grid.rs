@@ -48,22 +48,32 @@ impl KagariStudio {
         &self,
     ) -> Vec<(String, String, String, bool, bool, Option<String>)> {
         use kagari_vfx::core::timeline::ProjectItemType;
-        let query = self.project_asset_search.trim().to_lowercase();
-        let search_all = self.project_asset_search_all_folders && !query.is_empty();
+        // Use the same filtered records as the list view. This also avoids
+        // filesystem checks on every canvas redraw.
+        let visible: std::collections::HashMap<&str, bool> = match self.ui.binding("project_assets")
+        {
+            Some(Value::List(records)) => records
+                .iter()
+                .filter_map(|record| {
+                    let Value::Record(fields) = record else {
+                        return None;
+                    };
+                    let Some(Value::String(id)) = fields.get("id") else {
+                        return None;
+                    };
+                    let missing = matches!(fields.get("missing"), Some(Value::Bool(true)));
+                    Some((id.as_str(), missing))
+                })
+                .collect(),
+            _ => Default::default(),
+        };
         let mut items: Vec<(String, String, String, bool, bool, Option<String>)> = self
             .project_model
             .assets
             .iter()
-            .filter(|asset| {
-                if !search_all && asset.parent_folder != self.asset_folder_id {
-                    return false;
-                }
-                if query.is_empty() {
-                    return true;
-                }
-                asset.name.to_lowercase().contains(&query)
-            })
+            .filter(|asset| visible.contains_key(asset.id.as_str()))
             .map(|asset| {
+                let missing = visible.get(asset.id.as_str()).copied().unwrap_or(false);
                 let (kind_tag, is_folder, placeable, preview_key) = match &asset.item_type {
                     ProjectItemType::Folder { .. } => ("DIR".to_owned(), true, false, None),
                     ProjectItemType::Video { path, .. } => {
@@ -100,10 +110,10 @@ impl KagariStudio {
                 (
                     asset.id.clone(),
                     asset.name.clone(),
-                    kind_tag,
+                    if missing { "MISS".to_owned() } else { kind_tag },
                     is_folder,
-                    placeable,
-                    preview_key,
+                    placeable && !missing,
+                    if missing { None } else { preview_key },
                 )
             })
             .collect();
@@ -251,7 +261,11 @@ impl KagariStudio {
             scene.fill(
                 Fill::NonZero,
                 Affine::IDENTITY,
-                Color::from_rgba8(14, 18, 26, 210),
+                if kind_tag == "MISS" {
+                    Color::from_rgb8(145, 65, 32)
+                } else {
+                    Color::from_rgba8(14, 18, 26, 210)
+                },
                 None,
                 &badge,
             );
@@ -368,6 +382,90 @@ impl KagariStudio {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_assets_filter_matches_list_and_grid_across_folders() {
+        std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(|| {
+                use kagari_vfx::core::timeline::{ProjectItem, ProjectItemType};
+                let mut app = KagariStudio::new().unwrap();
+                app.handle_action(HostAction {
+                    name: "back_to_editor".into(),
+                    value: None,
+                    target: None,
+                })
+                .unwrap();
+                let missing_path = std::env::temp_dir().join(format!(
+                    "kagari-missing-fixture-{}-absent.wav",
+                    std::process::id()
+                ));
+                let mut missing = ProjectItem::new(
+                    "missing",
+                    "Missing audio",
+                    ProjectItemType::Audio {
+                        path: missing_path.to_string_lossy().into_owned(),
+                        duration_sec: 1.0,
+                    },
+                );
+                missing.parent_folder = Some("folder".to_owned());
+                app.project_model.assets.extend([
+                    ProjectItem::new(
+                        "folder",
+                        "Folder",
+                        ProjectItemType::Folder {
+                            name: "Folder".into(),
+                        },
+                    ),
+                    missing,
+                    ProjectItem::new(
+                        "present",
+                        "Present",
+                        ProjectItemType::Audio {
+                            path: std::env::current_exe()
+                                .unwrap()
+                                .to_string_lossy()
+                                .into_owned(),
+                            duration_sec: 1.0,
+                        },
+                    ),
+                ]);
+                app.selected_project_asset_id = Some("present".into());
+                app.project_asset_search = "old search".into();
+                app.handle_action(HostAction {
+                    name: "toggle_project_assets_missing_only".into(),
+                    value: None,
+                    target: None,
+                })
+                .unwrap();
+                assert!(app.project_assets_missing_only);
+                assert!(app.project_asset_search.is_empty());
+                assert!(app.selected_project_asset_id.is_none());
+                let grid = app.filtered_asset_grid_items();
+                assert_eq!(grid.len(), 1);
+                assert_eq!(grid[0].0, "missing");
+                assert_eq!(grid[0].2, "MISS");
+                assert!(!grid[0].4);
+                let layer_count = app.project_model.active_composition().layers.len();
+                app.place_project_asset("missing", false);
+                assert_eq!(
+                    app.project_model.active_composition().layers.len(),
+                    layer_count
+                );
+                app.selected_project_asset_id = Some("missing".into());
+                app.handle_action(HostAction {
+                    name: "toggle_project_assets_missing_only".into(),
+                    value: None,
+                    target: None,
+                })
+                .unwrap();
+                assert!(!app.project_assets_missing_only);
+                assert_eq!(app.asset_folder_id.as_deref(), Some("folder"));
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
 
     #[test]
     fn asset_grid_layout_places_cards_in_columns() {

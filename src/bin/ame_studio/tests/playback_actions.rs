@@ -77,9 +77,9 @@ fn core_ame_studio_actions_coverage() {
 
     let mut declared_actions = std::collections::BTreeSet::new();
 
-    fn find_action_keyword(line: &str) -> Option<usize> {
+    fn find_action_keyword(line: &str, keyword: &str) -> Option<usize> {
         let mut offset = 0;
-        while let Some(rel) = line[offset..].find("action:") {
+        while let Some(rel) = line[offset..].find(keyword) {
             let idx = offset + rel;
             let boundary_ok = idx == 0
                 || line[..idx]
@@ -89,19 +89,19 @@ fn core_ame_studio_actions_coverage() {
             if boundary_ok {
                 return Some(idx);
             }
-            offset = idx + 7;
+            offset = idx + keyword.len();
         }
         None
     }
 
-    fn extract_action(line: &str) -> Option<(String, usize)> {
-        let idx = find_action_keyword(line)?;
-        let rest = line[idx + 7..].trim_start();
+    fn extract_action(line: &str, keyword: &str) -> Option<(String, usize)> {
+        let idx = find_action_keyword(line, keyword)?;
+        let rest = line[idx + keyword.len()..].trim_start();
         let end = rest
             .find(|c: char| !c.is_alphanumeric() && c != '_')
             .unwrap_or(rest.len());
         let action = &rest[..end];
-        let next_offset = idx + 7 + (line[idx + 7..].len() - rest.len()) + end;
+        let next_offset = line.len() - rest.len() + end;
         if !action.is_empty() {
             Some((action.to_string(), next_offset))
         } else {
@@ -117,11 +117,40 @@ fn core_ame_studio_actions_coverage() {
                     visit_dirs(&path, acc);
                 } else if path.extension().and_then(|s| s.to_str()) == Some("ame") {
                     if let Ok(content) = std::fs::read_to_string(&path) {
+                        // AmeKit forwards Action parameters to Button(action: ...).
+                        // Check the concrete host actions supplied at component call sites.
+                        let mut params = Vec::new();
                         for line in content.lines() {
-                            let mut curr = line;
-                            while let Some((action, next_offset)) = extract_action(curr) {
-                                acc.insert(action);
-                                curr = &curr[next_offset..];
+                            if let Some(signature) = line.trim_start().strip_prefix("component ") {
+                                params.clear();
+                                if let Some((_, args)) = signature.split_once('(') {
+                                    for arg in args.split(')').next().unwrap_or("").split(',') {
+                                        if let Some((name, ty)) = arg.split_once(':') {
+                                            if ty.trim() == "Action" {
+                                                params.push(name.trim());
+                                            }
+                                        }
+                                    }
+                                }
+                                continue;
+                            }
+                            if line.starts_with('}') {
+                                params.clear();
+                            }
+                            for keyword in [
+                                "action:",
+                                "on_accept:",
+                                "on_dismiss:",
+                                "on_change:",
+                                "on_browse:",
+                            ] {
+                                let mut curr = line;
+                                while let Some((action, offset)) = extract_action(curr, keyword) {
+                                    if !params.contains(&action.as_str()) {
+                                        acc.insert(action);
+                                    }
+                                    curr = &curr[offset..];
+                                }
                             }
                         }
                     }
@@ -711,4 +740,48 @@ fn timeline_drag_scrubbing_triggers_audio_scrub_burst() {
         "timeline drag scrubbing must trigger audible scrub burst"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn playback_reaches_final_frame_before_canvas_recording() {
+    use std::time::{Duration, Instant};
+
+    let mut app = KagariStudio::new().unwrap();
+    app.screen = Screen::Editor;
+    app.project_model.active_composition_mut().duration_frames = 5;
+    app.project_model.active_composition_mut().fps = 30;
+    app.current_frame = 0;
+    app.is_playing = true;
+    app.playback_loop = false;
+    app.playback_anchor = Some((Instant::now() - Duration::from_secs(1), 0));
+
+    let tree = ame_ui::app::App::try_shared_view_tree_arc(&mut app).unwrap();
+    assert!(tree.is_some());
+    assert_eq!(app.current_frame, 4);
+    assert_eq!(app.current_time, format_timecode(4, 30));
+    assert!(!app.is_playing);
+    assert!(app.playback_anchor.is_none());
+}
+
+#[test]
+fn shifted_page_steps_ten_frames_with_repeat_and_clamps_at_ends() {
+    let mut app = KagariStudio::new().unwrap();
+    app.screen = Screen::Editor;
+    app.project_model.active_composition_mut().duration_frames = 17;
+    app.current_frame = 2;
+    let mods = ame_ui::event::KeyModifiers {
+        shift: true,
+        ..Default::default()
+    };
+    assert!(app.on_shortcut("Named(PageDown)", mods));
+    assert_eq!(app.current_frame, 12);
+    assert!(app.on_shortcut_repeat("pagedown", mods));
+    assert_eq!(app.current_frame, 16);
+    assert!(app.on_shortcut("Named(PageUp)", mods));
+    assert_eq!(app.current_frame, 6);
+    assert!(app.on_shortcut_repeat("pageup", mods));
+    assert_eq!(app.current_frame, 0);
+    app.viewport_text_editing = true;
+    assert!(!app.on_shortcut_repeat("pagedown", mods));
+    assert_eq!(app.current_frame, 0);
 }

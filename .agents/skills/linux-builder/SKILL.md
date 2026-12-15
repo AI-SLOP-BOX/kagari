@@ -37,6 +37,14 @@ ssh aislopbox@192.168.0.21 "tail -n 50 ~/ci-logs/ameui.log"
 ssh aislopbox@192.168.0.21 "tail -f ~/ci-logs/ameui.log"
 ```
 
+## リモート容量の節約
+
+Linux ビルダーのCargo増分キャッシュは大きくなりやすいため、ビルド・テストでは `CARGO_INCREMENTAL=0` を指定します。生成物はLinux側の `target/` に置いたままにし、Macへ同期しません。
+
+```bash
+ssh aislopbox@192.168.0.21 'cd ~/kagari-linux-check && CARGO_INCREMENTAL=0 cargo test --bin kagari-studio --features ame'
+```
+
 ## Linux 側でのホストアプリ実行 (GUI / DAW / テストランナー)
 
 ### 1. 仮想ディスプレイ (Headless) でホスト実行
@@ -80,6 +88,8 @@ git config alias.pushlinux "push linux HEAD:main"
 # 3. push してビルド開始
 git pushlinux
 ```
+
+Kagari のビルド用 rsync では `target/`、`.git/` に加え、`.gitignore` 対象の生成フレーム列 `showcase_product_promo.mp4/` も除外してください。227 枚の PNG で約 1.1 GB あり、再生成できるため、リモートの作業コピーごとに複製しないようにします。既存の `~/kagari-linux-check/` にあるものは維持します。
 
 ## Mac 側ローカルのストレージ開放
 Linux 側でビルドが完了した後は、Mac 側の巨大な `target/` ディレクトリを安全にクリーンアップできます。

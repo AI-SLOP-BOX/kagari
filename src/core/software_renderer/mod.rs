@@ -167,12 +167,12 @@ pub(super) fn is_preview_render() -> bool {
     RENDER_PREVIEW.with(|preview| preview.get())
 }
 
-struct RenderPreviewGuard {
+pub(super) struct RenderPreviewGuard {
     previous: bool,
 }
 
 impl RenderPreviewGuard {
-    fn install() -> Self {
+    pub(super) fn install() -> Self {
         let previous = RENDER_PREVIEW.with(|preview| preview.replace(true));
         Self { previous }
     }
@@ -198,6 +198,20 @@ pub fn render_frame_to_pixels_preview(
     lut_mode: u32,
 ) -> Vec<u8> {
     let _preview_guard = RenderPreviewGuard::install();
+    render_sized_frame(comp, frame, width, height, exposure_ev, lut_mode, false)
+}
+
+// Output dimensions describe the whole composition, never a top-left crop.
+// Export retains the node graph and does not install the proxy-media guard.
+fn render_sized_frame(
+    comp: &Composition,
+    frame: u32,
+    width: u32,
+    height: u32,
+    exposure_ev: f32,
+    lut_mode: u32,
+    apply_node_graph: bool,
+) -> Vec<u8> {
     if comp.width == width && comp.height == height {
         frame::render_frame_to_pixels_filtered_scaled(
             comp,
@@ -209,7 +223,7 @@ pub fn render_frame_to_pixels_preview(
                 lut_mode,
                 only_layer_idx: None,
                 render_scale: resolution::RenderScale::FULL,
-                apply_node_graph: false,
+                apply_node_graph,
             },
         )
     } else if preview_can_render_at_target_resolution(comp) {
@@ -228,7 +242,7 @@ pub fn render_frame_to_pixels_preview(
                 lut_mode,
                 only_layer_idx: None,
                 render_scale,
-                apply_node_graph: false,
+                apply_node_graph,
             },
         )
     } else if width <= MAX_RENDER_DIMENSION
@@ -248,7 +262,7 @@ pub fn render_frame_to_pixels_preview(
                 lut_mode,
                 only_layer_idx: None,
                 render_scale: resolution::RenderScale::FULL,
-                apply_node_graph: false,
+                apply_node_graph,
             },
         );
         if rgba_buffer_size(comp.width, comp.height) == Some(full.len()) {
@@ -340,7 +354,8 @@ pub fn preview_uses_scaled_render(comp: &Composition) -> bool {
 fn preview_can_render_at_target_resolution(comp: &Composition) -> bool {
     use postfx::is_scaler_covered_effect;
     !comp.layers.iter().any(|layer| {
-        !matte_source_supports_target_resolution(comp, layer)
+        crate::core::render_capability::uses_text_path(layer)
+            || !matte_source_supports_target_resolution(comp, layer)
             || (layer.effects_enabled
                 && layer.effects.iter().any(|effect| {
                     effect.enabled
@@ -510,6 +525,11 @@ fn source_media_dimensions(layer: &Layer) -> Option<(f32, f32)> {
     let path = match &layer.layer_type {
         LayerType::Image { path } => path.clone(),
         LayerType::Video { frames_dir, .. } => {
+            if let Some((width, height)) =
+                crate::core::video_decode::ondemand_dimensions(frames_dir)
+            {
+                return Some((width as f32, height as f32));
+            }
             crate::core::video_import::frame_path_in_dir(frames_dir, 0)
                 .to_string_lossy()
                 .to_string()
@@ -548,7 +568,7 @@ pub fn render_frame_to_pixels(
     exposure_ev: f32,
     lut_mode: u32,
 ) -> Vec<u8> {
-    render_frame_to_pixels_filtered(comp, frame, width, height, exposure_ev, lut_mode, None)
+    render_sized_frame(comp, frame, width, height, exposure_ev, lut_mode, true)
 }
 
 /// Calculate the shortest distance from point (px, py) to the polygon boundary.

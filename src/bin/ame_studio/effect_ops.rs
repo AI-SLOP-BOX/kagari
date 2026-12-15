@@ -81,10 +81,25 @@ impl KagariStudio {
                     color_film: false,
                 },
             ),
+            "film_emulation" => (
+                "フィルムエミュレーション",
+                EffectType::FilmEmulation {
+                    lift: Animatable::new_constant(0.0),
+                    gamma: Animatable::new_constant(1.0),
+                    gain: Animatable::new_constant(1.0),
+                    hue_shift_deg: Animatable::new_constant(0.0),
+                },
+            ),
             "posterize" => (
                 "Posterize",
                 EffectType::Posterize {
                     levels: Animatable::new_constant(6.0),
+                },
+            ),
+            "solarize" => (
+                "ソラライズ",
+                EffectType::Solarize {
+                    threshold: Animatable::new_constant(128.0),
                 },
             ),
             "directional_blur" => (
@@ -98,6 +113,65 @@ impl KagariStudio {
                 "Radial Blur",
                 EffectType::RadialBlur {
                     amount: Animatable::new_constant(0.2),
+                },
+            ),
+            "bilateral_filter" => (
+                "バイラテラルフィルター",
+                EffectType::BilateralFilter {
+                    radius: Animatable::new_constant(4.0),
+                    spatial_sigma: Animatable::new_constant(3.0),
+                    color_sigma: Animatable::new_constant(25.0),
+                },
+            ),
+            "night_vision" => (
+                "ナイトビジョン",
+                EffectType::NightVision {
+                    amplification: Animatable::new_constant(1.5),
+                },
+            ),
+            "halftone" => (
+                "ハーフトーン",
+                EffectType::Halftone {
+                    cell_size: Animatable::new_constant(8.0),
+                },
+            ),
+            "pixel_sort" => (
+                "ピクセルソート",
+                EffectType::PixelSort {
+                    threshold: Animatable::new_constant(160.0),
+                },
+            ),
+            "cross_hatch" => (
+                "クロスハッチ",
+                EffectType::CrossHatch {
+                    line_gap: Animatable::new_constant(12.0),
+                    threshold: Animatable::new_constant(128.0),
+                },
+            ),
+            "cmyk_halftone" => (
+                "CMYKハーフトーン",
+                EffectType::CmykHalftone {
+                    dot_size: Animatable::new_constant(8.0),
+                },
+            ),
+            "heat_distortion" => (
+                "熱気ゆらぎ",
+                EffectType::HeatDistortion {
+                    strength: Animatable::new_constant(4.0),
+                    speed: Animatable::new_constant(1.0),
+                },
+            ),
+            "rain_ripples" => (
+                "雨の波紋",
+                EffectType::RainRipples {
+                    drop_count: Animatable::new_constant(6.0),
+                    wave_strength: Animatable::new_constant(8.0),
+                },
+            ),
+            "cc_kaleida" => (
+                "万華鏡",
+                EffectType::CCKaleida {
+                    sides: Animatable::new_constant(8.0),
                 },
             ),
             "sharpen" => (
@@ -184,6 +258,36 @@ impl KagariStudio {
                     clip_white: Animatable::new_constant(0.9),
                 },
             ),
+            "alpha_feather" => (
+                "アルファフェザー",
+                EffectType::AlphaFeather {
+                    radius: Animatable::new_constant(4.0),
+                },
+            ),
+            "simple_choker" => (
+                "シンプルチョーカー",
+                EffectType::SimpleChoker {
+                    choke_amount: Animatable::new_constant(0.0),
+                },
+            ),
+            "matte_choker" => (
+                "マットチョーカー",
+                EffectType::MatteChoker {
+                    choke_amount: Animatable::new_constant(0.0),
+                    gray_level: Animatable::new_constant(0.0),
+                },
+            ),
+            "alpha_from_luminance" => (
+                "輝度からアルファ",
+                EffectType::AlphaFromLuminance { invert: false },
+            ),
+            "matte_choke_spread" => (
+                "マット収縮・拡張",
+                EffectType::MatteChokeSpread {
+                    radius: Animatable::new_constant(8.0),
+                    expand: false,
+                },
+            ),
             "turbulent_displace" => (
                 "タービュレントディスプレイス",
                 EffectType::TurbulentDisplace {
@@ -191,6 +295,15 @@ impl KagariStudio {
                     size: Animatable::new_constant(40.0),
                     evolution: Animatable::new_constant(0.0),
                     complexity: Animatable::new_constant(2.0),
+                },
+            ),
+            "mesh_warp" => (
+                "メッシュワープ (4隅ワープ)",
+                EffectType::MeshWarp {
+                    top_left: Animatable::new_constant([0.0, 0.0]),
+                    top_right: Animatable::new_constant([1.0, 0.0]),
+                    bottom_left: Animatable::new_constant([0.0, 1.0]),
+                    bottom_right: Animatable::new_constant([1.0, 1.0]),
                 },
             ),
             "cc_lens" => (
@@ -443,6 +556,99 @@ impl KagariStudio {
                     cycle_phase: Animatable::new_constant(0.0),
                 },
             ),
+            "fire_automaton" => (
+                "セルオートマトン火炎",
+                EffectType::FireAutomaton {
+                    intensity: Animatable::new_constant(1.0),
+                },
+            ),
+            "star_field" => (
+                "星空",
+                EffectType::StarField {
+                    num_stars: Animatable::new_constant(300.0),
+                    depth_speed: Animatable::new_constant(1.0),
+                },
+            ),
+            "pinch_punch" => (
+                "ピンチ・パンチ",
+                EffectType::PinchPunch {
+                    radius: Animatable::new_constant(240.0),
+                    amount: Animatable::new_constant(0.5),
+                },
+            ),
+            "glass_edge_bevel" => (
+                "ガラスエッジ",
+                EffectType::GlassEdgeBevel {
+                    bevel_size: Animatable::new_constant(12.0),
+                    refraction: Animatable::new_constant(1.0),
+                },
+            ),
+            "refraction_lens" => (
+                "屈折レンズ",
+                EffectType::RefractionLens {
+                    radius: Animatable::new_constant(240.0),
+                    ior: Animatable::new_constant(1.5),
+                },
+            ),
+            "light_leak" => (
+                "ライトリーク",
+                EffectType::LightLeak {
+                    pos_x: Animatable::new_constant(0.5),
+                    pos_y: Animatable::new_constant(0.5),
+                    intensity: Animatable::new_constant(0.5),
+                },
+            ),
+            "perlin_flow" => (
+                "パーリンフロー",
+                EffectType::PerlinFlow {
+                    scale: Animatable::new_constant(8.0),
+                },
+            ),
+            "fbm_turbulence" => (
+                "FBMタービュランス",
+                EffectType::FbmTurbulence {
+                    octaves: Animatable::new_constant(4.0),
+                    amplitude: Animatable::new_constant(24.0),
+                },
+            ),
+            "reflection_map" => (
+                "反射",
+                EffectType::ReflectionMap {
+                    reflect_y: Animatable::new_constant(0.5),
+                    fade_dist: Animatable::new_constant(120.0),
+                    opacity: Animatable::new_constant(0.5),
+                },
+            ),
+            "scanline_glitch" => (
+                "走査線グリッチ",
+                EffectType::ScanlineGlitch {
+                    jitter_amount: Animatable::new_constant(8.0),
+                    seed: Animatable::new_constant(1.0),
+                },
+            ),
+            "gradient_ramp" => (
+                "グラデーションランプ",
+                EffectType::GradientRamp {
+                    start_color: Animatable::new_constant([0.08, 0.18, 0.48, 1.0]),
+                    end_color: Animatable::new_constant([1.0, 0.42, 0.12, 1.0]),
+                    is_radial: false,
+                },
+            ),
+            "checkerboard" => (
+                "チェッカーボード",
+                EffectType::Checkerboard {
+                    box_size: Animatable::new_constant(64.0),
+                    color_1: Animatable::new_constant([0.08, 0.08, 0.08, 1.0]),
+                    color_2: Animatable::new_constant([0.8, 0.8, 0.8, 1.0]),
+                },
+            ),
+            "strobe_light" => (
+                "ストロボ",
+                EffectType::StrobeLight {
+                    interval_frames: Animatable::new_constant(6.0),
+                    strobe_color: Animatable::new_constant([1.0, 1.0, 1.0, 1.0]),
+                },
+            ),
             _ => return,
         };
         let name = crate::ame_studio_rust_i18n::tr(name);
@@ -468,6 +674,14 @@ impl KagariStudio {
             effect_type,
             enabled: true,
         });
+        self.recent_effect_ids.retain(|recent_id| recent_id != kind);
+        self.recent_effect_ids.insert(0, kind.to_owned());
+        self.recent_effect_ids.truncate(4);
+        if let Err(error) =
+            write_preference("recent_effects", serde_json::json!(&self.recent_effect_ids))
+        {
+            log::warn!("Could not save recent effects: {error}");
+        }
         self.selected_effect_id = Some(id);
         self.mark_project_changed();
     }

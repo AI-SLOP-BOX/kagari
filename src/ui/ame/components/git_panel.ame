@@ -1,4 +1,5 @@
 component GitVersionPanel() {
+  If(ui_locale != "") {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 6) {
     Accordion("{t.git_title}") { VStack(spacing: 6) {
       If(!git_initialized) {
@@ -12,7 +13,7 @@ component GitVersionPanel() {
             Caption("{t.branch_lbl} {git_branch}")
             If(git_dirty) { Caption("{t.git_dirty}") } else { Caption("{t.git_clean}") }
             Spacer
-            IconButton("refresh", action: git_refresh_status, tone: ghost, size: small).tooltip("Refresh Git Status")
+            IconButton("refresh", action: git_refresh_status, tone: ghost, size: small).a11y_label("{t.tt_refresh_git_status}").tooltip("{t.tt_refresh_git_status}")
           }
           Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
             Caption("{git_diff_summary}")
@@ -48,4 +49,6 @@ component GitVersionPanel() {
       }
     } }
   } } }
+
+  }
 }

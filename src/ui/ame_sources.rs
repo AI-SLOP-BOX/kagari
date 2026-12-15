@@ -5,6 +5,10 @@ pub mod i18n {
 pub const STUDIO_ROOT: &str = include_str!(concat!(env!("OUT_DIR"), "/i18n_kagari_studio.ame"));
 
 pub const STUDIO_MODULES: &[(&str, &str)] = &[
+    (
+        "components/amekit.ame",
+        include_str!("ame/components/amekit.ame"),
+    ),
     ("state/records.ame", include_str!("ame/state/records.ame")),
     ("state/bindings.ame", include_str!("ame/state/bindings.ame")),
     ("state/actions.ame", include_str!("ame/state/actions.ame")),

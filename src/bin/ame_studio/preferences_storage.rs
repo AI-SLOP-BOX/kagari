@@ -101,21 +101,34 @@ pub(crate) fn format_cache_size(bytes: u64) -> String {
 }
 
 pub(crate) fn load_recent_items() -> Vec<RecentProjectItem> {
-    let candidate_paths = read_recent_project_paths();
+    recent_items_from_paths(read_recent_project_paths())
+}
 
+pub(crate) fn recent_items_from_paths(candidate_paths: Vec<String>) -> Vec<RecentProjectItem> {
     let mut out = Vec::new();
     for p_str in candidate_paths {
         let path = std::path::PathBuf::from(&p_str);
-        if !path.is_file() {
+        // Keep the primary path as the document identity. The loader will
+        // recover from the sidecar and Save will recreate the missing primary.
+        let metadata_path = if path.is_file() {
+            path.clone()
+        } else if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+            && matches!(std::fs::symlink_metadata(&path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+            && path.with_extension("json.bak").is_file()
+        {
+            path.with_extension("json.bak")
+        } else {
             continue;
-        }
+        };
 
         let name = path
             .file_stem()
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_else(|| "project".to_string());
 
-        let modified_str = std::fs::metadata(&path)
+        let modified_str = std::fs::metadata(&metadata_path)
             .ok()
             .and_then(|meta| meta.modified().ok())
             .map(fmt_timestamp)
@@ -129,7 +142,7 @@ pub(crate) fn load_recent_items() -> Vec<RecentProjectItem> {
         let mut layers_count = 0usize;
 
         if let Ok(content) = kagari_vfx::core::project_migration::read_bounded_text_file(
-            &path,
+            &metadata_path,
             kagari_vfx::core::project_migration::MAX_PROJECT_JSON_BYTES,
         ) {
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) {
@@ -180,8 +193,6 @@ pub(crate) fn load_recent_items() -> Vec<RecentProjectItem> {
             }
         }
 
-        let comps_info = format!("{}コンポジション · {}レイヤー", comps_count, layers_count);
-
         out.push(RecentProjectItem {
             path_label: compact_project_path(&path),
             path,
@@ -191,7 +202,7 @@ pub(crate) fn load_recent_items() -> Vec<RecentProjectItem> {
             fps: fps_str,
             resolution: res_str,
             layer_count: layers_count,
-            comps_info,
+            composition_count: comps_count,
         });
 
         if out.len() >= 32 {
@@ -308,11 +319,12 @@ pub(crate) fn autosave_snapshot_name(path: &std::path::Path) -> String {
     }
 }
 
-pub(crate) fn prune_backup_files(
+pub(crate) fn prune_snapshots(
     directory: &std::path::Path,
     snapshot_prefix: &str,
     extension: &str,
     generations: u64,
+    protected: &std::path::Path,
 ) -> Result<(), String> {
     let mut snapshots = Vec::new();
     let snapshot_prefix = format!("{snapshot_prefix}-");
@@ -320,6 +332,9 @@ pub(crate) fn prune_backup_files(
     for entry in std::fs::read_dir(directory).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
         let path = entry.path();
+        if protected == path.as_path() {
+            continue;
+        }
         let metadata = match std::fs::symlink_metadata(&path) {
             Ok(metadata) if metadata.file_type().is_file() => metadata,
             Ok(_) => continue,
@@ -341,7 +356,7 @@ pub(crate) fn prune_backup_files(
         }
     }
     snapshots.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
-    let keep = generations.max(1) as usize;
+    let keep = generations.max(1) as usize - 1;
     let excess = snapshots.len().saturating_sub(keep);
     if excess > 0 {
         for (_, _, path) in snapshots.into_iter().take(excess) {
@@ -358,11 +373,17 @@ pub(crate) fn prune_backup_files(
 fn is_snapshot_generation_suffix(value: &str) -> bool {
     let parts = value.split('-').collect::<Vec<_>>();
     let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
-    if parts.iter().all(|part| digits(part)) {
-        return parts.len() == 1 || parts.len() == 3;
+    match parts.as_slice() {
+        // Legacy timestamps and the fallback milliseconds/pid/sequence form.
+        [_] | [_, _, _] => parts.iter().all(|part| digits(part)),
+        [date, time, millis, _, _] => {
+            date.len() == 8
+                && time.len() == 6
+                && millis.len() == 3
+                && parts.iter().all(|part| digits(part))
+        }
+        _ => false,
     }
-    matches!(parts.as_slice(), [date, time, millis] if date.len() == 8 && digits(date) && time.len() == 6 && digits(time) && millis.len() == 3 && digits(millis))
-        || matches!(parts.as_slice(), [date, time, millis, pid, sequence] if date.len() == 8 && digits(date) && time.len() == 6 && digits(time) && millis.len() == 3 && digits(millis) && digits(pid) && digits(sequence))
 }
 
 pub(crate) fn pick_directory(current: &str) -> Option<String> {
@@ -494,14 +515,38 @@ pub(crate) fn write_preference(key: &str, value: serde_json::Value) -> Result<()
 pub(crate) fn write_preferences<'a>(
     values: impl IntoIterator<Item = (&'a str, serde_json::Value)>,
 ) -> Result<(), String> {
+    update_preferences(|prefs| {
+        for (key, value) in values {
+            prefs.insert(key.to_owned(), value);
+        }
+    })
+}
+
+pub(crate) fn update_recent_paths(update: impl FnOnce(&mut Vec<String>)) -> Result<(), String> {
+    update_preferences(|prefs| {
+        let mut paths = prefs
+            .get("recent_projects")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|value| value.as_str().map(str::to_owned))
+            .collect();
+        update(&mut paths);
+        prefs.insert("recent_projects".into(), serde_json::json!(paths));
+    })
+}
+
+fn update_preferences(
+    update: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>),
+) -> Result<(), String> {
+    static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = WRITER.lock().unwrap_or_else(|e| e.into_inner());
     let path = preferences_path();
     let mut prefs = read_preferences_from_disk()?
         .as_object()
         .cloned()
         .unwrap_or_default();
-    for (key, value) in values {
-        prefs.insert(key.to_owned(), value);
-    }
+    update(&mut prefs);
     let serialized = serde_json::to_vec_pretty(&serde_json::Value::Object(prefs))
         .map_err(|error| error.to_string())?;
     let parent = path.parent().ok_or("Preferences path has no parent")?;

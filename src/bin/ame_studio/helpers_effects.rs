@@ -1,5 +1,64 @@
 use super::*;
 
+pub(crate) fn effect_catalog_category(id: &str) -> &'static str {
+    match id {
+        "tint" | "hue_saturation" | "levels" | "curves" | "white_balance" | "tritone"
+        | "posterize" | "vibrance" | "hsl_adjust" | "invert" | "threshold" | "shift_channels"
+        | "gradient_map" | "gradient_ramp" | "colorama" | "film_emulation" => "color",
+        "blur"
+        | "motion_blur"
+        | "directional_blur"
+        | "radial_blur"
+        | "sharpen"
+        | "compound_blur"
+        | "chromatic_aberration"
+        | "radial_fast_blur"
+        | "directional_sharpen"
+        | "median_filter"
+        | "minimax"
+        | "bilateral_filter" => "blur",
+        "twirl"
+        | "bulge"
+        | "spherize"
+        | "turbulent_displace"
+        | "mesh_warp"
+        | "cc_lens"
+        | "polar_coordinates"
+        | "wave_warp"
+        | "vortex"
+        | "fisheye"
+        | "lens_correction"
+        | "glitch_displacement"
+        | "tiler"
+        | "displacement_map"
+        | "corner_pin"
+        | "bend_it"
+        | "venetian_blinds"
+        | "heat_distortion"
+        | "rain_ripples"
+        | "cc_kaleida"
+        | "pinch_punch"
+        | "refraction_lens" => "distort",
+        "chroma_key"
+        | "luma_key_range"
+        | "alpha_from_luminance"
+        | "matte_choke_spread"
+        | "alpha_feather"
+        | "simple_choker"
+        | "matte_choker" => "key",
+        "film_grain" | "fractal_noise" | "flicker" | "star_field" | "fire_automaton"
+        | "perlin_flow" | "fbm_turbulence" => "texture",
+        "glow" | "vignette" | "crt_scanlines" | "mosaic" | "emboss" | "bevel_alpha"
+        | "light_sweep" | "glow_pro" | "sobel_edges" | "find_edges" | "solarize"
+        | "glass_edge_bevel" | "light_leak" | "scanline_glitch" | "night_vision" | "halftone"
+        | "pixel_sort" | "cross_hatch" | "cmyk_halftone" | "checkerboard" | "strobe_light" => {
+            "stylize"
+        }
+        "shadow" | "offset" | "linear_wipe" | "letterbox" | "reflection_map" => "composite",
+        _ => "composite",
+    }
+}
+
 pub(crate) fn rgba_to_hex(color: &[f32; 4]) -> String {
     format!(
         "#{:02X}{:02X}{:02X}",
@@ -21,9 +80,21 @@ pub(crate) fn effect_type_label(effect: &kagari_vfx::core::timeline::EffectType)
         EffectType::Glow { .. } => "Glow",
         EffectType::MotionBlur { .. } => "モーションブラー",
         EffectType::FilmGrain { .. } => "フィルムグレイン",
+        EffectType::FilmEmulation { .. } => "フィルムエミュレーション",
+        EffectType::Colorama { .. } => "Colorama (カラーサイクル)",
         EffectType::Posterize { .. } => "ポスタライズ",
+        EffectType::Solarize { .. } => "ソラライズ",
         EffectType::DirectionalBlur { .. } => "方向ぼかし",
         EffectType::RadialBlur { .. } => "放射状ぼかし",
+        EffectType::BilateralFilter { .. } => "バイラテラルフィルター",
+        EffectType::NightVision { .. } => "ナイトビジョン",
+        EffectType::Halftone { .. } => "ハーフトーン",
+        EffectType::PixelSort { .. } => "ピクセルソート",
+        EffectType::CrossHatch { .. } => "クロスハッチ",
+        EffectType::CmykHalftone { .. } => "CMYKハーフトーン",
+        EffectType::HeatDistortion { .. } => "熱気ゆらぎ",
+        EffectType::RainRipples { .. } => "雨の波紋",
+        EffectType::CCKaleida { .. } => "万華鏡",
         EffectType::Sharpen { .. } => "シャープ",
         EffectType::Twirl { .. } => "渦巻き",
         EffectType::Bulge { .. } => "膨張・収縮",
@@ -36,7 +107,13 @@ pub(crate) fn effect_type_label(effect: &kagari_vfx::core::timeline::EffectType)
         EffectType::WhiteBalance { .. } => "ホワイトバランス",
         EffectType::ChromaticAberration { .. } => "色収差",
         EffectType::ChromaKey { .. } => "クロマキー",
+        EffectType::AlphaFeather { .. } => "アルファフェザー",
+        EffectType::SimpleChoker { .. } => "シンプルチョーカー",
+        EffectType::MatteChoker { .. } => "マットチョーカー",
+        EffectType::AlphaFromLuminance { .. } => "輝度からアルファ",
+        EffectType::MatteChokeSpread { .. } => "マット収縮・拡張",
         EffectType::TurbulentDisplace { .. } => "タービュレント",
+        EffectType::MeshWarp { .. } => "メッシュワープ (4隅ワープ)",
         EffectType::CcLens { .. } => "CC Lens",
         EffectType::PolarCoordinates { .. } => "極座標",
         EffectType::WaveWarp { .. } => "波形ワープ",
@@ -70,370 +147,23 @@ pub(crate) fn effect_type_label(effect: &kagari_vfx::core::timeline::EffectType)
         EffectType::SobelEdges { .. } => "Sobel Edges",
         EffectType::FindEdges { .. } => "Find Edges",
         EffectType::MedianFilter { .. } => "メディアンフィルター",
+        EffectType::FireAutomaton { .. } => "セルオートマトン火炎",
+        EffectType::StarField { .. } => "星空",
+        EffectType::PinchPunch { .. } => "ピンチ・パンチ",
+        EffectType::GlassEdgeBevel { .. } => "ガラスエッジ",
+        EffectType::RefractionLens { .. } => "屈折レンズ",
+        EffectType::LightLeak { .. } => "ライトリーク",
+        EffectType::PerlinFlow { .. } => "パーリンフロー",
+        EffectType::FbmTurbulence { .. } => "FBMタービュランス",
+        EffectType::ReflectionMap { .. } => "反射",
+        EffectType::ScanlineGlitch { .. } => "走査線グリッチ",
+        EffectType::GradientRamp { .. } => "グラデーションランプ",
+        EffectType::Checkerboard { .. } => "チェッカーボード",
+        EffectType::StrobeLight { .. } => "ストロボ",
         _ => "その他",
     }
 }
 
-pub(crate) fn effect_parameter_specs(
-    effect: &kagari_vfx::core::timeline::EffectType,
-    frame: u32,
-) -> Vec<(&'static str, &'static str, f32, &'static str)> {
-    use kagari_vfx::core::timeline::EffectType;
-    let mut specs = match effect {
-        EffectType::GaussianBlur { blur_radius } => {
-            vec![("blur_radius", "半径", blur_radius.evaluate(frame), "px")]
-        }
-        EffectType::ColorTint { intensity, .. } => {
-            vec![("intensity", "強度", intensity.evaluate(frame), "%")]
-        }
-        EffectType::DropShadow {
-            opacity,
-            direction,
-            distance,
-            softness,
-            ..
-        } => vec![
-            ("opacity", "不透明度", opacity.evaluate(frame), "%"),
-            ("direction", "角度", direction.evaluate(frame), "°"),
-            ("distance", "距離", distance.evaluate(frame), "px"),
-            ("softness", "ぼかし", softness.evaluate(frame), "px"),
-        ],
-        EffectType::Vignette {
-            intensity,
-            roundness,
-            feather,
-            ..
-        } => vec![
-            ("intensity", "強度", intensity.evaluate(frame), "%"),
-            ("roundness", "丸み", roundness.evaluate(frame), ""),
-            ("feather", "ぼかし", feather.evaluate(frame), "%"),
-        ],
-        EffectType::Levels {
-            input_black,
-            input_white,
-            gamma,
-            output_black,
-            output_white,
-        } => vec![
-            ("input_black", "入力黒", input_black.evaluate(frame), ""),
-            ("input_white", "入力白", input_white.evaluate(frame), ""),
-            ("gamma", "ガンマ", gamma.evaluate(frame), ""),
-            ("output_black", "出力黒", output_black.evaluate(frame), ""),
-            ("output_white", "出力白", output_white.evaluate(frame), ""),
-        ],
-        EffectType::HueSaturation {
-            hue_shift,
-            saturation,
-            lightness,
-        } => vec![
-            ("hue_shift", "色相", hue_shift.evaluate(frame), "°"),
-            ("saturation", "彩度", saturation.evaluate(frame), "%"),
-            ("lightness", "明度", lightness.evaluate(frame), "%"),
-        ],
-        EffectType::Glow {
-            threshold,
-            radius,
-            intensity,
-            ..
-        } => vec![
-            ("threshold", "しきい値", threshold.evaluate(frame), "%"),
-            ("radius", "半径", radius.evaluate(frame), "px"),
-            ("intensity", "強度", intensity.evaluate(frame), "%"),
-        ],
-        EffectType::MotionBlur { shutter_angle, .. } => vec![(
-            "shutter_angle",
-            "シャッター角",
-            shutter_angle.evaluate(frame),
-            "°",
-        )],
-        EffectType::FilmGrain { intensity, .. } => {
-            vec![("intensity", "強度", intensity.evaluate(frame), "%")]
-        }
-        EffectType::Posterize { levels } => {
-            vec![("levels", "階調数", levels.evaluate(frame), "段")]
-        }
-        EffectType::DirectionalBlur { angle, length } => vec![
-            ("angle", "角度", angle.evaluate(frame), "°"),
-            ("length", "長さ", length.evaluate(frame), "px"),
-        ],
-        EffectType::RadialBlur { amount } => {
-            vec![("amount", "強度", amount.evaluate(frame), "×")]
-        }
-        EffectType::Sharpen { amount } => {
-            vec![("amount", "量", amount.evaluate(frame), "×")]
-        }
-        EffectType::ChromaticAberration {
-            shift_r,
-            shift_b,
-            edge_falloff,
-            ..
-        } => vec![
-            ("shift_r", "赤シフト", shift_r.evaluate(frame), "px"),
-            ("shift_b", "青シフト", shift_b.evaluate(frame), "px"),
-            ("edge_falloff", "端の減衰", edge_falloff.evaluate(frame), ""),
-        ],
-        EffectType::ChromaKey {
-            screen_gain,
-            clip_black,
-            clip_white,
-            ..
-        } => vec![
-            ("screen_gain", "ゲイン", screen_gain.evaluate(frame), ""),
-            ("clip_black", "黒クリップ", clip_black.evaluate(frame), ""),
-            ("clip_white", "白クリップ", clip_white.evaluate(frame), ""),
-        ],
-        EffectType::TurbulentDisplace {
-            amount,
-            size,
-            evolution,
-            complexity,
-        } => vec![
-            ("amount", "量", amount.evaluate(frame), "px"),
-            ("size", "サイズ", size.evaluate(frame), "px"),
-            ("evolution", "進化", evolution.evaluate(frame), ""),
-            ("complexity", "複雑さ", complexity.evaluate(frame), ""),
-        ],
-        EffectType::CcLens { convergence, zoom } => vec![
-            ("convergence", "収束", convergence.evaluate(frame), ""),
-            ("zoom", "ズーム", zoom.evaluate(frame), ""),
-        ],
-        EffectType::PolarCoordinates { interpolation, .. } => {
-            vec![("interpolation", "補間", interpolation.evaluate(frame), "")]
-        }
-        EffectType::WaveWarp {
-            wave_height,
-            wave_width,
-            speed,
-            direction_deg,
-            ..
-        } => vec![
-            ("wave_height", "波の高さ", wave_height.evaluate(frame), "px"),
-            ("wave_width", "波の幅", wave_width.evaluate(frame), "px"),
-            ("speed", "速度", speed.evaluate(frame), ""),
-            ("direction_deg", "方向", direction_deg.evaluate(frame), "°"),
-        ],
-        EffectType::Vortex { radius, angle_deg } => vec![
-            ("radius", "半径", radius.evaluate(frame), ""),
-            ("angle_deg", "角度", angle_deg.evaluate(frame), "°"),
-        ],
-        EffectType::Fisheye { strength } => {
-            vec![("strength", "強度", strength.evaluate(frame), "")]
-        }
-        EffectType::LensCorrection { k1, k2 } => vec![
-            ("k1", "K1", k1.evaluate(frame), ""),
-            ("k2", "K2", k2.evaluate(frame), ""),
-        ],
-        EffectType::GlitchDisplacement { seed, amount } => vec![
-            ("seed", "シード", seed.evaluate(frame), ""),
-            ("amount", "量", amount.evaluate(frame), ""),
-        ],
-        EffectType::Tiler { scale_percent, .. } => {
-            vec![(
-                "scale_percent",
-                "スケール",
-                scale_percent.evaluate(frame),
-                "%",
-            )]
-        }
-        EffectType::HslAdjust {
-            hue_deg,
-            saturation,
-            lightness,
-        } => vec![
-            ("hue_deg", "色相", hue_deg.evaluate(frame), "°"),
-            ("saturation", "彩度", saturation.evaluate(frame), "%"),
-            ("lightness", "明度", lightness.evaluate(frame), "%"),
-        ],
-        EffectType::CrtScanlines {
-            line_spacing,
-            intensity,
-        } => vec![
-            ("line_spacing", "線間隔", line_spacing.evaluate(frame), "px"),
-            ("intensity", "強度", intensity.evaluate(frame), "%"),
-        ],
-        EffectType::ShiftChannels {
-            take_red,
-            take_green,
-            take_blue,
-            take_alpha,
-        } => vec![
-            ("take_red", "赤", take_red.evaluate(frame), ""),
-            ("take_green", "緑", take_green.evaluate(frame), ""),
-            ("take_blue", "青", take_blue.evaluate(frame), ""),
-            ("take_alpha", "アルファ", take_alpha.evaluate(frame), ""),
-        ],
-        EffectType::Minimax { operation, radius } => vec![
-            ("operation", "演算", operation.evaluate(frame), ""),
-            ("radius", "半径", radius.evaluate(frame), "px"),
-        ],
-        EffectType::FractalNoise {
-            contrast,
-            brightness,
-            complexity,
-            evolution,
-            ..
-        } => vec![
-            ("contrast", "コントラスト", contrast.evaluate(frame), "%"),
-            ("brightness", "明るさ", brightness.evaluate(frame), ""),
-            ("complexity", "複雑さ", complexity.evaluate(frame), ""),
-            ("evolution", "進化", evolution.evaluate(frame), ""),
-        ],
-        EffectType::Curves { channel } => {
-            vec![("channel", "チャンネル", channel.evaluate(frame), "")]
-        }
-        EffectType::CompoundBlur { max_blur, .. } => {
-            vec![("max_blur", "最大ぼかし", max_blur.evaluate(frame), "px")]
-        }
-        EffectType::DisplacementMap {
-            max_horizontal,
-            max_vertical,
-            ..
-        } => vec![
-            (
-                "max_horizontal",
-                "水平量",
-                max_horizontal.evaluate(frame),
-                "px",
-            ),
-            ("max_vertical", "垂直量", max_vertical.evaluate(frame), "px"),
-        ],
-        EffectType::Mosaic { block_w, block_h } => vec![
-            ("block_w", "幅", block_w.evaluate(frame), "px"),
-            ("block_h", "高さ", block_h.evaluate(frame), "px"),
-        ],
-        EffectType::Flicker {
-            amount,
-            speed,
-            seed,
-        } => vec![
-            ("amount", "量", amount.evaluate(frame), "%"),
-            ("speed", "速度", speed.evaluate(frame), ""),
-            ("seed", "シード", seed.evaluate(frame), ""),
-        ],
-        EffectType::DirectionalSharpen {
-            angle_deg,
-            strength,
-        } => vec![
-            ("angle_deg", "角度", angle_deg.evaluate(frame), "°"),
-            ("strength", "強度", strength.evaluate(frame), "%"),
-        ],
-        EffectType::Emboss { angle_deg, depth } => vec![
-            ("angle_deg", "角度", angle_deg.evaluate(frame), "°"),
-            ("depth", "深度", depth.evaluate(frame), "%"),
-        ],
-        EffectType::BevelAlpha {
-            depth,
-            light_angle_deg,
-        } => vec![
-            ("depth", "深度", depth.evaluate(frame), "%"),
-            (
-                "light_angle_deg",
-                "ライト角度",
-                light_angle_deg.evaluate(frame),
-                "°",
-            ),
-        ],
-        EffectType::Letterbox { frac } => vec![("frac", "比率", frac.evaluate(frame), "")],
-        EffectType::LumaKeyRange {
-            low_threshold,
-            high_threshold,
-            ..
-        } => vec![
-            (
-                "low_threshold",
-                "低しきい値",
-                low_threshold.evaluate(frame),
-                "",
-            ),
-            (
-                "high_threshold",
-                "高しきい値",
-                high_threshold.evaluate(frame),
-                "",
-            ),
-        ],
-        EffectType::LightSweep {
-            direction_deg,
-            center,
-            width,
-            sweep_intensity,
-            edge_intensity,
-        } => vec![
-            ("direction_deg", "方向", direction_deg.evaluate(frame), "°"),
-            ("center", "中心", center.evaluate(frame), ""),
-            ("width", "幅", width.evaluate(frame), ""),
-            (
-                "sweep_intensity",
-                "スイープ強度",
-                sweep_intensity.evaluate(frame),
-                "%",
-            ),
-            (
-                "edge_intensity",
-                "エッジ強度",
-                edge_intensity.evaluate(frame),
-                "%",
-            ),
-        ],
-        EffectType::RadialFastBlur { amount, .. } => {
-            vec![("amount", "量", amount.evaluate(frame), "%")]
-        }
-        EffectType::BendIt {
-            top_offset,
-            bottom_offset,
-        } => vec![
-            (
-                "top_offset",
-                "上オフセット",
-                top_offset.evaluate(frame),
-                "px",
-            ),
-            (
-                "bottom_offset",
-                "下オフセット",
-                bottom_offset.evaluate(frame),
-                "px",
-            ),
-        ],
-        EffectType::VenetianBlinds { completion, width } => vec![
-            ("completion", "完了率", completion.evaluate(frame), "%"),
-            ("width", "幅", width.evaluate(frame), "px"),
-        ],
-        EffectType::GlowPro {
-            threshold,
-            radius,
-            intensity,
-        } => vec![
-            ("threshold", "しきい値", threshold.evaluate(frame), ""),
-            ("radius", "半径", radius.evaluate(frame), "px"),
-            ("intensity", "強度", intensity.evaluate(frame), "×"),
-        ],
-        EffectType::MedianFilter { radius } => {
-            vec![("radius", "半径", radius.evaluate(frame), "px")]
-        }
-        _ => Vec::new(),
-    };
-    use kagari_vfx::core::effect_params::ParamRefRef;
-    let known = specs
-        .iter()
-        .map(|(id, _, _, _)| norm_param_id(id))
-        .collect::<std::collections::HashSet<_>>();
-    for (id, parameter) in effect.animatable_params_ref() {
-        if known.contains(&norm_param_id(id)) {
-            continue;
-        }
-        if let ParamRefRef::Scalar(track) = parameter {
-            // Expose reflected scalar tracks for newly wired effects without
-            // requiring a hand-written property row for every effect type.
-            specs.push((id, id, track.evaluate(frame), ""));
-        }
-    }
-    specs
-}
-
-fn norm_param_id(id: &str) -> String {
-    id.trim().to_ascii_lowercase().replace(' ', "_")
-}
 pub(crate) fn effect_param_id_matches(a: &str, b: &str) -> bool {
     norm_param_id(a) == norm_param_id(b)
 }
@@ -458,17 +188,89 @@ pub(crate) fn scalar_effect_parameters(
         .collect()
 }
 
-pub(crate) fn effect_color_parameters(
+pub(crate) fn effect_panel_color_specs(
     effect: &kagari_vfx::core::timeline::EffectType,
-) -> Vec<(String, String)> {
+    frame: u32,
+) -> Vec<(&'static str, &'static str, [f32; 4])> {
+    use kagari_vfx::core::timeline::EffectType;
+    let rgb = |color: [f32; 3]| [color[0], color[1], color[2], 1.0];
+    let mut specs = match effect {
+        EffectType::ColorTint { color, .. } => {
+            vec![("Tint Color", "色", color.evaluate(frame))]
+        }
+        EffectType::DropShadow { color, .. } => {
+            vec![("Shadow Color", "影の色", color.evaluate(frame))]
+        }
+        EffectType::Vignette { color, .. } => {
+            vec![("Vignette Color", "ビネット色", color.evaluate(frame))]
+        }
+        EffectType::Glow { color, .. } => {
+            vec![("Glow Color", "グロー色", color.evaluate(frame))]
+        }
+        EffectType::LensFlare { color, .. } => {
+            vec![("Flare Color", "フレア色", color.evaluate(frame))]
+        }
+        EffectType::ChromaKey { screen_color, .. } => {
+            vec![("Screen Color", "キー色", rgb(screen_color.evaluate(frame)))]
+        }
+        EffectType::Tritone {
+            shadow_color,
+            mid_color,
+            highlight_color,
+        } => vec![
+            (
+                "Shadow Color",
+                "シャドウ色",
+                rgb(shadow_color.evaluate(frame)),
+            ),
+            ("Mid Color", "中間色", rgb(mid_color.evaluate(frame))),
+            (
+                "Highlight Color",
+                "ハイライト色",
+                rgb(highlight_color.evaluate(frame)),
+            ),
+        ],
+        EffectType::GradientMap {
+            low_color,
+            mid_color,
+            high_color,
+        } => vec![
+            ("Low Color", "暗部色", rgb(low_color.evaluate(frame))),
+            ("Mid Color", "中間色", rgb(mid_color.evaluate(frame))),
+            ("High Color", "明部色", rgb(high_color.evaluate(frame))),
+        ],
+        _ => Vec::new(),
+    };
     use kagari_vfx::core::effect_params::ParamRefRef;
-    effect
-        .animatable_params_ref()
-        .into_iter()
-        .filter_map(|(id, parameter)| {
-            matches!(parameter, ParamRefRef::Vec4Color(_)).then(|| (id.to_owned(), id.to_owned()))
-        })
-        .collect()
+    let known = specs
+        .iter()
+        .map(|(id, _, _)| norm_param_id(id))
+        .collect::<std::collections::HashSet<_>>();
+    for (id, parameter) in effect.animatable_params_ref() {
+        if known.contains(&norm_param_id(id)) {
+            continue;
+        }
+        let color = match parameter {
+            ParamRefRef::Vec3(track) => Some(rgb(track.evaluate(frame))),
+            ParamRefRef::Vec4Color(track) => Some(track.evaluate(frame)),
+            _ => None,
+        };
+        if let Some(color) = color {
+            specs.push((id, effect_color_parameter_label(id), color));
+        }
+    }
+    specs
+}
+
+pub(crate) fn effect_color_parameter_label(id: &str) -> &'static str {
+    match norm_param_id(id).as_str() {
+        "start_color" => "開始色",
+        "end_color" => "終了色",
+        "color_1" => "色1",
+        "color_2" => "色2",
+        "strobe_color" => "ストロボ色",
+        _ => "色",
+    }
 }
 
 pub(crate) fn graph_effect_parameter_label(
@@ -722,11 +524,25 @@ pub(crate) fn add_current_keyframe<T: kagari_vfx::core::property::Interpolate>(
     track: &mut kagari_vfx::core::timeline::Animatable<T>,
     frame: u32,
 ) {
+    add_current_keyframe_with_interpolation(
+        track,
+        frame,
+        kagari_vfx::core::keyframe::InterpolationType::Linear,
+    );
+}
+
+pub(crate) fn add_current_keyframe_with_interpolation<
+    T: kagari_vfx::core::property::Interpolate,
+>(
+    track: &mut kagari_vfx::core::timeline::Animatable<T>,
+    frame: u32,
+    interpolation: kagari_vfx::core::keyframe::InterpolationType,
+) {
     let value = track.evaluate(frame);
     track.set_keyframe(kagari_vfx::core::keyframe::Keyframe::new(
         frame,
         value,
-        kagari_vfx::core::keyframe::InterpolationType::Linear,
+        interpolation,
     ));
 }
 
@@ -761,26 +577,198 @@ pub(crate) fn effect_parameter_range(
         (EffectType::DropShadow { .. }, "softness") => (0.0, 100.0),
         (EffectType::Levels { .. }, "gamma") => (0.1, 4.0),
         (EffectType::Levels { .. }, _) => (0.0, 1.0),
-        (EffectType::HueSaturation { .. }, "hue") => (-180.0, 180.0),
-        (EffectType::HueSaturation { .. }, "saturation" | "lightness") => (-100.0, 100.0),
+        (EffectType::HueSaturation { .. }, "hue_shift") => (-180.0, 180.0),
+        (EffectType::HslAdjust { .. }, "hue_deg") => (-180.0, 180.0),
+        (
+            EffectType::HueSaturation { .. } | EffectType::HslAdjust { .. },
+            "saturation" | "lightness",
+        ) => (-100.0, 100.0),
+        (EffectType::FractalNoise { .. }, "fractal_type") => (0.0, 3.0),
+        (EffectType::FractalNoise { .. }, "contrast") => (0.0, 300.0),
+        (EffectType::FractalNoise { .. }, "brightness") => (-100.0, 100.0),
+        (EffectType::FractalNoise { .. }, "complexity") => (1.0, 10.0),
+        (EffectType::Curves { .. }, "channel") => (0.0, 3.0),
+        (EffectType::Minimax { .. }, "operation") => (0.0, 1.0),
+        (EffectType::Minimax { .. }, "radius") => (0.0, 16.0),
+        (
+            EffectType::ShiftChannels { .. },
+            "take_red" | "take_green" | "take_blue" | "take_alpha",
+        ) => (0.0, 5.0),
+        (EffectType::Letterbox { .. }, "frac") => (0.0, 0.5),
+        // Vignette's kernel accepts a normalized shape control and clamps it
+        // to 0.1..10. Keeping the UI range compact makes the useful values
+        // around the default (1.0) adjustable instead of spending nearly the
+        // whole slider below the kernel's effective minimum.
+        (EffectType::Vignette { .. }, "roundness") => (0.1, 2.0),
+        (EffectType::PolarCoordinates { .. }, "interpolation") => (0.0, 1.0),
         (EffectType::FilmEmulation { .. }, "lift") => (-0.5, 0.5),
         (EffectType::FilmEmulation { .. }, "gamma" | "gain") => (0.2, 2.2),
-        (EffectType::FilmEmulation { .. }, "hue_shift_deg") => (-45.0, 45.0),
+        (EffectType::FilmEmulation { .. }, "hue_shift") => (-45.0, 45.0),
         (EffectType::FilmEmulation { .. }, _) => (0.0, 2.0),
-        (EffectType::Glow { .. }, "intensity") => (0.0, 5.0),
+        (EffectType::Colorama { .. }, "preset") => (0.0, 3.0),
+        (EffectType::Colorama { .. }, "cycle_phase") => (-360.0, 360.0),
+        (EffectType::FireAutomaton { .. }, "intensity") => (0.0, 10.0),
+        (EffectType::StarField { .. }, "num_stars") => (1.0, 2000.0),
+        (EffectType::StarField { .. }, "depth_speed") => (-10.0, 10.0),
+        (EffectType::PinchPunch { .. }, "radius") => (1.0, 2000.0),
+        (EffectType::PinchPunch { .. }, "amount") => (-1.0, 1.0),
+        (EffectType::GlassEdgeBevel { .. }, "bevel_size") => (1.0, 128.0),
+        (EffectType::GlassEdgeBevel { .. }, "refraction") => (0.0, 5.0),
+        (EffectType::RefractionLens { .. }, "radius") => (1.0, 2000.0),
+        (EffectType::RefractionLens { .. }, "ior") => (0.1, 3.0),
+        (EffectType::LightLeak { .. }, "pos_x" | "pos_y") => (0.0, 1.0),
+        (EffectType::LightLeak { .. }, "intensity") => (0.0, 1.0),
+        (EffectType::PerlinFlow { .. }, "scale") => (0.1, 100.0),
+        (EffectType::FbmTurbulence { .. }, "octaves") => (1.0, 8.0),
+        (EffectType::FbmTurbulence { .. }, "amplitude") => (0.0, 100.0),
+        (EffectType::ReflectionMap { .. }, "reflect_y") => (0.0, 1.0),
+        (EffectType::ReflectionMap { .. }, "fade_dist") => (1.0, 4000.0),
+        (EffectType::ReflectionMap { .. }, "opacity") => (0.0, 1.0),
+        (EffectType::ScanlineGlitch { .. }, "jitter_amount") => (0.0, 100.0),
+        (EffectType::Checkerboard { .. }, "box_size") => (1.0, 512.0),
+        (EffectType::StrobeLight { .. }, "interval_frames") => (1.0, 120.0),
+        // Glow parameters are authored in percent and normalized by the
+        // renderer. The default intensity is 60, so a 0..5 range prevented
+        // the slider from ever reaching the initial value.
+        (EffectType::Glow { .. }, "intensity") => (0.0, 100.0),
         (EffectType::Glow { .. }, "radius") => (0.0, 200.0),
-        (EffectType::Glow { .. }, "threshold") => (0.0, 1.0),
+        (EffectType::Glow { .. }, "threshold") => (0.0, 100.0),
         (EffectType::GlowPro { .. }, "intensity") => (0.0, 4.0),
         (EffectType::GlowPro { .. }, "radius") => (0.0, 128.0),
         (EffectType::GlowPro { .. }, "threshold") => (0.0, 1.0),
+        (EffectType::MotionBlur { .. }, "shutter_angle") => (0.0, 720.0),
+        (EffectType::Solarize { .. }, "threshold") => (0.0, 255.0),
+        (EffectType::Posterize { .. }, "levels") => (2.0, 256.0),
+        (EffectType::Mosaic { .. }, "block_w" | "block_h") => (1.0, 256.0),
+        (EffectType::CompoundBlur { .. }, "max_blur") => (0.0, 32.0),
+        (EffectType::LumaKeyRange { .. }, "low_threshold" | "high_threshold") => (0.0, 255.0),
+        (EffectType::GlitchDisplacement { .. } | EffectType::Flicker { .. }, "seed") => {
+            (0.0, 99_999.0)
+        }
+        (EffectType::NightVision { .. }, "amplification") => (0.0, 5.0),
+        (EffectType::Halftone { .. }, "cell_size") => (2.0, 64.0),
+        (EffectType::PixelSort { .. }, "threshold") => (0.0, 255.0),
+        (EffectType::CrossHatch { .. }, "line_gap") => (2.0, 64.0),
+        (EffectType::CrossHatch { .. }, "threshold") => (0.0, 255.0),
+        (EffectType::CmykHalftone { .. }, "dot_size") => (2.0, 64.0),
+        (EffectType::HeatDistortion { .. }, "strength") => (0.0, 30.0),
+        (EffectType::HeatDistortion { .. }, "speed") => (0.0, 5.0),
+        (EffectType::RainRipples { .. }, "drop_count") => (0.0, 100.0),
+        (EffectType::RainRipples { .. }, "wave_strength") => (0.0, 50.0),
+        (EffectType::CCKaleida { .. }, "sides") => (2.0, 64.0),
+        (EffectType::AlphaFeather { .. }, "radius") => (1.0, 64.0),
+        (EffectType::SimpleChoker { .. }, "choke_amount")
+        | (EffectType::MatteChoker { .. }, "choke_amount") => (-100.0, 100.0),
+        (EffectType::MatteChoker { .. }, "gray_level") => (0.0, 100.0),
+        (EffectType::MatteChokeSpread { .. }, "radius") => (1.0, 64.0),
+        (EffectType::MatteChokeSpread { .. }, "expand")
+        | (EffectType::AlphaFromLuminance { .. }, "invert")
+        | (EffectType::SobelEdges { .. } | EffectType::FindEdges { .. }, "invert") => (0.0, 1.0),
         (EffectType::RadialBlur { .. }, "amount") => (0.0, 1.0),
+        (EffectType::BilateralFilter { .. }, "radius") => (1.0, 32.0),
+        (EffectType::BilateralFilter { .. }, "spatial_sigma") => (0.1, 32.0),
+        (EffectType::BilateralFilter { .. }, "color_sigma") => (0.1, 100.0),
+        (EffectType::MedianFilter { .. }, "radius") => (1.0, 16.0),
         (EffectType::Sharpen { .. }, "amount") => (0.0, 5.0),
         (_, "opacity" | "intensity" | "amount") => (0.0, 100.0),
-        (_, "angle" | "direction" | "hue" | "hue_shift_deg") => (-180.0, 180.0),
+        (
+            _,
+            "angle" | "direction" | "hue" | "hue_deg" | "hue_shift_deg" | "angle_deg"
+            | "direction_deg" | "light_angle_deg",
+        ) => (-180.0, 180.0),
         (_, "gamma" | "gain") => (0.1, 4.0),
         (_, "lift") => (-0.5, 0.5),
         (_, "radius" | "blur_radius" | "distance" | "softness") => (0.0, 200.0),
         _ => (0.0, 100.0),
+    }
+}
+
+pub(crate) fn effect_parameter_choice_kind(
+    effect: &kagari_vfx::core::timeline::EffectType,
+    parameter_id: &str,
+) -> Option<&'static str> {
+    use kagari_vfx::core::timeline::EffectType;
+    match (effect, parameter_id) {
+        (EffectType::Posterize { .. }, "levels")
+        | (EffectType::FbmTurbulence { .. }, "octaves")
+        | (EffectType::StarField { .. }, "num_stars")
+        | (EffectType::Checkerboard { .. }, "box_size")
+        | (EffectType::StrobeLight { .. }, "interval_frames")
+        | (EffectType::RainRipples { .. }, "drop_count")
+        | (EffectType::CCKaleida { .. }, "sides")
+        | (EffectType::Halftone { .. }, "cell_size")
+        | (EffectType::PixelSort { .. }, "threshold")
+        | (EffectType::CrossHatch { .. }, "line_gap" | "threshold")
+        | (EffectType::CmykHalftone { .. }, "dot_size")
+        | (EffectType::AlphaFeather { .. }, "radius")
+        | (EffectType::MatteChokeSpread { .. }, "radius")
+        | (EffectType::BilateralFilter { .. }, "radius")
+        | (EffectType::Minimax { .. }, "radius")
+        | (EffectType::MedianFilter { .. }, "radius")
+        | (EffectType::Mosaic { .. }, "block_w" | "block_h")
+        | (EffectType::CompoundBlur { .. }, "max_blur")
+        | (
+            EffectType::CompoundBlur { .. } | EffectType::DisplacementMap { .. },
+            "source_layer_idx",
+        )
+        | (EffectType::LumaKeyRange { .. }, "low_threshold" | "high_threshold")
+        | (EffectType::FractalNoise { .. }, "complexity") => Some("integer"),
+        (
+            EffectType::GlitchDisplacement { .. }
+            | EffectType::Flicker { .. }
+            | EffectType::ScanlineGlitch { .. },
+            "seed",
+        ) => Some("seed"),
+        (EffectType::Colorama { .. }, "preset") => Some("colorama_preset"),
+        (EffectType::FractalNoise { .. }, "fractal_type") => Some("fractal_type"),
+        (EffectType::Curves { .. }, "channel") => Some("curves_channel"),
+        (EffectType::Minimax { .. }, "operation") => Some("minimax_operation"),
+        (
+            EffectType::ShiftChannels { .. },
+            "take_red" | "take_green" | "take_blue" | "take_alpha",
+        ) => Some("channel_source"),
+        (
+            EffectType::AlphaFromLuminance { .. }
+            | EffectType::SobelEdges { .. }
+            | EffectType::FindEdges { .. },
+            "invert",
+        ) => Some("boolean"),
+        (EffectType::MatteChokeSpread { .. }, "expand") => Some("matte_choke_mode"),
+        _ => None,
+    }
+}
+
+pub(crate) fn effect_parameter_choice_label_key(
+    choice_kind: &str,
+    value: f32,
+) -> Option<&'static str> {
+    let index = value.round() as i32;
+    match (choice_kind, index) {
+        ("colorama_preset", 0) => Some("fx_colorama_rainbow"),
+        ("colorama_preset", 1) => Some("fx_colorama_heatmap"),
+        ("colorama_preset", 2) => Some("fx_colorama_sepia"),
+        ("colorama_preset", _) => Some("fx_colorama_solarize"),
+        ("fractal_type", 0) => Some("fx_fractal_basic"),
+        ("fractal_type", 1) => Some("fx_fractal_turbulence"),
+        ("fractal_type", 2) => Some("fx_fractal_dynamic"),
+        ("fractal_type", _) => Some("fx_fractal_ridged"),
+        ("curves_channel", 0) => Some("fx_curves_rgb"),
+        ("curves_channel", 1) => Some("lbl_red"),
+        ("curves_channel", 2) => Some("lbl_green"),
+        ("curves_channel", _) => Some("lbl_blue"),
+        ("minimax_operation", value) if value > 0 => Some("fx_minimax_dilate"),
+        ("minimax_operation", _) => Some("fx_minimax_erode"),
+        ("channel_source", 0) => Some("lbl_red"),
+        ("channel_source", 1) => Some("lbl_green"),
+        ("channel_source", 2) => Some("lbl_blue"),
+        ("channel_source", 3) => Some("fx_channel_alpha"),
+        ("channel_source", 4) => Some("off"),
+        ("channel_source", _) => Some("on"),
+        ("boolean", value) if value > 0 => Some("on"),
+        ("boolean", _) => Some("off"),
+        ("matte_choke_mode", value) if value > 0 => Some("fx_minimax_dilate"),
+        ("matte_choke_mode", _) => Some("fx_minimax_erode"),
+        _ => None,
     }
 }
 

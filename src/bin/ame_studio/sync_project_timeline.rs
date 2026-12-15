@@ -1,6 +1,105 @@
 use super::*;
 
 impl KagariStudio {
+    // Export has its own screen. Refresh its controls without rebuilding timeline rows.
+    pub(crate) fn sync_export_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        self.ui.set_binding(
+            "batch_preview_text",
+            Value::String(self.batch_preview_text()),
+        )?;
+        self.ui.set_binding(
+            "batch_progress_label",
+            Value::String(self.batch_progress_label()),
+        )?;
+        let active_composition = self.project_model.active_composition();
+        self.ui.set_binding(
+            "current_time",
+            Value::String(format_timecode(
+                self.current_frame
+                    .saturating_add(active_composition.start_timecode_frames),
+                active_composition.fps,
+            )),
+        )?;
+        self.ui.set_binding(
+            "status_resolution",
+            Value::String(format!(
+                "{} × {}",
+                active_composition.width, active_composition.height,
+            )),
+        )?;
+        self.ui.set_binding(
+            "fps_label",
+            Value::String(format!("{} FPS", active_composition.fps)),
+        )?;
+        self.ui.set_binding(
+            "duration_label",
+            Value::String(crate::ame_studio_rust_i18n::trf(
+                "{} 秒",
+                &[&format_duration_seconds(
+                    active_composition.duration_frames,
+                    active_composition.fps,
+                )],
+            )),
+        )?;
+        self.ui.set_binding(
+            "export_lufs_normalize",
+            Value::Bool(self.export_lufs_normalize),
+        )?;
+        self.ui
+            .set_binding("export_auto_ducking", Value::Bool(self.export_auto_ducking))?;
+        self.ui
+            .set_binding("render_queue", Value::Bool(self.render_queue))?;
+        self.ui
+            .set_binding("render_progress", Value::Int(self.render_progress))?;
+        self.ui.set_binding(
+            "previous_render_running",
+            Value::Bool(self.previous_render_running),
+        )?;
+        self.ui
+            .set_binding("render_running", Value::Bool(self.render_events.is_some()))?;
+        self.ui.set_binding(
+            "render_status",
+            Value::String(Self::export_status_label(
+                &self.render_status,
+                self.previous_render_running,
+            )),
+        )?;
+        self.ui.set_binding(
+            "video_output_path",
+            Value::String(self.display_video_destination().to_owned()),
+        )?;
+        self.ui.set_binding(
+            "video_export_quality",
+            Value::Float(f64::from(self.video_export_quality)),
+        )?;
+        self.ui.set_binding(
+            "video_export_audio_enabled",
+            Value::Bool(self.video_export_audio_enabled),
+        )?;
+        self.ui.set_binding(
+            "video_export_codec",
+            Value::String(
+                match self.video_export_codec_idx % 5 {
+                    0 => "H.264 · MP4",
+                    1 => "H.265 · MP4",
+                    2 => "ProRes 422 · MOV",
+                    3 => "ProRes 4444 · MOV",
+                    _ => "H.265 10-bit · MP4",
+                }
+                .to_owned(),
+            ),
+        )?;
+        self.ui.set_binding(
+            "video_export_quality_supported",
+            Value::Bool(matches!(self.video_export_codec_idx % 5, 0 | 1 | 4)),
+        )?;
+        self.ui.set_binding(
+            "video_overwrite_pending",
+            Value::Bool(self.video_overwrite_pending),
+        )?;
+        Ok(())
+    }
+
     pub(crate) fn sync_project_timeline_bindings(
         &mut self,
     ) -> Result<Vec<kagari_vfx::core::timeline::Layer>, Box<dyn std::error::Error>> {
@@ -225,13 +324,6 @@ impl KagariStudio {
                 active_composition.duration_frames,
             )),
         )?;
-        self.ui.set_binding(
-            "status_resolution",
-            Value::String(format!(
-                "{} × {}",
-                active_composition.width, active_composition.height,
-            )),
-        )?;
         let (preview_badge, preview_reason) =
             if self.gpu_enabled && kagari_vfx::core::compute_pipeline::gpu_effects_enabled() {
                 ("GPU プレビュー", "GPU コンピュートエフェクト経路が有効です")
@@ -250,20 +342,6 @@ impl KagariStudio {
         self.ui.set_binding(
             "preview_fallback_reason",
             Value::String(preview_reason.to_owned()),
-        )?;
-        self.ui.set_binding(
-            "fps_label",
-            Value::String(format!("{} FPS", active_composition.fps)),
-        )?;
-        self.ui.set_binding(
-            "duration_label",
-            Value::String(format!(
-                "{} 秒",
-                format_duration_seconds(
-                    active_composition.duration_frames,
-                    active_composition.fps,
-                ),
-            )),
         )?;
         let visible_timeline_layers = self.timeline_layers();
         self.ui.set_binding(
@@ -299,12 +377,6 @@ impl KagariStudio {
         };
         self.ui
             .set_binding("shuttle_label", Value::String(shuttle_text))?;
-        self.ui.set_binding(
-            "export_lufs_normalize",
-            Value::Bool(self.export_lufs_normalize),
-        )?;
-        self.ui
-            .set_binding("export_auto_ducking", Value::Bool(self.export_auto_ducking))?;
         let total_frames = active_composition.duration_frames.max(1) as f64;
         let visible_frames = (total_frames / self.timeline_zoom).clamp(1.0, total_frames);
         let timeline_start = self
@@ -335,47 +407,6 @@ impl KagariStudio {
             "workspace_vertical_ratio",
             Value::Float(self.workspace_vertical_ratios[self.workspace.index()]),
         )?;
-        self.ui
-            .set_binding("render_queue", Value::Bool(self.render_queue))?;
-        self.ui
-            .set_binding("render_progress", Value::Int(self.render_progress))?;
-        self.ui
-            .set_binding("render_running", Value::Bool(self.render_events.is_some()))?;
-        self.ui
-            .set_binding("render_status", Value::String(self.render_status.clone()))?;
-        self.ui.set_binding(
-            "video_output_path",
-            Value::String(self.video_output_path.clone()),
-        )?;
-        self.ui.set_binding(
-            "video_export_quality",
-            Value::Float(f64::from(self.video_export_quality)),
-        )?;
-        self.ui.set_binding(
-            "video_export_audio_enabled",
-            Value::Bool(self.video_export_audio_enabled),
-        )?;
-        self.ui.set_binding(
-            "video_export_codec",
-            Value::String(
-                match self.video_export_codec_idx % 5 {
-                    0 => "H.264 · MP4",
-                    1 => "H.265 · MP4",
-                    2 => "ProRes 422 · MOV",
-                    3 => "ProRes 4444 · MOV",
-                    _ => "H.265 10-bit · MP4",
-                }
-                .to_owned(),
-            ),
-        )?;
-        self.ui.set_binding(
-            "video_export_quality_supported",
-            Value::Bool(matches!(self.video_export_codec_idx % 5, 0 | 1 | 4)),
-        )?;
-        self.ui.set_binding(
-            "video_overwrite_pending",
-            Value::Bool(self.video_overwrite_pending),
-        )?;
         let selected_layer_kind = self
             .selected_layer_id
             .as_deref()
@@ -395,23 +426,25 @@ impl KagariStudio {
         for (name, value) in [
             ("layer_name", self.layer_name.clone()),
             ("search", self.search.clone()),
-            (
-                "current_time",
-                format_timecode(
-                    self.current_frame.saturating_add(
-                        self.project_model
-                            .active_composition()
-                            .start_timecode_frames,
-                    ),
-                    self.project_model.active_composition().fps,
-                ),
-            ),
             ("zoom", self.zoom.clone()),
             ("effect_search", self.effect_search.clone()),
             ("asset_status", self.asset_status.clone()),
         ] {
             self.ui.set_binding(name, Value::String(value))?;
         }
+        let asset_status_default = "素材を読み込むとシーンに追加されます。";
+        let asset_status_display =
+            crate::ame_studio_status_i18n::translate_status(&self.asset_status);
+        let asset_status_notice = self.asset_status != asset_status_default
+            && asset_status_display
+                .as_ref()
+                .is_some_and(|status| !status.is_empty());
+        self.ui
+            .set_binding("asset_status_notice", Value::Bool(asset_status_notice))?;
+        self.ui.set_binding(
+            "asset_status_display",
+            Value::String(asset_status_display.unwrap_or_default()),
+        )?;
         for (name, value) in [
             ("position_x", self.position_x),
             ("position_y", self.position_y),
@@ -446,19 +479,21 @@ impl KagariStudio {
                 let last = active_composition.duration_frames.saturating_sub(1);
                 let start = start.min(last);
                 let end = end.min(last).max(start);
-                format!(
+                crate::ame_studio_rust_i18n::trf(
                     "範囲 {}–{}",
-                    format_timecode(
-                        start.saturating_add(active_composition.start_timecode_frames),
-                        active_composition.fps,
-                    ),
-                    format_timecode(
-                        end.saturating_add(active_composition.start_timecode_frames),
-                        active_composition.fps,
-                    )
+                    &[
+                        &format_timecode(
+                            start.saturating_add(active_composition.start_timecode_frames),
+                            active_composition.fps,
+                        ),
+                        &format_timecode(
+                            end.saturating_add(active_composition.start_timecode_frames),
+                            active_composition.fps,
+                        ),
+                    ],
                 )
             })
-            .unwrap_or_else(|| "全体".to_owned());
+            .unwrap_or_else(|| crate::ame_studio_rust_i18n::tr("全体"));
         self.ui
             .set_binding("work_area_label", Value::String(work_area_label))?;
         let last_frame = active_composition.duration_frames.saturating_sub(1);

@@ -3,7 +3,7 @@
   action quick_start_4k24;
   action quick_start_vertical;
   action quick_start_square;
-  action toggle_command_palette;
+  action toggle_command_palette; action toggle_workspace_picker;
   action execute_command;
   action tool_hand;
   action tool_zoom;
@@ -116,21 +116,21 @@
   action workspace_left_resized;
   action workspace_center_resized;
   action workspace_vertical_resized;
-  action settings_search_changed;
+  action settings_search_changed; action settings_search_clear;
   action viewport_cycle_channel;
   action viewport_cycle_exposure;
   action viewport_toggle_wipe;
   action sidebar_vertical_resized;
   action queue_tab;
   action layer_changed;
-  action search_changed;
-  action clear_scene_search;
+  action search_changed; action clear_scene_search;
+  action timeline_search_changed; action timeline_search_clear;
   action project_search_changed;
+  action project_search_clear;
   action project_sort_changed;
   action project_sort_toggle_dir;
   action project_sort_by_name;
   action project_sort_by_updated;
-  action project_view_toggle;
   action project_toggle_select;
   action project_clear_selection;
   action project_open_selected;
@@ -214,7 +214,7 @@
   action text_content_changed;
   action text_font_family_changed;
   action text_font_family_select;
-  action text_font_search_changed;
+  action text_font_search_changed; action text_font_search_clear;
   action text_font_size_changed;
   action text_color_changed;
   action text_tracking_changed;
@@ -313,8 +313,7 @@
   action selected_light_shadow_darkness_changed;
   action toggle_selected_light_shadows;
   action solid_color_changed;
-  action effect_search_changed;
-  action animation_preset_search_changed;
+  action effect_search_changed; action effect_search_clear; action effect_catalog_toggle_expand; action effect_favorite_toggle; action animation_preset_search_changed; action animation_preset_search_clear;
   action apply_animation_preset;
   action add_effect_catalog;
   action add_gaussian_blur;
@@ -357,6 +356,7 @@
   action toggle_layer_style;
   action layer_style_parameter_changed;
   action effect_color_changed;
+  action effect_color_parameter_changed; action effect_color_picker_toggle;
   action select_layer;
   action layer_in_frame_changed;
   action layer_out_frame_changed;
@@ -543,7 +543,7 @@
   action cancel_exit_app;
   action confirm_project_switch;
   action cancel_project_switch;
-  action save_and_confirm_project_switch;
+  action save_and_confirm_project_switch; action dismiss_active_modal;
   action setting_home_changed;
   action setting_restore_changed;
   action setting_confirm_close_changed;
@@ -601,8 +601,8 @@
   action setting_auto_project_names_changed;
   action setting_theme_changed;
   action setting_ui_scale_changed;
-  action setting_shortcut_filter_changed;
-  action setting_shortcut_preset_changed;
+  action setting_shortcut_filter_changed; action setting_shortcut_search_changed;
+  action setting_shortcut_search_clear; action setting_shortcut_preset_changed;
   action setting_shortcut_changed;
   action setting_shortcuts_reset;
   action settings_openfx_probe;
@@ -636,6 +636,7 @@
   action setup_width_changed;
   action setup_height_changed;
   action setup_name_changed;
+  action setup_browse_directory;
   action setup_location_changed;
   action setup_comp_name_changed;
   action setup_create_initial_comp_changed;
@@ -770,6 +771,7 @@
   action effect_cat_blur;
   action effect_cat_distort;
   action effect_cat_key;
+  action effect_cat_stylize; action effect_cat_texture; action effect_cat_composite; action effect_cat_favorites; action effect_browser_toggle; action effect_browser_open;
   action node_graph_reset;
   action node_graph_move_left;
   action node_graph_move_right;
@@ -782,6 +784,7 @@
   action toggle_node_graph_preview;
   action engine_hub_toggle;
   action load_demo_vfx_scene;
+  action load_splash_vfx_showcase;
   action tutorial_next;
   action tutorial_close;
   action setting_locale_changed;

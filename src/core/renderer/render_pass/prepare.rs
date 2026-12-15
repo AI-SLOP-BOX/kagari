@@ -170,8 +170,14 @@ impl WgpuRenderer {
                                 version,
                             )
                         } else {
-                            self.get_or_create_video_frame_texture(
-                                &layer.id, frames_dir, seq_frame, next_frame, version,
+                            self.video_layer_texture(
+                                layer,
+                                frames_dir,
+                                (seq_frame, next_frame),
+                                version,
+                                [scale[0], scale[1]],
+                                (width, height),
+                                comp,
                             )
                         };
                     if let Some((tw, th, bg)) = texture {

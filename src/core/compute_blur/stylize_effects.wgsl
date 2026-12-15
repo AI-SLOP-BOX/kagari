@@ -1,3 +1,13 @@
+fn shift_channel(c: vec4<f32>, index: u32, fallback: f32) -> f32 {
+    if (index == 0u) { return c.a; }
+    if (index == 1u) { return c.b; }
+    if (index == 2u) { return c.g; }
+    if (index == 3u) { return c.r; }
+    if (index == 4u) { return 0.0; }
+    if (index == 5u) { return 1.0; }
+    return fallback;
+}
+
 fn apply_stylize_effects(gid: vec3<u32>) -> bool {
     let x = gid.x;
     let y = gid.y;
@@ -27,6 +37,16 @@ fn apply_stylize_effects(gid: vec3<u32>) -> bool {
     }
 
     // ── Mode 24: Vignette ──
+    if (params.mode == 24u && params.param_f8 == 1.0) {
+        let uv = (vec2<f32>(gid.xy) * 2.0 + vec2<f32>(1.0) - vec2<f32>(f32(w), f32(h))) / f32(h);
+        let d = pow(dot(uv, uv), clamp(params.brightness, 0.1, 10.0) * 0.5);
+        let start = clamp(1.0 - params.contrast, 0.001, 0.9999);
+        let t = clamp((d - start) / (1.0 - start), 0.0, 1.0) * clamp(params.saturation, 0.0, 1.0);
+        let c = unpack4x8unorm(src[y * w + x]);
+        let tint = vec3<f32>(params.param_f3, params.param_f4, params.param_f5);
+        dst[y * w + x] = pack4x8unorm(vec4<f32>(mix(c.rgb, tint, t), c.a));
+        return true;
+    }
     if (params.mode == 24u) {
         let cx = f32(w) * 0.5;
         let cy = f32(h) * 0.5;
@@ -118,12 +138,11 @@ fn apply_stylize_effects(gid: vec3<u32>) -> bool {
         let take_g = u32(params.contrast);
         let take_b = u32(params.saturation);
         let take_a = u32(params.hue_shift);
-        var channels = array<f32, 4>(c.r, c.g, c.b, c.a);
-        let r = channels[clamp(take_r, 0u, 3u)];
-        let g = channels[clamp(take_g, 0u, 3u)];
-        let b = channels[clamp(take_b, 0u, 3u)];
-        let a = channels[clamp(take_a, 0u, 3u)];
-        dst[y * w + x] = pack(vec4<f32>(r, g, b, a));
+        let out_red = shift_channel(c, take_r, c.a);
+        let out_green = shift_channel(c, take_g, c.b);
+        let out_blue = shift_channel(c, take_b, c.g);
+        let out_alpha = shift_channel(c, take_a, c.r);
+        dst[y * w + x] = pack(vec4<f32>(out_alpha, out_blue, out_green, out_red));
         return true;
     }
 

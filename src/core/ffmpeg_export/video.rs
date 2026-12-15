@@ -99,7 +99,7 @@ where
     )
 }
 
-pub fn start_export_cancelable_with_expected_identity_tracked<F>(
+pub fn start_export_cancelable_with_expected_identity_tracked<F, P>(
     config: ExportConfig,
     tx: Sender<ExportEvent>,
     cancel_flag: Arc<std::sync::atomic::AtomicBool>,
@@ -107,7 +107,8 @@ pub fn start_export_cancelable_with_expected_identity_tracked<F>(
     render_frame_fn: F,
 ) -> Result<std::thread::JoinHandle<()>, String>
 where
-    F: Fn(u32) -> Vec<u8> + Send + Sync + 'static,
+    P: AsRef<[u8]> + Send,
+    F: Fn(u32) -> P + Send + Sync + 'static,
 {
     start_export_inner_tracked(
         config,
@@ -139,7 +140,7 @@ where
     )
 }
 
-fn start_export_inner_tracked<F>(
+fn start_export_inner_tracked<F, P>(
     config: ExportConfig,
     tx: Sender<ExportEvent>,
     cancel_flag: Arc<std::sync::atomic::AtomicBool>,
@@ -148,7 +149,8 @@ fn start_export_inner_tracked<F>(
     render_frame_fn: F,
 ) -> Result<std::thread::JoinHandle<()>, String>
 where
-    F: Fn(u32) -> Vec<u8> + Send + Sync + 'static,
+    P: AsRef<[u8]> + Send,
+    F: Fn(u32) -> P + Send + Sync + 'static,
 {
     if let Err(error) = validate_export_config(&config, false) {
         let _ = tx.send(ExportEvent::Error(error.clone()));
@@ -352,7 +354,7 @@ where
                 };
                 // MFR toggle: parallel frame rendering when enabled, sequential
                 // (single-threaded) when disabled. Pixels are identical either way.
-                let rendered_frames: Vec<Result<(u32, Vec<u8>), u32>> =
+                let rendered_frames: Vec<Result<(u32, P), u32>> =
                     if crate::core::parallel_render::mfr_enabled() {
                         (next_frame..chunk_end)
                             .into_par_iter()
@@ -364,10 +366,11 @@ where
                             .map(&render_one)
                             .collect()
                     };
-                let mut frames = Vec::with_capacity(rendered_frames.len());
+                // Collecting an indexed parallel range preserves order. Borrow
+                // cached pixels for the entire write, without copying the image.
                 for rendered in rendered_frames {
-                    match rendered {
-                        Ok(frame) => frames.push(frame),
+                    let (frame_idx, frame) = match rendered {
+                        Ok(frame) => frame,
                         Err(frame_idx) => {
                             let _ = terminate_child_and_collect_stderr(&mut guard, stderr_handle);
                             let _ = tx.send(ExportEvent::Error(export_error_or_cancellation(
@@ -376,11 +379,13 @@ where
                             )));
                             return;
                         }
+                    };
+                    if cancel_flag.load(Ordering::SeqCst) {
+                        let _ = terminate_child_and_collect_stderr(&mut guard, stderr_handle);
+                        let _ = tx.send(ExportEvent::Error("Export canceled by user".into()));
+                        return;
                     }
-                }
-                frames.sort_by_key(|(frame_idx, _)| *frame_idx);
-
-                for (frame_idx, pixels) in frames {
+                    let pixels = frame.as_ref();
                     if pixels.len() != frame_bytes {
                         let _ = terminate_child_and_collect_stderr(&mut guard, stderr_handle);
                         let _ = tx.send(ExportEvent::Error(export_error_or_cancellation(
@@ -395,7 +400,7 @@ where
                         return;
                     }
 
-                    if let Err(e) = stdin.write_all(&pixels) {
+                    if let Err(e) = stdin.write_all(pixels) {
                         drop(stdin);
                         let stderr_output =
                             terminate_child_and_collect_stderr(&mut guard, stderr_handle);

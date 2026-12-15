@@ -74,6 +74,10 @@ impl KagariStudio {
             Value::Bool(self.project_asset_search_all_folders),
         )?;
         self.ui.set_binding(
+            "project_assets_missing_only",
+            Value::Bool(self.project_assets_missing_only),
+        )?;
+        self.ui.set_binding(
             "project_assets_sort_by_type",
             Value::Bool(self.project_assets_sort_by_type),
         )?;
@@ -190,6 +194,28 @@ impl KagariStudio {
                     id,
                     self.asset_folder_id.as_deref(),
                 )
+            });
+        let selected_project_asset_missing = self
+            .selected_project_asset_id
+            .as_deref()
+            .and_then(|id| self.project_model.assets.iter().find(|item| item.id == id))
+            .is_some_and(|item| item.is_media_missing());
+        let selected_project_asset_placeable = self
+            .selected_project_asset_id
+            .as_deref()
+            .and_then(|id| self.project_model.assets.iter().find(|item| item.id == id))
+            .is_some_and(|item| {
+                use kagari_vfx::core::timeline::ProjectItemType;
+                !item.is_media_missing()
+                    && matches!(
+                        &item.item_type,
+                        ProjectItemType::Composition { .. }
+                            | ProjectItemType::Image { .. }
+                            | ProjectItemType::Model3D { .. }
+                            | ProjectItemType::Video { .. }
+                            | ProjectItemType::Audio { .. }
+                            | ProjectItemType::Solid { .. }
+                    )
             });
         let selected_project_asset_preview_status = self
             .selected_project_asset_id
@@ -314,19 +340,28 @@ impl KagariStudio {
             Value::Bool(selected_project_asset_can_move_here),
         )?;
         self.ui.set_binding(
+            "selected_project_asset_missing",
+            Value::Bool(selected_project_asset_missing),
+        )?;
+        self.ui.set_binding(
+            "selected_project_asset_placeable",
+            Value::Bool(selected_project_asset_placeable),
+        )?;
+        self.ui.set_binding(
             "selected_project_asset_preview_status",
             Value::String(selected_project_asset_preview_status),
         )?;
         let asset_query = self.project_asset_search.trim().to_lowercase();
-        let search_all_asset_folders =
-            !asset_query.is_empty() && self.project_asset_search_all_folders;
+        let search_all_asset_folders = self.project_assets_missing_only
+            || (!asset_query.is_empty() && self.project_asset_search_all_folders);
         let mut project_asset_entries = self
             .project_model
             .assets
             .iter()
             .filter(|item| {
-                search_all_asset_folders
-                    || item.parent_folder.as_deref() == self.asset_folder_id.as_deref()
+                (!self.project_assets_missing_only || item.is_media_missing())
+                    && (search_all_asset_folders
+                        || item.parent_folder.as_deref() == self.asset_folder_id.as_deref())
             })
             .collect::<Vec<_>>();
         let asset_by_id = self

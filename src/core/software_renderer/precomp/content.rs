@@ -173,7 +173,7 @@ pub fn rasterize_layer_content(
             let tk = *tracking;
             let family = font_family.clone();
             with_font_rasterizer(|rasterizer| {
-                let family_name = rasterizer.resolve_family(&family);
+                let family_name = rasterizer.resolve_text_family(&family, &text_str);
                 if let Some((tw, th, text_pixels)) =
                     rasterizer.rasterize_text(&family_name, &text_str, fs, text_color, tk)
                 {

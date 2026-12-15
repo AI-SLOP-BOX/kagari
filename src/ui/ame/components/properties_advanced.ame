@@ -1,4 +1,5 @@
 component MaskProperties() {
+  If(ui_locale != "") {
   If(selected_layer) {
   Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
     HStack(spacing: 5, align_items: center) {
@@ -8,8 +9,8 @@ component MaskProperties() {
       Button("{t.mask_rect}", action: add_rect_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       Button("{t.mask_ellipse}", action: add_ellipse_mask, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       If(has_layer_masks) {
-        Button("{t.mask_invert}", action: invert_selected_layer_masks, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("Invert All Masks")
-        IconButton("trash", action: clear_selected_layer_masks, tone: destructive, size: small, disabled: selected_layer_locked).tooltip("Clear All Masks")
+        Button("{t.mask_invert}", action: invert_selected_layer_masks, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("{t.tt_invert_all_masks}")
+        IconButton("trash", action: clear_selected_layer_masks, tone: destructive, size: small, disabled: selected_layer_locked).a11y_label("{t.tt_clear_all_masks}").tooltip("{t.tt_clear_all_masks}")
       }
     }
     Wrap(item_spacing: 5, line_spacing: 4) {
@@ -53,16 +54,21 @@ component MaskProperties() {
         }
         Button("{t.mask_invert}", action: toggle_mask_inverted, tone: ghost, size: small, disabled: selected_layer_locked)
       }
-      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_feather}") } If(selected_layer_locked) { Caption("{mask_feather}") } else { TextField(mask_feather, "0", action: mask_feather_changed) } Caption("px") IconButton("diamond", action: mask_feather_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
-      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_opacity}") } If(selected_layer_locked) { Caption("{mask_opacity}") } else { TextField(mask_opacity, "100", action: mask_opacity_changed) } Caption("%") IconButton("diamond", action: mask_opacity_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
-      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_expansion}") } If(selected_layer_locked) { Caption("{mask_expansion}") } else { TextField(mask_expansion, "0", action: mask_expansion_changed) } Caption("px") IconButton("diamond", action: mask_expansion_keyframe, tone: ghost, size: small, disabled: selected_layer_locked) }
+      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_feather}") } If(selected_layer_locked) { Caption("{mask_feather}") } else { TextField(mask_feather, "0", action: mask_feather_changed) } Caption("px") IconButton("diamond", action: mask_feather_keyframe, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.tt_add_key}").tooltip("{t.tt_add_key}") }
+      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_opacity}") } If(selected_layer_locked) { Caption("{mask_opacity}") } else { TextField(mask_opacity, "100", action: mask_opacity_changed) } Caption("%") IconButton("diamond", action: mask_opacity_keyframe, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.tt_add_key}").tooltip("{t.tt_add_key}") }
+      HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.mask_expansion}") } If(selected_layer_locked) { Caption("{mask_expansion}") } else { TextField(mask_expansion, "0", action: mask_expansion_changed) } Caption("px") IconButton("diamond", action: mask_expansion_keyframe, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.tt_add_key}").tooltip("{t.tt_add_key}") }
       Caption("{t.mask_canvas_hint}")
     } else {
       Caption("{t.mask_add_hint}")
     }
   } } }
   } else {
-    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { Caption("{t.mask_pick_hint}") } }
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 6) {
+      Caption("{t.mask_pick_hint}")
+      If(narrow) { Button("{t.an_open_scene_workspace}", action: workspace_scene, tone: secondary, size: small) }
+    } } }
+  }
+
   }
 }
 

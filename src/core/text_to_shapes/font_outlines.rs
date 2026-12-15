@@ -50,7 +50,7 @@ pub(super) fn generate(text: &str, family: &str, options: FontOutlineLayout) -> 
         if !rasterizer.has_font(family) {
             rasterizer.load_system_font(family);
         }
-        let resolved_family = rasterizer.resolve_family(family);
+        let resolved_family = rasterizer.resolve_text_family(family, text);
         generate_with_rasterizer(rasterizer, &resolved_family, text, options)
     })
 }

@@ -85,6 +85,20 @@ pub(super) enum GraphChannel {
 }
 
 pub(super) fn action_edits_selected_layer(action: &str) -> bool {
+    if action.starts_with("graph_") {
+        return !matches!(
+            action,
+            "graph_toggle_speed_mode"
+                | "graph_copy_keyframe"
+                | "graph_channel_next"
+                | "graph_channel_select"
+                | "graph_effect_parameter_next"
+                | "graph_effect_parameter_select"
+                | "graph_smoother_tolerance_changed"
+                | "graph_wiggle_freq_changed"
+                | "graph_wiggle_amp_changed"
+        );
+    }
     pub(super) const PREFIXES: &[&str] = &[
         "position_",
         "anchor_",
@@ -113,9 +127,7 @@ pub(super) fn action_edits_selected_layer(action: &str) -> bool {
         "time_remap_",
         "cycle_layer_",
         "auto_orient_",
-        "graph_add_",
         "keyframe_",
-        "graph_cycle_",
         "text_animator_",
     ];
     if PREFIXES.iter().any(|prefix| action.starts_with(prefix)) {
@@ -167,7 +179,6 @@ pub(super) fn action_edits_selected_layer(action: &str) -> bool {
             | "layer_marker_label_changed"
             | "layer_marker_frame_changed"
             | "add_keyframe"
-            | "graph_remove_keyframe"
             | "ease_selected_layer"
             | "split_selected_layer_at_playhead"
             | "set_selected_layer_in_to_playhead"
@@ -234,6 +245,40 @@ pub(super) fn action_edits_selected_layer(action: &str) -> bool {
             | "add_ellipse_mask"
             | "remove_mask"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn graph_mutations_are_blocked_for_locked_layers() {
+        for action in [
+            "graph_add_keyframe",
+            "graph_remove_keyframe",
+            "graph_cycle_interpolation",
+            "graph_set_easy_ease",
+            "graph_smooth_keyframes",
+            "graph_wiggle_keyframes",
+            "graph_paste_keyframe",
+            "graph_nudge_keyframe_left",
+            "graph_reverse_keyframes",
+            "graph_rove_keyframes",
+            "graph_exponential_scale",
+            "graph_clear_keyframes",
+            "graph_time_scale_half",
+            "graph_amplitude_double",
+            "graph_invert_values",
+        ] {
+            assert!(super::action_edits_selected_layer(action), "{action}");
+        }
+        for action in [
+            "graph_toggle_speed_mode",
+            "graph_copy_keyframe",
+            "graph_channel_select",
+            "graph_smoother_tolerance_changed",
+        ] {
+            assert!(!super::action_edits_selected_layer(action), "{action}");
+        }
+    }
 }
 
 impl GraphChannel {
@@ -412,6 +457,7 @@ pub(super) enum LayerToggle {
 
 #[derive(Clone)]
 pub(super) struct GraphKeyDrag {
+    pub(super) frame_bounds: (u32, u32),
     pub(super) layer_id: String,
     pub(super) channel: GraphChannel,
     pub(super) current_frame: u32,
@@ -566,7 +612,7 @@ pub struct RecentProjectItem {
     pub fps: String,
     pub resolution: String,
     pub layer_count: usize,
-    pub comps_info: String,
+    pub composition_count: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -643,7 +689,7 @@ pub(super) struct CachedAssetPreview {
     pub(super) height: u32,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct ViewportPreviewKey {
     pub(super) revision: u64,
     pub(super) media_revision: u64,
@@ -662,6 +708,8 @@ pub(super) struct ViewportPreviewJob {
 }
 
 pub(super) struct ViewportPreviewResult {
+    pub(super) final_quality: bool,
+    pub(super) cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub(super) key: ViewportPreviewKey,
     pub(super) pixels: Option<std::sync::Arc<Vec<u8>>>,
 }

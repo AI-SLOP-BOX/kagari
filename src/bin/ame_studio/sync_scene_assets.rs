@@ -77,7 +77,10 @@ impl KagariStudio {
                     ),
                     (
                         "collapsed".to_owned(),
-                        Value::Bool(self.collapsed_scene_layers.contains(&layer.id)),
+                        Value::Bool(
+                            self.timeline_search.trim().is_empty()
+                                && self.collapsed_scene_layers.contains(&layer.id),
+                        ),
                     ),
                     ("visible".to_owned(), Value::Bool(layer.visible)),
                     ("locked".to_owned(), Value::Bool(layer.locked)),
@@ -517,11 +520,12 @@ impl KagariStudio {
         Ok(())
     }
 
-    /// Materializes only the requested visible slice of audio tracks into the
-    /// lazy `audio_tracks` binding window when the Audio workspace is active.
+    /// Publishes the audio rows to the ForEach virtualizer. The UI runtime
+    /// keeps only visible row nodes in the tree, while the complete data set
+    /// preserves the correct scroll range and source indices.
     pub(crate) fn sync_audio_tracks_binding(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         if self.workspace == Workspace::Audio {
-            let audio_capable_layers = self
+            let audio_tracks: Vec<Value> = self
                 .project_model
                 .active_composition()
                 .layers
@@ -535,20 +539,7 @@ impl KagariStudio {
                                 ..
                             }
                     )
-                });
-            let total_audio_tracks = audio_capable_layers.clone().count();
-            let default_window = (300usize.div_ceil(54) + 4).min(total_audio_tracks);
-            let requested = self
-                .virtual_list_ranges
-                .get("audio_tracks")
-                .cloned()
-                .unwrap_or(0..default_window);
-            let window_start = requested.start.min(total_audio_tracks);
-            let window_end = requested.end.max(window_start).min(total_audio_tracks);
-            let window_len = window_end - window_start;
-            let audio_tracks: Vec<Value> = audio_capable_layers
-                .skip(window_start)
-                .take(window_len)
+                })
                 .filter_map(|layer| {
                     let source_kind = match &layer.layer_type {
                         kagari_vfx::core::timeline::LayerType::Audio { .. } => Some("音声素材"),
@@ -557,6 +548,7 @@ impl KagariStudio {
                         } => Some("動画内音声"),
                         _ => None,
                     }?;
+                    let source_kind = crate::ame_studio_rust_i18n::tr(source_kind);
                     let volume_track = match &layer.layer_type {
                         kagari_vfx::core::timeline::LayerType::Audio { volume, .. } => Some(volume),
                         kagari_vfx::core::timeline::LayerType::Video {
@@ -575,10 +567,7 @@ impl KagariStudio {
                     Some(Value::Record(std::collections::BTreeMap::from([
                         ("id".to_owned(), Value::String(layer.id.clone())),
                         ("name".to_owned(), Value::String(layer.name.clone())),
-                        (
-                            "source_kind".to_owned(),
-                            Value::String(source_kind.to_owned()),
-                        ),
+                        ("source_kind".to_owned(), Value::String(source_kind)),
                         (
                             "selected".to_owned(),
                             Value::Bool(
@@ -602,54 +591,16 @@ impl KagariStudio {
                 })
                 .collect();
             self.ui
-                .set_binding("has_audio_tracks", Value::Bool(total_audio_tracks > 0))?;
-            let cached_source_id = if total_audio_tracks > 0 {
-                self.audio_tracks_virtual_list_source_id()
-            } else {
-                None
-            };
-            self.ui.set_virtual_list_window(
-                "audio_tracks",
-                window_start,
-                total_audio_tracks,
-                audio_tracks,
-            )?;
-            let runtime_source_id = cached_source_id.or_else(|| {
-                if total_audio_tracks > 0 {
-                    self.audio_tracks_virtual_list_source_id()
-                } else {
-                    None
-                }
-            });
-            let mut ui_ranges = self.virtual_list_ranges.clone();
-            Self::insert_audio_tracks_ui_range(
-                &mut ui_ranges,
-                runtime_source_id.as_deref(),
-                window_len,
-            );
-            ame_ui::app::App::set_virtual_list_ranges(&mut self.ui, &ui_ranges);
+                .set_binding("has_audio_tracks", Value::Bool(!audio_tracks.is_empty()))?;
+            self.ui
+                .set_binding("audio_tracks", Value::List(audio_tracks))?;
         } else {
             self.ui
                 .set_binding("has_audio_tracks", Value::Bool(false))?;
             self.ui
-                .set_virtual_list_window("audio_tracks", 0, 0, Vec::new())?;
+                .set_binding("audio_tracks", Value::List(Vec::new()))?;
         }
         Ok(())
-    }
-
-    /// Populates local window range `0..len` for `"audio_tracks"` and all
-    /// branch-lowering ordinals (`ame-vl-{index}-{ordinal}`) in `ui_ranges`.
-    pub(crate) fn insert_audio_tracks_ui_range(
-        ui_ranges: &mut std::collections::HashMap<String, std::ops::Range<usize>>,
-        runtime_source_id: Option<&str>,
-        len: usize,
-    ) {
-        ui_ranges.insert("audio_tracks".to_owned(), 0..len);
-        if let Some((prefix, _)) = runtime_source_id.and_then(|id| id.rsplit_once('-')) {
-            for ordinal in 0..16 {
-                ui_ranges.insert(format!("{prefix}-{ordinal}"), 0..len);
-            }
-        }
     }
 
     /// Resolves the runtime-assigned `source_id` (`ame-vl-*`) for
@@ -660,7 +611,7 @@ impl KagariStudio {
         while let Some(node) = pending.pop() {
             if let ame_ui::view::ViewKind::VirtualList {
                 height: 300,
-                row_height: 54,
+                row_height: 118,
                 variable_height: false,
                 source_id: Some(source_id),
                 ..

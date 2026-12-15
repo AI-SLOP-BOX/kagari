@@ -12,6 +12,7 @@ pub use data::*;
 mod transforms;
 pub use transforms::*;
 mod layer;
+mod work_area;
 pub use layer::*;
 mod video_time;
 pub use video_time::*;

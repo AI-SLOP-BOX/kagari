@@ -116,3 +116,30 @@ mod tests {
         assert_eq!(italic_height, 2);
     }
 }
+
+#[test]
+fn japanese_runs_render_distinct_ink_without_system_cjk_fonts() {
+    let mut r = FontRasterizer::new();
+    assert!(r.load_font(
+        "Inter",
+        include_bytes!("../../assets/fonts/Inter.ttf").to_vec()
+    ));
+    r.load_bundled_fallbacks();
+    assert_eq!(r.resolve_text_family("Inter", "Studio"), "Inter");
+    let text = "Studio 日本語テキスト";
+    let family = r.resolve_text_family("Inter", text);
+    assert_eq!(family, "Noto Sans JP");
+    let glyphs: Vec<_> = "日本語テキスト"
+        .chars()
+        .map(|c| {
+            let glyph = r.rasterize_glyph(&family, c, 48.0).expect("visible glyph");
+            assert!(glyph.pixels.iter().any(|v| *v != 0));
+            glyph.pixels
+        })
+        .collect();
+    assert!(glyphs.windows(2).all(|pair| pair[0] != pair[1]));
+    assert_eq!(
+        r.measure_text_cursor_positions("Inter", text, 48., 0., 1.2),
+        r.measure_text_cursor_positions(&family, text, 48., 0., 1.2)
+    );
+}

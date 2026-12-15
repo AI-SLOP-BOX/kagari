@@ -133,6 +133,7 @@ impl KagariStudio {
                         layer_id: layer_id.to_owned(),
                         channel: self.graph_channel,
                         current_frame: *frame,
+                        frame_bounds: graph_drag_bounds(&keys, *frame),
                         min_value,
                         max_value,
                         mask_id: self.selected_mask_id.clone(),
@@ -193,6 +194,11 @@ impl KagariStudio {
                         target_frame = snap_frame;
                         self.timeline_snap_frame = Some(snap_frame);
                     }
+                }
+                let bounded = target_frame.clamp(drag.frame_bounds.0, drag.frame_bounds.1);
+                if bounded != target_frame {
+                    self.timeline_snap_frame = None;
+                    target_frame = bounded;
                 }
                 let comp = self.project_model.active_composition();
                 let target_is_unlocked = comp
@@ -272,3 +278,25 @@ impl KagariStudio {
 
 #[path = "app_canvas_pointer_viewport.rs"]
 mod app_canvas_pointer_viewport;
+
+// Freeze bounds on pointer down so snapping cannot replace a neighbouring key.
+fn graph_drag_bounds(keys: &[(u32, f32)], frame: u32) -> (u32, u32) {
+    let mut bounds = (0, u32::MAX);
+    for &(f, _) in keys {
+        if f < frame {
+            bounds.0 = bounds.0.max(f + 1);
+        }
+        if f > frame {
+            bounds.1 = bounds.1.min(f - 1);
+        }
+    }
+    bounds
+}
+
+#[test]
+fn graph_drag_stops_before_adjacent_keys() {
+    let keys = [(12, 1.), (0, 0.), (8, 2.), (7, 3.)];
+    assert_eq!(graph_drag_bounds(&keys, 8), (8, 11));
+    assert_eq!(graph_drag_bounds(&keys, 0), (0, 6));
+    assert_eq!(graph_drag_bounds(&keys, 12), (9, u32::MAX));
+}

@@ -50,11 +50,15 @@ impl KagariStudio {
                 }
                 true
             }
-            "graph_nudge_keyframe_left" | "graph_nudge_keyframe_right" => {
-                let delta = if action_name == "graph_nudge_keyframe_left" {
-                    -1
-                } else {
-                    1
+            "graph_nudge_keyframe_left"
+            | "graph_nudge_keyframe_right"
+            | "graph_nudge_keyframe_left_10f"
+            | "graph_nudge_keyframe_right_10f" => {
+                let delta = match action_name {
+                    "graph_nudge_keyframe_left" => -1,
+                    "graph_nudge_keyframe_right" => 1,
+                    "graph_nudge_keyframe_left_10f" => -10,
+                    _ => 10,
                 };
                 if let Some(layer_id) = self.selected_layer_id.as_deref() {
                     let duration = self

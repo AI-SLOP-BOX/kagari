@@ -17,7 +17,7 @@ pub(crate) fn set_active_locale(locale: &str) {
     }
 }
 
-fn active_locale_is_en() -> bool {
+pub(crate) fn active_locale_is_en() -> bool {
     UI_LOCALE
         .read()
         .map(|l| l.as_str() == "en")
@@ -25,6 +25,55 @@ fn active_locale_is_en() -> bool {
 }
 
 const GLOSS_TABLE: &[(&str, &str)] = &[
+    ("素材が見つかりません。再リンクしてください。", "Media is missing. Relink it before placing it."),
+    ("バッチ停止（完了 {}/{}）: {}", "Batch stopped ({} of {} completed): {}"),
+    ("バッチ書き出し {}/{}", "Batch export {}/{}"),
+    ("バッチ出力を確認してください。", "Review the batch destinations."),
+    ("コンポジションが変更されました。バッチを再プレビューしてください。", "The composition changed. Preview the batch again."),
+    ("出力先が存在するか、保存先が無効です: {}", "The output exists or its directory is invalid: {}"),
+    ("バッチ書き出しが完了しました。", "Batch export completed."),
+    ("黒フレーム警告", "Black frame warning"),
+    ("QC合格", "QC passed"),
+    ("{}: DataWindow={}x{} / 平均Luma={}", "{}: Data window={}x{} / Mean luma={}"),
+    ("書き出しプリセットを適用しました。", "Export preset applied."),
+    ("バッチ出力プレビュー: {}", "Batch output preview: {}"),
+    ("画角変換 {}（{} キーフレーム）", "Reframe {} ({} keyframes)"),
+    ("位置だけ表示", "Show Position Only"),
+    ("アンカーポイントだけ表示", "Show Anchor Point Only"),
+    ("スケールだけ表示", "Show Scale Only"),
+    ("回転だけ表示", "Show Rotation Only"),
+    ("不透明度だけ表示", "Show Opacity Only"),
+    ("アニメーション済みのみ表示", "Show Animated Only"),
+    ("シャトル：逆再生", "Shuttle Backward"),
+    ("シャトル：停止", "Shuttle Stop"),
+    ("シャトル：再生", "Shuttle Forward"),
+    ("再生位置までリップルトリム（開始）", "Ripple Trim Start to Playhead"),
+    ("再生位置までリップルトリム（終了）", "Ripple Trim End to Playhead"),
+    ("作業領域の開始へ移動", "Go to Work Area Start"),
+    ("作業領域の終了へ移動", "Go to Work Area End"),
+    ("次のコンポジションマーカーへ", "Next Composition Marker"),
+    ("前のコンポジションマーカーへ", "Previous Composition Marker"),
+    ("選択キーフレームを1フレーム左へ", "Nudge Selected Keyframes Left 1 Frame"),
+    ("選択キーフレームを1フレーム右へ", "Nudge Selected Keyframes Right 1 Frame"),
+    ("アンカーポイントを中央へ", "Center Anchor Point"),
+    ("レイヤー属性をコピー", "Copy Layer Attributes"),
+    ("レイヤー属性をペースト", "Paste Layer Attributes"),
+    ("レイヤーをリップル削除", "Ripple Delete Layer"),
+    ("デフォルトワークスペース", "Default Workspace"),
+    ("タイムラインワークスペース", "Timeline Workspace"),
+    ("グラフエディターワークスペース", "Graph Editor Workspace"),
+    ("エフェクトワークスペース", "Effects Workspace"),
+    ("カラー ワークスペース", "Color Workspace"),
+    ("オーディオワークスペース", "Audio Workspace"),
+    ("フリードックワークスペース", "Free DockSpace Workspace"),
+    ("10フレーム前へ移動", "Step 10 Frames Backward"),
+    ("10フレーム先へ移動", "Step 10 Frames Forward"),
+    ("グラフのキーフレームを左へ", "Nudge Graph Keyframe Left"),
+    ("グラフのキーフレームを右へ", "Nudge Graph Keyframe Right"),
+    ("レイヤーを左へ移動", "Move Layer Left"),
+    ("レイヤーを右へ移動", "Move Layer Right"),
+    ("グラフのキーフレームを10フレーム左へ", "Nudge Graph Keyframe Left 10 Frames"),
+    ("グラフのキーフレームを10フレーム右へ", "Nudge Graph Keyframe Right 10 Frames"),
     ("CRT スキャンライン", "CRT Scanlines"),
     ("しきい値", "Threshold"),
     ("その他", "Other"),
@@ -32,15 +81,21 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("ぼかし", "Blur"),
     ("アルファ", "Alpha"),
     ("アルファベベル", "Alpha Bevel"),
+    ("アルファフェザー", "Alpha Feather"),
+    ("輝度からアルファ", "Alpha From Luminance"),
     ("アルファ反転", "Alpha Inverted"),
     ("エッジ強度", "Edge Strength"),
     ("エンボス", "Emboss"),
+    ("音声素材", "Audio Asset"),
+    ("動画内音声", "Video Audio"),
     ("オフセット", "Offset"),
     ("カラー", "Color"),
+    ("Colorama (カラーサイクル)", "Colorama"),
     ("カラーオーバーレイ", "Color Overlay"),
     ("カラー不透明度", "Color Opacity"),
     ("ガンマ", "Gamma"),
     ("クロマキー", "Chroma Key"),
+    ("コーナーピン (8-DOF)", "Corner Pin (8-DOF)"),
     ("グラデーションオーバーレイ", "Gradient Overlay"),
     ("グラデーションマップ", "Gradient Map"),
     ("グラデーション不透明度", "Gradient Opacity"),
@@ -52,6 +107,11 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("ゲイン", "Gain"),
     ("コントラスト", "Contrast"),
     ("コンパウンドブラー", "Compound Blur"),
+    ("色", "Color"),
+    ("キー色", "Key Color"),
+    ("ビネット色", "Vignette Color"),
+    ("グロー色", "Glow Color"),
+    ("フレア色", "Flare Color"),
     ("サイズ", "Size"),
     ("サテン", "Satin"),
     ("サテンサイズ", "Satin Size"),
@@ -61,7 +121,11 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("サテン距離", "Satin Distance"),
     ("シャッター角", "Shutter Angle"),
     ("シャドウ", "Shadow"),
+    ("シンプルチョーカー", "Simple Choker"),
     ("シャドウ色", "Shadow Color"),
+    ("中間色", "Midtone Color"),
+    ("暗部色", "Shadow Color"),
+    ("明部色", "Highlight Color"),
     ("シャープ", "Sharpen"),
     ("シード", "Seed"),
     ("スイープ強度", "Sweep Strength"),
@@ -70,16 +134,29 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("タイル", "Tile"),
     ("タービュレント", "Turbulent Displace"),
     ("タービュレントディスプレイス", "Turbulent Displace"),
+    ("メッシュワープ (4隅ワープ)", "Mesh Warp (4-corner)"),
     ("チャンネル", "Channels"),
     ("チャンネルシフト", "Shift Channels"),
     ("ディスプレイスメントマップ", "Displacement Map"),
     ("トライトーン", "Tritone"),
+    ("マットチョーカー", "Matte Choker"),
+    ("マット収縮・拡張", "Matte Choke / Spread"),
+    ("モード", "Mode"),
     ("トーンカーブ", "Curves"),
     ("ドロップシャドウ", "Drop Shadow"),
     ("ハイライト", "Highlight"),
     ("ハイライト色", "Highlight Color"),
     ("ビネット", "Vignette"),
     ("フィルムグレイン", "Film Grain"),
+    ("フィルムエミュレーション", "Film Emulation"),
+    ("レインボー", "Rainbow"),
+    ("ヒートマップ", "Heatmap"),
+    ("セピア", "Sepia"),
+    ("ソラライズ", "Solarize"),
+    ("リフト", "Lift"),
+    ("色相シフト", "Hue Shift"),
+    ("サイクル位相", "Cycle Phase"),
+    ("プリセット", "Preset"),
     ("フラクタルノイズ", "Fractal Noise"),
     ("フリッカー", "Flicker"),
     ("ベネチアンブラインド", "Venetian Blinds"),
@@ -117,6 +194,24 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("影の角度", "Shadow Angle"),
     ("影の距離", "Shadow Distance"),
     ("放射状ぼかし", "Radial Blur"),
+    ("バイラテラルフィルター", "Bilateral Filter"),
+    ("ナイトビジョン", "Night Vision"),
+    ("ハーフトーン", "Halftone"),
+    ("ピクセルソート", "Pixel Sort"),
+    ("クロスハッチ", "Crosshatch"),
+    ("CMYKハーフトーン", "CMYK Halftone"),
+    ("熱気ゆらぎ", "Heat Distortion"),
+    ("雨の波紋", "Rain Ripples"),
+    ("万華鏡", "Kaleidoscope"),
+    ("増幅", "Amplification"),
+    ("網点サイズ", "Dot Size"),
+    ("輝度しきい値", "Luma Threshold"),
+    ("強さ", "Strength"),
+    ("波紋の数", "Ripple Count"),
+    ("波の強さ", "Wave Strength"),
+    ("分割数", "Number of Sides"),
+    ("空間スケール", "Spatial Scale"),
+    ("色差許容", "Color Difference"),
     ("方向ぼかし", "Directional Blur"),
     ("方向シャープ", "Directional Sharpen"),
     ("明るさ", "Brightness"),
@@ -145,6 +240,8 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("{} 秒", "{} s"),
     ("{} レイヤー", "{} layers"),
     ("3Dモデル · {size}", "3D Model · {size}"),
+    ("範囲 {}–{}", "Range {}–{}"),
+    ("全体", "Full composition"),
     ("色 #{:02X}{:02X}{:02X}", "Color #{:02X}{:02X}{:02X}"),
     ("プロジェクト素材", "Project Assets"),
     ("プロジェクト素材を選択するとプレビューします。", "Select a project asset to preview it."),
@@ -185,6 +282,7 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("プリコンポーズ", "Pre-comp"),
     ("ヌル", "Null"),
     ("調整レイヤー", "Adjustment Layer"),
+    ("参照レイヤー番号", "Source Layer Index"),
     ("画像", "Image"),
     ("動画", "Video"),
     ("音声", "Audio"),
@@ -214,10 +312,32 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("EXR 連番を書き出しています…", "Exporting EXR sequence…"),
     ("別の書き出しが完了してからPNGを保存してください。", "Wait for the current export to finish before saving the PNG."),
     ("先にPNGの保存先を選んでください。", "Choose a PNG destination first."),
+    ("動画の保存先を指定してください。", "Choose a video output path."),
+    ("音声を準備し、動画を書き出しています…", "Preparing audio and exporting video…"),
+    ("動画を書き出しています…", "Exporting video…"),
+    ("書き出しをキャンセルしています…", "Cancelling export…"),
+    ("PNGの上書きを取り消しました。", "PNG overwrite cancelled."),
+    ("上書きを取り消しました。", "Overwrite cancelled."),
+    ("同名ファイルがあります: {}", "File already exists: {}"),
+    ("書き出し中… {}%", "Exporting… {}%"),
+    ("書き出しが完了しました: {}", "Export complete: {}"),
     ("PNGの上書き先を確認できません: {}", "Could not verify the PNG overwrite target: {}"),
     ("{} は既にあります。上書きしますか？", "{} already exists. Overwrite?"),
     ("PNGの上書き確認が無効になりました。保存先を再確認してください。", "PNG overwrite confirmation expired. Re-check the destination."),
     ("画像が大きすぎます。解像度を下げてください（上限128 MiB）。", "The image is too large. Lower the resolution (128 MiB limit)."),
+    ("書き出せませんでした: {}", "Export failed: {}"),
+    ("書き出し処理との接続が終了しました。もう一度お試しください。", "The export worker disconnected. Please try again."),
+    ("1コンポジション", "1 composition"),
+    ("{}コンポジション", "{} compositions"),
+    ("1レイヤー", "1 layer"),
+    ("{}レイヤー", "{} layers"),
+    ("1件のプロジェクト", "1 project"),
+    ("{}件のプロジェクト", "{} projects"),
+    ("{}件選択中", "{} selected"),
+    ("バックアップから復元しました。保存して修復してください。", "Recovered from a backup. Save to repair the project."),
+    ("最近のプロジェクトを更新できませんでした", "Could not update recent projects"),
+    ("未実行", "Not started"),
+    ("前のプロジェクト：{}", "Previous project: {}"),
     ("書き出しをキャンセルしました。", "Export cancelled."),
     ("フレームを描画できませんでした。", "Could not render the frame."),
     ("フレームの描画中にエラーが発生しました。", "An error occurred while rendering the frame."),
@@ -274,6 +394,8 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("伝播する素材レイヤーを選択してください", "Select a source layer to propagate"),
     // Batch 4: export / composition settings / presets / graph channels / shortcut defs
     ("書き出しファイルを確定できません: {}", "Could not finalise the export file: {}"),
+    ("3D LUT を保存しました: {}", "Saved 3D LUT: {}"),
+    ("3D LUT を保存できませんでした: {}", "Could not save the 3D LUT: {}"),
     ("{} が別のファイルに置き換わったため削除しませんでした", "Did not remove {} because it was replaced by another file"),
     ("プロジェクトを保存できませんでした: {}", "Could not save the project: {}"),
     ("テキストレイヤーの内容", "Text layer content"),
@@ -303,6 +425,18 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("GIF を書き出しています…", "Exporting GIF…"),
     ("尺は0.01〜3600秒の数値で入力してください。", "Enter a number between 0.01 and 3600 seconds for the duration."),
     ("尺は0.01〜3600秒の範囲で入力してください。", "Enter a duration between 0.01 and 3600 seconds."),
+    ("無題のプロジェクト", "Untitled Project"),
+    ("コンポジション 1", "Composition 1"),
+    ("有効なプロジェクト名を入力してください。", "Enter a valid project name."),
+    ("保存先フォルダーを指定してください。", "Choose a project folder."),
+    ("保存先フォルダーを作成できません: {}", "Could not create the project folder: {}"),
+    ("プロジェクトを作成できません: {}", "Could not create the project: {}"),
+    ("同名のバックアップがあります。復旧するか別の名前を指定してください。", "A backup exists for this name. Recover the project or choose another name."),
+    ("同名のプロジェクトがあります。別の名前を指定してください。", "This project already exists. Choose another name."),
+    ("幅は1〜16384の整数で入力してください。", "Enter an integer width from 1 to 16384."),
+    ("高さは1〜16384の整数で入力してください。", "Enter an integer height from 1 to 16384."),
+    ("フレームレートは1〜240の整数で入力してください。", "Enter an integer frame rate from 1 to 240."),
+    ("長さは1〜3600秒の整数で入力してください。", "Enter a duration of 1 to 3600 whole seconds."),
     ("幅と高さは1〜16384の整数で入力してください。", "Enter integers between 1 and 16384 for width and height."),
     ("fpsは1〜240の整数で入力してください。", "Enter an integer between 1 and 240 for fps."),
     ("数値を確認してください。", "Check the number."),
@@ -471,6 +605,14 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("反転", "Invert"),
     ("影", "Shadow"),
     ("色調", "Tint"),
+    ("色補正", "Color Correction"),
+    ("ブラー・光学", "Blur & Optics"),
+    ("歪み", "Distort"),
+    ("キー・特殊", "Key & Special"),
+    ("キーイング", "Keying"),
+    ("質感・ノイズ", "Texture & Noise"),
+    ("スタイライズ", "Stylize"),
+    ("合成・ユーティリティ", "Composite & Utility"),
     ("極座標", "Polar Coordinates"),
     ("渦", "Vortex"),
     ("球面化", "Spherize"),
@@ -507,11 +649,51 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("輝度反転", "Luma Inverted"),
     ("ファイルが見つかりません", "File not found"),
     ("「{}」はロック中のためラベル色を変更できません。", "Cannot change the label color: “{}” is locked."),
+    ("素材を読み込むとシーンに追加されます。", "Imported assets are added to the scene."),
+    ("ファイル名を読み取れませんでした。", "Could not read the file name."),
+    ("3Dモデルのファイル名を読み取れませんでした。", "Could not read the 3D model file name."),
+    ("選択した画像を読み込めませんでした。SVGは外部画像の参照を含まない形式で読み込んでください。", "Could not load the image. Use an SVG without external image references."),
+    ("選択した画像を読み込めませんでした。元の素材は変更していません。", "Could not load the replacement image. The original asset was left unchanged."),
+    ("PSD ファイルを読み込めませんでした。", "Could not read the PSD file."),
+    ("PSD に読み込めるレイヤーがありませんでした。", "The PSD contains no importable layers."),
+    ("素材の読み込みを中止しました。", "Asset import canceled."),
+    ("素材の読み込みを中止しています…", "Canceling asset import…"),
+    ("このフォルダーには移動できません。移動先を確認してください。", "Cannot move the asset to this folder. Check the destination."),
+    ("再指定先の動画レイヤーが見つからなくなりました。", "The video layer selected for relinking no longer exists."),
+    ("読み込み中にプロジェクトまたはコンポジションが切り替わったため、素材を追加しませんでした。", "The project or composition changed during import, so the asset was not added."),
+    ("前の素材の中止処理中です。完了してから再度追加してください。", "The previous asset is still canceling. Wait before importing another."),
+    ("別の素材を読み込み中です。完了してから再度追加してください。", "Another asset is importing. Wait for it to finish before adding another."),
+    ("PSD 解析エラー: ", "PSD parse error: "),
+    ("DAG準備完了 (3ノード: MediaIn → ColorWheel → MediaOut)", "DAG ready (3 nodes: MediaIn → ColorWheel → MediaOut)"),
+    ("DAGリセット完了 (3ノード: MediaIn → ColorWheel → MediaOut)", "DAG reset (3 nodes: MediaIn → ColorWheel → MediaOut)"),
+    ("DAGベイク失敗: 評価エラー", "DAG bake failed: evaluation error"),
+    ("DAGビューを全体フィットしました", "Fit the entire DAG in view"),
+    ("DAGライブ合成モード: OFF", "DAG live compositing: OFF"),
+    ("DAGライブ合成モード: ON (ビューポート/QCへリアルタイム適用)", "DAG live compositing: ON (applied to the viewer and QC in real time)"),
+    ("移動する中間ノードを選択してください。", "Select an intermediate node to move."),
+    ("MediaIn / MediaOut は移動できません。", "MediaIn / MediaOut nodes cannot be moved."),
+    ("これ以上右へ移動できません。", "Cannot move any farther right."),
+    ("これ以上左へ移動できません。", "Cannot move any farther left."),
+    ("調整するノードを選択してください。", "Select a node to adjust."),
+    ("削除する中間ノードを選択してください。", "Select an intermediate node to delete."),
+    ("MediaIn / MediaOut ノードは削除できません。", "MediaIn / MediaOut nodes cannot be deleted."),
+    ("循環接続は禁止されているためキャンセルしました", "Cancelled because cyclic connections are not allowed."),
+    ("結線をキャンセルしました", "Cancelled the connection."),
+    ("Key & Grade チェーンを追加しました", "Added the Key & Grade chain."),
+    ("Cinematic Glow チェーンを追加しました", "Added the Cinematic Glow chain."),
+    ("SapphireOptical は wgpu ビルドで有効になります。", "SapphireOptical is available in wgpu builds."),
+    ("SaberBeam は wgpu ビルドで有効になります。", "SaberBeam is available in wgpu builds."),
 ];
 
 fn gloss() -> &'static HashMap<&'static str, &'static str> {
     static GLOSS: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
-    GLOSS.get_or_init(|| GLOSS_TABLE.iter().copied().collect())
+    GLOSS.get_or_init(|| {
+        GLOSS_TABLE
+            .iter()
+            .chain(crate::ame_studio_effect_i18n::EFFECT_GLOSS_TABLE.iter())
+            .copied()
+            .collect()
+    })
 }
 
 /// Translates a user-facing string authored in Japanese for the active
@@ -531,14 +713,32 @@ pub(crate) fn tr(ja: &str) -> String {
 /// contents (e.g. `{}`, `{:.1}`) are ignored: callers pass parts formatted
 /// already, and each placeholder consumes one part in order.
 pub(crate) fn trf(template: &str, parts: &[&str]) -> String {
-    let mut out = tr(template);
+    substitute(tr(template), parts)
+}
+
+pub(crate) fn count_label(locale: &str, count: usize, singular: &str, plural: &str) -> String {
+    let key = if count == 1 { singular } else { plural };
+    let template = if locale == "en" {
+        gloss().get(key).copied().unwrap_or(key)
+    } else {
+        key
+    };
+    substitute(template.to_owned(), &[&count.to_string()])
+}
+
+fn substitute(mut out: String, parts: &[&str]) -> String {
+    let mut cursor = 0;
     for part in parts {
-        let Some(start) = out.find('{') else { break };
+        let Some(offset) = out[cursor..].find('{') else {
+            break;
+        };
+        let start = cursor + offset;
         let Some(rel) = out[start..].find('}') else {
             break;
         };
         let end = start + rel + 1;
         out.replace_range(start..end, part);
+        cursor = start + part.len();
     }
     out
 }
@@ -549,6 +749,7 @@ mod tests {
     fn trf_substitutes_placeholders_in_order() {
         let _guard = locale_lock();
         set_active_locale("en");
+        assert_eq!(trf("{} / {}", &["作品{A}", "B"]), "作品{A} / B");
         assert_eq!(trf("{:.1} 秒{}", &["3.5", " · 2 MB"]), "3.5 s · 2 MB");
         assert_eq!(trf("{} 秒", &["12.0"]), "12.0 s");
         assert_eq!(
@@ -577,7 +778,11 @@ mod tests {
         set_active_locale("ja");
         assert_eq!(tr("しきい値"), "しきい値");
         set_active_locale("en");
+        assert_eq!(trf("{} / {}", &["作品{A}", "B"]), "作品{A} / B");
         assert_eq!(tr("しきい値"), "Threshold");
+        for (ja, en) in crate::ame_studio_effect_i18n::EFFECT_GLOSS_TABLE {
+            assert_eq!(tr(ja), *en, "untranslated label: {ja}");
+        }
         assert_eq!(tr("存在しない文字列"), "存在しない文字列");
         set_active_locale("ja");
     }

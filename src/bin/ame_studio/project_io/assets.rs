@@ -104,12 +104,13 @@ impl KagariStudio {
             (0, 0)
         };
         let mut updated = false;
-        if let Some(asset) = self
-            .project_model
-            .assets
-            .iter_mut()
-            .find(|asset| asset.id == item_id)
-        {
+        for asset in &mut self.project_model.assets {
+            if asset.media_path() != Some(old_path.as_str())
+                || std::mem::discriminant(&asset.item_type)
+                    != std::mem::discriminant(&item.item_type)
+            {
+                continue;
+            }
             match &mut asset.item_type {
                 ProjectItemType::Image {
                     path,
@@ -130,7 +131,7 @@ impl KagariStudio {
         }
         if updated {
             replace_project_media_path(&mut self.project_model.compositions, &old_path, &new_path);
-            self.asset_status = format!("プロジェクト素材を再指定しました: {}", new_path);
+            self.asset_status = format!("プロジェクト素材を再指定しました: {new_path}");
             self.mark_project_changed();
         }
     }

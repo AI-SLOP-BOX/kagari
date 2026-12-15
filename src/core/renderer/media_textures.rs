@@ -1,6 +1,38 @@
 use super::*;
 
 impl WgpuRenderer {
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn video_layer_texture(
+        &self,
+        layer: &Layer,
+        frames_dir: &str,
+        (frame, next): (u32, Option<u32>),
+        version: u64,
+        scale: [f32; 2],
+        (width, height): (u32, u32),
+        comp: &Composition,
+    ) -> Option<(u32, u32, std::sync::Arc<wgpu::BindGroup>)> {
+        let source = if !layer.is_3d && crate::core::software_renderer::is_preview_render() {
+            crate::core::video_decode::ondemand_dimensions(frames_dir)
+        } else {
+            None
+        };
+        let target = source.map(|(w, h)| {
+            let ratio = (width as f32 / comp.width.max(1) as f32)
+                .max(height as f32 / comp.height.max(1) as f32);
+            (
+                (w as f32 * (scale[0].abs() / 100.0) * ratio).ceil() as u32,
+                (h as f32 * (scale[1].abs() / 100.0) * ratio).ceil() as u32,
+            )
+        });
+        let (w, h, bg) = self.get_or_create_video_frame_texture(
+            &layer.id, frames_dir, frame, next, version, target,
+        )?;
+        // Keep geometry and anchors in source pixels even for a reduced texture.
+        let (w, h) = source.unwrap_or((w, h));
+        Some((w, h, bg))
+    }
+
     /// Uploads a video frame PNG as a GPU texture, cached by (layer, dir, frame).
     /// Pixels come from the shared CPU image cache, so playback reuses decoded data.
     pub(super) fn get_or_create_video_frame_texture(
@@ -10,6 +42,7 @@ impl WgpuRenderer {
         frame_idx: u32,
         next_frame_idx: Option<u32>,
         version: u64,
+        target: Option<(u32, u32)>,
     ) -> Option<(u32, u32, std::sync::Arc<wgpu::BindGroup>)> {
         let frame_path = crate::core::video_import::frame_path_in_dir(frames_dir, frame_idx);
         let source_revision = media_file_revision(&frame_path);
@@ -24,7 +57,7 @@ impl WgpuRenderer {
             .unwrap_or_default();
         let key: VideoFrameKey = (
             layer_id.to_string(),
-            format!("{frames_dir}:{source_revision}:{next_revision}"),
+            format!("{frames_dir}:{source_revision}:{next_revision}:{next_frame_idx:?}:{target:?}"),
             frame_idx,
         );
         // Re-imports write into the same frames_dir; the version check ensures
@@ -37,14 +70,17 @@ impl WgpuRenderer {
             return Some((width, height, bg));
         }
         let frame_path = frame_path.to_string_lossy().to_string();
-        let first = crate::core::image_cache::load_image_shared(&frame_path)?;
+        let load = |path: &str| {
+            target
+                .and_then(|size| crate::core::video_decode::load_video_frame(path, Some(size)))
+                .or_else(|| crate::core::image_cache::load_image_shared(path))
+        };
+        let first = load(&frame_path)?;
         let (tw, th) = (first.width, first.height);
-        let pixels = first.pixels.clone();
-        let next_pixels = next_frame_path
+        let next = next_frame_path
             .as_deref()
-            .and_then(crate::core::image_cache::load_image_shared)
-            .filter(|image| image.width == tw && image.height == th)
-            .map(|image| image.pixels.clone());
+            .and_then(load)
+            .filter(|image| image.width == tw && image.height == th);
 
         let size = wgpu::Extent3d {
             width: tw,
@@ -61,7 +97,7 @@ impl WgpuRenderer {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        let upload_bytes = rgba8_to_rgba16f_bytes(&pixels)?;
+        let upload_bytes = rgba8_to_rgba16f_bytes(&first.pixels)?;
         self.queue.write_texture(
             wgpu::ImageCopyTexture {
                 texture: &texture,
@@ -78,7 +114,7 @@ impl WgpuRenderer {
             size,
         );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let (next_texture, next_view) = if let Some(next_pixels) = next_pixels {
+        let (next_texture, next_view) = if let Some(next) = next {
             let next_texture = self.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("Video Frame Blend Texture"),
                 size,
@@ -89,7 +125,7 @@ impl WgpuRenderer {
                 usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                 view_formats: &[],
             });
-            let next_upload_bytes = rgba8_to_rgba16f_bytes(&next_pixels)?;
+            let next_upload_bytes = rgba8_to_rgba16f_bytes(&next.pixels)?;
             self.queue.write_texture(
                 wgpu::ImageCopyTexture {
                     texture: &next_texture,

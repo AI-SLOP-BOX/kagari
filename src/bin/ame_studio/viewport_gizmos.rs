@@ -42,6 +42,14 @@ impl LayerScreenGizmo {
     }
 }
 
+fn image_gizmo_size(path: &str) -> (f64, f64) {
+    use kagari_vfx::core::image_cache::{image_dimensions, with_image_cache};
+    with_image_cache(|cache| cache.get(path).map(|image| (image.width, image.height)))
+        .or_else(|| image_dimensions(path))
+        .map(|(w, h)| (f64::from(w), f64::from(h)))
+        .unwrap_or((200.0, 200.0))
+}
+
 pub(crate) fn layer_gizmo_dimensions(
     composition: &Composition,
     layer: &Layer,
@@ -55,6 +63,16 @@ pub(crate) fn layer_gizmo_dimensions(
             ),
             false,
         ),
+        LayerType::Image { path } => (image_gizmo_size(path), false),
+        LayerType::Video { frames_dir, .. } => {
+            let size = kagari_vfx::core::video_decode::ondemand_dimensions(frames_dir)
+                .map(|(w, h)| (f64::from(w), f64::from(h)))
+                .unwrap_or_else(|| {
+                    let first = kagari_vfx::core::video_import::frame_path_in_dir(frames_dir, 0);
+                    image_gizmo_size(&first.to_string_lossy())
+                });
+            (size, false)
+        }
         LayerType::Text {
             text,
             font_size,

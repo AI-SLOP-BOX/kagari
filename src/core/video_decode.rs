@@ -1,4 +1,4 @@
-//! On-demand hardware-accelerated video decoder with 16-frame GOP batch LRU cache and lookahead prefetch.
+//! On-demand video decoder with streaming sessions and memory-bounded seek batches.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -88,8 +88,35 @@ struct CachedFrameEntry {
     stamp: u64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct DecodeKey {
+    revision: u64,
+    fps_bits: u32,
+    width: u32,
+    height: u32,
+}
+
+impl DecodeKey {
+    fn new(revision: u64, source: &OnDemandVideoManifest, target: Option<(u32, u32)>) -> Self {
+        let (mut width, mut height) = (source.width, source.height);
+        if let Some((w, h)) = target {
+            // Stable resolution steps let adjacent zoom levels reuse the same stream.
+            while width / 2 >= w.max(1) && height / 2 >= h.max(1) {
+                width /= 2;
+                height /= 2;
+            }
+        }
+        Self {
+            revision,
+            fps_bits: source.fps.to_bits(),
+            width,
+            height,
+        }
+    }
+}
+
 struct StreamingVideoSession {
-    key: (String, u64),
+    key: (String, DecodeKey),
     next_frame: u32,
     frame_bytes: usize,
     width: u32,
@@ -107,7 +134,7 @@ impl Drop for StreamingVideoSession {
 
 #[derive(Default)]
 struct OnDemandState {
-    frames: HashMap<(String, u32, u64), CachedFrameEntry>,
+    frames: HashMap<(String, u32, DecodeKey), CachedFrameEntry>,
     manifests: HashMap<PathBuf, Option<(u64, OnDemandVideoManifest)>>,
     sessions: Vec<StreamingVideoSession>,
     stream_spawns_by_source: HashMap<String, u64>,
@@ -307,49 +334,73 @@ fn manifest_for_dir(dir: &Path) -> Option<(u64, OnDemandVideoManifest)> {
     loaded
 }
 
+/// Read geometry without decoding frame zero or displacing the current stream.
+pub fn ondemand_dimensions(dir: &str) -> Option<(u32, u32)> {
+    let (_, manifest) = manifest_for_dir(Path::new(dir))?;
+    Some((manifest.width, manifest.height))
+}
+
+// On a random seek, decoding a 16-frame batch of 8K RGBA would transfer
+// nearly 2 GiB through the pipe. Bound the batch by the actual cache budget.
+fn seek_batch_frames(width: u32, height: u32) -> u32 {
+    let bytes = u64::from(width)
+        .saturating_mul(u64::from(height))
+        .saturating_mul(4);
+    (MAX_ONDEMAND_RAM_BYTES as u64 / bytes.max(1)).clamp(1, u64::from(GOP_BATCH_FRAMES)) as u32
+}
+
 /// Transparently decodes an on-demand video frame on cache miss, reusing persistent streaming `ffmpeg` pipes for sequential playback.
 pub fn load_ondemand_video_frame_for_path(path: &str) -> Option<Arc<CachedImage>> {
+    load_video_frame(path, None)
+}
+
+pub(crate) fn load_video_frame(path: &str, target: Option<(u32, u32)>) -> Option<Arc<CachedImage>> {
     let path_obj = Path::new(path);
     let raw_frame_idx = parse_frame_filename(path_obj)?;
     let parent = path_obj.parent()?;
     let (rev, manifest) = manifest_for_dir(parent)?;
+    let rev = DecodeKey::new(rev, &manifest, target);
     let frame_idx = raw_frame_idx.min(manifest.frame_count.saturating_sub(1));
 
     if let Some(hit) = lookup_cached_frame(&manifest.source_path, frame_idx, rev) {
         return Some(hit);
     }
 
-    let chunk_start = (frame_idx / GOP_BATCH_FRAMES) * GOP_BATCH_FRAMES;
+    let batch = seek_batch_frames(manifest.width, manifest.height);
+    // With large frames, copying the skipped RGBA frames through the pipe
+    // costs more than letting FFmpeg discard them during accurate seeking.
+    let chunk_start = if batch < GOP_BATCH_FRAMES {
+        frame_idx
+    } else {
+        (frame_idx / batch) * batch
+    };
     if let Some(mut session) =
         take_matching_session(&manifest.source_path, rev, frame_idx, chunk_start)
     {
-        let (img, eof) = advance_streaming_session(&mut session, frame_idx, rev);
-        if !eof {
+        if let Some(img) = advance_streaming_session(&mut session, frame_idx, rev) {
             park_streaming_session(session);
-        }
-        if img.is_some() {
-            return img;
+            return Some(img);
         }
     }
 
     let hw_flag = preferred_hwaccel_flag();
-    if let Some((img, session, eof)) =
-        spawn_and_advance(&manifest, chunk_start, frame_idx, rev, hw_flag).or_else(|| {
+    if let Some((img, session)) = spawn_and_advance(&manifest, chunk_start, frame_idx, rev, hw_flag)
+        .or_else(|| {
             hw_flag.and_then(|_| spawn_and_advance(&manifest, chunk_start, frame_idx, rev, None))
         })
     {
-        if !eof {
-            park_streaming_session(session);
-        } else {
-            drop(session);
-        }
+        park_streaming_session(session);
         return Some(img);
     }
 
     lookup_cached_frame(&manifest.source_path, frame_idx, rev)
 }
 
-fn lookup_cached_frame(source_path: &str, frame_idx: u32, rev: u64) -> Option<Arc<CachedImage>> {
+fn lookup_cached_frame(
+    source_path: &str,
+    frame_idx: u32,
+    rev: DecodeKey,
+) -> Option<Arc<CachedImage>> {
     let mut guard = ondemand_state().lock().unwrap_or_else(|e| e.into_inner());
     guard.lru_clock = guard.lru_clock.saturating_add(1);
     let stamp = guard.lru_clock;
@@ -378,7 +429,7 @@ fn preferred_hwaccel_flag() -> Option<&'static str> {
 
 fn take_matching_session(
     source_path: &str,
-    rev: u64,
+    rev: DecodeKey,
     frame_idx: u32,
     chunk_start: u32,
 ) -> Option<StreamingVideoSession> {
@@ -387,7 +438,11 @@ fn take_matching_session(
         session.key.0 == source_path
             && session.key.1 == rev
             && frame_idx >= session.next_frame
-            && (frame_idx <= session.next_frame.saturating_add(MAX_STREAM_SKIP_FRAMES)
+            && (frame_idx
+                <= session.next_frame.saturating_add(
+                    MAX_STREAM_SKIP_FRAMES
+                        .min(seek_batch_frames(session.width, session.height) - 1),
+                )
                 || chunk_start <= session.next_frame)
     })?;
     Some(guard.sessions.remove(pos))
@@ -408,27 +463,23 @@ fn spawn_and_advance(
     manifest: &OnDemandVideoManifest,
     chunk_start: u32,
     target_frame: u32,
-    rev: u64,
+    rev: DecodeKey,
     hwaccel: Option<&str>,
-) -> Option<(Arc<CachedImage>, StreamingVideoSession, bool)> {
+) -> Option<(Arc<CachedImage>, StreamingVideoSession)> {
     let mut session = spawn_streaming_session(manifest, chunk_start, rev, hwaccel)?;
-    let (img, eof) = advance_streaming_session(&mut session, target_frame, rev);
-    img.map(|found| (found, session, eof))
+    let img = advance_streaming_session(&mut session, target_frame, rev)?;
+    Some((img, session))
 }
 
 fn advance_streaming_session(
     session: &mut StreamingVideoSession,
     target_frame: u32,
-    rev: u64,
-) -> (Option<Arc<CachedImage>>, bool) {
-    let mut target_image = None;
-    let mut reached_eof = false;
+    rev: DecodeKey,
+) -> Option<Arc<CachedImage>> {
     while session.next_frame <= target_frame {
         let mut buf = vec![0u8; session.frame_bytes];
-        if session.stdout.read_exact(&mut buf).is_err() {
-            reached_eof = true;
-            break;
-        }
+        // A truncated stream must never substitute the last complete frame.
+        session.stdout.read_exact(&mut buf).ok()?;
         let f_idx = session.next_frame;
         session.next_frame = session.next_frame.saturating_add(1);
         let img = Arc::new(CachedImage {
@@ -443,14 +494,16 @@ fn advance_streaming_session(
             Arc::clone(&img),
             session.frame_bytes,
         );
-        target_image = Some(img);
+        if f_idx == target_frame {
+            return Some(img);
+        }
     }
-    (target_image, reached_eof)
+    None
 }
 
 fn insert_lru_frame(
     guard: &mut OnDemandState,
-    key: (String, u32, u64),
+    key: (String, u32, DecodeKey),
     image: Arc<CachedImage>,
     bytes: usize,
 ) {
@@ -485,13 +538,13 @@ fn insert_lru_frame(
 fn spawn_streaming_session(
     manifest: &OnDemandVideoManifest,
     start_frame: u32,
-    rev: u64,
+    rev: DecodeKey,
     hwaccel: Option<&str>,
 ) -> Option<StreamingVideoSession> {
-    let frame_bytes = (manifest.width as usize)
-        .checked_mul(manifest.height as usize)?
+    let frame_bytes = (rev.width as usize)
+        .checked_mul(rev.height as usize)?
         .checked_mul(4)?;
-    if frame_bytes == 0 || manifest.width == 0 || manifest.height == 0 {
+    if frame_bytes == 0 || rev.width == 0 || rev.height == 0 {
         return None;
     }
     let seek_secs = f64::from(start_frame) / f64::from(manifest.fps.max(1.0));
@@ -499,6 +552,12 @@ fn spawn_streaming_session(
     cmd.args(["-v", "error"]);
     if let Some(accel) = hwaccel {
         cmd.args(["-hwaccel", accel]);
+    }
+    if matches!(hwaccel, None | Some("auto"))
+        && u64::from(manifest.width) * u64::from(manifest.height) >= 7680 * 4320
+    {
+        // Limit decoder frame buffering and startup latency for 8K seeks.
+        cmd.args(["-threads", "2"]);
     }
     cmd.args([
         "-ss",
@@ -508,10 +567,7 @@ fn spawn_streaming_session(
     ])
     .args([
         "-vf",
-        &format!(
-            "fps={},scale={}:{}",
-            manifest.fps, manifest.width, manifest.height
-        ),
+        &format!("fps={},scale={}:{}", manifest.fps, rev.width, rev.height),
         "-f",
         "rawvideo",
         "-pix_fmt",
@@ -535,8 +591,8 @@ fn spawn_streaming_session(
         key: (manifest.source_path.clone(), rev),
         next_frame: start_frame,
         frame_bytes,
-        width: manifest.width,
-        height: manifest.height,
+        width: rev.width,
+        height: rev.height,
         child,
         stdout,
     })

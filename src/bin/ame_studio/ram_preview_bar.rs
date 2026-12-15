@@ -7,18 +7,10 @@ use vello::Scene;
 
 impl KagariStudio {
     pub(crate) fn cached_preview_frames_for_current_rev(&self) -> Vec<u32> {
-        let rev = self.preview_revision;
-        let mut frames: Vec<u32> = self
-            .preview_cache
-            .keys()
-            .filter_map(|(r, _, _, f, _)| (*r == rev).then_some(*f))
-            .collect();
-        frames.sort_unstable();
-        frames.dedup();
-        frames
+        self.preview_cache.frames(self.preview_revision).collect()
     }
 
-    pub(crate) fn next_background_ram_preview_frame(&self) -> Option<u32> {
+    pub(crate) fn next_background_ram_preview_frame(&self, width: u32, height: u32) -> Option<u32> {
         if !self.background_render || self.viewport_preview_inflight {
             return None;
         }
@@ -31,26 +23,24 @@ impl KagariStudio {
         if range_end < range_start {
             return None;
         }
-        let cached: std::collections::HashSet<u32> = self
-            .cached_preview_frames_for_current_rev()
-            .into_iter()
-            .collect();
         let start = self.current_frame.clamp(range_start, range_end);
-        let lookahead_limit = 180u32;
-        for offset in 1..=lookahead_limit {
-            let f = start + offset;
-            if f <= range_end && !cached.contains(&f) {
-                return Some(f);
-            }
-        }
-        if let Some(f) = (range_start..start).find(|&f| !cached.contains(&f)) {
-            return Some(f);
-        }
-        None
+        // Stop at the first gap. At most cached.len() + 2 candidates are
+        // visited, even for very long compositions. Wrap once inside the range.
+        let failed = self
+            .viewport_preview_failed
+            .filter(|key| {
+                key.revision == self.preview_revision && (key.width, key.height) == (width, height)
+            })
+            .map(|key| key.frame);
+        let gap = |range| {
+            self.preview_cache
+                .first_gap(self.preview_revision, range, (width, height), failed)
+        };
+        gap(start + 1..range_end + 1).or_else(|| gap(range_start..start))
     }
 
     pub(crate) fn ram_cache_status_label(&self) -> String {
-        let count = self.cached_preview_frames_for_current_rev().len();
+        let count = self.preview_cache.frame_count(self.preview_revision);
         let total = self
             .project_model
             .active_composition()

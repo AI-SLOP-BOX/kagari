@@ -198,6 +198,16 @@ mod tests {
     }
 
     #[test]
+    fn gpu_shift_channels_supports_off_and_on_modes() {
+        let Some(ctx) = GpuComputeContext::new() else {
+            return;
+        };
+        let mut pixels = vec![12, 34, 56, 78];
+        assert!(ctx.gpu_shift_channels(&mut pixels, 1, 1, 5, 4, 0, 5));
+        assert_eq!(pixels, [255, 0, 12, 255]);
+    }
+
+    #[test]
     fn test_directional_blur_smears_along_axis() {
         let _g = FLAG_LOCK.lock().unwrap();
         let ctx = match global() {

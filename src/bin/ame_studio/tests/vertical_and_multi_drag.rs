@@ -675,3 +675,54 @@ fn bulk_solo_mute_and_prev_next_marker_navigation() {
     invoke(&mut app, "prev_timeline_marker", None);
     assert_eq!(app.current_frame, 20);
 }
+
+#[test]
+fn text_path_toggle_creates_one_editable_non_clipping_guide() {
+    use kagari_vfx::core::mask::MaskMode;
+    let mut app = KagariStudio::new().unwrap();
+    app.screen = Screen::Editor;
+    invoke(&mut app, "add_text_layer", None);
+    let revision = app.preview_revision;
+    invoke(&mut app, "toggle_text_on_path", None);
+    let layer = &app.project_model.active_composition().layers[0];
+    assert!(app.preview_revision > revision);
+    assert!(matches!(
+        layer.layer_type,
+        LayerType::Text {
+            text_on_path: true,
+            ..
+        }
+    ));
+    assert_eq!(layer.masks.len(), 1);
+    let guide = &layer.masks[0];
+    assert_eq!(guide.mode, MaskMode::None);
+    assert!(!guide.path.is_closed);
+    assert!(guide.path.to_polygon(0, 12).len() > 2);
+    assert_eq!(app.selected_mask_id.as_ref(), Some(&guide.id));
+    let saved = serde_json::to_vec(guide).unwrap();
+    app.undo_project();
+    assert!(app.project_model.active_composition().layers[0]
+        .masks
+        .is_empty());
+    app.redo_project();
+    assert_eq!(
+        serde_json::to_vec(&app.project_model.active_composition().layers[0].masks[0]).unwrap(),
+        saved
+    );
+    invoke(&mut app, "toggle_text_on_path", None);
+    assert!(matches!(
+        app.project_model.active_composition().layers[0].layer_type,
+        LayerType::Text {
+            text_on_path: false,
+            ..
+        }
+    ));
+    invoke(&mut app, "toggle_text_on_path", None);
+    let layer = &mut app.project_model.active_composition_mut().layers[0];
+    assert_eq!(layer.masks.len(), 1);
+    assert_eq!(serde_json::to_vec(&layer.masks[0]).unwrap(), saved);
+    layer.locked = true;
+    let revision = app.preview_revision;
+    invoke(&mut app, "toggle_text_on_path", None);
+    assert_eq!(app.preview_revision, revision);
+}

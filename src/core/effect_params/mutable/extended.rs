@@ -239,7 +239,15 @@ pub fn populate_extended_params<'a>(
             push!("Complexity", complexity, Scalar);
             push!("Evolution", evolution, Scalar);
         }
-        EffectType::GradientMap { .. } => {}
+        EffectType::GradientMap {
+            low_color,
+            mid_color,
+            high_color,
+        } => {
+            push!("Low Color", low_color, Vec3);
+            push!("Mid Color", mid_color, Vec3);
+            push!("High Color", high_color, Vec3);
+        }
         EffectType::SliderControl { value } => push!("Value", value, Scalar),
         EffectType::AngleControl { angle_degrees } => push!("Angle", angle_degrees, Scalar),
         EffectType::PointControl { point } => push!("Point", point, Vec2),

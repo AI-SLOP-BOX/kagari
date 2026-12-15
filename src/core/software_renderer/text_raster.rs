@@ -24,8 +24,6 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
         cy,
         cos_r,
         sin_r,
-        l_opacity,
-        buffer,
         layer_buf,
         ..
     } = ctx;
@@ -95,31 +93,41 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
     let family = effective_family.clone();
 
     with_font_rasterizer(|rasterizer| {
-        let family_name = rasterizer.resolve_family(&family);
+        let family_name = rasterizer.resolve_text_family(&family, &text_str);
 
         // ── Text on Path: lay glyphs out along the first mask path ──
         if *text_on_path && !layer.masks.is_empty() {
             use crate::core::mask::MaskVertex;
-            use crate::core::path_text::{layout_text_along_path, PathTextOptions};
+            use crate::core::path_text::{layout_with_offsets, PathTextOptions};
 
             let mask = &layer.masks[0];
-            let path_points = mask.path.to_polygon(effective_frame, 12);
+            let mut path_points = mask.path.to_polygon(effective_frame, 12);
+            if mask.path.is_closed {
+                path_points.pop(); // layout closes the final segment itself
+            }
             if path_points.len() >= 2 {
                 let verts: Vec<MaskVertex> = path_points
-                    .windows(2)
-                    .map(|w| MaskVertex {
-                        position: w[0],
-                        tangent_in: [0.0; 2],
-                        tangent_out: [w[1][0] - w[0][0], w[1][1] - w[0][1]],
-                    })
+                    .into_iter()
+                    .map(|[x, y]| MaskVertex::new(x, y))
                     .collect();
-
-                let glyphs = layout_text_along_path(
+                use crate::core::path_text::PathTextAlignment;
+                let options = PathTextOptions {
+                    alignment: match effective_align {
+                        1 => PathTextAlignment::Center,
+                        2 => PathTextAlignment::Right,
+                        3 => PathTextAlignment::ForceJustify,
+                        _ => PathTextAlignment::Left,
+                    },
+                    ..Default::default()
+                };
+                let offsets = rasterizer.path_glyph_offsets(&family_name, &text_str, fs, tk);
+                let glyphs = layout_with_offsets(
                     &text_str,
                     fs,
                     &verts,
                     mask.path.is_closed,
-                    &PathTextOptions::default(),
+                    &options,
+                    offsets.as_deref(),
                 );
                 for g in &glyphs {
                     if super::render_cancelled() {
@@ -137,15 +145,15 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
                     let cos_a = angle.cos();
                     let sin_a = angle.sin();
                     let gcx = g.position[0];
-                    let gcy = g.position[1] + fs * 0.35; // approximate baseline centering
+                    let gcy = g.position[1];
 
                     // Rotated blit over the bounding box of the rotated glyph
                     let half_diag =
                         (rg.width.max(rg.height) as f32 * 0.5 * std::f32::consts::SQRT_2).ceil();
-                    let gx0 = (gcx - half_diag).floor().max(0.0) as u32;
-                    let gy0 = (gcy - half_diag).floor().max(0.0) as u32;
-                    let gx1 = (gcx + half_diag).ceil().min(width as f32) as u32;
-                    let gy1 = (gcy + half_diag).ceil().min(height as f32) as u32;
+                    let gx0 = (gcx - half_diag).floor().max(min_x as f32) as u32;
+                    let gy0 = (gcy - half_diag).floor().max(min_y as f32) as u32;
+                    let gx1 = (gcx + half_diag).ceil().min(max_x as f32) as u32;
+                    let gy1 = (gcy + half_diag).ceil().min(max_y as f32) as u32;
 
                     for py in gy0..gy1 {
                         if super::render_cancelled() {
@@ -158,8 +166,8 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
                             let lx = dx * cos_a + dy * sin_a;
                             let ly = -dx * sin_a + dy * cos_a;
                             // Glyph local coords: center the bitmap around the path point
-                            let tx = lx + rg.width as f32 * 0.5 + rg.left as f32;
-                            let ty = ly + rg.height as f32 * 0.5 + rg.top as f32;
+                            let tx = lx + rg.width as f32 * 0.5;
+                            let ty = ly + rg.height as f32 * 0.5;
                             if tx < 0.0
                                 || ty < 0.0
                                 || tx >= rg.width as f32
@@ -176,26 +184,24 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
                                 continue;
                             }
 
-                            let src_a = cov * l_opacity;
-                            if src_a <= 0.001 {
-                                continue;
+                            // The glyph bitmap is already cropped to its ink bounds.
+                            // Keep it in the layer buffer so effects, opacity and blend
+                            // mode apply once, just as they do for straight text.
+                            let mut alpha = cov * text_color[3].clamp(0.0, 1.0);
+                            if !masks.is_empty() {
+                                alpha *= compute_combined_mask_coverage(
+                                    px as f32 + 0.5,
+                                    py as f32 + 0.5,
+                                    masks,
+                                );
                             }
-                            let didx = (((py * width) + px) * 4) as usize;
-                            if didx + 3 >= buffer.len() {
-                                continue;
+                            let idx = (((py - min_y) * bw + (px - min_x)) * 4) as usize;
+                            let dst = &mut layer_buf[idx..idx + 4];
+                            for c in 0..3 {
+                                dst[c] = (text_color[c] * 255.0).round() as u8;
                             }
-                            // Straight-alpha over using glyph coverage tinted with text color
-                            let inv = 1.0 - src_a;
-                            buffer[didx] =
-                                (text_color[0] * 255.0 * src_a + buffer[didx] as f32 * inv) as u8;
-                            buffer[didx + 1] = (text_color[1] * 255.0 * src_a
-                                + buffer[didx + 1] as f32 * inv)
-                                as u8;
-                            buffer[didx + 2] = (text_color[2] * 255.0 * src_a
-                                + buffer[didx + 2] as f32 * inv)
-                                as u8;
-                            buffer[didx + 3] =
-                                ((src_a + buffer[didx + 3] as f32 / 255.0 * inv) * 255.0) as u8;
+                            dst[3] =
+                                (alpha * 255.0 + (1.0 - alpha) * f32::from(dst[3])).round() as u8;
                         }
                     }
                 }

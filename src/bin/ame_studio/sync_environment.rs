@@ -3,6 +3,66 @@ use ame_studio_preferences_storage::format_cache_size;
 
 impl KagariStudio {
     pub(crate) fn sync_environment_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        if self.screen != Screen::Editor || self.settings_open {
+            self.workspace_picker_open = false;
+        }
+        let shortcut_for_action = |action: &str, fallback: &str| {
+            let keys = super::ame_studio_shortcuts::SHORTCUT_DEFS
+                .iter()
+                .find(|def| def.action == action)
+                .map(|def| {
+                    super::ame_studio_prefs_runtime::resolve_shortcut_keys(
+                        def,
+                        &self.shortcut_preset,
+                        &self.custom_shortcuts,
+                    )
+                })
+                .unwrap_or_else(|| fallback.to_owned());
+            super::ame_studio_prefs_runtime::display_shortcut_keys(&keys)
+        };
+        let shortcut_labels = [
+            (
+                "shortcut_primary_prefix",
+                if cfg!(target_os = "macos") {
+                    "⌘"
+                } else {
+                    "Ctrl+"
+                }
+                .to_owned(),
+            ),
+            (
+                "shortcut_primary_k",
+                if cfg!(target_os = "macos") {
+                    "⌘K"
+                } else {
+                    "Ctrl+K"
+                }
+                .to_owned(),
+            ),
+            (
+                "shortcut_undo",
+                shortcut_for_action("undo_project", "Ctrl+Z"),
+            ),
+            (
+                "shortcut_redo",
+                shortcut_for_action("redo_project", "Ctrl+Shift+Z"),
+            ),
+            (
+                "shortcut_duplicate",
+                shortcut_for_action("duplicate_selected_layer", "Ctrl+D"),
+            ),
+            (
+                "shortcut_split",
+                shortcut_for_action("split_selected_layer_at_playhead", "Ctrl+Shift+D"),
+            ),
+            (
+                "shortcut_precompose",
+                shortcut_for_action("precompose_selected_layers", "Ctrl+Shift+C"),
+            ),
+        ];
+        for (name, label) in shortcut_labels {
+            self.ui.set_binding(name, Value::String(label))?;
+        }
         for (name, screen) in [
             ("home_page", Screen::Home),
             ("projects_page", Screen::Projects),
@@ -20,6 +80,21 @@ impl KagariStudio {
         self.ui.set_binding(
             "command_palette_open",
             Value::Bool(self.command_palette_open),
+        )?;
+        self.ui.set_binding(
+            "workspace_picker_open",
+            Value::Bool(self.workspace_picker_open),
+        )?;
+        self.ui.set_binding(
+            "modal_open",
+            Value::Bool(
+                self.settings_open
+                    || self.command_palette_open
+                    || self.project_switch_confirm_open
+                    || self.composition_remove_confirm_open
+                    || self.layer_remove_confirm_open
+                    || self.exit_confirm_open,
+            ),
         )?;
         self.ui
             .set_binding("exit_confirm_open", Value::Bool(self.exit_confirm_open))?;
@@ -73,8 +148,18 @@ impl KagariStudio {
         )?;
         self.ui.set_binding("compact", Value::Bool(self.compact))?;
         self.ui.set_binding("narrow", Value::Bool(self.narrow))?;
+        self.ui
+            .set_binding("tiny_height", Value::Bool(self.tiny_height))?;
+        self.ui
+            .set_binding("home_hero_large", Value::Bool(self.home_hero_large))?;
+        self.ui
+            .set_binding("home_hero_xlarge", Value::Bool(self.home_hero_xlarge))?;
         self.ui.set_binding("medium", Value::Bool(self.medium))?;
         self.ui.set_binding("wide", Value::Bool(self.wide))?;
+        self.ui.set_binding(
+            "home_scroll_tier",
+            Value::String(self.home_scroll_tier.clone()),
+        )?;
         self.ui
             .set_binding("docs_detail_page", Value::Bool(self.docs_detail_page))?;
         self.ui
@@ -86,6 +171,13 @@ impl KagariStudio {
         self.ui.set_binding(
             "settings_search",
             Value::String(self.settings_search.clone()),
+        )?;
+        let settings_search_has_results = (0..9).any(|index| {
+            crate::ame_studio_preferences::settings_category_matches(index, &self.settings_search)
+        });
+        self.ui.set_binding(
+            "settings_search_no_results",
+            Value::Bool(!settings_search_has_results),
         )?;
         for (name, show_name, index) in [
             ("settings_general", "settings_show_general", 0),
@@ -302,30 +394,42 @@ impl KagariStudio {
             Value::String(self.shortcut_filter.clone()),
         )?;
         self.ui.set_binding(
+            "shortcut_search",
+            Value::String(self.shortcut_search.clone()),
+        )?;
+        self.ui.set_binding(
             "shortcut_preset",
             Value::String(self.shortcut_preset.clone()),
         )?;
-        let shortcut_items: Vec<Value> = super::ame_studio_prefs_runtime::SHORTCUT_DEFS
+        let shortcut_items: Vec<Value> = super::ame_studio_shortcuts::SHORTCUT_DEFS
             .iter()
-            .filter(|def| self.shortcut_filter == "all" || self.shortcut_filter == def.category)
-            .map(|def| {
+            .filter_map(|def| {
                 let keys = super::ame_studio_prefs_runtime::resolve_shortcut_keys(
                     def,
                     &self.shortcut_preset,
                     &self.custom_shortcuts,
                 );
-                Value::Record(std::collections::BTreeMap::from([
+                let keys = super::ame_studio_prefs_runtime::display_shortcut_keys(&keys);
+                let label = crate::ame_studio_rust_i18n::tr(def.label);
+                let category = crate::ame_studio_rust_i18n::tr(def.category_label);
+                let category_matches =
+                    self.shortcut_filter == "all" || self.shortcut_filter == def.category;
+                let search_matches = super::ame_studio_shortcuts::shortcut_matches_search(
+                    def,
+                    &self.shortcut_search,
+                    &label,
+                    &category,
+                    &keys,
+                );
+                if !category_matches || !search_matches {
+                    return None;
+                }
+                Some(Value::Record(std::collections::BTreeMap::from([
                     ("id".to_owned(), Value::String(def.id.to_owned())),
-                    (
-                        "category".to_owned(),
-                        Value::String(crate::ame_studio_rust_i18n::tr(def.category_label)),
-                    ),
-                    (
-                        "label".to_owned(),
-                        Value::String(crate::ame_studio_rust_i18n::tr(def.label)),
-                    ),
+                    ("category".to_owned(), Value::String(category)),
+                    ("label".to_owned(), Value::String(label)),
                     ("keys".to_owned(), Value::String(keys)),
-                ]))
+                ])))
             })
             .collect();
         self.ui.set_binding(
@@ -340,8 +444,13 @@ impl KagariStudio {
             "still_overwrite_pending",
             Value::Bool(self.still_overwrite_pending),
         )?;
-        self.ui
-            .set_binding("still_status", Value::String(self.still_status.clone()))?;
+        self.ui.set_binding(
+            "still_status",
+            Value::String(Self::export_status_label(
+                &self.still_status,
+                self.previous_still_running,
+            )),
+        )?;
         self.ui
             .set_binding("project_name", Value::String(self.project_name.clone()))?;
         self.ui
@@ -588,6 +697,14 @@ impl KagariStudio {
             "timeline_filter_mode",
             Value::String(timeline_filter_mode.to_owned()),
         )?;
+        self.ui.set_binding(
+            "timeline_search",
+            Value::String(self.timeline_search.clone()),
+        )?;
+        self.ui.set_binding(
+            "timeline_search_active",
+            Value::Bool(!self.timeline_search.trim().is_empty()),
+        )?;
         for (name, section) in [
             ("properties_section_transform", PropertiesSection::Transform),
             ("properties_section_content", PropertiesSection::Content),
@@ -620,20 +737,6 @@ impl KagariStudio {
         self.ui.set_binding(
             "selected_tool",
             Value::String(self.selected_tool.to_owned()),
-        )?;
-        let selected_tool_label = match self.selected_tool {
-            "Selection" => "選択",
-            "Hand" => "手のひら",
-            "Zoom" => "ズーム",
-            "Text" => "文字",
-            "Shape" => "図形",
-            "Pen" => "ペン",
-            "RotoBrush" => "ロトブラシ",
-            _ => "選択",
-        };
-        self.ui.set_binding(
-            "selected_tool_label",
-            Value::String(selected_tool_label.to_owned()),
         )?;
         self.ui
             .set_binding("roto_foreground", Value::Bool(self.roto_foreground))?;

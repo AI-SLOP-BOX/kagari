@@ -26,13 +26,13 @@ pub fn add_title_and_tagline(comp: &mut Composition) {
     {
         let t = comp.layers.last_mut().unwrap();
         t.transform.position = Animatable::new_animated(vec![
-            Keyframe::new(78, [960.0, 520.0], InterpolationType::Linear),
-            Keyframe::new(102, [960.0, 330.0], bez_both(0.15, 0.65)),
+            Keyframe::new(66, [680.0, 660.0], InterpolationType::Linear),
+            Keyframe::new(90, [680.0, 744.0], bez_both(0.15, 0.65)),
         ]);
         t.transform.opacity = Animatable::new_animated(vec![
-            Keyframe::new(78, 0.0, InterpolationType::Linear),
-            Keyframe::new(102, 100.0, InterpolationType::Linear),
-            Keyframe::new(135, 100.0, InterpolationType::Linear),
+            Keyframe::new(66, 0.0, InterpolationType::Linear),
+            Keyframe::new(90, 100.0, InterpolationType::Linear),
+            Keyframe::new(125, 100.0, InterpolationType::Linear),
             Keyframe::new(150, 0.0, InterpolationType::Linear),
         ]);
     }
@@ -58,13 +58,13 @@ pub fn add_title_and_tagline(comp: &mut Composition) {
     {
         let v = comp.layers.last_mut().unwrap();
         v.transform.position = Animatable::new_animated(vec![
-            Keyframe::new(81, [960.0, 520.0], InterpolationType::Linear),
-            Keyframe::new(106, [960.0, 420.0], bez_both(0.15, 0.65)),
+            Keyframe::new(69, [1040.0, 660.0], InterpolationType::Linear),
+            Keyframe::new(94, [1040.0, 744.0], bez_both(0.15, 0.65)),
         ]);
         v.transform.opacity = Animatable::new_animated(vec![
-            Keyframe::new(81, 0.0, InterpolationType::Linear),
-            Keyframe::new(106, 100.0, InterpolationType::Linear),
-            Keyframe::new(135, 100.0, InterpolationType::Linear),
+            Keyframe::new(69, 0.0, InterpolationType::Linear),
+            Keyframe::new(94, 100.0, InterpolationType::Linear),
+            Keyframe::new(125, 100.0, InterpolationType::Linear),
             Keyframe::new(150, 0.0, InterpolationType::Linear),
         ]);
     }
@@ -74,7 +74,7 @@ pub fn add_title_and_tagline(comp: &mut Composition) {
         "Line".into(),
         LayerType::Shape {
             shape_type: ShapeType::Ellipse {
-                width: Animatable::new_constant(600.0),
+                width: Animatable::new_constant(550.0),
                 height: Animatable::new_constant(2.0),
             },
             color: [0.9, 0.6, 0.1, 1.0],
@@ -88,11 +88,11 @@ pub fn add_title_and_tagline(comp: &mut Composition) {
     ));
     {
         let ln = comp.layers.last_mut().unwrap();
-        ln.transform.position = Animatable::new_constant([960.0, 590.0]);
+        ln.transform.position = Animatable::new_constant([960.0, 860.0]);
         ln.transform.opacity = Animatable::new_animated(vec![
-            Keyframe::new(102, 0.0, InterpolationType::Linear),
-            Keyframe::new(116, 100.0, InterpolationType::Linear),
-            Keyframe::new(135, 100.0, InterpolationType::Linear),
+            Keyframe::new(90, 0.0, InterpolationType::Linear),
+            Keyframe::new(104, 100.0, InterpolationType::Linear),
+            Keyframe::new(125, 100.0, InterpolationType::Linear),
             Keyframe::new(150, 0.0, InterpolationType::Linear),
         ]);
     }
@@ -102,8 +102,8 @@ pub fn add_title_and_tagline(comp: &mut Composition) {
         "Tagline".into(),
         LayerType::Text {
             text: "Motion Graphics & Compositing".into(),
-            font_size: 24,
-            color: [0.6; 4],
+            font_size: 36,
+            color: [0.92, 0.95, 1.0, 1.0],
             font_family: "SF Pro Display".into(),
             tracking: 3.0,
             leading: 1.2,
@@ -117,11 +117,11 @@ pub fn add_title_and_tagline(comp: &mut Composition) {
     ));
     {
         let tg = comp.layers.last_mut().unwrap();
-        tg.transform.position = Animatable::new_constant([960.0, 630.0]);
+        tg.transform.position = Animatable::new_constant([680.0, 904.0]);
         tg.transform.opacity = Animatable::new_animated(vec![
-            Keyframe::new(112, 0.0, InterpolationType::Linear),
+            Keyframe::new(100, 0.0, InterpolationType::Linear),
+            Keyframe::new(116, 100.0, InterpolationType::Linear),
             Keyframe::new(128, 100.0, InterpolationType::Linear),
-            Keyframe::new(138, 100.0, InterpolationType::Linear),
             Keyframe::new(150, 0.0, InterpolationType::Linear),
         ]);
     }

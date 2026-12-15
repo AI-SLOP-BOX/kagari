@@ -1,4 +1,4 @@
-pub(crate) type RenderKey = (u64, u64, u64, u32, u32, u32, (u32, u32));
+pub(crate) type RenderKey = (u64, u64, u64, u32, u32, u32, (u32, u32), bool, bool);
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub(crate) struct TextTextureKey {
     pub(crate) layer_id: String,

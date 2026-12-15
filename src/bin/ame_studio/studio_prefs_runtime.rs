@@ -5,210 +5,6 @@ use kagari_vfx::core::aegp_sdk_bridge::{
 };
 use std::collections::HashMap;
 
-pub(crate) struct ShortcutDef {
-    pub id: &'static str,
-    pub category: &'static str,
-    pub category_label: &'static str,
-    pub label: &'static str,
-    pub default_keys: &'static str,
-    pub ae_keys: &'static str,
-    pub action: &'static str,
-    pub editor_only: bool,
-}
-
-pub(crate) const SHORTCUT_DEFS: &[ShortcutDef] = &[
-    ShortcutDef {
-        id: "new_project",
-        category: "file",
-        category_label: "ファイル",
-        label: "新規プロジェクト",
-        default_keys: "Ctrl+N",
-        ae_keys: "Ctrl+Alt+N",
-        action: "new_project",
-        editor_only: false,
-    },
-    ShortcutDef {
-        id: "save_project",
-        category: "file",
-        category_label: "ファイル",
-        label: "プロジェクトを保存（編集画面）",
-        default_keys: "Ctrl+S",
-        ae_keys: "Ctrl+S",
-        action: "save_project",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "go_export",
-        category: "file",
-        category_label: "ファイル",
-        label: "書き出し画面を開く（編集画面）",
-        default_keys: "Ctrl+M",
-        ae_keys: "Ctrl+M",
-        action: "go_export",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "go_settings",
-        category: "file",
-        category_label: "ファイル",
-        label: "環境設定を開く / 閉じる",
-        default_keys: "Ctrl+,",
-        ae_keys: "Ctrl+Alt+;",
-        action: "go_settings",
-        editor_only: false,
-    },
-    ShortcutDef {
-        id: "exit_app",
-        category: "file",
-        category_label: "ファイル",
-        label: "Kagari を終了",
-        default_keys: "Ctrl+Q",
-        ae_keys: "Ctrl+Q",
-        action: "exit_app",
-        editor_only: false,
-    },
-    ShortcutDef {
-        id: "undo_project",
-        category: "edit",
-        category_label: "編集",
-        label: "元に戻す",
-        default_keys: "Ctrl+Z",
-        ae_keys: "Ctrl+Z",
-        action: "undo_project",
-        editor_only: false,
-    },
-    ShortcutDef {
-        id: "redo_project",
-        category: "edit",
-        category_label: "編集",
-        label: "やり直す",
-        default_keys: "Ctrl+Shift+Z",
-        ae_keys: "Ctrl+Shift+Z",
-        action: "redo_project",
-        editor_only: false,
-    },
-    ShortcutDef {
-        id: "redo_project_alt",
-        category: "edit",
-        category_label: "編集",
-        label: "やり直す（代替）",
-        default_keys: "Ctrl+Y",
-        ae_keys: "Ctrl+Y",
-        action: "redo_project",
-        editor_only: false,
-    },
-    ShortcutDef {
-        id: "duplicate_selected_layer",
-        category: "edit",
-        category_label: "編集",
-        label: "選択レイヤーを複製",
-        default_keys: "Ctrl+D",
-        ae_keys: "Ctrl+D",
-        action: "duplicate_selected_layer",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "split_selected_layer_at_playhead",
-        category: "edit",
-        category_label: "編集",
-        label: "再生位置でレイヤーを分割",
-        default_keys: "Ctrl+Shift+D",
-        ae_keys: "Ctrl+Shift+D",
-        action: "split_selected_layer_at_playhead",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "play_toggle",
-        category: "playback",
-        category_label: "再生",
-        label: "再生 / 停止（編集画面）",
-        default_keys: "Space",
-        ae_keys: "Space",
-        action: "play_toggle",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "previous_keyframe",
-        category: "timeline",
-        category_label: "タイムライン",
-        label: "前のキーフレームへ移動",
-        default_keys: "J",
-        ae_keys: "J",
-        action: "previous_keyframe",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "next_keyframe",
-        category: "timeline",
-        category_label: "タイムライン",
-        label: "次のキーフレームへ移動",
-        default_keys: "K",
-        ae_keys: "K",
-        action: "next_keyframe",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "set_playback_range_start",
-        category: "timeline",
-        category_label: "タイムライン",
-        label: "作業領域の開始を設定",
-        default_keys: "B",
-        ae_keys: "B",
-        action: "set_playback_range_start",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "set_playback_range_end",
-        category: "timeline",
-        category_label: "タイムライン",
-        label: "作業領域の終了を設定",
-        default_keys: "N",
-        ae_keys: "N",
-        action: "set_playback_range_end",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "layer_in_to_playhead",
-        category: "timeline",
-        category_label: "タイムライン",
-        label: "レイヤーの先頭を再生位置へ",
-        default_keys: "[",
-        ae_keys: "[",
-        action: "layer_in_to_playhead",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "layer_out_to_playhead",
-        category: "timeline",
-        category_label: "タイムライン",
-        label: "レイヤーの末尾を再生位置へ",
-        default_keys: "]",
-        ae_keys: "]",
-        action: "layer_out_to_playhead",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "reload_ame_ui",
-        category: "view",
-        category_label: "表示",
-        label: "UI / プレビューを再読み込み",
-        default_keys: "F5",
-        ae_keys: "F5",
-        action: "reload_ame_ui",
-        editor_only: true,
-    },
-    ShortcutDef {
-        id: "ease_selected_layer",
-        category: "tools",
-        category_label: "ツール",
-        label: "イージングを適用",
-        default_keys: "F9",
-        ae_keys: "F9",
-        action: "ease_selected_layer",
-        editor_only: true,
-    },
-];
-
 pub(crate) fn build_studio_theme(ui_theme: &str, ui_scale: &str, accent_hex: &str) -> Theme {
     let accent = parse_hex_color(accent_hex).unwrap_or_else(|| Color::from_rgb8(245, 140, 75));
     let (scale, density) = match ui_scale {
@@ -392,6 +188,64 @@ pub(crate) fn resolve_shortcut_keys(
     }
 }
 
+pub(crate) fn display_shortcut_keys(spec: &str) -> String {
+    let mut primary = false;
+    let mut alt = false;
+    let mut shift = false;
+    let mut key = String::new();
+    for raw_part in spec.split('+') {
+        let part = raw_part.trim();
+        match part.to_ascii_lowercase().as_str() {
+            "ctrl" | "cmd" | "⌘" | "meta" | "super" => primary = true,
+            "alt" | "option" | "⌥" => alt = true,
+            "shift" | "⇧" => shift = true,
+            "" => key = "+".to_owned(),
+            _ => key = part.to_owned(),
+        }
+    }
+
+    let mac = cfg!(target_os = "macos");
+    if mac {
+        let mut display = String::new();
+        if primary {
+            display.push('⌘');
+        }
+        if alt {
+            display.push('⌥');
+        }
+        if shift {
+            display.push('⇧');
+        }
+        display.push_str(&key);
+        return display;
+    }
+
+    let mut modifiers = Vec::new();
+    if primary {
+        modifiers.push("Ctrl");
+    }
+    if alt {
+        modifiers.push("Alt");
+    }
+    if shift {
+        modifiers.push("Shift");
+    }
+    if key == "+" {
+        let prefix = modifiers.join("+");
+        if prefix.is_empty() {
+            "+".to_owned()
+        } else {
+            prefix + "++"
+        }
+    } else if key.is_empty() {
+        modifiers.join("+")
+    } else if modifiers.is_empty() {
+        key
+    } else {
+        modifiers.join("+") + "+" + key.as_str()
+    }
+}
+
 pub(crate) fn action_has_custom_override(
     action: &str,
     preset: &str,
@@ -445,7 +299,11 @@ fn normalize_event_key(key: &str) -> String {
         "f9" | "named(f9)" => "f9".to_owned(),
         "arrowleft" | "named(arrowleft)" => "arrowleft".to_owned(),
         "arrowright" | "named(arrowright)" => "arrowright".to_owned(),
-        other => other.to_owned(),
+        other => other
+            .strip_prefix("named(")
+            .and_then(|key| key.strip_suffix(')'))
+            .unwrap_or(other)
+            .to_owned(),
     }
 }
 
@@ -580,6 +438,58 @@ mod tests {
             false,
         );
         assert_eq!(ae_new, Some("new_project"));
+    }
+
+    #[test]
+    fn named_editor_keys_match_configurable_shortcuts() {
+        assert_eq!(normalize_event_key("Named(Delete)"), "delete");
+        assert_eq!(normalize_event_key("Named(Home)"), "home");
+        assert_eq!(normalize_event_key("Named(PageUp)"), "pageup");
+        let modifiers = KeyModifiers {
+            alt: true,
+            shift: true,
+            ..KeyModifiers::default()
+        };
+        assert_eq!(
+            match_custom_shortcut_action("Named(Home)", modifiers, "custom", &HashMap::new(), true,),
+            Some("center_anchor_point")
+        );
+        assert_eq!(
+            match_custom_shortcut_action(
+                "Named(Delete)",
+                modifiers,
+                "custom",
+                &HashMap::new(),
+                true,
+            ),
+            Some("ripple_delete_layer")
+        );
+        assert_eq!(
+            match_custom_shortcut_action(
+                "p",
+                KeyModifiers {
+                    shift: true,
+                    ..KeyModifiers::default()
+                },
+                "custom",
+                &HashMap::new(),
+                true,
+            ),
+            Some("timeline_solo_prop_position")
+        );
+        assert_eq!(
+            match_custom_shortcut_action(
+                "9",
+                KeyModifiers {
+                    alt: true,
+                    ..KeyModifiers::default()
+                },
+                "custom",
+                &HashMap::from([("workspace_effects".to_owned(), "Alt+9".to_owned())]),
+                true,
+            ),
+            Some("workspace_effects")
+        );
     }
 
     #[test]

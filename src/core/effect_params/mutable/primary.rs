@@ -224,11 +224,12 @@ pub fn populate_primary_params<'a>(
             push!("Choke Amount", choke_amount, Scalar)
         }
         EffectType::ChromaKey {
+            screen_color,
             screen_gain,
             clip_black,
             clip_white,
-            ..
         } => {
+            push!("Screen Color", screen_color, Vec3);
             push!("Screen Gain", screen_gain, Scalar);
             push!("Clip Black", clip_black, Scalar);
             push!("Clip White", clip_white, Scalar);

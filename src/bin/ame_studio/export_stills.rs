@@ -210,7 +210,7 @@ impl KagariStudio {
                 return;
             }
         };
-        self.video_output_path = directory.to_string_lossy().into_owned();
+        self.begin_alternate_export(&directory);
         self.render_progress = 0;
         self.render_status = crate::ame_studio_rust_i18n::tr("PNG 連番を書き出しています…");
         self.render_events = Some(receiver);
@@ -379,7 +379,7 @@ impl KagariStudio {
                 return;
             }
         };
-        self.video_output_path = directory.to_string_lossy().into_owned();
+        self.begin_alternate_export(&directory);
         self.render_progress = 0;
         self.render_status = crate::ame_studio_rust_i18n::tr("EXR 連番を書き出しています…");
         self.render_events = Some(receiver);

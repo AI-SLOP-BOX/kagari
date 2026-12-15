@@ -180,18 +180,15 @@ impl KagariStudio {
                 true
             }
             ("batch_export_presets_run", _) => {
-                let comp = self.project_model.active_composition();
-                let out_dir = std::path::PathBuf::from(&self.project_dir);
-                let jobs = kagari_vfx::core::batch_export_presets::build_batch_export_jobs(
-                    comp,
-                    &out_dir,
-                    &[
-                        kagari_vfx::core::batch_export_presets::BatchExportPreset::WebMp416x9,
-                        kagari_vfx::core::batch_export_presets::BatchExportPreset::MasterProRes422,
-                        kagari_vfx::core::batch_export_presets::BatchExportPreset::ShortsVertical9x16,
-                    ],
-                );
-                self.save_status = format!("バッチ出力プリセット {} 件を準備しました", jobs.len());
+                self.prepare_batch_export();
+                true
+            }
+            ("batch_export_start", _) => {
+                self.start_batch_export();
+                true
+            }
+            ("batch_export_choose_directory", _) => {
+                self.choose_batch_export_directory();
                 true
             }
             ("beat_markers_from_audio", _) => {
@@ -281,7 +278,11 @@ impl KagariStudio {
             }
             ("apply_look_teal_orange", _)
             | ("apply_look_film_halation", _)
-            | ("apply_look_cyberpunk", _) => {
+            | ("apply_look_cyberpunk", _)
+            | ("apply_look_clean_commercial", _)
+            | ("apply_look_electric_arc", _)
+            | ("apply_look_analog_glitch", _)
+            | ("apply_look_dream_bloom", _) => {
                 if let Some(selected_id) = self.selected_layer_id.clone() {
                     let preset = match action_name {
                         "apply_look_teal_orange" => {
@@ -290,7 +291,19 @@ impl KagariStudio {
                         "apply_look_film_halation" => {
                             kagari_vfx::core::cinematic_looks::CinematicLookPreset::FilmHalation35mm
                         }
-                        _ => kagari_vfx::core::cinematic_looks::CinematicLookPreset::CyberpunkNeon,
+                        "apply_look_cyberpunk" => {
+                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::CyberpunkNeon
+                        }
+                        "apply_look_clean_commercial" => {
+                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::CleanCommercial
+                        }
+                        "apply_look_electric_arc" => {
+                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::ElectricArc
+                        }
+                        "apply_look_analog_glitch" => {
+                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::AnalogGlitch
+                        }
+                        _ => kagari_vfx::core::cinematic_looks::CinematicLookPreset::DreamBloom,
                     };
                     let comp_mut = self.project_model.active_composition_mut();
                     if let Some(layer) = comp_mut.layers.iter_mut().find(|l| l.id == selected_id) {
@@ -303,36 +316,50 @@ impl KagariStudio {
                 true
             }
             ("export_lufs_normalize_changed", Some(ActionValue::Checked(val))) => {
-                self.export_lufs_normalize = val;
+                if !self.export_in_progress() {
+                    self.export_lufs_normalize = val;
+                }
                 true
             }
             ("export_auto_ducking_changed", Some(ActionValue::Checked(val))) => {
-                self.export_auto_ducking = val;
+                if !self.export_in_progress() {
+                    self.export_auto_ducking = val;
+                }
                 true
             }
             ("export_preset_youtube_4k", _) => {
-                self.video_export_codec_idx = 0;
-                self.video_export_quality = 92;
-                self.export_lufs_normalize = true;
-                self.save_status = "YouTube 4K (-14 LUFS) プリセットを適用".to_owned();
+                if !self.export_in_progress() {
+                    self.set_video_export_codec("H.264 · MP4");
+                    self.video_export_quality = 92;
+                    self.export_lufs_normalize = true;
+                    self.render_status =
+                        crate::ame_studio_rust_i18n::tr("書き出しプリセットを適用しました。");
+                }
                 true
             }
             ("export_preset_master_prores", _) => {
-                // 2 = ProRes 422 (3 = ProRes 4444); the setter also fixes
-                // the output extension to .mov.
-                self.set_video_export_codec("ProRes 422 · MOV");
-                self.export_lufs_normalize = true;
-                self.save_status = "ProRes 422 完パケ (-24 LKFS) プリセットを適用".to_owned();
+                if !self.export_in_progress() {
+                    self.set_video_export_codec("ProRes 422 · MOV");
+                    self.export_lufs_normalize = true;
+                    self.render_status =
+                        crate::ame_studio_rust_i18n::tr("書き出しプリセットを適用しました。");
+                }
                 true
             }
             ("export_preset_shorts_9x16", _) => {
-                self.video_export_codec_idx = 0;
-                self.video_export_quality = 90;
-                self.export_lufs_normalize = true;
-                self.save_status = "縦型 Shorts 9:16 (-14 LUFS) プリセットを適用".to_owned();
+                if !self.export_in_progress() {
+                    self.set_video_export_codec("H.264 · MP4");
+                    self.video_export_quality = 90;
+                    self.export_lufs_normalize = true;
+                    self.render_status =
+                        crate::ame_studio_rust_i18n::tr("書き出しプリセットを適用しました。");
+                }
                 true
             }
             ("smart_reframe_9x16", _) | ("smart_reframe_1x1", _) | ("smart_reframe_4x5", _) => {
+                if self.export_in_progress() {
+                    return true;
+                }
                 use kagari_vfx::core::smart_reframe::{
                     apply_smart_reframe_to_composition, ReframeTargetAspect,
                 };
@@ -343,7 +370,10 @@ impl KagariStudio {
                 };
                 let comp_mut = self.project_model.active_composition_mut();
                 let kfs = apply_smart_reframe_to_composition(comp_mut, aspect);
-                self.save_status = format!("スマート {label} リフレーム完了 ({kfs} キーフレーム)");
+                self.render_status = crate::ame_studio_rust_i18n::trf(
+                    "画角変換 {}（{} キーフレーム）",
+                    &[label, &kfs.to_string()],
+                );
                 self.mark_project_changed();
                 true
             }

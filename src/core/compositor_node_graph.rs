@@ -17,6 +17,8 @@ use crate::core::saber_fx_gpu::{render_saber_gpu, SaberParams};
 #[cfg(feature = "wgpu")]
 use crate::core::sapphire_fx_gpu::{apply_sapphire_optical_gpu, SapphireOpticalParams};
 
+mod plan;
+
 pub type NodeId = u64;
 
 /// Linear HDR `RGBA32F` + optional scalar `Z` depth buffer flowing between nodes.
@@ -223,14 +225,18 @@ impl CompositorNodeGraph {
         let order = self.topological_order()?;
         let mut results: HashMap<NodeId, FrameBufferF32> = HashMap::new();
 
+        let mut plan = plan::Plan::new(&self.edges, output_node, &order);
         for id in order {
+            if !plan.needed(id) {
+                continue;
+            }
             let node = self
                 .nodes
                 .get(&id)
                 .ok_or_else(|| format!("missing node {id}"))?;
             let mut slot0: Option<&FrameBufferF32> = None;
             let mut slot1: Option<&FrameBufferF32> = None;
-            for e in self.edges.iter().filter(|e| e.to == id) {
+            for e in plan.inputs(id) {
                 let buf = results
                     .get(&e.from)
                     .ok_or_else(|| format!("missing upstream result from node {}", e.from))?;
@@ -468,6 +474,7 @@ impl CompositorNodeGraph {
                     .cloned()
                     .ok_or_else(|| format!("MediaOut {id} missing input"))?,
             };
+            plan.release(id, &mut results);
             results.insert(id, out);
         }
 

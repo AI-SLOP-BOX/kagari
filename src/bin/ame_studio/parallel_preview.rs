@@ -21,6 +21,11 @@ pub(crate) fn prefetch_active_video_layers_parallel(
             if *frame_count == 0 || frames_dir.is_empty() {
                 continue;
             }
+            // On-demand streams have no frame files. The renderer chooses
+            // their decode resolution after evaluating the layer transform.
+            if kagari_vfx::core::video_decode::ondemand_dimensions(frames_dir).is_some() {
+                continue;
+            }
             let dir = std::path::Path::new(frames_dir);
             for lookahead in 0..=2u32 {
                 let target_f = frame.saturating_add(lookahead);
@@ -52,6 +57,9 @@ pub(crate) fn prefetch_active_video_layers_parallel(
     if frame_paths.is_empty() {
         return;
     }
+
+    frame_paths.sort_unstable();
+    frame_paths.dedup();
 
     // Touch OS page cache and pre-warm decoded image cache in parallel across active 4K layers.
     frame_paths.par_iter().for_each(|path| {

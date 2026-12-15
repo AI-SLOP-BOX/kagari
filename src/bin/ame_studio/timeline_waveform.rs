@@ -49,13 +49,13 @@ pub(crate) fn draw_timeline_waveform(
         let source_frame = match &layer.layer_type {
             LayerType::Video { .. } => {
                 f64::from(kagari_vfx::core::timeline::video_sequence_frame_at_rate(
-                    layer.remap_frame_f32(comp_frame.round() as u32),
+                    layer.remap_frame_at_time(comp_frame as f32),
                     video_speed,
                     video_fps.unwrap_or(fps) as f32,
                     fps as u32,
                 ))
             }
-            _ => comp_frame - f64::from(layer.in_frame),
+            _ => layer.audio_source_frame(comp_frame as f32),
         };
         let source_fps = video_fps.unwrap_or(fps);
         let seconds = source_frame / source_fps;

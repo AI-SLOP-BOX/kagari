@@ -186,6 +186,50 @@ impl FontRasterizer {
         "Helvetica".to_string()
     }
 
+    /// Select one face for a complete run so layout, cursor positions, outlines
+    /// and animated glyphs all use the same advances and kerning.
+    pub fn resolve_text_family(&self, family: &str, text: &str) -> String {
+        let primary = self.resolve_family(family);
+        if primary == "Noto Sans JP" || text.is_ascii() {
+            return primary;
+        }
+        let Some(font) = self.fonts.get(&primary).and_then(|data| parse_font(data)) else {
+            return primary;
+        };
+        let missing = |ch: char| !ch.is_control() && font.glyph_id(ch).0 == 0;
+        if !text.chars().any(missing) {
+            return primary;
+        }
+        if let Some(fallback) = self
+            .fonts
+            .get("Noto Sans JP")
+            .and_then(|data| parse_font(data))
+        {
+            // Don't lose supported symbols when a third script is present.
+            let mut improves = false;
+            for ch in text.chars().filter(|ch| !ch.is_control()) {
+                let supported = fallback.glyph_id(ch).0 != 0;
+                if !supported && !missing(ch) {
+                    return primary;
+                }
+                improves |= supported && missing(ch);
+            }
+            if improves {
+                return "Noto Sans JP".to_owned();
+            }
+        }
+        primary
+    }
+
+    pub(super) fn load_bundled_fallbacks(&mut self) {
+        if !self.has_font("Noto Sans JP") {
+            self.load_font(
+                "Noto Sans JP",
+                include_bytes!("../../../assets/fonts/NotoSansJP-Regular.otf").to_vec(),
+            );
+        }
+    }
+
     /// Sorted list of successfully loaded font families.
     pub fn available_families(&self) -> Vec<String> {
         let mut names: Vec<String> = self.fonts.keys().cloned().collect();
@@ -200,6 +244,7 @@ impl FontRasterizer {
 
     /// Try to load every plausible system font family (best effort).
     pub fn load_all_system_fonts(&mut self) {
+        self.load_bundled_fallbacks();
         let discovered = Self::discover_system_fonts();
         for (name, path) in discovered {
             if self.fonts.len() >= MAX_LOADED_FONT_COUNT {
@@ -313,6 +358,37 @@ impl FontRasterizer {
             cache.entries.insert(key, glyph.clone());
         }
         Some(glyph)
+    }
+
+    /// Center-to-center distances from the first glyph, in composition pixels.
+    /// Only measure advances here: constructing outlines for every glyph just
+    /// to compute spacing would defeat the bitmap cache.
+    pub(crate) fn path_glyph_offsets(
+        &self,
+        family: &str,
+        text: &str,
+        size: f32,
+        tracking: f32,
+    ) -> Option<Vec<f32>> {
+        if !tracking.is_finite() || !(0.1..=8192.).contains(&size) || text.chars().count() > 100_000
+        {
+            return None;
+        }
+        let font = parse_font(self.fonts.get(family)?)?;
+        let scaled = font.as_scaled(PxScale::from(size));
+        let mut ids = text.chars().map(|ch| font.glyph_id(ch)).peekable();
+        let mut offsets = Vec::new();
+        let mut cursor = 0.;
+        while let Some(id) = ids.next() {
+            offsets.push(cursor);
+            if let Some(&next) = ids.peek() {
+                let distance = (scaled.h_advance(id) + scaled.h_advance(next)) * 0.5
+                    + scaled.kern(id, next)
+                    + tracking;
+                cursor += distance.max(0.);
+            }
+        }
+        Some(offsets)
     }
 
     /// Extract scaled vector outlines and horizontal metrics for a text run.
@@ -662,7 +738,7 @@ impl FontRasterizer {
     ) -> (f32, Vec<(usize, f32)>) {
         let size = font_size.clamp(1.0, 8192.0);
         let line_height = size * leading.clamp(0.4, 10.0);
-        let resolved = self.resolve_family(family_name);
+        let resolved = self.resolve_text_family(family_name, text);
         let parsed = self
             .fonts
             .get(&resolved)

@@ -13,6 +13,20 @@ impl KagariStudio {
         let lower_key = key.to_ascii_lowercase();
         let key_str = lower_key.as_str();
         let is_escape = matches!(key_str, "escape" | "named(escape)");
+        if self.workspace_picker_open && is_escape {
+            self.workspace_picker_open = false;
+            self.sync_bindings_logged();
+            return true;
+        }
+        if self.command_palette_open {
+            if is_escape || (modifiers.is_primary() && key_str == "k") {
+                self.command_palette_open = false;
+                self.sync_bindings_logged();
+                return true;
+            }
+            // Typing in the search overlay must not trigger editor tools.
+            return false;
+        }
         let can_edit = self.screen == Screen::Editor
             && !self.captures_keyboard_input()
             && !self.viewport_text_editing;
@@ -30,16 +44,18 @@ impl KagariStudio {
         let action = if let Some(custom_act) = custom_action {
             Some(custom_act)
         } else if !modifiers.alt && !modifiers.shift && is_escape {
-            if self.exit_confirm_open {
-                Some("cancel_exit_app")
+            if self.settings_open {
+                Some("close_settings")
             } else if self.project_switch_confirm_open {
                 Some("cancel_project_switch")
             } else if self.composition_remove_confirm_open {
                 Some("composition_remove_cancel")
             } else if self.layer_remove_confirm_open {
                 Some("cancel_remove_selected_layer")
-            } else if self.settings_open {
-                Some("close_settings")
+            } else if self.exit_confirm_open {
+                Some("cancel_exit_app")
+            } else if self.screen == Screen::Projects {
+                Some("project_clear_selection")
             } else if can_edit {
                 self.clear_editor_selection();
                 needs_redraw = true;
@@ -90,7 +106,6 @@ impl KagariStudio {
                 "delete" | "backspace" | "named(delete)" | "named(backspace)" => {
                     Some("project_remove_selected")
                 }
-                "escape" | "named(escape)" => Some("project_clear_selection"),
                 _ => None,
             }
         } else if self.screen == Screen::Editor && !modifiers.alt && !modifiers.shift {

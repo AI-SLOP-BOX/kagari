@@ -344,8 +344,13 @@ impl KagariStudio {
                     let normalized = f64::from(((value - min) / span).clamp(0.0, 1.0));
                     Value::Record(std::collections::BTreeMap::from([
                         ("id".to_owned(), Value::String(id.to_owned())),
+                        ("choice_kind".to_owned(), Value::String(String::new())),
                         ("label".to_owned(), Value::String(label.to_owned())),
                         ("value".to_owned(), Value::String(format!("{value:.2}"))),
+                        (
+                            "value_label".to_owned(),
+                            Value::String(format!("{value:.2}")),
+                        ),
                         ("unit".to_owned(), Value::String(unit.to_owned())),
                         ("normalized".to_owned(), Value::Float(normalized)),
                         ("is_numeric".to_owned(), Value::Bool(true)),

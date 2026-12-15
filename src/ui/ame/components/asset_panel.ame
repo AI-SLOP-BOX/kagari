@@ -27,8 +27,10 @@ component ProjectAssetPanel() {
     Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
       HStack(spacing: 5, align_items: center) {
         Icon("folder_open", 14)
-        If(asset_folder_has_parent) { Text("{t.proj_assets_title} / {asset_folder_name}", size: 14).weight(semibold) } else { Text("{t.proj_assets_title}", size: 14).weight(semibold) }
-        If(asset_folder_has_parent) { IconButton("arrow_up", action: leave_project_asset_folder, tone: ghost, size: small).tooltip("Up One Folder") }
+        If(project_assets_missing_only) { Text("{t.missing_assets_only}", size: 14).weight(semibold) } else {
+          If(asset_folder_has_parent) { Text("{t.proj_assets_title} / {asset_folder_name}", size: 14).weight(semibold) } else { Text("{t.proj_assets_title}", size: 14).weight(semibold) }
+        }
+        If(asset_folder_has_parent && !project_assets_missing_only) { IconButton("arrow_up", action: leave_project_asset_folder, tone: ghost, size: small).a11y_label("{t.ap_parent_folder}").tooltip("{t.ap_parent_folder}") }
         Spacer
       }
     }
@@ -45,16 +47,18 @@ component ProjectAssetPanel() {
         Option("type", "{t.opt_type}")
       }
       If(project_asset_grid_mode) { Button("{t.view_list}", action: toggle_project_asset_view_mode, tone: secondary, size: small) } else { Button("{t.view_grid}", action: toggle_project_asset_view_mode, tone: secondary, size: small) }
+      If(project_assets_missing_only) { Button("{t.missing_assets_only}", action: toggle_project_assets_missing_only, tone: primary, size: small) } else { Button("{t.missing_assets_only}", action: toggle_project_assets_missing_only, tone: ghost, size: small) }
     }
     HStack(spacing: 4) {
       Grow(1) { TextField(project_asset_search, "{t.scene_search_ph}", action: project_asset_search_changed) }
       If(project_asset_search != "") {
         HStack(spacing: 4, align_items: center) {
           Button("{t.sp_clear_search}", action: clear_project_asset_search, tone: ghost, size: small)
-          If(project_asset_search_all_folders) { Button("{t.ap_all_folders}", action: project_asset_search_all_folders, tone: primary, size: small) } else { Button("{t.ap_all_folders}", action: project_asset_search_all_folders, tone: ghost, size: small) }
+          If(!project_assets_missing_only) { If(project_asset_search_all_folders) { Button("{t.ap_all_folders}", action: project_asset_search_all_folders, tone: primary, size: small) } else { Button("{t.ap_all_folders}", action: project_asset_search_all_folders, tone: ghost, size: small) } }
         }
       }
     }
+    If(project_assets_missing_only && asset_status_notice) { Caption("{asset_status_display}") }
     If(has_selected_project_asset) {
       HStack(spacing: 5, align_items: center) {
         Caption("{t.selected_asset_name}")
@@ -63,12 +67,13 @@ component ProjectAssetPanel() {
       If(selected_project_asset_is_image) {
         HStack(spacing: 5, align_items: center) {
           Caption("{t.place_size_lbl}")
-          Button("{t.fit_all_btn}", action: place_project_asset_fit, tone: ghost, size: small)
-          Button("{t.fill_frame_btn}", action: place_project_asset_fill, tone: ghost, size: small)
+          Button("{t.fit_all_btn}", action: place_project_asset_fit, tone: ghost, size: small).tooltip("{t.ap_fit_image_tip}")
+          Button("{t.fill_frame_btn}", action: place_project_asset_fill, tone: ghost, size: small).tooltip("{t.ap_fill_image_tip}")
         }
       }
       If(selected_project_asset_can_move_here) { HStack(spacing: 5, align_items: center) { Spacer Button("{t.move_to_folder}", action: move_selected_project_asset_here, tone: primary, size: small) } }
-      Caption("{selected_project_asset_details}")
+      Caption("{selected_project_asset_details}").tooltip("{selected_project_asset_details}")
+      If(selected_project_asset_missing) { Button("{t.relink}", action: relink_selected_project_asset, tone: primary, size: small) }
     }
     If(has_project_assets) {
       If(project_asset_grid_mode) {
@@ -76,8 +81,10 @@ component ProjectAssetPanel() {
           Canvas("kagari.asset_grid").frame(height: 180)
         }
       } else {
-        VirtualList(project_assets, asset, key: id, height: 150, row_height: 76, overscan: 5, variable_height: true) {
-            HStack(spacing: 5, align_items: center) {
+        ForEach(project_assets, asset, key: id, height: 180, row_height: 92, overscan: 3) {
+          Surface(padding: 2, spacing: 0, radius: 4, border: false, background: "#171c25") {
+            VStack(spacing: 1) {
+              HStack(spacing: 5, align_items: center) {
               If(asset.is_folder) { Icon("folder", 13) } else {
                 If(asset.kind == "動画" || asset.kind == "画像") { Icon("film", 13) } else {
                   If(asset.kind == "音声") { Icon("music", 13) } else {
@@ -91,34 +98,41 @@ component ProjectAssetPanel() {
               }
               If(asset.is_folder) {
                 HStack(spacing: 4, align_items: center) {
-                  IconButton("chevron_right", action: enter_project_asset_folder, tone: ghost, size: small)
+                  IconButton("chevron_right", action: enter_project_asset_folder, tone: ghost, size: small).a11y_label("{t.ap_open_folder}").tooltip("{t.ap_open_folder}")
                   If(asset.selected) { Button("{t.selected_now}", action: select_project_asset_folder, tone: primary, size: small) } else { Button("{t.ap_select}", action: select_project_asset_folder, tone: ghost, size: small) }
                   MinWidth(80) { MaxWidth(180) { TextField(asset.name, "{t.folder_name_ph}", action: rename_project_asset) } }
                 }
               } else { If(asset.is_composition) {
                 HStack(spacing: 4, align_items: center) {
-                  If(asset.selected) { Button("{asset.name}", action: select_project_asset, tone: primary, size: small) } else { Button("{asset.name}", action: select_project_asset, tone: ghost, size: small) }
+                  Grow(1) { If(asset.selected) { Button("{asset.name}", action: select_project_asset, tone: primary, size: small).tooltip("{asset.name}") } else { Button("{asset.name}", action: select_project_asset, tone: ghost, size: small).tooltip("{asset.name}") } }
                   Button("{t.btn_open}", action: open_project_composition, tone: secondary, size: small)
                 }
               } else {
-                If(asset.selected) { Button("{asset.name}", action: select_project_asset, tone: primary, size: small) } else { Button("{asset.name}", action: select_project_asset, tone: ghost, size: small) }
-                Caption("{asset.kind_label}")
+                Grow(1) {
+                  VStack(spacing: 1) {
+                    MaxWidth(128) { If(asset.selected) { Button("{asset.name}", action: select_project_asset, tone: primary, size: small).tooltip("{asset.name}") } else { Button("{asset.name}", action: select_project_asset, tone: ghost, size: small).tooltip("{asset.name}") } }
+                    Caption("{asset.kind_label}")
+                  }
+                }
               } }
-              Spacer
-              If(!asset.is_folder) { If(asset.placeable) { Button("{t.ap_place}", action: place_project_asset, tone: primary, size: small) } }
+              If(!asset.is_folder) { If(asset.placeable) { Button("{t.ap_place}", action: place_project_asset, tone: primary, size: small).tooltip("{t.ap_place_tip}") } }
               If(asset.missing) { Button("{t.relink}", action: relink_project_asset, tone: ghost, size: small) }
-              If(asset.removable) { Button("{t.ap_unregister}", action: remove_project_asset, tone: ghost, size: small) }
+              If(asset.removable) { Button("{t.ap_unregister}", action: remove_project_asset, tone: ghost, size: small).tooltip("{t.ap_unregister_tip}") }
+              }
+              If((project_assets_missing_only || (project_asset_search_all_folders && project_asset_search != "")) && asset.parent_path != "") { Caption("{t.ap_saved}: {asset.parent_path}").tooltip("{asset.parent_path}") }
+              If(!asset.is_folder) {
+                HStack(spacing: 4) {
+                  Grow(1) { If(!asset.missing) { Caption("{asset.source}").tooltip("{asset.source}") } else { Caption("{t.missing_asset_pre}{asset.source}").tooltip("{asset.source}") } }
+                  If(asset.usage_count != "0") { Caption("{asset.usage_count}{t.usage_layers_suffix}") }
+                }
+              }
             }
-            If(project_asset_search_all_folders && project_asset_search != "" && asset.parent_path != "") { Caption("{t.ap_saved}: {asset.parent_path}") }
-            If(!asset.is_folder) {
-              If(!asset.missing) { Caption("{asset.source}") } else { Caption("{t.missing_asset_pre}{asset.source}") }
-              If(asset.usage_count != "0") { Caption("{asset.usage_count}{t.usage_layers_suffix}") }
-            }
+          }
         }
       }
     } else {
       If(project_asset_search != "") { Caption("{t.no_assets_match}") } else {
-        If(asset_folder_has_parent) { Caption("{t.folder_empty}") } else { Caption("{t.no_project_assets}") }
+        If(project_assets_missing_only) { Caption("{t.no_missing_assets}") } else { If(asset_folder_has_parent) { Caption("{t.folder_empty}") } else { Caption("{t.no_project_assets}") } }
       }
     }
   } }
@@ -150,8 +164,12 @@ component AssetPreviewPanel() {
     }
     Caption("{selected_project_asset_preview_status}")
     If(ui_locale != "" && has_selected_project_asset) {
-      Wrap(item_spacing: 4, line_spacing: 4) {
-        Button("{t.insert_at_playhead}", action: place_selected_project_asset_at_playhead, tone: secondary, size: small)
+      If(selected_project_asset_missing) {
+        Button("{t.relink}", action: relink_selected_project_asset, tone: primary, size: small)
+      } else {
+        If(selected_project_asset_placeable) {
+          Button("{t.insert_at_playhead}", action: place_selected_project_asset_at_playhead, tone: secondary, size: small)
+        }
       }
     }
   } }

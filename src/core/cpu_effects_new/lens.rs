@@ -90,36 +90,31 @@ pub fn apply_vignette(
     if !super::valid_rgba_dimensions(pixels, width, height) {
         return;
     }
-    let cx = width as f32 * 0.5;
-    let cy = height as f32 * 0.5;
-    let aspect = width as f32 / height as f32;
-    let cancel_flag = super::render_cancel_flag();
-
-    pixels.par_chunks_mut(4).enumerate().for_each(|(i, chunk)| {
-        if i.is_multiple_of(4096) && super::cancellation_requested(&cancel_flag) {
-            return;
-        }
-        if chunk.len() < 4 {
-            return;
-        }
-        let px = (i as u32) % width;
-        let py = (i as u32) / width;
-        let dx = (px as f32 - cx) / cx;
-        let dy = (py as f32 - cy) / cy;
-        let rx = dx * aspect;
-        let ry = dy;
-        let norm_dist = ((rx * rx + ry * ry).powf(roundness.clamp(0.1, 10.0) * 0.5)).min(1.0);
-        // feather: 0.0=hard edge (vignette only at border), 1.0=very soft (vignette reaches center)
-        let soft_start = (1.0 - feather.clamp(0.0, 1.0)).max(0.001);
-        let vignette = ((norm_dist - soft_start) / (1.0 - soft_start)).clamp(0.0, 1.0);
-        let factor = vignette * intensity;
-
-        for ch in 0..3 {
-            let orig = chunk[ch] as f32 / 255.0;
-            let blended = orig * (1.0 - factor) + color[ch] * factor;
-            chunk[ch] = (blended.clamp(0.0, 1.0) * 255.0) as u8;
-        }
-    });
+    let intensity = intensity.clamp(0.0, 1.0);
+    if intensity == 0.0 {
+        return;
+    }
+    let power = roundness.clamp(0.1, 10.0) * 0.5;
+    let soft_start = (1.0 - feather.clamp(0.0, 1.0)).clamp(0.001, 0.9999);
+    let cancel = super::render_cancel_flag();
+    pixels
+        .par_chunks_exact_mut(width as usize * 4)
+        .enumerate()
+        .for_each(|(y, row)| {
+            if super::cancellation_requested(&cancel) {
+                return;
+            }
+            let dy = (2.0 * y as f32 + 1.0 - height as f32) / height as f32;
+            for (x, pixel) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                let dx = (2.0 * x as f32 + 1.0 - width as f32) / height as f32;
+                let dist = (dx * dx + dy * dy).powf(power);
+                let factor = ((dist - soft_start) / (1.0 - soft_start)).clamp(0.0, 1.0) * intensity;
+                for ch in 0..3 {
+                    let orig = pixel[ch] as f32;
+                    pixel[ch] = (orig + (color[ch] * 255.0 - orig) * factor).round() as u8;
+                }
+            }
+        });
 }
 
 fn pcg_hash(input: u32) -> u32 {

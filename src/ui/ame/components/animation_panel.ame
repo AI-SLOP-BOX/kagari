@@ -1,4 +1,5 @@
 component AnimationPanel() {
+  If(ui_locale != "") {
   Padding(4) { VStack(spacing: 5) {
     Surface(padding: 5, spacing: 0, radius: 5, border: false, background: "#14181f") {
       Wrap(item_spacing: 4, line_spacing: 4) {
@@ -31,7 +32,8 @@ component AnimationPanel() {
           }
         } else {
           If(selected_layer_locked) { Caption("{t.layer_locked_msg}") } else {
-          Caption("{t.an_pick_layer}")
+            Caption("{t.an_pick_layer}")
+            If(narrow) { Button("{t.an_open_scene_workspace}", action: workspace_scene, tone: secondary, size: small) }
           }
         }
       }
@@ -42,7 +44,12 @@ component AnimationPanel() {
           HStack(spacing: 5, align_items: center) {
             Caption("{t.anim_presets}")
             Spacer
-            MaxWidth(180) { TextField(animation_preset_search, "{t.preset_search_ph}", action: animation_preset_search_changed) }
+            MaxWidth(210) {
+              HStack(spacing: 3) {
+                Grow(1) { TextField(animation_preset_search, "{t.preset_search_ph}", action: animation_preset_search_changed) }
+                If(animation_preset_search != "") { IconButton("close", action: animation_preset_search_clear, tone: ghost, size: small).a11y_label("{t.sp_clear_search}").tooltip("{t.sp_clear_search}") }
+              }
+            }
           }
           If(has_animation_preset_items) {
             HorizontalScrollView(720) {
@@ -66,15 +73,17 @@ component AnimationPanel() {
           Button("{t.easy_ease_all}", action: ease_selected_layer, tone: ghost, size: small)
           If(motion_sketch_armed) { Button("{t.sketch_recording}", action: toggle_motion_sketch, tone: primary, size: small) } else { Button("{t.motion_sketch}", action: toggle_motion_sketch, tone: ghost, size: small) }
           If(timeline_view_graph) { Button("{t.graph_active}", action: timeline_view_graph, tone: primary, size: small) } else { Button("{t.open_graph}", action: timeline_view_graph, tone: ghost, size: small) }
-          Button("-1F", action: shift_layer_keyframes_left_1f, tone: ghost, size: small).tooltip("Shift Layer Keyframes -1F")
-          Button("+1F", action: shift_layer_keyframes_right_1f, tone: ghost, size: small).tooltip("Shift Layer Keyframes +1F")
-          Button("×0.5", action: scale_layer_keyframes_half, tone: ghost, size: small).tooltip("Scale Keyframe Timing 0.5x")
-          Button("×2", action: scale_layer_keyframes_double, tone: ghost, size: small).tooltip("Scale Keyframe Timing 2x")
-          Button("Rev", action: reverse_layer_keyframes, tone: ghost, size: small).tooltip("Reverse Layer Keyframes")
-          Button("Bake", action: bake_expression_to_keyframes, tone: ghost, size: small).tooltip("Bake Expressions to Keyframes")
+          Button("-1F", action: shift_layer_keyframes_left_1f, tone: ghost, size: small).tooltip("{t.tt_shift_layer_keyframes_1f}")
+          Button("+1F", action: shift_layer_keyframes_right_1f, tone: ghost, size: small).tooltip("{t.tt_shift_layer_keyframes_plus_1f}")
+          Button("×0.5", action: scale_layer_keyframes_half, tone: ghost, size: small).tooltip("{t.tt_scale_keyframe_timing_0_5x}")
+          Button("×2", action: scale_layer_keyframes_double, tone: ghost, size: small).tooltip("{t.tt_scale_keyframe_timing_2x}")
+          Button("Rev", action: reverse_layer_keyframes, tone: ghost, size: small).tooltip("{t.tt_reverse_layer_keyframes}")
+          Button("{t.anim_bake_keys}", action: bake_expression_to_keyframes, tone: ghost, size: small).tooltip("{t.tt_bake_expressions_to_keyframes}")
           Caption("{t.an_pick_hint}")
         }
       }
     }
   } }
+
+  }
 }

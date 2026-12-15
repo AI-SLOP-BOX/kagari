@@ -11,6 +11,15 @@ pub fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => path.to_path_buf(),
         Err(error) => return Err(error),
     };
+    write_staged(&target, contents, false)
+}
+
+/// Publish a complete new file, rejecting collisions including dangling symlinks.
+pub fn create_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
+    write_staged(path, contents, true)
+}
+
+fn write_staged(target: &Path, contents: &[u8], create_only: bool) -> io::Result<()> {
     let parent = target
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -44,14 +53,21 @@ pub fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
             // Keep the staging file private under the process umask while its
             // contents are incomplete. Apply the destination mode only once
             // all bytes have been written, immediately before syncing it.
-            match std::fs::metadata(&target) {
-                Ok(metadata) => file.set_permissions(metadata.permissions())?,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                Err(error) => return Err(error),
+            if !create_only {
+                match std::fs::metadata(target) {
+                    Ok(metadata) => file.set_permissions(metadata.permissions())?,
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(error),
+                }
             }
             file.sync_all()?;
             drop(file);
-            replace_file(&temporary, &target)?;
+            if create_only {
+                crate::core::ffmpeg_export::publish_file_no_replace(&temporary, target)?;
+                let _ = std::fs::remove_file(&temporary);
+            } else {
+                replace_file(&temporary, target)?;
+            }
             if let Ok(directory) = std::fs::File::open(parent) {
                 let _ = directory.sync_all();
             }

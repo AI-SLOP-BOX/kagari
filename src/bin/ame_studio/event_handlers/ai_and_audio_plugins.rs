@@ -229,36 +229,7 @@ impl KagariStudio {
                 true
             }
             "export_color_wheel_cube_lut" => {
-                let params = self
-                    .compositor_graph
-                    .nodes
-                    .values()
-                    .find_map(|n| match n.kind {
-                        kagari_vfx::core::compositor_node_graph::NodeKind::ColorWheelGrade(p) => {
-                            Some(p)
-                        }
-                        _ => None,
-                    })
-                    .unwrap_or_default();
-                let title = if self.project_name.trim().is_empty() {
-                    "Kagari Look"
-                } else {
-                    self.project_name.trim()
-                };
-                let cube = kagari_vfx::core::color_qualifier_lut::export_color_wheel_to_cube_lut(
-                    &params, 33, title,
-                );
-                let out_path = std::env::temp_dir().join("kagari_grade_33.cube");
-                match std::fs::write(&out_path, cube) {
-                    Ok(()) => {
-                        self.node_graph_status =
-                            format!("3D LUT書き出し完了: {}", out_path.display());
-                    }
-                    Err(err) => {
-                        self.node_graph_status = format!("3D LUT書き出し失敗: {err}");
-                    }
-                }
-                self.sync_bindings_logged();
+                self.export_color_wheel_cube_lut();
                 true
             }
             "auto_sync_audio_layers" => {

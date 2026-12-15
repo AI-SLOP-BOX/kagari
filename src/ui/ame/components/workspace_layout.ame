@@ -7,7 +7,7 @@ component DefaultLeftDock() {
           Grow(1) { If(dock_left_is_project) { Button("{t.dock_pj}", action: dock_left_project, tone: primary, size: small) } else { Button("{t.dock_pj}", action: dock_left_project, tone: ghost, size: small) } }
           Grow(1) { If(dock_left_is_scene) { Button("{t.dock_scene}", action: dock_left_scene, tone: primary, size: small) } else { Button("{t.dock_scene}", action: dock_left_scene, tone: ghost, size: small) } }
           Grow(1) { If(dock_left_is_assets) { Button("{t.dock_asset}", action: dock_left_assets, tone: primary, size: small) } else { Button("{t.dock_asset}", action: dock_left_assets, tone: ghost, size: small) } }
-          Button("⇄", action: dock_toggle_swap_sides, tone: ghost, size: small)
+          Button("⇄", action: dock_toggle_swap_sides, tone: ghost, size: small).a11y_label("{t.cmd_dock_swap}").tooltip("{t.cmd_dock_swap}")
         }
       }
       If(dock_left_is_scene) {
@@ -16,8 +16,8 @@ component DefaultLeftDock() {
         If(dock_left_is_assets) {
           Grow(1) { ScrollView(760) { ProjectAssetBrowser() } }
         } else {
-          ScrollView(420) { ProjectPanel() }.relative_frame(height: 0.48, min_height: 220, max_height: 440)
-          Grow(1) { ScrollView(520) { ProjectAssetBrowser() } }
+          ScrollView(380) { ProjectPanel() }.relative_frame(height: 0.48, min_height: 220, max_height: 380)
+          Grow(1) { ScrollView(440) { ProjectAssetBrowser() } }
         }
       }
     }
@@ -39,7 +39,7 @@ component DefaultRightDock() {
         }
       }
       If(dock_right_is_effects) {
-        Grow(1) { ScrollView(760) { EffectPanel() } }
+        Grow(1) { ScrollView(760) { EffectPanel(show_guidance: true) } }
       } else {
         If(dock_right_is_color) {
           Grow(1) { ScrollView(760) { ColorWorkspacePanel() } }
@@ -59,440 +59,435 @@ component DefaultRightDock() {
 
 component DefaultCenterDock() {
     If(dock_timeline_top) {
-      SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-        ScrollView(450) { TimelinePanel() }.opacity(spotlight_bottom_opacity)
-        CompositionPreview().opacity(spotlight_center_top_opacity)
+      Grow(1) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+          ScrollView(450) { TimelinePanel() }.opacity(spotlight_bottom_opacity)
+          CompositionPreview().opacity(spotlight_center_top_opacity)
+        }
       }
     } else {
-      SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-        CompositionPreview().opacity(spotlight_center_top_opacity)
-        ScrollView(450) { TimelinePanel() }.opacity(spotlight_bottom_opacity)
+      Grow(1) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+          CompositionPreview().opacity(spotlight_center_top_opacity)
+          ScrollView(450) { TimelinePanel() }.opacity(spotlight_bottom_opacity)
+        }
       }
     }
   }
 
 component DockSpaceWorkspace() {
-  DockSpace(layout: dock_workspace_layout, action: dock_workspace_layout_changed) {
-    DockPanel(project, "Project") {
-      ScrollView(760) { ProjectPanel() }
+  // Work around AmeUI #228: DockPanel title interpolation currently shows raw expressions.
+  If(ui_locale == "ja") {
+    DockSpace(layout: dock_workspace_layout, action: dock_workspace_layout_changed) {
+      DockPanel(project, "プロジェクト") {
+        Grow(1) { If(ui_locale != "") { ScrollView(760) { ProjectPanel() } } }
+      }
+      DockPanel(assets, "素材") {
+        Grow(1) { ScrollView(760) { ProjectAssetBrowser() } }
+      }
+      DockPanel(scene, "シーン") {
+        Grow(1) { ScrollView(760) { SceneHierarchyPanel() } }
+      }
+      DockPanel(viewer, "コンポジション") {
+        Grow(1) { CompositionPreview() }
+      }
+      DockPanel(timeline, "タイムライン") {
+        Grow(1) { ScrollView(450) { TimelinePanel() } }
+      }
+      DockPanel(graph, "グラフ") {
+        Grow(1) { ScrollView(450) { GraphEditorPanel() } }
+      }
+      DockPanel(properties, "属性") {
+        Grow(1) { PropertiesPanel() }
+      }
+      DockPanel(effects, "効果") {
+        Grow(1) { ScrollView(760) { EffectPanel(show_guidance: true) } }
+      }
+      DockPanel(color, "カラー") {
+        Grow(1) { ScrollView(760) { ColorWorkspacePanel() } }
+      }
     }
-    DockPanel(assets, "Assets") {
-      ScrollView(760) { ProjectAssetBrowser() }
-    }
-    DockPanel(scene, "Scene") {
-      ScrollView(760) { SceneHierarchyPanel() }
-    }
-    DockPanel(viewer, "Composition") {
-      CompositionPreview()
-    }
-    DockPanel(timeline, "Timeline") {
-      ScrollView(450) { TimelinePanel() }
-    }
-    DockPanel(graph, "Graph Editor") {
-      ScrollView(450) { GraphEditorPanel() }
-    }
-    DockPanel(properties, "Properties") {
-      PropertiesPanel()
-    }
-    DockPanel(effects, "Effects") {
-      ScrollView(760) { EffectPanel() }
-    }
-    DockPanel(color, "Color") {
-      ScrollView(760) { ColorWorkspacePanel() }
+  } else {
+    DockSpace(layout: dock_workspace_layout, action: dock_workspace_layout_changed) {
+      DockPanel(project, "Project") {
+        Grow(1) { If(ui_locale != "") { ScrollView(760) { ProjectPanel() } } }
+      }
+      DockPanel(assets, "Assets") {
+        Grow(1) { ScrollView(760) { ProjectAssetBrowser() } }
+      }
+      DockPanel(scene, "Scene") {
+        Grow(1) { ScrollView(760) { SceneHierarchyPanel() } }
+      }
+      DockPanel(viewer, "Composition") {
+        Grow(1) { CompositionPreview() }
+      }
+      DockPanel(timeline, "Timeline") {
+        Grow(1) { ScrollView(450) { TimelinePanel() } }
+      }
+      DockPanel(graph, "Graph") {
+        Grow(1) { ScrollView(450) { GraphEditorPanel() } }
+      }
+      DockPanel(properties, "Properties") {
+        Grow(1) { PropertiesPanel() }
+      }
+      DockPanel(effects, "Effects") {
+        Grow(1) { ScrollView(760) { EffectPanel(show_guidance: true) } }
+      }
+      DockPanel(color, "Color") {
+        Grow(1) { ScrollView(760) { ColorWorkspacePanel() } }
+      }
     }
   }
 }
 
-component WorkArea() {
-    If(is_dock_workspace) {
-      If(compact) {
-        ScrollView(760) { VStack(spacing: 8) { CompositionPreview() TimelinePanel() PropertiesPanel() } }
-      } else {
-        DockSpaceWorkspace()
-      }
+component ResponsiveWorkScroll() {
+    If(home_scroll_tier == "tiny") {
+      ScrollView(280) { VStack(spacing: 0) { CompactWorkContent() } }
     } else {
-    If(is_camera_light_workspace) {
-      If(compact) {
-        ScrollView(760) { VStack(spacing: 8) { CompositionPreview() CameraLightWorkspacePanel() TimelinePanel() } }
+      If(home_scroll_tier == "short") {
+        ScrollView(420) { VStack(spacing: 0) { CompactWorkContent() } }
       } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          ScrollView(760) { SceneHierarchyPanel() }
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) { CompositionPreview() ScrollView(450) { TimelinePanel() } }
-            ScrollView(760) { CameraLightWorkspacePanel() }
+        If(home_scroll_tier == "medium") {
+          ScrollView(600) { VStack(spacing: 0) { CompactWorkContent() } }
+        } else {
+          If(home_scroll_tier == "tall") {
+            ScrollView(680) { VStack(spacing: 0) { CompactWorkContent() } }
+          } else {
+            ScrollView(760) { VStack(spacing: 0) { CompactWorkContent() } }
           }
         }
       }
-    } else {
-    If(is_color_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) { CompositionPreview() ColorWorkspacePanel() TimelinePanel() }
-        }
-      } else {
-        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            CompositionPreview()
-            ScrollView(340) { FlowchartPanel() }
-          }
-          ScrollView(380) { ColorWorkspacePanel() }
+    }
+  }
+
+component CompactCompositionPreview() {
+  VStack(spacing: 3) {
+    HStack(spacing: 3, align_items: center) {
+      If(has_multiple_compositions) {
+        IconButton("step_prev", action: composition_previous, tone: ghost, size: small).a11y_label("{t.tt_comp_prev}").tooltip("{t.tt_comp_prev}")
+        Caption("{composition_position}")
+        IconButton("step_next", action: composition_next, tone: ghost, size: small).a11y_label("{t.tt_comp_next}").tooltip("{t.tt_comp_next}")
+      }
+      IconButton("add", action: composition_add, tone: ghost, size: small).a11y_label("{t.tt_comp_new}").tooltip("{t.tt_comp_new}")
+      PlaybackTransport(is_compact: true)
+      If(narrow) {
+        If(ui_locale != "") {
+          If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
         }
       }
-    } else {
+      Spacer
+      IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+      MinWidth(56) { MaxWidth(64) { TextField(zoom, "100%", action: zoom_changed) } }
+      IconButton("add", action: composition_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+      IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
+    }
+    Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+      ZStack {
+        If(narrow) {
+          If(timeline_view_graph || timeline_view_flowchart) {
+            Canvas("kagari.viewport").frame(height: 80)
+          } else {
+            If(is_effects_workspace) {
+                If(tiny_height) {
+                  Canvas("kagari.viewport").frame(height: 64)
+                } else {
+                  Canvas("kagari.viewport").frame(height: 96)
+                }
+            } else {
+              If(home_scroll_tier == "tiny") {
+                Canvas("kagari.viewport").frame(height: 112)
+              } else {
+                If(home_scroll_tier == "short") {
+                  Canvas("kagari.viewport").frame(height: 144)
+                } else {
+                  Canvas("kagari.viewport").frame(height: 176)
+                }
+              }
+            }
+          }
+        } else {
+          Canvas("kagari.viewport").frame(height: 220)
+        }
+        If(!has_scene_layers) { CompositionEmptyState() }
+      }
+    }
+  }
+}
+
+component CompactWorkContent() {
+    If(is_dock_workspace) { VStack(spacing: 8) { CompactCompositionPreview() TimelinePanel() PropertiesPanel() } }
+    If(is_camera_light_workspace) { VStack(spacing: 8) { CompactCompositionPreview() CameraLightWorkspacePanel() TimelinePanel() } }
+    If(is_color_workspace) { VStack(spacing: 8) { CompactCompositionPreview() ColorWorkspacePanel() TimelinePanel() } }
     If(is_layer_style_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionPreview()
-            LayerStyleWorkspacePanel()
-            TimelinePanel()
-          }
-        }
+      If(narrow && !selected_layer) {
+        VStack(spacing: 4) { LayerStyleWorkspacePanel() CompactCompositionPreview() TimelinePanel() }
       } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          VStack(spacing: 5) {
-            ScrollView(260) { ProjectPanel() }.relative_frame(height: 0.333, min_height: 100, max_height: 260)
-            ScrollView(520) { SceneHierarchyPanel() }.relative_frame(height: 0.667, min_height: 100, max_height: 520)
-          }
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-              CompositionPreview()
-              ScrollView(450) { TimelinePanel() }
-            }
-            ScrollView(760) { LayerStyleWorkspacePanel() }
-          }
-        }
+        VStack(spacing: 8) { CompactCompositionPreview() LayerStyleWorkspacePanel() TimelinePanel() }
       }
-    } else {
-    If(is_text_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionPreview()
-            TextWorkspacePanel()
-            TimelinePanel()
-          }
-        }
+    }
+    If(is_text_workspace) { VStack(spacing: 8) { CompactCompositionPreview() TextWorkspacePanel() TimelinePanel() } }
+    If(is_assets_workspace) { VStack(spacing: 8) { ProjectAssetBrowser() CompactCompositionPreview() TimelinePanel() AssetPreviewPanel() SceneAssetPanel() } }
+    If(is_mask_workspace) { VStack(spacing: 8) { CompactCompositionPreview() MaskProperties() TimelinePanel() } }
+    If(is_timeline_workspace) { VStack(spacing: 8) { CompositionSelector() TimelinePanel() ProjectPanel() AssetPanel() PropertiesPanel() } }
+    If(is_scene_workspace) { VStack(spacing: 4) { SceneHierarchyPanel() SceneCreationPanel() CompactCompositionPreview() TimelinePanel() SceneAlignmentPanel() SceneLayerOperationsPanel() AssetPanel() PropertiesPanel() } }
+    If(is_composition_workspace) { VStack(spacing: 8) { CompositionHeader() CompositionSettingsPanel() CompositionViewerPanel() } }
+    If(is_time_remap_workspace) { VStack(spacing: 8) { CompactCompositionPreview() TimeRemapPanel() TimelinePanel() PropertiesPanel() } }
+    If(is_graph_workspace) {
+      If(narrow && !selected_layer) {
+        VStack(spacing: 4) { AnimationPanel() TimelinePanel() CompactCompositionPreview() PropertiesPanel() }
       } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          VStack(spacing: 5) {
-            ScrollView(260) { ProjectPanel() }.relative_frame(height: 0.382, min_height: 100, max_height: 260)
-            ScrollView(420) { SceneHierarchyPanel() }.relative_frame(height: 0.618, min_height: 100, max_height: 420)
-          }
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-              CompositionPreview()
-              ScrollView(450) { VStack(spacing: 5) { AnimationPanel() TimelinePanel() } }
-            }
-            ScrollView(760) { TextWorkspacePanel() }
-          }
-        }
+        VStack(spacing: 4) { TimelinePanel() AnimationPanel() CompactCompositionPreview() PropertiesPanel() }
       }
-    } else {
-    If(is_assets_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionPreview()
-            TimelinePanel()
-            ProjectAssetBrowser()
-            AssetPreviewPanel()
-            SceneAssetPanel()
-          }
+    }
+    If(is_animation_workspace) { VStack(spacing: 8) { CompactCompositionPreview() AnimationPanel() TimelinePanel() PropertiesPanel() } }
+    If(is_audio_workspace) { VStack(spacing: 4) { AudioMixerPanel() TimelinePanel() CompactCompositionPreview() PropertiesPanel() AssetPanel() } }
+    If(is_effects_workspace) {
+      VStack(spacing: 4) {
+        If(tiny_height) {
+          CompactCompositionPreview()
+          EffectPanel(show_guidance: true)
+        } else {
+          CompactCompositionPreview()
+          EffectPanel(show_guidance: true)
         }
-      } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          ProjectAssetBrowser()
-          VStack(spacing: 5) {
-            AssetPreviewPanel()
-            CompositionPreview()
-            TimelinePanel()
-            SceneAssetPanel()
-          }
-        }
+        TimelinePanel()
       }
-    } else {
-    If(is_mask_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionPreview()
-            MaskProperties()
-            TimelinePanel()
-          }
+    }
+    If(is_default_workspace) {
+      VStack(spacing: 8) {
+        If(tiny_height) {
+          ScrollView(150) { TimelinePanel() }
+          CompactCompositionPreview()
+        } else {
+          CompactCompositionPreview()
+          ScrollView(220) { TimelinePanel() }
         }
-      } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          VStack(spacing: 5) {
-            ScrollView(360) { ProjectPanel() }.relative_frame(height: 0.667, min_height: 100, max_height: 360)
-            ScrollView(180) { AssetPanel() }.relative_frame(height: 0.333, min_height: 100, max_height: 180)
-          }
-          VStack(spacing: 5) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-              CompositionPreview()
-              ScrollView(450) { VStack(spacing: 5) { MaskProperties() TimelinePanel() } }
-            }
-          }
-        }
-      }
-    } else {
-    If(is_timeline_workspace) {
-      If(compact) {
-        ScrollView(760) {
+        If(narrow) {
           VStack(spacing: 8) {
-            CompositionSelector()
-            TimelinePanel()
             ProjectPanel()
-            AssetPanel()
             PropertiesPanel()
           }
-        }
-      } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          VStack(spacing: 5) {
-            ScrollView(540) { ProjectPanel() }.relative_frame(height: 0.563, min_height: 100, max_height: 540)
-            ScrollView(420) { ProjectAssetBrowser() }.relative_frame(height: 0.437, min_height: 100, max_height: 420)
-          }
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-              CompositionPreview()
-              ScrollView(450) { TimelinePanel() }
-            }
-            PropertiesPanel()
+        } else {
+          HStack(spacing: 8) {
+            Grow(1) { ScrollView(200) { ProjectPanel() } }
+            Grow(1) { ScrollView(200) { PropertiesPanel() } }
           }
         }
+        ScrollView(160) { AssetPanel() }
       }
+    }
+  }
+
+component WorkArea() {
+    If(compact) {
+      ResponsiveWorkScroll()
     } else {
-    If(is_scene_workspace) {
-      If(compact) {
+      WorkAreaWide()
+    }
+  }
+
+component WorkAreaWide() {
+  If(is_dock_workspace) { DockSpaceWorkspace() }
+  If(is_camera_light_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      ScrollView(760) { SceneHierarchyPanel() }
+      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+          CompositionPreview()
+          ScrollView(450) { TimelinePanel() }
+        }
+        ScrollView(760) { CameraLightWorkspacePanel() }
+      }
+    }
+  }
+  If(is_color_workspace) {
+    SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+        CompositionPreview()
+        ScrollView(260) { FlowchartPanel() }
+      }
+      ScrollView(380) { ColorWorkspacePanel() }
+    }
+  }
+  If(is_layer_style_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      VStack(spacing: 5) {
+        ScrollView(260) { ProjectPanel() }.relative_frame(height: 0.333, min_height: 100, max_height: 260)
+        ScrollView(520) { SceneHierarchyPanel() }.relative_frame(height: 0.667, min_height: 100, max_height: 520)
+      }
+      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+          CompositionPreview()
+          ScrollView(450) { TimelinePanel() }
+        }
+        ScrollView(760) { LayerStyleWorkspacePanel() }
+      }
+    }
+  }
+  If(is_text_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      VStack(spacing: 5) {
+        ScrollView(260) { ProjectPanel() }.relative_frame(height: 0.382, min_height: 100, max_height: 260)
+        ScrollView(420) { SceneHierarchyPanel() }.relative_frame(height: 0.618, min_height: 100, max_height: 420)
+      }
+      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+          CompositionPreview()
+          ScrollView(450) { VStack(spacing: 5) { AnimationPanel() TimelinePanel() } }
+        }
+        ScrollView(760) { TextWorkspacePanel() }
+      }
+    }
+  }
+  If(is_assets_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      ScrollView(760) { ProjectAssetBrowser() }
+      SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+        ScrollView(400) { VStack(spacing: 5) { AssetPreviewPanel() CompositionPreview() } }
+        ScrollView(450) { VStack(spacing: 5) { TimelinePanel() SceneAssetPanel() } }
+      }
+    }
+  }
+  If(is_mask_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      VStack(spacing: 5) {
+        ScrollView(360) { ProjectPanel() }.relative_frame(height: 0.667, min_height: 100, max_height: 360)
+        ScrollView(180) { AssetPanel() }.relative_frame(height: 0.333, min_height: 100, max_height: 180)
+      }
+      SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+        CompositionPreview()
+        ScrollView(450) { VStack(spacing: 5) { MaskProperties() TimelinePanel() } }
+      }
+    }
+  }
+  If(is_timeline_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      VStack(spacing: 5) {
+        ScrollView(540) { ProjectPanel() }.relative_frame(height: 0.563, min_height: 100, max_height: 540)
+        ScrollView(420) { ProjectAssetBrowser() }.relative_frame(height: 0.437, min_height: 100, max_height: 420)
+      }
+      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+          CompositionPreview()
+          ScrollView(450) { TimelinePanel() }
+        }
+        PropertiesPanel()
+      }
+    }
+  }
+  If(is_scene_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      VStack(spacing: 5) {
         ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionPreview()
-            TimelinePanel()
+          VStack(spacing: 5) {
             SceneCreationPanel()
             SceneHierarchyPanel()
             SceneAlignmentPanel()
             SceneLayerOperationsPanel()
-            AssetPanel()
-            PropertiesPanel()
           }
-        }
-      } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          VStack(spacing: 5) {
-            ScrollView(760) {
-              VStack(spacing: 5) {
-                SceneCreationPanel()
-                SceneHierarchyPanel()
-                SceneAlignmentPanel()
-                SceneLayerOperationsPanel()
-              }
-            }.relative_frame(height: 0.495, min_height: 100, max_height: 2400)
-            ScrollView(420) { ProjectAssetBrowser() }.relative_frame(height: 0.275, min_height: 100, max_height: 420)
-            ScrollView(320) { SceneAssetBrowser() }.relative_frame(height: 0.210, min_height: 100, max_height: 320)
-          }
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-              CompositionPreview()
-              ScrollView(450) { TimelinePanel() }
-            }
-            PropertiesPanel()
-          }
-        }
+        }.relative_frame(height: 0.495, min_height: 100, max_height: 420)
+        ScrollView(420) { ProjectAssetBrowser() }.relative_frame(height: 0.275, min_height: 100, max_height: 260)
+        ScrollView(320) { SceneAssetBrowser() }.relative_frame(height: 0.210, min_height: 100, max_height: 190)
       }
-    } else {
-    If(is_composition_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionHeader()
-            CompositionSettingsPanel()
-            CompositionViewerPanel()
-          }
-        }
-      } else {
-        SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
           CompositionPreview()
-          ScrollView(760) { CompositionSettingsPanel() }
+          ScrollView(450) { TimelinePanel() }
         }
+        PropertiesPanel()
       }
-    } else {
-    If(is_time_remap_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionPreview()
-            TimeRemapPanel()
-            TimelinePanel()
-            PropertiesPanel()
-          }
-        }
-      } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          VStack(spacing: 5) { ScrollView(250) { ProjectPanel() }.relative_frame(height: 0.373, min_height: 100, max_height: 250) ScrollView(420) { ProjectAssetBrowser() }.relative_frame(height: 0.627, min_height: 100, max_height: 420) }
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-              CompositionPreview()
-              ScrollView(450) { VStack(spacing: 5) { TimeRemapPanel() TimelinePanel() } }
-            }
-            PropertiesPanel()
-          }
-        }
+    }
+  }
+  If(is_composition_workspace) {
+    SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+      CompositionPreview()
+      ScrollView(760) { CompositionSettingsPanel() }
+    }
+  }
+  If(is_time_remap_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      VStack(spacing: 5) {
+        ScrollView(250) { ProjectPanel() }.relative_frame(height: 0.373, min_height: 100, max_height: 250)
+        ScrollView(420) { ProjectAssetBrowser() }.relative_frame(height: 0.627, min_height: 100, max_height: 420)
       }
-    } else {
-    If(is_graph_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionPreview()
-            AnimationPanel()
-            TimelinePanel()
-            PropertiesPanel()
-          }
+      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+          CompositionPreview()
+          ScrollView(450) { VStack(spacing: 5) { TimeRemapPanel() TimelinePanel() } }
         }
-      } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          VStack(spacing: 5) { ScrollView(250) { ProjectPanel() }.relative_frame(height: 0.373, min_height: 100, max_height: 250) ScrollView(420) { ProjectAssetBrowser() }.relative_frame(height: 0.627, min_height: 100, max_height: 420) }
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-              CompositionPreview()
-              ScrollView(450) { VStack(spacing: 5) { AnimationPanel() TimelinePanel() } }
-            }
-            PropertiesPanel()
-          }
-        }
+        PropertiesPanel()
       }
-    } else {
-    If(is_animation_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionPreview()
-            AnimationPanel()
-            TimelinePanel()
-            PropertiesPanel()
-          }
-        }
-      } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          VStack(spacing: 5) { ScrollView(250) { ProjectPanel() }.relative_frame(height: 0.373, min_height: 100, max_height: 250) ScrollView(420) { ProjectAssetBrowser() }.relative_frame(height: 0.627, min_height: 100, max_height: 420) }
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-              CompositionPreview()
-              ScrollView(450) { VStack(spacing: 5) { AnimationPanel() TimelinePanel() } }
-            }
-            PropertiesPanel()
-          }
-        }
+    }
+  }
+  If(is_graph_workspace || is_animation_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      VStack(spacing: 5) {
+        ScrollView(250) { ProjectPanel() }.relative_frame(height: 0.373, min_height: 100, max_height: 250)
+        ScrollView(420) { ProjectAssetBrowser() }.relative_frame(height: 0.627, min_height: 100, max_height: 420)
       }
-    } else {
-    If(is_audio_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionPreview()
-            AudioMixerPanel()
-            TimelinePanel()
-            PropertiesPanel()
-            AssetPanel()
-          }
+      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+          CompositionPreview()
+          ScrollView(450) { VStack(spacing: 5) { AnimationPanel() TimelinePanel() } }
         }
-      } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+        PropertiesPanel()
+      }
+    }
+  }
+  If(is_audio_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      VStack(spacing: 5) {
+        ScrollView(380) { ProjectPanel() }.relative_frame(height: 0.48, min_height: 220, max_height: 380)
+        Grow(1) { ScrollView(440) { ProjectAssetBrowser() } }
+      }
+      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+          CompositionPreview()
+          ScrollView(450) { VStack(spacing: 5) { AudioMixerPanel() TimelinePanel() } }
+        }
+        PropertiesPanel()
+      }
+    }
+  }
+  If(is_effects_workspace) {
+    SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+      VStack(spacing: 5) {
+        ScrollView(380) { ProjectPanel() }.relative_frame(height: 0.48, min_height: 220, max_height: 380)
+        Grow(1) { ScrollView(440) { ProjectAssetBrowser() } }
+      }.opacity(spotlight_left_opacity)
+      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+        SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+          CompositionPreview().opacity(spotlight_center_top_opacity)
+          ScrollView(450) { TimelinePanel() }.opacity(spotlight_bottom_opacity)
+        }
+        ScrollView(820) {
           VStack(spacing: 5) {
-            ScrollView(420) { ProjectPanel() }.relative_frame(height: 0.48, min_height: 220, max_height: 440)
-            Grow(1) { ScrollView(520) { ProjectAssetBrowser() } }
+            EffectPanel(show_guidance: true)
+            Accordion("{t.dock_prop}") { PropertiesContent() }
           }
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-              CompositionPreview()
-              ScrollView(450) { VStack(spacing: 5) { AudioMixerPanel() TimelinePanel() } }
-            }
-            PropertiesPanel()
-          }
+        }.opacity(spotlight_right_opacity)
+      }
+    }
+  }
+  If(is_default_workspace) {
+    If(dock_swap_sides) {
+      SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+        DefaultRightDock()
+        SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+          DefaultCenterDock()
+          DefaultLeftDock()
         }
       }
     } else {
-    If(is_effects_workspace) {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            ProjectPanel()
-            CompositionPreview()
-            EffectPanel()
-            PropertiesPanel()
-            AssetPanel()
-          }
-        }
-      } else {
-        SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-          VStack(spacing: 5) {
-            ScrollView(420) { ProjectPanel() }.relative_frame(height: 0.48, min_height: 220, max_height: 440)
-            Grow(1) { ScrollView(520) { ProjectAssetBrowser() } }
-          }
-          .opacity(spotlight_left_opacity)
-          SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-            SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-              CompositionPreview().opacity(spotlight_center_top_opacity)
-              ScrollView(450) { TimelinePanel() }.opacity(spotlight_bottom_opacity)
-            }
-            ScrollView(820) {
-              VStack(spacing: 5) {
-                EffectPanel()
-                PropertiesContent()
-              }
-            }
-            .opacity(spotlight_right_opacity)
-          }
-        }
-      }
-    } else {
-      If(compact) {
-        ScrollView(760) {
-          VStack(spacing: 8) {
-            CompositionPreview()
-            TimelinePanel()
-            HStack(spacing: 8) {
-              Grow(1) { ProjectPanel() }
-              Grow(1) { PropertiesPanel() }
-            }
-            AssetPanel()
-          }
-        }
-      } else {
-        If(dock_swap_sides) {
-          SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-            DefaultRightDock()
-            SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-              DefaultCenterDock()
-              DefaultLeftDock()
-            }
-          }
-        } else {
-          SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
-            DefaultLeftDock()
-            SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-              DefaultCenterDock()
-              DefaultRightDock()
-            }
-          }
+      SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
+        DefaultLeftDock()
+        SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+          DefaultCenterDock()
+          DefaultRightDock()
         }
       }
     }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
+  }
   }
 
 component AppScreen() {
@@ -502,7 +497,7 @@ component AppScreen() {
           If(docs_detail_page) { DocsDetailPanel() } else { DocumentsPanel() }
         } else {
           If(export_page) { ExportPanel() } else {
-            Padding(3) {
+            Padding(horizontal: 3, vertical: 0) {
               VStack(spacing: 3, align_items: stretch) {
                 ToolBar()
                 If(tutorial_active) {
@@ -537,16 +532,10 @@ component AppScreen() {
   }
 
 component MainContent() {
-    HStack(spacing: 0, align_items: stretch) {
-      Grow(1) {
-        Padding(0) {
-          VStack(spacing: 0, align_items: stretch) {
-            If(narrow || (!home_page && !projects_page && !documents_page && !activity_page && !editor_page)) {
-              AppBar()
-            }
-            Grow(1) { AppScreen() }
-          }
-        }
+    VStack(spacing: 0, align_items: stretch) {
+      If(narrow || (!home_page && !projects_page && !documents_page && !activity_page && !editor_page)) {
+        AppBar()
       }
+      Grow(1) { AppScreen() }
     }
   }

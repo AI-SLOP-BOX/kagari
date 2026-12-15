@@ -1,6 +1,15 @@
 use super::*;
 
 impl WgpuRenderer {
+    /// The Studio renderer is shared with interactive previews. Never use
+    /// a layer proxy for a final snapshot, even at identical dimensions.
+    pub fn with_original_media<T>(&mut self, render: impl FnOnce(&mut Self) -> T) -> T {
+        let previous = std::mem::replace(&mut self.preview_proxies, false);
+        let result = render(self);
+        self.preview_proxies = previous;
+        result
+    }
+
     pub(super) fn preview_proxy_path(&self, layer: &Layer, sequence_frame: u32) -> Option<String> {
         if !self.preview_proxies || !layer.proxy.enabled {
             return None;
@@ -252,7 +261,7 @@ impl WgpuRenderer {
             _ => crate::core::text_layout::TextAlign::Left,
         };
         let rasterized = crate::core::font_rasterizer::with_font_rasterizer(|r| {
-            let family = r.resolve_family(font_family);
+            let family = r.resolve_text_family(font_family, text);
             if let Some(stack) = params
                 .text_animator_stack
                 .as_ref()

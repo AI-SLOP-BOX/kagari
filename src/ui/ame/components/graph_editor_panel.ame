@@ -1,4 +1,5 @@
 component GraphEditorPanel() {
+  If(ui_locale != "") {
   Card(padding: 8, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) {
     Surface(padding: 5, spacing: 0, radius: 5, border: false, background: "#14181f") {
       Wrap(item_spacing: 4, line_spacing: 4) {
@@ -24,8 +25,8 @@ component GraphEditorPanel() {
           }
         }
       }
-      IconButton("add", action: graph_add_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-      IconButton("trash", action: graph_remove_keyframe, tone: destructive, size: small, disabled: !selected_layer || selected_layer_locked)
+      IconButton("add", action: graph_add_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ge_add_key}").tooltip("{t.ge_add_key}")
+      IconButton("trash", action: graph_remove_keyframe, tone: destructive, size: small, disabled: !selected_layer || selected_layer_locked || !graph_has_key_at_current_frame).a11y_label("{t.ge_remove_key}").tooltip("{t.ge_remove_key}")
       }
     }
     Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#11141a") {
@@ -43,9 +44,9 @@ component GraphEditorPanel() {
         Accordion("{t.ge_interp} / {t.smoother} / {t.wiggler}") {
           Wrap(item_spacing: 4, line_spacing: 4) {
             Button("{t.ease_sine}", action: graph_set_sine, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-            Button("33%", action: keyframe_influence_33, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Standard Ease Influence (33%)")
-            Button("65%", action: keyframe_influence_65, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Smooth Ease Influence (65%)")
-            Button("85%", action: keyframe_influence_85, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Snappy Ease Influence (85%)")
+            Button("33%", action: keyframe_influence_33, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_standard_ease_influence_33}")
+            Button("65%", action: keyframe_influence_65, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_smooth_ease_influence_65}")
+            Button("85%", action: keyframe_influence_85, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_snappy_ease_influence_85}")
             Button("{t.smoother}", action: graph_smooth_keyframes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
             DragValue(graph_smoother_tolerance, min: 0.05, max: 20.0, action: graph_smoother_tolerance_changed, compact: compact)
             Button("{t.wiggler}", action: graph_wiggle_keyframes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
@@ -54,51 +55,73 @@ component GraphEditorPanel() {
             DragValue(graph_wiggle_amp, min: 0.5, max: 200.0, action: graph_wiggle_amp_changed, compact: compact)
             Button("{t.ge_reverse_keys}", action: graph_reverse_keyframes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
             Button("{t.ge_rove_keys}", action: graph_rove_keyframes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
-            Button("Time ×0.5", action: graph_time_scale_half, tone: ghost, size: small, disabled: !graph_has_keyframes || selected_layer_locked)
-            Button("Time ×2", action: graph_time_scale_double, tone: ghost, size: small, disabled: !graph_has_keyframes || selected_layer_locked)
-            Button("Amp ×0.5", action: graph_amplitude_half, tone: ghost, size: small, disabled: !graph_has_keyframes || selected_layer_locked)
-            Button("Amp ×2", action: graph_amplitude_double, tone: ghost, size: small, disabled: !graph_has_keyframes || selected_layer_locked)
-            Button("Invert", action: graph_invert_values, tone: ghost, size: small, disabled: !graph_has_keyframes || selected_layer_locked)
+            Button("{t.ge_time_half}", action: graph_time_scale_half, tone: ghost, size: small, disabled: !graph_has_keyframes || selected_layer_locked)
+            Button("{t.ge_time_double}", action: graph_time_scale_double, tone: ghost, size: small, disabled: !graph_has_keyframes || selected_layer_locked)
+            Button("{t.ge_amplitude_half}", action: graph_amplitude_half, tone: ghost, size: small, disabled: !graph_has_keyframes || selected_layer_locked)
+            Button("{t.ge_amplitude_double}", action: graph_amplitude_double, tone: ghost, size: small, disabled: !graph_has_keyframes || selected_layer_locked)
+            Button("{t.ge_invert_values}", action: graph_invert_values, tone: ghost, size: small, disabled: !graph_has_keyframes || selected_layer_locked)
           }
         }
       }
     }
-    Surface(padding: 1, spacing: 0, radius: 5, border: true, background: "#090b0f") {
-      Canvas("kagari.graph")
-        .relative_frame(height: 0.65, min_height: 220, max_height: 900)
-        .context_menu() {
-        Item("{t.ge_add_key}", action: graph_add_keyframe, disabled: !selected_layer)
-        Separator
-        Submenu("Keyframe Interpolation") {
-          Item("{t.btn_ease_f9b}", action: graph_set_easy_ease, disabled: !graph_has_keyframes)
-          Item("{t.cycle_interpolation}", action: graph_cycle_interpolation, disabled: !graph_has_keyframes)
+    If(graph_has_keyframes) {
+      Surface(padding: 1, spacing: 0, radius: 5, border: true, background: "#090b0f") {
+        Canvas("kagari.graph")
+          .relative_frame(height: 0.65, min_height: 220, max_height: 900)
+          .context_menu() {
+          Item("{t.ge_add_key}", action: graph_add_keyframe, disabled: !selected_layer || selected_layer_locked)
           Separator
-          Item("{t.ge_smoother}", action: graph_smooth_keyframes, disabled: !graph_has_keyframes)
-          Item("{t.ge_wiggler}", action: graph_wiggle_keyframes, disabled: !graph_has_keyframes)
-          Item("{t.ge_rove_keys}", action: graph_rove_keyframes, disabled: !graph_has_keyframes)
-          Item("Rove Position 2D Across Time", action: rove_position_2d_across_time, disabled: !selected_layer)
-          Item("{t.ge_exp_scale}", action: graph_exponential_scale, disabled: !graph_has_keyframes)
-        }
-        Submenu("Keyframe Velocity (Influence)") {
-          Item("Standard Ease (33%)", action: keyframe_influence_33, disabled: !selected_layer)
-          Item("Smooth Ease (65%)", action: keyframe_influence_65, disabled: !selected_layer)
-          Item("Snappy Ease (85%)", action: keyframe_influence_85, disabled: !selected_layer)
-          Item("Ultra Snap (95%)", action: keyframe_influence_95, disabled: !selected_layer)
-        }
-        Submenu("Edit Keyframes") {
-          Item("{t.ge_copy_key}", action: graph_copy_keyframe, disabled: !graph_has_keyframes)
-          Item("{t.ge_paste_key}", action: graph_paste_keyframe, disabled: !selected_layer)
+          Submenu("{t.menu_keyframe_interpolation}") {
+            Item("{t.btn_ease_f9b}", action: graph_set_easy_ease, disabled: !graph_has_keyframes || selected_layer_locked)
+            Item("{t.cycle_interpolation}", action: graph_cycle_interpolation, disabled: !graph_has_keyframes || selected_layer_locked)
+            Separator
+            Item("{t.ge_smoother}", action: graph_smooth_keyframes, disabled: !graph_has_keyframes || selected_layer_locked)
+            Item("{t.ge_wiggler}", action: graph_wiggle_keyframes, disabled: !graph_has_keyframes || selected_layer_locked)
+            Item("{t.ge_rove_keys}", action: graph_rove_keyframes, disabled: !graph_has_keyframes || selected_layer_locked)
+            Item("{t.tt_rove_position_2d_across_time}", action: rove_position_2d_across_time, disabled: !selected_layer || selected_layer_locked)
+            Item("{t.ge_exp_scale}", action: graph_exponential_scale, disabled: !graph_has_keyframes || selected_layer_locked)
+          }
+          Submenu("{t.menu_keyframe_velocity}") {
+            Item("{t.tt_standard_ease_influence_33}", action: keyframe_influence_33, disabled: !selected_layer || selected_layer_locked)
+            Item("{t.tt_smooth_ease_influence_65}", action: keyframe_influence_65, disabled: !selected_layer || selected_layer_locked)
+            Item("{t.tt_snappy_ease_influence_85}", action: keyframe_influence_85, disabled: !selected_layer || selected_layer_locked)
+            Item("{t.tt_ultra_snap_influence_95}", action: keyframe_influence_95, disabled: !selected_layer || selected_layer_locked)
+          }
+          Submenu("{t.menu_edit_keyframes}") {
+            Item("{t.ge_copy_key}", action: graph_copy_keyframe, disabled: !graph_has_keyframes)
+            Item("{t.ge_paste_key}", action: graph_paste_keyframe, disabled: !selected_layer || selected_layer_locked)
+            Separator
+            Item("{t.ge_nudge_left}", action: graph_nudge_keyframe_left, disabled: !graph_has_keyframes || selected_layer_locked)
+            Item("{t.ge_nudge_right}", action: graph_nudge_keyframe_right, disabled: !graph_has_keyframes || selected_layer_locked)
+            Item("{t.ge_reverse_keys}", action: graph_reverse_keyframes, disabled: !graph_has_keyframes || selected_layer_locked)
+            Separator
+            Item("{t.ge_clear_keys}", action: graph_clear_keyframes, disabled: !graph_has_keyframes || selected_layer_locked)
+          }
           Separator
-          Item("{t.ge_nudge_left}", action: graph_nudge_keyframe_left, disabled: !graph_has_keyframes)
-          Item("{t.ge_nudge_right}", action: graph_nudge_keyframe_right, disabled: !graph_has_keyframes)
-          Item("{t.ge_reverse_keys}", action: graph_reverse_keyframes, disabled: !graph_has_keyframes)
-          Separator
-          Item("{t.ge_clear_keys}", action: graph_clear_keyframes, disabled: !graph_has_keyframes)
+          Item("{t.ge_speed_graph}", action: graph_toggle_speed_mode, checked: graph_speed_mode)
         }
-        Separator
-        Item("{t.ge_speed_graph}", action: graph_toggle_speed_mode, checked: graph_speed_mode)
+      }
+      If(selected_layer_locked) { Caption("{t.ge_unlock_layer}") } else { Caption("{t.ge_drag_hint}") }
+    } else {
+      Surface(padding: 16, spacing: 0, radius: 5, border: true, background: "#090b0f") {
+        VStack(spacing: 8, align_items: center) {
+          If(!selected_layer) {
+            Text("{t.ge_pick_layer}", size: 15).weight(semibold)
+            If(narrow && !is_graph_workspace) { Button("{t.an_open_scene_workspace}", action: workspace_scene, tone: secondary, size: small) }
+          } else {
+            If(selected_layer_locked) {
+              Text("{t.locked_hint}", size: 15).weight(semibold)
+              Caption("{t.ge_unlock_layer}")
+            } else {
+              Text("{t.value_curve}", size: 15).weight(semibold)
+              Caption("{t.ge_empty_hint}")
+              Button("{t.ge_add_key}", action: graph_add_keyframe, tone: primary, size: small)
+            }
+          }
+        }
       }
     }
-    If(!graph_has_keyframes) { Caption("{t.ge_empty_hint}") } else { Caption("{t.ge_drag_hint}") }
+  }
+
   }
 }

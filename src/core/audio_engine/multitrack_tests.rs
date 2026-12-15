@@ -399,3 +399,42 @@ fn mix_composition_to_wav_with_options_ducks_bgm_under_sidechain() {
     let _ = std::fs::remove_file(&ducked.path);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn trimmed_audio_preserves_source_samples_when_moved_in_either_direction() {
+    let path = std::env::temp_dir().join(format!("kagari-trim-{}.wav", std::process::id()));
+    let samples = (0..48_000)
+        .map(|i| (i / 1600) as f32 / 32.)
+        .collect::<Vec<_>>();
+    write_wav(&path, &samples, 48_000);
+    let mut comp = Composition::new("c".into(), "Trim".into(), 64, 64, 30, 60);
+    let mut layer = Layer::new(
+        "audio".into(),
+        "Audio".into(),
+        LayerType::Audio {
+            path: path.to_string_lossy().into_owned(),
+            volume: Animatable::new_constant(0.0),
+        },
+        30,
+    );
+    layer.in_frame = 4;
+    comp.layers.push(layer);
+    let mix = |c: &Composition, frame| {
+        mix_audio_sources_for_frame(c, frame, 48_000, 480, None, &MasterDspParams::bypass()).0
+    };
+    let original = mix(&comp, 12);
+    assert!(original[0] > 0.2);
+    comp.trim_work_area(10, 40);
+    assert_eq!(mix(&comp, 2), original);
+    for start in [8, 3, 0] {
+        comp.layers[0].move_timeline_range(start, start + 20);
+        let moved = mix(&comp, start + 2);
+        assert!(
+            (moved[0] - original[0]).abs() < 0.001,
+            "start={start}, sample={}",
+            moved[0]
+        );
+        assert_eq!(moved, original);
+    }
+    std::fs::remove_file(path).unwrap();
+}

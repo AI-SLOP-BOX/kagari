@@ -514,6 +514,12 @@ fn test_text_on_path_renders_glyphs() {
     use crate::core::mask::{Mask, MaskPath};
     use crate::core::property::Animatable as PAnimatable;
 
+    crate::core::font_rasterizer::with_font_rasterizer_mut(|r| {
+        assert!(r.load_font(
+            "PathTextFixture",
+            include_bytes!("../../../../assets/fonts/Inter.ttf").to_vec()
+        ));
+    });
     let mut comp = Composition::new("c1".to_string(), "Comp".to_string(), 128, 64, 30, 30);
     let mut layer = Layer::new(
         "tp".to_string(),
@@ -522,7 +528,7 @@ fn test_text_on_path_renders_glyphs() {
             text: "AB".to_string(),
             font_size: 24,
             color: [1.0, 1.0, 1.0, 1.0],
-            font_family: "Helvetica".to_string(),
+            font_family: "PathTextFixture".to_string(),
             tracking: 0.0,
             leading: 1.2,
             align: 0,
@@ -555,14 +561,35 @@ fn test_text_on_path_renders_glyphs() {
         .step_by(4)
         .filter(|&i| pixels[i] > 200 && pixels[i + 1] > 200 && pixels[i + 2] > 200)
         .count();
-    // CI runners may have no installed fonts; skip assertion when headless
-    if std::env::var("CI").is_err() {
-        assert!(
-            bright > 20,
-            "text-on-path glyphs should render bright pixels, got {}",
-            bright
-        );
+    assert!(
+        bright > 20,
+        "expected visible text on the curve, got {bright}"
+    );
+
+    // A two-anchor line used to lose its end twice, leaving no segment.
+    let layer = &mut comp.layers[0];
+    layer.masks[0].path.vertices = PAnimatable::new_constant(vec![[84.0, 32.0], [120.0, 32.0]]);
+    assert!(crate::core::render_capability::software_preview_required(
+        &comp, 0
+    ));
+    for (w, h) in [(128, 64), (64, 32)] {
+        let pixels = render_frame_to_pixels(&comp, 0, w, h, 0.0, 0);
+        let ink: Vec<_> = pixels
+            .as_chunks::<4>().0.iter()
+            .enumerate()
+            .filter(|(_, p)| p[0] > 128)
+            .map(|(i, _)| (i as u32 % w, i as u32 / w))
+            .collect();
+        assert!(ink.len() > 8, "missing line text at {w}x{h}");
+        assert!(ink.iter().all(|&(x, _)| x > w / 2));
+        assert!(ink.iter().any(|&(_, y)| y < h / 2));
+        assert!(ink.iter().any(|&(_, y)| y > h / 2));
     }
+    if let LayerType::Text { color, .. } = &mut comp.layers[0].layer_type {
+        color[3] = 0.0;
+    }
+    let invisible = render_frame_to_pixels(&comp, 0, 128, 64, 0.0, 0);
+    assert!(invisible.as_chunks::<4>().0.iter().all(|p| p[0] < 64));
 }
 #[test]
 fn test_gpu_parent_transform_resolution() {

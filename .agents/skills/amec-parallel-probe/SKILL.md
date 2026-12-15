@@ -13,6 +13,8 @@ GUI ウィンドウを開かずに、Linux リモートビルダーの 16 コア
 
 UI ファイル（`src/ui/ame/**/*.ame`）や翻訳（`src/ui/locales/*.json`）を変更したら、まず `rsync` で Linux へ同期したうえで同梱スクリプトをリモート実行する。
 
+検証スクリプトは `/home/aislopbox/work/ameui/target/debug/amec` を使う。これはLinux上で存在と `measure` の操作・品質検査オプションを確認済み。別のAmeCを検証するときは `AMEC_BIN` で明示する。
+
 ```bash
 rsync -az --delete --exclude 'target/' --exclude '.git/' \
   /Users/dev/Desktop/AI-SLOP-Family/Kagari/ \
@@ -38,7 +40,8 @@ ssh aislopbox@192.168.0.21 'python3 - ~/kagari-linux-check/src/ui/ame/kagari_stu
 
 ## 2. 合格基準と結果の見方
 
-- **`clipped_text_pixels == 0`**: 文字の上下・左右の描画欠けが 0 であること（必須）。
+- **`clipped_text_pixels`**: 結果の診断値として記録する。現在のAmeUI #255では、正常表示されている`Button`/`IconButton`のラベルもクリップ扱いになるため、0件を合格条件にしない。実際の欠けはスナップショットと対象ラベルを確認し、Issue #255解消後にゲートへ戻す。
+- **`missing_glyphs == 0`**: フォントに存在しない文字がないこと（必須）。
 - **`layout_overflows == 0`**: 親コンテナからはみ出す子要素が 0 であること。
   - もし `overflow_details` にテキストが出たら、`HStack` 内の `VStack` に `Grow(1)` を付け忘れていないか確認する（`ameui-pitfalls` 参照）。
 - **スナップショットの目視確認**:

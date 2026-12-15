@@ -487,7 +487,7 @@ fn ram_preview_bar_tracks_cached_frames_and_collect_files_action_packages_media(
     // Verify RAM preview bar scheduler picks next uncached frame and draw emits commands
     app.background_render = true;
     app.current_frame = 0;
-    let next = app.next_background_ram_preview_frame();
+    let next = app.next_background_ram_preview_frame(1, 1);
     assert_eq!(next, Some(1));
     let mut scene = vello::Scene::new();
     draw_timeline_ram_cache_bar(&mut scene, 0.0, 0.0, 600.0, 120, 0.0, 120.0, &[0, 1, 2, 10]);

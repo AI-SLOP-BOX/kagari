@@ -9,10 +9,24 @@ pub fn software_preview_required(comp: &Composition, frame: u32) -> bool {
 }
 
 /// Explains why software preview is required at a given frame, or None if GPU is capable.
-/// All compositions now execute on the GPU compositor (`WgpuRenderer`); layers using
-/// features outside the single-pass WGSL shader are rasterized into GPU textures per layer.
-pub fn software_preview_reason(_comp: &Composition, _frame: u32) -> Option<&'static str> {
-    None
+/// The GPU text pass typesets straight lines, and its raster texture pass
+/// strips masks. Neither preserves the guide path of a text layer.
+pub fn software_preview_reason(comp: &Composition, frame: u32) -> Option<&'static str> {
+    comp.layers
+        .iter()
+        .any(|layer| layer.is_active(frame) && uses_text_path(layer))
+        .then_some("text on a mask path requires software layout")
+}
+
+pub(crate) fn uses_text_path(layer: &crate::core::timeline::Layer) -> bool {
+    !layer.masks.is_empty()
+        && matches!(
+            layer.layer_type,
+            crate::core::timeline::LayerType::Text {
+                text_on_path: true,
+                ..
+            }
+        )
 }
 
 /// Returns true when `layer` requires per-layer texture rasterization before GPU compositing

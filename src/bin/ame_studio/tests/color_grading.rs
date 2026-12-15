@@ -159,3 +159,93 @@ fn color_workspace_scopes_color_wheels_and_effect_sliders_e2e() {
         .join()
         .unwrap();
 }
+
+#[test]
+fn hue_saturation_slider_spans_negative_and_positive_hue() {
+    use kagari_vfx::core::timeline::Animatable;
+    use kagari_vfx::core::timeline::EffectType;
+
+    let effect = EffectType::HueSaturation {
+        hue_shift: Animatable::new_constant(0.0),
+        saturation: Animatable::new_constant(0.0),
+        lightness: Animatable::new_constant(0.0),
+    };
+    let range = effect_parameter_range(&effect, "hue_shift");
+    assert_eq!(range, (-180.0, 180.0));
+    let quarter_position = range.0 + 0.25 * (range.1 - range.0);
+    assert_eq!(quarter_position, -90.0);
+
+    let hsl = EffectType::HslAdjust {
+        hue_deg: Animatable::new_constant(0.0),
+        saturation: Animatable::new_constant(0.0),
+        lightness: Animatable::new_constant(0.0),
+    };
+    assert_eq!(effect_parameter_range(&hsl, "saturation"), (-100.0, 100.0));
+
+    let fractal = EffectType::FractalNoise {
+        fractal_type: Animatable::new_constant(0.0),
+        contrast: Animatable::new_constant(90.0),
+        brightness: Animatable::new_constant(0.0),
+        complexity: Animatable::new_constant(2.0),
+        evolution: Animatable::new_constant(0.0),
+    };
+    assert_eq!(effect_parameter_range(&fractal, "fractal_type"), (0.0, 3.0));
+    assert_eq!(effect_parameter_range(&fractal, "complexity"), (1.0, 10.0));
+
+    let minimax = EffectType::Minimax {
+        operation: Animatable::new_constant(0.0),
+        radius: Animatable::new_constant(3.0),
+    };
+    assert_eq!(effect_parameter_range(&minimax, "operation"), (0.0, 1.0));
+    assert_eq!(effect_parameter_range(&minimax, "radius"), (0.0, 16.0));
+
+    let letterbox = EffectType::Letterbox {
+        frac: Animatable::new_constant(0.12),
+    };
+    assert_eq!(effect_parameter_range(&letterbox, "frac"), (0.0, 0.5));
+}
+
+#[test]
+fn glow_and_vignette_ranges_match_their_render_units() {
+    use kagari_vfx::core::timeline::{Animatable, EffectType};
+
+    let glow = EffectType::Glow {
+        threshold: Animatable::new_constant(65.0),
+        radius: Animatable::new_constant(12.0),
+        intensity: Animatable::new_constant(60.0),
+        color: Animatable::new_constant([1.0, 1.0, 1.0, 1.0]),
+    };
+    assert_eq!(effect_parameter_range(&glow, "threshold"), (0.0, 100.0));
+    assert_eq!(effect_parameter_range(&glow, "intensity"), (0.0, 100.0));
+
+    let vignette = EffectType::Vignette {
+        intensity: Animatable::new_constant(40.0),
+        roundness: Animatable::new_constant(1.0),
+        feather: Animatable::new_constant(70.0),
+        color: Animatable::new_constant([0.0, 0.0, 0.0, 1.0]),
+    };
+    assert_eq!(effect_parameter_range(&vignette, "roundness"), (0.1, 2.0));
+}
+
+#[test]
+fn discrete_effect_choices_are_keyframed_as_hold() {
+    use kagari_vfx::core::keyframe::{InterpolationType, Keyframe};
+    use kagari_vfx::core::timeline::{Animatable, EffectType};
+
+    let effect = EffectType::Minimax {
+        operation: Animatable::new_constant(0.0),
+        radius: Animatable::new_constant(3.0),
+    };
+    assert_eq!(
+        effect_parameter_choice_kind(&effect, "operation"),
+        Some("minimax_operation")
+    );
+
+    let mut track =
+        Animatable::new_animated(vec![Keyframe::new(0, 0.0, InterpolationType::Linear)]);
+    add_current_keyframe_with_interpolation(&mut track, 12, InterpolationType::Hold);
+    assert_eq!(
+        track.keyframes().unwrap()[1].interpolation,
+        InterpolationType::Hold
+    );
+}

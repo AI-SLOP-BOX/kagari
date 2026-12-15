@@ -12,6 +12,10 @@ fn with_shared_gpu_renderer<T>(
     let mutex =
         GPU_RENDERER.get_or_init(|| std::sync::Mutex::new(SharedGpuRendererSlot::default()));
     let mut slot = mutex.lock().ok()?;
+    // Superseded while waiting for the GPU. Do not count this as a device failure.
+    if preview_cancelled() {
+        return None;
+    }
     slot.with_renderer(|renderer| f(renderer))
 }
 
@@ -19,10 +23,10 @@ fn with_shared_gpu_renderer<T>(
 #[derive(Default)]
 struct SharedGpuRendererSlot {
     renderer: Option<kagari_vfx::core::renderer::WgpuRenderer>,
-    /// Failed adapter/device requests since the last success; creation is
+    /// Requests without an initialized device; creation is
     /// retried periodically so transient failures (e.g. during system sleep)
     /// self-heal instead of degrading to CPU-only forever.
-    init_failures: u32,
+    init_requests: u32,
     /// Consecutive GPU render failures; the renderer is recreated after a
     /// short run of them, which recovers from a lost wgpu::Device.
     render_failures: u32,
@@ -38,23 +42,27 @@ const GPU_RECREATE_AFTER_FAILURES: u32 = 3;
 
 #[cfg(feature = "wgpu")]
 impl SharedGpuRendererSlot {
+    fn initialization_due(&mut self) -> bool {
+        if self.renderer.is_some() {
+            return false;
+        }
+        let due = self.init_requests.is_multiple_of(GPU_INIT_RETRY_EVERY);
+        self.init_requests = self.init_requests.wrapping_add(1);
+        due
+    }
+
     fn with_renderer<T>(
         &mut self,
         f: impl FnOnce(&mut kagari_vfx::core::renderer::WgpuRenderer) -> Option<T>,
     ) -> Option<T> {
-        let should_init = self.renderer.is_none()
-            && (self.init_failures == 0 || self.init_failures.is_multiple_of(GPU_INIT_RETRY_EVERY));
-        if should_init {
+        if self.initialization_due() {
             self.renderer = Self::create_renderer();
-            if self.renderer.is_none() {
-                self.init_failures += 1;
-            }
         }
         let renderer = self.renderer.as_mut()?;
         match f(renderer) {
             Some(value) => {
                 self.render_failures = 0;
-                self.init_failures = 0;
+                self.init_requests = 0;
                 Some(value)
             }
             None => {
@@ -77,6 +85,11 @@ impl SharedGpuRendererSlot {
             compatible_surface: None,
             force_fallback_adapter: false,
         }))?;
+        // Software Vulkan adapters compete with the UI for CPU time and can
+        // spend tens of seconds compiling the compositor on the first frame.
+        if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            return None;
+        }
         let (device, queue) = pollster::block_on(adapter.request_device(
             &wgpu::DeviceDescriptor {
                 label: Some("kagari_preview_worker_gpu"),
@@ -110,7 +123,14 @@ fn try_render_preview_pixels_gpu(
         return None;
     }
     with_shared_gpu_renderer(|renderer| {
-        renderer.render_frame_to_rgba8_gpu(composition, frame, width, height, exposure_ev, lut_mode)
+        renderer.render_preview_to_rgba8_gpu(
+            composition,
+            frame,
+            width,
+            height,
+            exposure_ev,
+            lut_mode,
+        )
     })
 }
 
@@ -125,13 +145,20 @@ fn try_render_export_hdr_f32_gpu(
         return None;
     }
     let data = with_shared_gpu_renderer(|renderer| {
-        renderer.render_frame_to_rgba_f32_gpu(composition, frame, width, height, 0.0, 0)
+        renderer.with_original_media(|r| {
+            r.render_frame_to_rgba_f32_gpu(composition, frame, width, height, 0.0, 0)
+        })
     })?;
     Some(kagari_vfx::core::color_science::HdrF32Buffer {
         width,
         height,
         data,
     })
+}
+
+fn preview_cancelled() -> bool {
+    kagari_vfx::core::software_renderer::get_render_cancel_flag()
+        .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 pub(crate) fn render_preview_pixels_gpu_or_cpu(
@@ -154,6 +181,9 @@ pub(crate) fn render_preview_pixels_gpu_or_cpu(
             return pixels;
         }
     }
+    if preview_cancelled() {
+        return Vec::new();
+    }
     kagari_vfx::core::software_renderer::render_frame_to_pixels_preview(
         composition,
         frame,
@@ -171,7 +201,17 @@ pub(super) fn render_export_pixels_gpu_or_cpu(
     height: u32,
 ) -> Vec<u8> {
     #[cfg(feature = "wgpu")]
-    if let Some(pixels) = try_render_preview_pixels_gpu(composition, frame, width, height, 0.0, 0) {
+    if let Some(pixels) =
+        (!kagari_vfx::core::render_capability::software_preview_required(composition, frame))
+            .then(|| {
+                with_shared_gpu_renderer(|renderer| {
+                    renderer.with_original_media(|r| {
+                        r.render_frame_to_rgba8_gpu(composition, frame, width, height, 0.0, 0)
+                    })
+                })
+            })
+            .flatten()
+    {
         let expected = (width as usize)
             .saturating_mul(height as usize)
             .saturating_mul(4);
@@ -294,17 +334,31 @@ pub(crate) fn render_composition_preview(
     })
 }
 
-fn render_viewport_preview(job: &ViewportPreviewJob) -> Option<std::sync::Arc<Vec<u8>>> {
+fn render_viewport_preview(
+    job: &ViewportPreviewJob,
+    final_quality: bool,
+) -> Option<std::sync::Arc<Vec<u8>>> {
     if job.cancel.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
     prefetch_active_video_layers_parallel(&job.composition, job.key.frame);
+    if job.cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        return None;
+    }
     let expected = (job.key.width as usize)
         .saturating_mul(job.key.height as usize)
         .saturating_mul(4);
     let cancel = job.cancel.clone();
     let mut rendered =
         kagari_vfx::core::software_renderer::with_render_cancel_flag(cancel.clone(), || {
+            if final_quality {
+                return render_export_pixels_gpu_or_cpu(
+                    &job.composition,
+                    job.key.frame,
+                    job.key.width,
+                    job.key.height,
+                );
+            }
             render_preview_pixels_gpu_or_cpu(
                 &job.composition,
                 job.key.frame,
@@ -350,13 +404,16 @@ pub(crate) fn spawn_viewport_preview_renderer() -> (
                         Err(_) => break,
                     }
                 };
+                let final_quality = job.is_final_quality();
                 let pixels = if job.cancel.load(std::sync::atomic::Ordering::Relaxed) {
                     None
                 } else {
-                    render_viewport_preview(&job)
+                    render_viewport_preview(&job, final_quality)
                 };
                 if tx
                     .send(ViewportPreviewResult {
+                        final_quality,
+                        cancel: job.cancel,
                         key: job.key,
                         pixels,
                     })
@@ -620,6 +677,10 @@ impl KagariStudio {
                 changed |= self.request_audio_waveform(&path, revision);
             }
         }
+        if changed {
+            self.canvas_last_fingerprints.remove("kagari.timeline");
+            self.canvas_last_fingerprints.remove("kagari.asset_preview");
+        }
         changed
     }
 
@@ -629,6 +690,9 @@ impl KagariStudio {
             match self.asset_render_preview_result_rx.try_recv() {
                 Ok((key, preview)) => {
                     received_result = true;
+                    // An eviction can keep cache.len() unchanged.
+                    self.canvas_last_fingerprints.remove("kagari.asset_grid");
+                    self.canvas_last_fingerprints.remove("kagari.asset_preview");
                     self.asset_render_preview_requested.remove(&key);
                     if self.asset_render_preview_cache.len() >= 256
                         && !self.asset_render_preview_cache.contains_key(&key)
@@ -694,34 +758,5 @@ impl KagariStudio {
 }
 
 #[cfg(test)]
-mod viewport_preview_worker_tests {
-    use super::*;
-
-    #[test]
-    fn cancelled_preview_never_returns_a_partial_frame() {
-        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
-        let job = ViewportPreviewJob {
-            key: ViewportPreviewKey {
-                revision: 1,
-                media_revision: 0,
-                frame: 0,
-                width: 8,
-                height: 8,
-            },
-            composition: Box::new(kagari_vfx::core::timeline::Composition::new(
-                "cancelled_preview".into(),
-                "Cancelled Preview".into(),
-                8,
-                8,
-                24,
-                1,
-            )),
-            cancel,
-            color_management: "project".to_owned(),
-            gamma: "2.2".to_owned(),
-            hdr_enabled: false,
-        };
-
-        assert!(render_viewport_preview(&job).is_none());
-    }
-}
+#[path = "preview_worker_tests.rs"]
+mod viewport_preview_worker_tests;

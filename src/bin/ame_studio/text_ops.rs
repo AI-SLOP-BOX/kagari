@@ -8,26 +8,46 @@ impl KagariStudio {
         let Some(id) = self.selected_layer_id.clone() else {
             return;
         };
-        let layer = self
-            .project_model
-            .active_composition_mut()
-            .layers
-            .iter_mut()
-            .find(|layer| {
-                layer.id == id
-                    && !layer.locked
-                    && matches!(
-                        &layer.layer_type,
-                        kagari_vfx::core::timeline::LayerType::Text { .. }
-                    )
-            });
-        let Some(layer) = layer else {
+        use kagari_vfx::core::mask::{Mask, MaskMode};
+        use kagari_vfx::core::timeline::LayerType;
+        let comp = self.project_model.active_composition_mut();
+        let Some(layer) = comp.layers.iter_mut().find(|l| l.id == id && !l.locked) else {
             return;
         };
-        if let kagari_vfx::core::timeline::LayerType::Text { text_on_path, .. } =
-            &mut layer.layer_type
-        {
-            *text_on_path = !*text_on_path;
+        let LayerType::Text {
+            text_on_path,
+            text,
+            font_size,
+            ..
+        } = &mut layer.layer_type
+        else {
+            return;
+        };
+        *text_on_path = !*text_on_path;
+        if *text_on_path && layer.masks.is_empty() {
+            // Give the first toggle an editable guide. Mode None leaves straight
+            // text unclipped when the user switches back or edits the curve.
+            let w = comp.width.max(1) as f32;
+            let h = comp.height.max(1) as f32;
+            let [x, y] = layer.transform.position.evaluate(self.current_frame);
+            let size = *font_size as f32;
+            let span = (size * 0.6 * text.chars().count().max(6) as f32).clamp(w * 0.2, w * 0.8);
+            let start = x.clamp(w * 0.05, w * 0.95 - span);
+            let baseline = y.clamp(h * 0.24, h * 0.90);
+            let rise = (size * 1.5).min(h * 0.16);
+            let mut guide = Mask::new_closed(
+                "mask_1".into(),
+                layer.name.clone(),
+                vec![[start, baseline], [start + span, baseline]],
+            );
+            guide.mode = MaskMode::None;
+            guide.path.is_closed = false;
+            guide.path.tangents = Some(vec![
+                ([0.; 2], [span / 3., -rise]),
+                ([-span / 3., -rise], [0.; 2]),
+            ]);
+            self.selected_mask_id = Some(guide.id.clone());
+            layer.masks.push(guide);
         }
         self.mark_project_changed();
     }
@@ -123,15 +143,6 @@ impl KagariStudio {
         }
         self.asset_status = format!("字幕を読み込みました: {count} 件");
         self.mark_project_changed();
-    }
-
-    pub(crate) fn add_text_layer(&mut self) {
-        let composition = self.project_model.active_composition();
-        let position = [
-            composition.width as f64 * 0.5,
-            composition.height as f64 * 0.5,
-        ];
-        self.add_text_at(position);
     }
 
     pub(crate) fn toggle_selected_text_animator(&mut self) {

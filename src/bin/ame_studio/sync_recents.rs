@@ -4,7 +4,28 @@ impl KagariStudio {
     pub(crate) fn sync_recent_projects_bindings(
         &mut self,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        use crate::ame_studio_rust_i18n::count_label;
+        let locale = self.ui_locale.as_str();
+        let layers = |count| count_label(locale, count, "1レイヤー", "{}レイヤー");
+        let info = |item: &RecentProjectItem| {
+            format!(
+                "{} · {}",
+                count_label(
+                    locale,
+                    item.composition_count,
+                    "1コンポジション",
+                    "{}コンポジション"
+                ),
+                layers(item.layer_count)
+            )
+        };
         let has_recents = !self.recent_projects.is_empty();
+        let preview_indices = self
+            .recent_projects
+            .iter()
+            .enumerate()
+            .map(|(index, item)| (item.path.clone(), index.min(4) as i64))
+            .collect::<std::collections::HashMap<_, _>>();
         self.ui
             .set_binding("has_recents", Value::Bool(has_recents))?;
         let mut activity_items: Vec<_> = self.recent_projects.iter().collect();
@@ -23,7 +44,7 @@ impl KagariStudio {
                         Value::String(item.path.display().to_string()),
                     ),
                     ("name".to_owned(), Value::String(item.name.clone())),
-                    ("info".to_owned(), Value::String(item.comps_info.clone())),
+                    ("info".to_owned(), Value::String(info(item))),
                     (
                         "specs".to_owned(),
                         Value::String(format!(
@@ -37,6 +58,10 @@ impl KagariStudio {
                     ),
                     ("date".to_owned(), Value::String(item.date.clone())),
                     ("selected".to_owned(), Value::Bool(false)),
+                    (
+                        "preview_index".to_owned(),
+                        Value::Int(*preview_indices.get(&item.path).unwrap_or(&4)),
+                    ),
                 ]))
             })
             .collect::<Vec<_>>();
@@ -83,12 +108,15 @@ impl KagariStudio {
                 Value::Record(std::collections::BTreeMap::from([
                     ("path".to_owned(), Value::String(path_str)),
                     ("name".to_owned(), Value::String(item.name.clone())),
-                    ("info".to_owned(), Value::String(item.comps_info.clone())),
+                    ("info".to_owned(), Value::String(info(item))),
                     (
                         "specs".to_owned(),
                         Value::String(format!(
-                            "{} · {} · {} · {}レイヤー",
-                            item.resolution, item.fps, item.duration, item.layer_count
+                            "{} · {} · {} · {}",
+                            item.resolution,
+                            item.fps,
+                            item.duration,
+                            layers(item.layer_count)
                         )),
                     ),
                     (
@@ -97,10 +125,19 @@ impl KagariStudio {
                     ),
                     ("date".to_owned(), Value::String(item.date.clone())),
                     ("selected".to_owned(), Value::Bool(selected)),
+                    (
+                        "preview_index".to_owned(),
+                        Value::Int(*preview_indices.get(&item.path).unwrap_or(&4)),
+                    ),
                 ]))
             })
             .collect::<Vec<_>>();
-        let project_count_label = format!("{}件のプロジェクト", project_items.len());
+        let project_count_label = count_label(
+            locale,
+            project_items.len(),
+            "1件のプロジェクト",
+            "{}件のプロジェクト",
+        );
         let selected_count = self.selected_project_paths.len();
         self.ui
             .set_binding("project_search", Value::String(self.project_search.clone()))?;
@@ -109,12 +146,15 @@ impl KagariStudio {
         self.ui
             .set_binding("project_sort_desc", Value::Bool(self.project_sort_desc))?;
         self.ui
-            .set_binding("project_view_grid", Value::Bool(self.project_view_grid))?;
-        self.ui
             .set_binding("project_has_selection", Value::Bool(selected_count > 0))?;
         self.ui.set_binding(
             "project_selection_label",
-            Value::String(format!("{selected_count}件選択中")),
+            Value::String(count_label(
+                locale,
+                selected_count,
+                "{}件選択中",
+                "{}件選択中",
+            )),
         )?;
         self.ui.set_binding(
             "has_project_matches",
@@ -142,10 +182,8 @@ impl KagariStudio {
                 if i == 1 {
                     self.ui
                         .set_binding("recent_1_path", Value::String(item.path_label.clone()))?;
-                    self.ui.set_binding(
-                        "recent_1_layers",
-                        Value::String(item.layer_count.to_string()),
-                    )?;
+                    self.ui
+                        .set_binding("recent_1_layers", Value::String(layers(item.layer_count)))?;
                     self.ui.set_binding(
                         "recent_1_day",
                         Value::String(
@@ -171,10 +209,8 @@ impl KagariStudio {
                     &format!("recent_{i}_res"),
                     Value::String(item.resolution.clone()),
                 )?;
-                self.ui.set_binding(
-                    &format!("recent_{i}_info"),
-                    Value::String(item.comps_info.clone()),
-                )?;
+                self.ui
+                    .set_binding(&format!("recent_{i}_info"), Value::String(info(item)))?;
             } else {
                 self.ui
                     .set_binding(&format!("recent_{i}_name"), Value::String(String::new()))?;

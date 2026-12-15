@@ -99,6 +99,8 @@ audio-output = ["dep:cpal"]
 ame = ["dep:ame-ui", "dep:vello", "dep:rfd", "wgpu", "exr-compression", "audio-output"]
 exr-compression = ["dep:flate2"]
 hirari-plugins = ["dep:hirari-plugin-protocol"]
+# Opt-in Studio frame-time benchmark; needs AmeUI with UiTestHarness::render_frame_no_readback.
+studio-bench = ["ame"]
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

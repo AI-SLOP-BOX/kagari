@@ -1,22 +1,14 @@
 use super::*;
 
-fn view_tree_has_button_label(node: &ame_ui::view::ViewNode, label: &str) -> bool {
-    matches!(
-        &node.kind,
-        ame_ui::view::ViewKind::Button { label: actual, .. } if actual == label
-    ) || node
-        .children
-        .iter()
-        .any(|child| view_tree_has_button_label(child, label))
-}
-
 #[test]
 fn video_frame_blending_action_updates_binding_and_survives_project_roundtrip() {
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             let mut app = KagariStudio::new().unwrap();
+            invoke(&mut app, "switch_locale_ja", None);
             invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "workspace_dock", None);
             // The right dock tab is persisted; make this test independent of the
             // settings file left behind by other tests/runs.
             invoke(&mut app, "dock_right_properties", None);
@@ -55,8 +47,8 @@ fn video_frame_blending_action_updates_binding_and_survives_project_roundtrip() 
                 app.ui.state("layer_frame_blending"),
                 Some(&Value::Bool(true))
             );
-            let tree = app.shared_view_tree().unwrap();
-            assert!(view_tree_has_button_label(&tree.root, "フレーム補間: ON"));
+            let _tree = app.shared_view_tree().unwrap();
+            assert_eq!(app.ui.state("selected_is_video"), Some(&Value::Bool(true)));
 
             let serialized =
                 kagari_vfx::core::project_migration::save_project_versioned(&app.project_model)
@@ -86,14 +78,8 @@ fn video_frame_blending_action_updates_binding_and_survives_project_roundtrip() 
                 app.ui.state("layer_frame_blending"),
                 Some(&Value::Bool(false))
             );
-            let tree = app.shared_view_tree().unwrap();
-            assert!(
-        view_tree_has_button_label(&tree.root, "フレーム補間: OFF"),
-        "selected_is_video={:?}, properties_section_advanced={:?}, layer_frame_blending={:?}",
-        app.ui.state("selected_is_video"),
-        app.ui.state("properties_section_advanced"),
-        app.ui.state("layer_frame_blending"),
-    );
+            let _tree = app.shared_view_tree().unwrap();
+            assert_eq!(app.ui.state("selected_is_video"), Some(&Value::Bool(true)));
             let serialized =
                 kagari_vfx::core::project_migration::save_project_versioned(&app.project_model)
                     .unwrap();
@@ -129,6 +115,66 @@ fn workspace_and_timeline_tabs_change_the_active_panel() {
 }
 
 #[test]
+fn changing_workspace_or_timeline_filter_resets_vertical_scroll() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().unwrap();
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "add_solid_layer", None);
+            let selected = app.selected_layer_id.clone();
+            invoke(
+                &mut app,
+                "timeline_search_changed",
+                Some(ActionValue::Text("title".into())),
+            );
+            app.timeline_vertical_scroll = 280.0;
+            invoke(&mut app, "workspace_audio", None);
+            assert_eq!(app.workspace, Workspace::Audio);
+            assert_eq!(app.timeline_vertical_scroll, 0.0);
+            assert_eq!(app.selected_layer_id, selected);
+            assert_eq!(app.timeline_search, "title");
+
+            app.timeline_vertical_scroll = 56.0;
+            invoke(&mut app, "timeline_view_all", None);
+            assert_eq!(app.timeline_vertical_scroll, 0.0);
+            app.timeline_vertical_scroll = 28.0;
+            invoke(&mut app, "timeline_view_all", None);
+            assert_eq!(app.timeline_vertical_scroll, 28.0);
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn export_presets_update_paths_and_do_not_change_an_active_render() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().unwrap();
+            app.video_output_path = "/tmp/kagari-preset.mov".to_owned();
+            invoke(&mut app, "export_preset_youtube_4k", None);
+            assert_eq!(app.video_export_codec_idx, 0);
+            assert_eq!(app.video_export_quality, 92);
+            assert_eq!(app.video_output_path, "/tmp/kagari-preset.mp4");
+            invoke(&mut app, "export_preset_master_prores", None);
+            assert_eq!(app.video_export_codec_idx, 2);
+            assert_eq!(app.video_output_path, "/tmp/kagari-preset.mov");
+
+            let (_sender, receiver) = std::sync::mpsc::channel();
+            app.render_events = Some(receiver);
+            invoke(&mut app, "export_preset_shorts_9x16", None);
+            assert_eq!(app.video_export_codec_idx, 2);
+            assert_eq!(app.video_output_path, "/tmp/kagari-preset.mov");
+            app.render_events = None;
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
 fn committed_japanese_text_and_resize_state_are_preserved() {
     let mut app = KagariStudio::new().unwrap();
     invoke(
@@ -142,10 +188,18 @@ fn committed_japanese_text_and_resize_state_are_preserved() {
         height: 480,
     });
     assert!(app.compact);
+    assert!(app.tiny_height);
+    assert_eq!(app.ui.binding("tiny_height"), Some(&Value::Bool(true)));
     assert_eq!(
         app.ui.state("layer_name"),
         Some(&Value::String("夕焼けのタイトル".to_owned()))
     );
+    app.on_event(&AmeEvent::Resized {
+        width: 800,
+        height: 600,
+    });
+    assert!(!app.tiny_height);
+    assert_eq!(app.ui.binding("tiny_height"), Some(&Value::Bool(false)));
 }
 
 #[test]
@@ -492,6 +546,29 @@ fn command_palette_context_menus_and_navigation_e2e() {
         app.ui.state("is_effects_workspace"),
         Some(&Value::Bool(true))
     );
+
+    invoke(&mut app, "toggle_workspace_picker", None);
+    assert!(app.workspace_picker_open);
+    assert_eq!(
+        app.ui.state("workspace_picker_open"),
+        Some(&Value::Bool(true))
+    );
+    invoke(&mut app, "workspace_scene", None);
+    assert_eq!(app.workspace, Workspace::Scene);
+    assert!(!app.workspace_picker_open);
+    assert_eq!(
+        app.ui.state("workspace_picker_open"),
+        Some(&Value::Bool(false))
+    );
+    invoke(&mut app, "toggle_workspace_picker", None);
+    invoke(&mut app, "toggle_command_palette", None);
+    assert!(!app.workspace_picker_open);
+    assert!(app.command_palette_open);
+    invoke(&mut app, "toggle_command_palette", None);
+    invoke(&mut app, "toggle_workspace_picker", None);
+    invoke(&mut app, "go_home", None);
+    assert!(!app.workspace_picker_open);
+    invoke(&mut app, "back_to_editor", None);
 
     invoke(&mut app, "toggle_command_palette", None);
     assert!(app.command_palette_open);

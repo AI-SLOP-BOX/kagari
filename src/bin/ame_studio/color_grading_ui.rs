@@ -40,14 +40,7 @@ pub(crate) struct ColorWheelDrag {
 
 impl KagariStudio {
     fn latest_preview_image(&self) -> Option<&vello::peniko::ImageData> {
-        let rev = self.preview_revision;
-        let frame = self.current_frame;
-        self.preview_cache
-            .iter()
-            .filter(|(k, _)| k.0 == rev)
-            .min_by_key(|(k, _)| (k.3 as i64 - frame as i64).abs())
-            .or_else(|| self.preview_cache.iter().max_by_key(|(k, _)| k.0))
-            .map(|(_, img)| img)
+        self.preview_cache.nearest(self.current_frame)
     }
 
     pub(crate) fn current_color_wheel_values(&self) -> (f32, f32, f32, f32) {
@@ -146,10 +139,13 @@ impl KagariStudio {
 
     pub(crate) fn sync_color_grading_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let (lift, gamma, gain, _) = self.current_color_wheel_values();
+        let has_preview_image = self.latest_preview_image().is_some();
         self.ui.set_binding(
             "color_scope_mode",
             Value::String(self.color_scope_mode.as_str().to_owned()),
         )?;
+        self.ui
+            .set_binding("has_preview_image", Value::Bool(has_preview_image))?;
         self.ui
             .set_binding("color_lift_label", Value::String(format!("{lift:+.2}")))?;
         self.ui

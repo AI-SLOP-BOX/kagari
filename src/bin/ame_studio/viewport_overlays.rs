@@ -67,7 +67,9 @@ impl KagariStudio {
                 // Draw interactive 4-corner gizmo for enabled CornerPin / MeshWarp effects
                 let comp_w = f64::from(composition.width.max(1));
                 let comp_h = f64::from(composition.height.max(1));
-                for eff in layer.effects.iter().filter(|e| e.enabled) {
+                for eff in layer.effects.iter().filter(|effect| {
+                    effect.enabled && self.selected_effect_id.as_deref() == Some(effect.id.as_str())
+                }) {
                     let corners = match &eff.effect_type {
                         kagari_vfx::core::timeline::EffectType::CornerPin {
                             top_left,

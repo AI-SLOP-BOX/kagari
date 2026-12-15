@@ -3,7 +3,57 @@
 use super::mask::compute_combined_mask_coverage;
 use super::raster::RasterCtx;
 use crate::core::sdf::{rasterize_shape_sdf, rasterize_shape_sdf_with_rotation, sdf_boolean_op};
-use crate::core::timeline::LayerType;
+use crate::core::timeline::{Animatable, LayerType, ShapeType};
+
+/// Use a square domain large enough to avoid the SDF's unit-quad clip.
+pub(super) fn pixel_span(shape: &ShapeType, frame: u32) -> f32 {
+    match shape {
+        ShapeType::Rectangle { width, height, .. } | ShapeType::Ellipse { width, height } => {
+            width.evaluate(frame).max(height.evaluate(frame))
+        }
+        ShapeType::Star {
+            outer_radius: radius,
+            ..
+        }
+        | ShapeType::Polygon { radius, .. } => radius.evaluate(frame) * 2.0,
+        ShapeType::FreeformBezier { .. } => 200.0,
+    }
+    .max(1.0)
+}
+
+pub(super) fn pixel_sdf(shape: &ShapeType, frame: u32) -> Option<ShapeType> {
+    let units = 200.0 / pixel_span(shape, frame);
+    let dimension = |v: &Animatable<f32>| Animatable::new_constant(v.evaluate(frame) * units);
+    Some(match shape {
+        ShapeType::Rectangle {
+            width,
+            height,
+            corner_radius,
+        } => ShapeType::Rectangle {
+            width: dimension(width),
+            height: dimension(height),
+            corner_radius: dimension(corner_radius),
+        },
+        ShapeType::Ellipse { width, height } => ShapeType::Ellipse {
+            width: dimension(width),
+            height: dimension(height),
+        },
+        ShapeType::Star {
+            points,
+            inner_radius,
+            outer_radius,
+        } => ShapeType::Star {
+            points: Animatable::new_constant(points.evaluate(frame)),
+            inner_radius: dimension(inner_radius),
+            outer_radius: dimension(outer_radius),
+        },
+        ShapeType::Polygon { sides, radius } => ShapeType::Polygon {
+            sides: Animatable::new_constant(sides.evaluate(frame)),
+            radius: dimension(radius),
+        },
+        ShapeType::FreeformBezier { .. } => return None,
+    })
+}
 
 /// Rasterize a shape layer into its local buffer (plus pre-effect mask).
 pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
@@ -39,6 +89,12 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
     else {
         return;
     };
+    let normalized = if layer.shape_pixel_units {
+        pixel_sdf(shape_type, effective_frame)
+    } else {
+        None
+    };
+    let shape_type = normalized.as_ref().unwrap_or(shape_type);
     let render_scale_r = super::resolution::RenderScale::from_dimensions(
         [ctx.comp.width, ctx.comp.height],
         [ctx.width, ctx.height],

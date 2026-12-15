@@ -1,4 +1,5 @@
 component ProjectPanel() {
+  If(ui_locale != "") {
     Card(padding: 6, spacing: 5, hover_strength: 0.0, hover_elevation: 0.0) {
       VStack(spacing: 5) {
           Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
@@ -30,7 +31,10 @@ component ProjectPanel() {
               }
             }
           }
-          TextField(search, "{t.scene_search2_ph}", action: search_changed)
+          HStack(spacing: 4) {
+            Grow(1) { TextField(search, "{t.scene_search2_ph}", action: search_changed) }
+            If(search != "") { IconButton("close", action: clear_scene_search, tone: ghost, size: small).a11y_label("{t.sp_clear_search}").tooltip("{t.sp_clear_search}") }
+          }
           If(has_scene_layers) {
             ForEach(scene_layers, layer, key: id, height: 152, row_height: 54, overscan: 6) {
               Surface(padding: 2, spacing: 0, radius: 4, border: true, background: "#131720") {
@@ -58,34 +62,34 @@ component ProjectPanel() {
                   }
                   Caption("{layer.indent}")
                   If(layer.has_children) {
-                    If(layer.collapsed) { IconButton("chevron_right", action: toggle_scene_group, tone: ghost, size: small) } else { IconButton("chevron_down", action: toggle_scene_group, tone: ghost, size: small) }
+                    If(layer.collapsed) { IconButton("chevron_right", action: toggle_scene_group, tone: ghost, size: small).a11y_label("{t.tt_expand_group}").tooltip("{t.tt_expand_group}") } else { IconButton("chevron_down", action: toggle_scene_group, tone: ghost, size: small).a11y_label("{t.tt_collapse_group}").tooltip("{t.tt_collapse_group}") }
                   } else { Icon("tree_branch", 12) }
                   If(layer.kind == "動画" || layer.kind == "画像") { Icon("film", 14) } else { If(layer.kind == "音声") { Icon("music", 14) } else { If(layer.kind == "カメラ") { Icon("camera", 14) } else { If(layer.kind == "ライト") { Icon("light", 14) } else { If(layer.kind == "テキスト") { Icon("edit", 14) } else { If(layer.kind == "シェイプ" || layer.kind == "平面") { Icon("grid", 14) } else { If(layer.kind == "調整レイヤー") { Icon("effect", 14) } else { If(layer.kind == "3Dモデル") { Icon("environment", 14) } else { If(layer.kind == "プリコンポーズ") { Icon("folder_open", 14) } else { If(layer.kind == "ヌル") { Icon("tree_branch", 14) } else { Icon("particle", 14) } } } } } } } } } }
                   If(wide) {
-                    Grow(1) { MaxWidth(120) { If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small) } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small) } } }
+                    Grow(1) { MaxWidth(120) { If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small).a11y_label("{layer.name}").tooltip("{layer.name}") } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small).a11y_label("{layer.name}").tooltip("{layer.name}") } } }
                   } else {
-                    Grow(1) { MaxWidth(60) { If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small) } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small) } } }
+                    Grow(1) { MaxWidth(60) { If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small).a11y_label("{layer.name}").tooltip("{layer.name}") } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small).a11y_label("{layer.name}").tooltip("{layer.name}") } } }
                   }
-                  If(layer.visible) { IconButton("eye", action: toggle_layer_visibility, tone: ghost, size: small).tooltip("Toggle Visibility") } else { IconButton("eye_off", action: toggle_layer_visibility, tone: primary, size: small).tooltip("Toggle Visibility") }
-                  If(layer.locked) { IconButton("lock", action: toggle_layer_lock, tone: primary, size: small).tooltip("Toggle Lock") } else { IconButton("unlock", action: toggle_layer_lock, tone: ghost, size: small).tooltip("Toggle Lock") }
+                  If(layer.visible) { IconButton("eye", action: toggle_layer_visibility, tone: ghost, size: small).a11y_label("{t.tt_toggle_visibility}").tooltip("{t.tt_toggle_visibility}") } else { IconButton("eye_off", action: toggle_layer_visibility, tone: primary, size: small).a11y_label("{t.tt_toggle_visibility}").tooltip("{t.tt_toggle_visibility}") }
+                  If(layer.locked) { IconButton("lock", action: toggle_layer_lock, tone: primary, size: small).a11y_label("{t.tt_toggle_lock}").tooltip("{t.tt_toggle_lock}") } else { IconButton("unlock", action: toggle_layer_lock, tone: ghost, size: small).a11y_label("{t.tt_toggle_lock}").tooltip("{t.tt_toggle_lock}") }
                 }
               }.context_menu() {
-                Item("{t.ctx_duplicate}", action: duplicate_selected_layer)
-                Item("Duplicate with Children", action: duplicate_layer_hierarchy)
-                Item("{t.ctx_split}", action: split_selected_layer_at_playhead)
-                Item("{t.ctx_precompose}", action: precompose_selected_layers)
-                Item("Parent to New Null", action: create_null_parent_for_selected_layers)
+                Item("{t.ctx_duplicate} ({shortcut_duplicate})", action: duplicate_selected_layer)
+                Item("{t.ctx_duplicate_children}", action: duplicate_layer_hierarchy)
+                Item("{t.ctx_split} ({shortcut_split})", action: split_selected_layer_at_playhead)
+                Item("{t.ctx_precompose} ({shortcut_precompose})", action: precompose_selected_layers)
+                Item("{t.ctx_parent_new_null}", action: create_null_parent_for_selected_layers)
                 Separator
-                Submenu("Selection & Isolation") {
-                  Item("Solo Exclusive", action: solo_selected_layer_exclusive)
-                  Item("Select Label Group", action: select_label_group)
-                  Item("Lock Other Layers", action: lock_other_layers)
-                  Item("Shy Unselected Layers", action: shy_unselected_layers)
+                Submenu("{t.ctx_selection_isolation}") {
+                  Item("{t.ctx_solo_exclusive}", action: solo_selected_layer_exclusive)
+                  Item("{t.ctx_select_label_group}", action: select_label_group)
+                  Item("{t.ctx_lock_other_layers}", action: lock_other_layers)
+                  Item("{t.ctx_shy_unselected}", action: shy_unselected_layers)
                 }
-                Submenu("Order & Timing") {
-                  Item("Bring to Front", action: bring_layer_to_front)
-                  Item("Send to Back", action: send_layer_to_back)
-                  Item("Reset Layer Timing", action: reset_selected_layer_timing)
+                Submenu("{t.ctx_order_timing}") {
+                  Item("{t.ctx_bring_front}", action: bring_layer_to_front)
+                  Item("{t.ctx_send_back}", action: send_layer_to_back)
+                  Item("{t.ctx_reset_layer_timing}", action: reset_selected_layer_timing)
                 }
                 Separator
                 Item("{t.ctx_delete_layer}", action: request_remove_selected_layer)
@@ -94,14 +98,13 @@ component ProjectPanel() {
             If(!has_scene_layer_matches) { Caption("{t.no_layer_matches}") }
             Surface(padding: 4, spacing: 0, radius: 5, border: true, background: "#14181f") {
               VStack(spacing: 4) {
-                HStack(spacing: 3, align_items: center) {
-                  IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Move Layer Up")
-                  IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("Move Layer Down")
-                  Button("{t.btn_duplicate}", action: duplicate_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.ctx_duplicate}")
-                  IconButton("folder_open", action: precompose_selected_layers, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_precompose}")
-                  Button("Solo", action: solo_selected_layer_exclusive, tone: ghost, size: small, disabled: !selected_layer).tooltip("Solo Exclusive")
+                Wrap(item_spacing: 3, line_spacing: 3) {
+                  IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.sp_up1}").tooltip("{t.tt_move_layer_up}")
+                  IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.sp_down1}").tooltip("{t.tt_move_layer_down}")
+                  Button("{t.btn_duplicate}", action: duplicate_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.ctx_duplicate} ({shortcut_duplicate})")
+                  IconButton("folder_open", action: precompose_selected_layers, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_precompose}").tooltip("{t.tt_precompose}")
+                  Button("{t.solo_lbl}", action: solo_selected_layer_exclusive, tone: ghost, size: small, disabled: !selected_layer).tooltip("{t.tt_solo_exclusive}")
                   Button("{t.delete_lbl}", action: request_remove_selected_layer, tone: destructive, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.ctx_delete_layer}")
-                  Spacer
                   Caption("{t.sp_parent}: {selected_layer_parent_name}")
                 }
                 Accordion("{t.parenting_acc} ({selected_layer_parent_name})") {
@@ -124,4 +127,6 @@ component ProjectPanel() {
           }
         }
       }
+
   }
+}

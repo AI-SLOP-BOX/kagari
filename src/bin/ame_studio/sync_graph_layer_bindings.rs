@@ -456,10 +456,9 @@ impl KagariStudio {
             "graph_interpolation_label",
             Value::String(crate::ame_studio_rust_i18n::tr(&graph_interpolation)),
         )?;
-        self.ui.set_binding(
-            "graph_has_keyframes",
-            Value::Bool(selected_layer.is_some_and(|layer| {
-                !graph_channel_keys(
+        let graph_keys = selected_layer
+            .map(|layer| {
+                graph_channel_keys(
                     layer,
                     camera_for_layer(self.project_model.active_composition(), layer),
                     light_for_layer(self.project_model.active_composition(), layer),
@@ -468,8 +467,17 @@ impl KagariStudio {
                     self.graph_effect_parameter_id.as_deref(),
                     self.graph_channel,
                 )
-                .is_empty()
-            })),
+            })
+            .unwrap_or_default();
+        self.ui
+            .set_binding("graph_has_keyframes", Value::Bool(!graph_keys.is_empty()))?;
+        self.ui.set_binding(
+            "graph_has_key_at_current_frame",
+            Value::Bool(
+                graph_keys
+                    .iter()
+                    .any(|(frame, _)| *frame == self.current_frame),
+            ),
         )?;
         self.ui.set_binding(
             "selected_time_remap",

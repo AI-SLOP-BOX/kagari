@@ -99,6 +99,10 @@ impl App for KagariStudio {
         true
     }
 
+    fn autofocus_first_field(&self) -> bool {
+        self.command_palette_open
+    }
+
     fn captures_keyboard_input(&self) -> bool {
         ame_ui::app::App::captures_keyboard_input(&self.ui)
     }
@@ -421,32 +425,46 @@ impl App for KagariStudio {
     }
 
     fn canvas_frame_interval(&self) -> Option<std::time::Duration> {
-        if self.is_playing
-            || self.render_events.is_some()
-            || self.render_worker.is_some()
-            || self.still_export_events.is_some()
-            || self.still_export_worker.is_some()
-            || self.video_import.is_some()
-            || self.proxy_generation.is_some()
-            || self.render_refresh_ticks > 0
-            || self.viewport_preview_inflight
-        {
+        if self.is_playing || self.background_jobs_pending() || self.viewport_preview_inflight {
             Some(std::time::Duration::from_millis(16))
-        } else if self.screen == Screen::Editor
+        } else {
+            None
+        }
+    }
+
+    // Cached canvases may not be drawn at all while the editor is idle.
+    fn tick_interval(&self) -> Option<std::time::Duration> {
+        // The export page has no active editor canvas. A completed worker
+        // must wake the controls even when no frame metrics are delivered.
+        if self.background_jobs_pending() {
+            return Some(std::time::Duration::from_millis(80));
+        }
+        if self.screen == Screen::Editor
             && (!self.waveform_requested.is_empty()
                 || !self.asset_render_preview_requested.is_empty()
                 || !self.asset_render_preview_pending.is_empty())
         {
             Some(std::time::Duration::from_millis(100))
-        } else if self.screen == Screen::Editor
-            && self.autosave_secs > 0
-            && self.project_file_path.is_some()
-        {
-            Some(std::time::Duration::from_secs(
-                self.autosave_secs.clamp(1, 60),
-            ))
+        } else if self.autosave_job.is_some() {
+            Some(std::time::Duration::from_millis(250))
+        } else if self.autosave_due_for_revision() {
+            Some(std::time::Duration::from_secs(1))
         } else {
             None
+        }
+    }
+
+    fn on_tick(&mut self) {
+        let old_status = self.save_status.clone();
+        self.maybe_autosave();
+        let waves = !self.waveform_requested.is_empty() && self.update_audio_waveforms(&[]);
+        let assets = (!self.asset_render_preview_requested.is_empty()
+            || !self.asset_render_preview_pending.is_empty())
+            && self.update_asset_preview_results();
+        let jobs_changed = self.background_jobs_pending() && self.poll_background_jobs();
+        if self.save_status != old_status || waves || assets || jobs_changed {
+            self.request_ui_redraw();
+            self.sync_bindings_logged();
         }
     }
 
@@ -465,22 +483,9 @@ impl App for KagariStudio {
                 metrics.redraw_to_present_return_ms,
             );
         }
-        let was_rendering = self.render_events.is_some();
-        let events_changed = self.receive_video_export_events();
-        let still_export_changed = self.receive_still_export_result();
-        let workers_reaped = self.reap_finished_export_workers();
-        let import_changed = self.receive_video_import_result();
-        let proxy_changed = self.receive_layer_proxy_generation();
-        if !was_rendering && self.render_refresh_ticks > 0 {
-            self.render_refresh_ticks -= 1;
-        }
-        if (was_rendering && events_changed)
-            || still_export_changed
-            || import_changed
-            || proxy_changed
-            || workers_reaped
-        {
+        if self.poll_background_jobs() {
             self.sync_bindings_logged();
+            self.request_ui_redraw();
         }
     }
 
@@ -511,6 +516,9 @@ impl App for KagariStudio {
     }
 
     fn try_shared_view_tree_arc(&mut self) -> Result<Option<std::sync::Arc<ViewTree>>, String> {
+        // Sample the clock before bindings are read. All canvases in this render
+        // must see the same playhead, even if recording spans a frame boundary.
+        self.advance_playback();
         ame_ui::app::App::try_shared_view_tree_arc(&mut self.ui)
     }
 
@@ -522,25 +530,14 @@ impl App for KagariStudio {
             let mut normalized_ranges = ranges.clone();
             let source_id = self.audio_tracks_virtual_list_source_id();
             if let Some(source_id) = source_id.as_deref() {
-                if let Some(range) = normalized_ranges.remove(source_id) {
+                if let Some(range) = normalized_ranges.remove("audio_tracks") {
                     normalized_ranges
-                        .entry("audio_tracks".to_owned())
+                        .entry(source_id.to_owned())
                         .or_insert(range);
                 }
             }
-            let audio_range_changed = self.virtual_list_ranges.get("audio_tracks")
-                != normalized_ranges.get("audio_tracks");
-            self.virtual_list_ranges = normalized_ranges;
-            if audio_range_changed {
-                let _ = self.sync_audio_tracks_binding();
-            } else {
-                let mut ui_ranges = self.virtual_list_ranges.clone();
-                if let Some(range) = self.virtual_list_ranges.get("audio_tracks").cloned() {
-                    let len = range.end.saturating_sub(range.start);
-                    Self::insert_audio_tracks_ui_range(&mut ui_ranges, source_id.as_deref(), len);
-                }
-                ame_ui::app::App::set_virtual_list_ranges(&mut self.ui, &ui_ranges);
-            }
+            self.virtual_list_ranges.clone_from(&normalized_ranges);
+            ame_ui::app::App::set_virtual_list_ranges(&mut self.ui, &normalized_ranges);
         } else {
             self.virtual_list_ranges.clone_from(ranges);
             ame_ui::app::App::set_virtual_list_ranges(&mut self.ui, ranges);
@@ -573,8 +570,22 @@ impl App for KagariStudio {
         if let AmeEvent::Resized { width, height } = event {
             let compact = *width < 1300 || *height < 760;
             let narrow = *width < 950;
+            let tiny_height = *height < 560;
+            let home_hero_large = *width >= 600 && *height >= 700;
+            let home_hero_xlarge = *width >= 850 && *height >= 860;
             let wide = *width >= 1500 && *height >= 850;
             let medium = *width >= 1240;
+            let home_scroll_tier = if *height < 500 {
+                "tiny"
+            } else if *height < 700 {
+                "short"
+            } else if *height < 860 {
+                "medium"
+            } else if *height < 980 {
+                "tall"
+            } else {
+                "full"
+            };
             let mut changed = false;
             if medium != self.medium {
                 self.medium = medium;
@@ -582,6 +593,18 @@ impl App for KagariStudio {
             }
             if narrow != self.narrow {
                 self.narrow = narrow;
+                changed = true;
+            }
+            if tiny_height != self.tiny_height {
+                self.tiny_height = tiny_height;
+                changed = true;
+            }
+            if home_hero_large != self.home_hero_large {
+                self.home_hero_large = home_hero_large;
+                changed = true;
+            }
+            if home_hero_xlarge != self.home_hero_xlarge {
+                self.home_hero_xlarge = home_hero_xlarge;
                 changed = true;
             }
             if compact != self.compact {
@@ -593,6 +616,10 @@ impl App for KagariStudio {
             }
             if wide != self.wide {
                 self.wide = wide;
+                changed = true;
+            }
+            if home_scroll_tier != self.home_scroll_tier {
+                self.home_scroll_tier = home_scroll_tier.to_owned();
                 changed = true;
             }
             if changed {
@@ -635,6 +662,47 @@ impl App for KagariStudio {
         } else {
             true
         }
+    }
+}
+
+impl KagariStudio {
+    fn background_jobs_pending(&self) -> bool {
+        self.export_in_progress()
+            || self.render_refresh_ticks > 0
+            || self.video_import.is_some()
+            || self.proxy_generation.is_some()
+    }
+
+    fn poll_background_jobs(&mut self) -> bool {
+        let was_rendering = self.render_events.is_some();
+        let events_changed = self.receive_video_export_events();
+        let still_export_changed = self.receive_still_export_result();
+        let workers_reaped = self.reap_finished_export_workers();
+        let batch_advanced = self.advance_batch_export();
+        if self.render_events.is_none() {
+            self.active_render_destination = None;
+            if self.previous_render_running {
+                self.render_status = Self::export_status_label(&self.render_status, true);
+                self.render_progress = 0;
+                self.previous_render_running = false;
+            }
+        }
+        if self.still_export_events.is_none() && self.previous_still_running {
+            self.still_status = Self::export_status_label(&self.still_status, true);
+            self.previous_still_running = false;
+        }
+        if !was_rendering && self.render_refresh_ticks > 0 {
+            self.render_refresh_ticks -= 1;
+        }
+        // Drain all channels on this tick even if another job already changed.
+        let import_changed = self.receive_video_import_result();
+        let proxy_changed = self.receive_layer_proxy_generation();
+        events_changed
+            || still_export_changed
+            || workers_reaped
+            || batch_advanced
+            || import_changed
+            || proxy_changed
     }
 }
 

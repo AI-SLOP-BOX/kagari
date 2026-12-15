@@ -1,6 +1,56 @@
 use super::*;
 
 impl KagariStudio {
+    pub(crate) fn load_splash_vfx_showcase(&mut self) {
+        const PROJECT_JSON: &[u8] =
+            include_bytes!("../../../../examples/projects/splash_project.json");
+        const LOGO_BYTES: &[u8] =
+            include_bytes!("../../../../examples/projects/assets/kagari_logo.webp");
+
+        let showcase_directory = std::env::temp_dir().join("kagari-vfx-showcase");
+        let logo_path = showcase_directory.join("assets").join("kagari_logo.webp");
+        let Some(asset_directory) = logo_path.parent() else {
+            self.engine_hub_status = "ショーケース用素材の保存先を解決できませんでした".to_owned();
+            return;
+        };
+        if let Err(error) = std::fs::create_dir_all(asset_directory)
+            .and_then(|()| std::fs::write(&logo_path, LOGO_BYTES))
+        {
+            self.engine_hub_status = format!("ショーケース素材を準備できませんでした: {error}");
+            return;
+        }
+
+        let project_json = match std::str::from_utf8(PROJECT_JSON) {
+            Ok(project_json) => project_json,
+            Err(error) => {
+                self.engine_hub_status = format!("ショーケースを読み込めませんでした: {error}");
+                return;
+            }
+        };
+        let (mut project, _) =
+            match kagari_vfx::core::project_migration::load_project_document_or_legacy(project_json)
+            {
+                Ok(project) => project,
+                Err(error) => {
+                    self.engine_hub_status = format!("ショーケースを読み込めませんでした: {error}");
+                    return;
+                }
+            };
+        kagari_vfx::core::media_paths::resolve_relative_media_paths(
+            &mut project,
+            &showcase_directory,
+        );
+        if let Err(error) = self.install_loaded_project(project, "Kagari VFX Showcase", None) {
+            self.engine_hub_status = format!("ショーケースを開けませんでした: {error}");
+            return;
+        }
+        self.screen = Screen::Editor;
+        self.workspace = Workspace::Default;
+        self.render_queue = false;
+        self.engine_hub_status = "Kagari VFX ショーケースを再生中".to_owned();
+        self.begin_playback();
+    }
+
     pub(crate) fn load_demo_vfx_scene(&mut self) {
         self.screen = Screen::Editor;
         self.render_queue = false;
@@ -8,6 +58,25 @@ impl KagariStudio {
         self.add_ae_generator_layer(2, "VFX 背景グラデーション");
         self.add_saber_beam_layer();
         let saber_id = self.selected_layer_id.clone();
+        let comp = self.project_model.active_composition_mut();
+        let last = comp.duration_frames.saturating_sub(1);
+        if let Some(beam) = comp
+            .layers
+            .iter_mut()
+            .find(|l| Some(&l.id) == saber_id.as_ref())
+        {
+            use kagari_vfx::core::keyframe::{InterpolationType, Keyframe};
+            for i in 0..=4 {
+                let frame = (u64::from(last) * i / 4) as u32;
+                let angle = if i % 2 == 0 { -18.0 } else { 18.0 };
+                beam.transform.rotation.add_keyframe(Keyframe::new(
+                    frame,
+                    angle,
+                    InterpolationType::Linear,
+                ));
+            }
+            beam.transform.rotation.easy_ease();
+        }
         self.add_3d_extruded_shape();
         self.add_tracked_3d_camera();
         self.selected_layer_id = saber_id.clone();
@@ -63,13 +132,18 @@ impl KagariStudio {
         );
         let luma = picked.map_or(0.0, |p| p.luma_709);
         let black_flag = if bbox.width == 0 || bbox.height == 0 || luma < 0.005 {
-            "黒フレーム警告"
+            crate::ame_studio_rust_i18n::tr("黒フレーム警告")
         } else {
-            "QC合格"
+            crate::ame_studio_rust_i18n::tr("QC合格")
         };
-        let msg = format!(
-            "{black_flag}: DataWindow={}x{} / 平均Luma={:.3}",
-            bbox.width, bbox.height, luma
+        let msg = crate::ame_studio_rust_i18n::trf(
+            "{}: DataWindow={}x{} / 平均Luma={}",
+            &[
+                &black_flag,
+                &bbox.width.to_string(),
+                &bbox.height.to_string(),
+                &format!("{luma:.3}"),
+            ],
         );
         self.render_status = msg.clone();
         self.engine_hub_status = msg;
@@ -697,5 +771,19 @@ impl KagariStudio {
         }
         self.mark_project_changed();
         self.engine_hub_status = format!("MoGraph クローン生成: {created} レイヤー配置");
+    }
+
+    pub(super) fn handle_engine_hub_scene_action(&mut self, action_name: &str) -> bool {
+        match action_name {
+            "load_demo_vfx_scene" => {
+                self.load_demo_vfx_scene();
+                true
+            }
+            "load_splash_vfx_showcase" => {
+                self.load_splash_vfx_showcase();
+                true
+            }
+            _ => false,
+        }
     }
 }

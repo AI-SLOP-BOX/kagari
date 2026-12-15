@@ -222,20 +222,13 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
         if is_matte_source {
             continue;
         }
-        if !layer.is_active(frame) || (has_solo && !layer.solo) || !layer.visible {
-            // layer handled via sorted_idx;
-            continue;
-        }
-
         // Linear-light blending flag (hoisted once per frame)
         let blend_linear = comp.blend_linear;
 
         // Use precomputed data from the parallel phase
-        let ld = &layer_data[sorted_idx];
-        if ld.skip {
-            // layer handled via sorted_idx;
+        let Some(ld) = &layer_data[sorted_idx] else {
             continue;
-        }
+        };
         let source_frame = ld.source_frame;
         let pos = ld.pos;
         let scale = ld.scale;
@@ -320,6 +313,10 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
                 (comp.width as f32, comp.height as f32)
             }
             LayerType::Text { .. } => (comp.width as f32, comp.height as f32),
+            LayerType::Shape { shape_type, .. } if layer.shape_pixel_units => {
+                let span = shape_raster::pixel_span(shape_type, source_frame);
+                (span, span)
+            }
             LayerType::Shape { .. } => {
                 // Shape units are uniform (composition-width referenced) so
                 // circles stay circular on non-square compositions.
@@ -354,7 +351,11 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
             scale,
             rotation,
             layer.transform.anchor_point.evaluate(frame),
-            [base_w, base_h],
+            if layer.shape_pixel_units {
+                [0.0; 2]
+            } else {
+                [base_w, base_h]
+            },
         );
 
         // Derive CPU bounds and texture coordinates from the same projective
@@ -427,23 +428,25 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
                     )
             });
 
+        // Path vertices are in composition coordinates and may lie outside the text box.
+        let full_frame = uses_echo || crate::core::render_capability::uses_text_path(layer);
         // Render loop over the target bounding box (NaN-safe: `as u32` saturates NaN/inf)
-        let min_x = if uses_echo {
+        let min_x = if full_frame {
             0
         } else {
             ((cx - ext).max(0.0) as u32).min(width)
         };
-        let max_x = if uses_echo {
+        let max_x = if full_frame {
             width
         } else {
             ((cx + ext).max(0.0) as u32).min(width)
         };
-        let min_y = if uses_echo {
+        let min_y = if full_frame {
             0
         } else {
             ((cy - ext).max(0.0) as u32).min(height)
         };
-        let max_y = if uses_echo {
+        let max_y = if full_frame {
             height
         } else {
             ((cy + ext).max(0.0) as u32).min(height)
@@ -501,8 +504,6 @@ pub(crate) fn render_frame_to_pixels_filtered_scaled(
             bounds_x,
             bounds_y,
             base_color,
-            l_opacity,
-            buffer: &mut buffer[..],
             layer_buf: &mut layer_buf[..],
         });
         if render_cancelled() {

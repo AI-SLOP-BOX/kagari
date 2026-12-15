@@ -105,6 +105,10 @@ pub struct Layer {
     pub id: String,
     pub name: String,
     pub layer_type: LayerType,
+    /// Studio primitives use centered pixel coordinates. Older documents use
+    /// the original width-relative software SDF space.
+    #[serde(default)]
+    pub shape_pixel_units: bool,
     pub in_frame: u32,
     pub out_frame: u32,
     pub transform: Transform2D,
@@ -285,6 +289,7 @@ impl Layer {
             id,
             name,
             layer_type,
+            shape_pixel_units: false,
             in_frame: 0,
             out_frame: duration_frames,
             transform: Transform2D::default(),
@@ -397,6 +402,11 @@ impl Layer {
         self.remap_frame_at_time(frame as f32)
     }
 
+    /// Standalone audio uses a clip-relative clock for both playback and waveform drawing.
+    pub fn audio_source_frame(&self, frame: f32) -> f64 {
+        f64::from(self.remap_frame_at_time(frame)) - f64::from(self.in_frame)
+    }
+
     pub fn remap_frame_at_time(&self, frame: f32) -> f32 {
         if !frame.is_finite() {
             return 0.0;
@@ -500,6 +510,7 @@ impl Layer {
         let shift = i64::from(new_in) - i64::from(old_in);
         if shift != 0 {
             self.preserve_source_time_after_slide(old_in, old_out);
+            self.offset_audio_remap(shift);
             self.shift_timeline_animation_frames(shift);
         }
         self.in_frame = new_in;
@@ -509,20 +520,19 @@ impl Layer {
 
     /// Shift layer in/out bounds and animation keyframes when trimming the parent composition to `[start, start + new_duration)`.
     pub fn trim_for_work_area(&mut self, start: u32, new_duration: u32) {
+        let end = start.saturating_add(new_duration);
+        self.markers.retain(|m| (start..end).contains(&m.frame));
         if start > 0 {
-            self.shift_timeline_animation_frames(-i64::from(start));
+            self.prepare_trim_source(start);
+            self.shift_tracks(-i64::from(start), true);
         }
-        let next_in = self
-            .in_frame
-            .saturating_sub(start)
-            .min(new_duration.saturating_sub(1));
-        let next_out = self
+        // Empty intervals preserve parent and matte references without flashing a frame.
+        self.in_frame = self.in_frame.saturating_sub(start).min(new_duration);
+        self.out_frame = self
             .out_frame
             .saturating_sub(start)
             .min(new_duration)
-            .max(next_in.saturating_add(1));
-        self.in_frame = next_in;
-        self.out_frame = next_out;
+            .max(self.in_frame);
     }
 
     /// Slip the source window for media layers. For other layers, shift their
@@ -632,50 +642,45 @@ impl Layer {
     }
 
     pub fn shift_timeline_animation_frames(&mut self, frame_delta: i64) {
-        fn shift_track_frames<T: Clone>(track: &mut Animatable<T>, frame_delta: i64) {
-            if let Some(keyframes) = track.keyframes_mut() {
-                for keyframe in keyframes.iter_mut() {
-                    keyframe.frame = (i64::from(keyframe.frame) + frame_delta)
-                        .clamp(0, i64::from(u32::MAX)) as u32;
-                }
-                keyframes.sort_by_key(|keyframe| keyframe.frame);
-            }
-        }
+        self.shift_tracks(frame_delta, false);
+    }
 
-        shift_track_frames(&mut self.transform.anchor_point, frame_delta);
-        shift_track_frames(&mut self.transform.position, frame_delta);
-        shift_track_frames(&mut self.transform.scale, frame_delta);
-        shift_track_frames(&mut self.transform.rotation, frame_delta);
-        shift_track_frames(&mut self.transform.opacity, frame_delta);
-        shift_track_frames(&mut self.transform_3d.position, frame_delta);
-        shift_track_frames(&mut self.transform_3d.rotation, frame_delta);
-        shift_track_frames(&mut self.transform_3d.scale, frame_delta);
+    fn shift_tracks(&mut self, frame_delta: i64, trim: bool) {
+        use super::work_area::shift_track_frames;
+        shift_track_frames(&mut self.transform.anchor_point, frame_delta, trim);
+        shift_track_frames(&mut self.transform.position, frame_delta, trim);
+        shift_track_frames(&mut self.transform.scale, frame_delta, trim);
+        shift_track_frames(&mut self.transform.rotation, frame_delta, trim);
+        shift_track_frames(&mut self.transform.opacity, frame_delta, trim);
+        shift_track_frames(&mut self.transform_3d.position, frame_delta, trim);
+        shift_track_frames(&mut self.transform_3d.rotation, frame_delta, trim);
+        shift_track_frames(&mut self.transform_3d.scale, frame_delta, trim);
         if let Some(time_remap) = &mut self.time_remap {
-            shift_track_frames(time_remap, frame_delta);
+            shift_track_frames(time_remap, frame_delta, trim);
         }
         if let Some(trim_paths) = &mut self.trim_paths {
-            shift_track_frames(&mut trim_paths.start, frame_delta);
-            shift_track_frames(&mut trim_paths.end, frame_delta);
-            shift_track_frames(&mut trim_paths.offset, frame_delta);
+            shift_track_frames(&mut trim_paths.start, frame_delta, trim);
+            shift_track_frames(&mut trim_paths.end, frame_delta, trim);
+            shift_track_frames(&mut trim_paths.offset, frame_delta, trim);
         }
         for mask in &mut self.masks {
-            shift_track_frames(&mut mask.path.vertices, frame_delta);
-            shift_track_frames(&mut mask.feather, frame_delta);
-            shift_track_frames(&mut mask.opacity, frame_delta);
-            shift_track_frames(&mut mask.expansion, frame_delta);
+            shift_track_frames(&mut mask.path.vertices, frame_delta, trim);
+            shift_track_frames(&mut mask.feather, frame_delta, trim);
+            shift_track_frames(&mut mask.opacity, frame_delta, trim);
+            shift_track_frames(&mut mask.expansion, frame_delta, trim);
         }
         for pin in &mut self.puppet_pins {
-            shift_track_frames(&mut pin.position, frame_delta);
+            shift_track_frames(&mut pin.position, frame_delta, trim);
         }
         if let Some(animator) = &mut self.text_animator {
             if let Some(offset) = &mut animator.selector.offset_anim {
-                shift_track_frames(offset, frame_delta);
+                shift_track_frames(offset, frame_delta, trim);
             }
         }
         if let Some(stack) = &mut self.text_animator_stack {
             for animator in &mut stack.animators {
                 if let Some(offset) = &mut animator.selector.offset_anim {
-                    shift_track_frames(offset, frame_delta);
+                    shift_track_frames(offset, frame_delta, trim);
                 }
             }
         }
@@ -702,7 +707,7 @@ impl Layer {
                 volume: audio_volume,
                 ..
             } => {
-                shift_track_frames(audio_volume, frame_delta);
+                shift_track_frames(audio_volume, frame_delta, trim);
             }
             LayerType::Shape { shape_type, .. } => match shape_type {
                 crate::core::timeline::ShapeType::Rectangle {
@@ -710,26 +715,26 @@ impl Layer {
                     height,
                     corner_radius,
                 } => {
-                    shift_track_frames(width, frame_delta);
-                    shift_track_frames(height, frame_delta);
-                    shift_track_frames(corner_radius, frame_delta);
+                    shift_track_frames(width, frame_delta, trim);
+                    shift_track_frames(height, frame_delta, trim);
+                    shift_track_frames(corner_radius, frame_delta, trim);
                 }
                 crate::core::timeline::ShapeType::Ellipse { width, height } => {
-                    shift_track_frames(width, frame_delta);
-                    shift_track_frames(height, frame_delta);
+                    shift_track_frames(width, frame_delta, trim);
+                    shift_track_frames(height, frame_delta, trim);
                 }
                 crate::core::timeline::ShapeType::Star {
                     points,
                     inner_radius,
                     outer_radius,
                 } => {
-                    shift_track_frames(points, frame_delta);
-                    shift_track_frames(inner_radius, frame_delta);
-                    shift_track_frames(outer_radius, frame_delta);
+                    shift_track_frames(points, frame_delta, trim);
+                    shift_track_frames(inner_radius, frame_delta, trim);
+                    shift_track_frames(outer_radius, frame_delta, trim);
                 }
                 crate::core::timeline::ShapeType::Polygon { sides, radius } => {
-                    shift_track_frames(sides, frame_delta);
-                    shift_track_frames(radius, frame_delta);
+                    shift_track_frames(sides, frame_delta, trim);
+                    shift_track_frames(radius, frame_delta, trim);
                 }
                 crate::core::timeline::ShapeType::FreeformBezier { .. } => {}
             },
@@ -739,10 +744,10 @@ impl Layer {
         for effect in &mut self.effects {
             for (_, parameter) in effect.effect_type.animatable_params() {
                 match parameter {
-                    ParamRef::Scalar(track) => shift_track_frames(track, frame_delta),
-                    ParamRef::Vec2(track) => shift_track_frames(track, frame_delta),
-                    ParamRef::Vec3(track) => shift_track_frames(track, frame_delta),
-                    ParamRef::Vec4Color(track) => shift_track_frames(track, frame_delta),
+                    ParamRef::Scalar(track) => shift_track_frames(track, frame_delta, trim),
+                    ParamRef::Vec2(track) => shift_track_frames(track, frame_delta, trim),
+                    ParamRef::Vec3(track) => shift_track_frames(track, frame_delta, trim),
+                    ParamRef::Vec4Color(track) => shift_track_frames(track, frame_delta, trim),
                 }
             }
         }

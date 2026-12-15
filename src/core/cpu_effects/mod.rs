@@ -379,16 +379,16 @@ fn apply_one_ctx(
             let i = (intensity.evaluate(frame) / 100.0).clamp(0.0, 1.0);
             let r = roundness.evaluate(frame);
             let f = (feather.evaluate(frame) / 100.0).clamp(0.0, 1.0);
-            if !crate::core::compute_pipeline::try_gpu_vignette(pixels, width, height, r, f) {
-                crate::core::cpu_effects_new::apply_vignette(
-                    pixels,
-                    width,
-                    height,
-                    i,
-                    r,
-                    f,
-                    color.evaluate(frame),
-                );
+            let tint = color.evaluate(frame);
+            #[cfg(feature = "wgpu")]
+            let accelerated = crate::core::compute_pipeline::gpu_effects_enabled()
+                && crate::core::compute_pipeline::global().is_some_and(|ctx| {
+                    ctx.vignette_kernel(pixels, width, height, r, f, Some((i, tint)))
+                });
+            #[cfg(not(feature = "wgpu"))]
+            let accelerated = false;
+            if !accelerated {
+                crate::core::cpu_effects_new::apply_vignette(pixels, width, height, i, r, f, tint);
             }
         }
         EffectType::Levels {
@@ -648,10 +648,10 @@ fn apply_one_ctx(
             take_blue,
             take_alpha,
         } => {
-            let r = take_red.evaluate(frame).clamp(0.0, 3.0) as u32;
-            let g = take_green.evaluate(frame).clamp(0.0, 3.0) as u32;
-            let b = take_blue.evaluate(frame).clamp(0.0, 3.0) as u32;
-            let a = take_alpha.evaluate(frame) as u32;
+            let r = take_red.evaluate(frame).clamp(0.0, 5.0) as u32;
+            let g = take_green.evaluate(frame).clamp(0.0, 5.0) as u32;
+            let b = take_blue.evaluate(frame).clamp(0.0, 5.0) as u32;
+            let a = take_alpha.evaluate(frame).clamp(0.0, 5.0) as u32;
             if !crate::core::compute_pipeline::try_gpu_shift_channels(
                 pixels, width, height, r, g, b, a,
             ) {

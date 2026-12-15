@@ -478,6 +478,10 @@ fn remove_owned_sequence_frame(
 
 impl KagariStudio {
     pub(crate) fn export_in_progress(&self) -> bool {
+        self.batch_export_is_running() || self.export_workers_in_progress()
+    }
+
+    pub(crate) fn export_workers_in_progress(&self) -> bool {
         self.render_events.is_some()
             || self.still_export_events.is_some()
             || self.render_worker.is_some()

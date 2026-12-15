@@ -6,20 +6,35 @@ impl KagariStudio {
         action_name: &str,
         action_value: Option<ActionValue>,
     ) -> bool {
+        if matches!(
+            action_name,
+            "workspace_default"
+                | "workspace_composition"
+                | "workspace_scene"
+                | "workspace_timeline"
+                | "workspace_animation"
+                | "workspace_graph"
+                | "workspace_effects"
+                | "workspace_audio"
+                | "workspace_time_remap"
+                | "workspace_mask"
+                | "workspace_assets"
+                | "workspace_text"
+                | "workspace_layer_style"
+                | "workspace_color"
+                | "workspace_camera_light"
+                | "workspace_dock"
+        ) {
+            self.workspace_picker_open = false;
+        }
         match (action_name, action_value) {
-            ("toggle_command_palette", _) => {
-                self.command_palette_open = !self.command_palette_open;
+            ("toggle_workspace_picker", _) => {
+                self.workspace_picker_open = !self.workspace_picker_open;
                 true
             }
-            ("execute_command", Some(ActionValue::Text(command_id))) => {
-                self.command_palette_open = false;
-                if !self.handle_editor_workspace_action(&command_id, None)
-                    && !self.handle_navigation_setup_action(&command_id, None)
-                    && !self.handle_settings_action(&command_id, None, None)
-                    && !self.handle_engine_hub_action(&command_id)
-                {
-                    self.handle_effect_action(&command_id, None, None);
-                }
+            ("toggle_command_palette", _) => {
+                self.workspace_picker_open = false;
+                self.command_palette_open = !self.command_palette_open;
                 true
             }
             ("back_to_editor", _) | ("timeline_tab", _) => {

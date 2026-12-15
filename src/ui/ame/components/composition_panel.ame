@@ -1,43 +1,59 @@
 component CompositionHeader() {
+  If(ui_locale != "") {
   Padding(horizontal: 6, vertical: 3) { VStack(spacing: 3) {
     If(compact) {
-      Wrap(item_spacing: 3, line_spacing: 2) {
-        Caption("{t.vp_comp}")
-        IconButton("step_prev", action: composition_previous, tone: ghost, size: small)
-        Caption("{composition_position}")
-        IconButton("step_next", action: composition_next, tone: ghost, size: small)
-        IconButton("add", action: composition_add, tone: ghost, size: small)
-        IconButton("copy", action: composition_duplicate, tone: ghost, size: small)
-        If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small) }
-        Icon("zoom_in", 12)
-        IconButton("minus", action: composition_zoom_out, tone: ghost, size: small)
-        MaxWidth(64) { TextField(zoom, "100%", action: zoom_changed) }
-        IconButton("add", action: composition_zoom_in, tone: ghost, size: small)
-        IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small)
-        If(viewport_split_wipe_enabled) { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
+      Wrap(item_spacing: 10, line_spacing: 4) {
+        HStack(spacing: 4, align_items: center) {
+          Caption("{t.vp_comp}")
+          If(has_multiple_compositions) { IconButton("step_prev", action: composition_previous, tone: ghost, size: small).a11y_label("{t.tt_comp_prev}").tooltip("{t.tt_comp_prev}") }
+          If(has_multiple_compositions) { Caption("{composition_position}") }
+          If(has_multiple_compositions) { IconButton("step_next", action: composition_next, tone: ghost, size: small).a11y_label("{t.tt_comp_next}").tooltip("{t.tt_comp_next}") }
+          IconButton("add", action: composition_add, tone: ghost, size: small).a11y_label("{t.tt_comp_new}").tooltip("{t.tt_comp_new}")
+          IconButton("copy", action: composition_duplicate, tone: ghost, size: small).a11y_label("{t.tt_comp_duplicate}").tooltip("{t.tt_comp_duplicate}")
+          If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).a11y_label("{t.tt_comp_delete}").tooltip("{t.tt_comp_delete}") }
+          Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#3a404c") { Spacer }.frame(width: 1, height: 16)
+        }.frame(height: 36)
+        HStack(spacing: 4, align_items: center) {
+          Caption("{t.zoom_lbl}")
+          IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+          MinWidth(64) { MaxWidth(64) { TextField(zoom, "100%", action: zoom_changed) } }
+          IconButton("add", action: composition_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+          IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
+        }.frame(height: 36)
+        Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#3a404c") { Spacer }.frame(width: 1, height: 16)
+        If(viewport_split_wipe_enabled) { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small).tooltip("{t.vp_compare_wipe}") } else { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small).tooltip("{t.vp_compare_wipe}") }
       }
     } else {
-      Wrap(item_spacing: 3, line_spacing: 3) {
-        Caption("{t.vp_comp}")
-        IconButton("step_prev", action: composition_previous, tone: ghost, size: small).tooltip("Previous Composition")
-        Caption("{composition_position}")
-        IconButton("step_next", action: composition_next, tone: ghost, size: small).tooltip("Next Composition")
-        IconButton("add", action: composition_add, tone: ghost, size: small).tooltip("New Composition")
-        IconButton("copy", action: composition_duplicate, tone: ghost, size: small).tooltip("Duplicate Composition")
-        If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).tooltip("Delete Composition") }
-        Spacer
-        Icon("zoom_in", 12)
-        IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).tooltip("Zoom Out")
-        MaxWidth(64) { TextField(zoom, "100%", action: zoom_changed) }
-        IconButton("add", action: composition_zoom_in, tone: ghost, size: small).tooltip("Zoom In")
-        If(wide) {
-          Button("50%", action: composition_zoom_50, tone: ghost, size: small).tooltip("Zoom 50%")
-        }
-        IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).tooltip("Fit / 100%")
-        If(wide) {
-          Button("200%", action: composition_zoom_200, tone: ghost, size: small).tooltip("Zoom 200%")
-        }
-        If(viewport_split_wipe_enabled) { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small).tooltip("Toggle Split Comparison Wipe") } else { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small).tooltip("Toggle Split Comparison Wipe") }
+      Wrap(item_spacing: 6, line_spacing: 4) {
+        Surface(padding: 0, spacing: 0, radius: 5, border: true, background: "#141820") {
+          HStack(spacing: 3, align_items: center) {
+            Caption("{t.vp_comp}")
+            If(has_multiple_compositions) { IconButton("step_prev", action: composition_previous, tone: ghost, size: small).a11y_label("{t.tt_comp_prev}").tooltip("{t.tt_comp_prev}") }
+            If(has_multiple_compositions) { Caption("{composition_position}") }
+            If(has_multiple_compositions) { IconButton("step_next", action: composition_next, tone: ghost, size: small).a11y_label("{t.tt_comp_next}").tooltip("{t.tt_comp_next}") }
+            IconButton("add", action: composition_add, tone: ghost, size: small).a11y_label("{t.tt_comp_new}").tooltip("{t.tt_comp_new}")
+            IconButton("copy", action: composition_duplicate, tone: ghost, size: small).a11y_label("{t.tt_comp_duplicate}").tooltip("{t.tt_comp_duplicate}")
+            If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).a11y_label("{t.tt_comp_delete}").tooltip("{t.tt_comp_delete}") }
+          }
+        }.frame(height: 36)
+        Surface(padding: 0, spacing: 0, radius: 5, border: true, background: "#141820") {
+          HStack(spacing: 3, align_items: center) {
+            Caption("{t.zoom_lbl}")
+            IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+            MinWidth(64) { MaxWidth(64) { TextField(zoom, "100%", action: zoom_changed) } }
+            IconButton("add", action: composition_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+            If(wide) { Button("50%", action: composition_zoom_50, tone: ghost, size: small).a11y_label("{t.tt_zoom_50}").tooltip("{t.tt_zoom_50}") }
+            IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
+            If(wide) { Button("200%", action: composition_zoom_200, tone: ghost, size: small).a11y_label("{t.tt_zoom_200}").tooltip("{t.tt_zoom_200}") }
+          }
+        }.frame(height: 36)
+        Surface(padding: 0, spacing: 0, radius: 5, border: true, background: "#141820") {
+          If(viewport_split_wipe_enabled) {
+            Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_split_comparison_wipe}")
+          } else {
+            Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_split_comparison_wipe}")
+          }
+        }.frame(height: 36)
       }
     }
     If(in_sub_composition) {
@@ -54,24 +70,38 @@ component CompositionHeader() {
       } }
     }
   } }
+
+  }
+}
+
+component PlaybackTransport(is_compact: Bool) {
+  Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0b0e14") {
+    HStack(spacing: 2, align_items: center) {
+      IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).a11y_label("{t.tt_prev_frame}").tooltip("{t.tt_prev_frame}")
+      If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).a11y_label("{t.tt_pause}").tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: ghost, size: small).a11y_label("{t.tt_play}").tooltip("{t.tt_play}") }
+      If(!is_compact) { IconButton("stop", action: play_stop, tone: ghost, size: small).a11y_label("{t.tt_stop}").tooltip("{t.tt_stop}") }
+      IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).a11y_label("{t.tt_next_frame}").tooltip("{t.tt_next_frame}")
+      If(!is_compact) { If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).a11y_label("{t.tt_loop}").tooltip("{t.tt_loop}") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).a11y_label("{t.tt_loop}").tooltip("{t.tt_loop}") } }
+    }
+  }
 }
 
 component CompositionSelector() {
   Padding(horizontal: 6, vertical: 3) { VStack(spacing: 3) {
     HStack(spacing: 8, align_items: center) {
-      Caption("{t.comp_settings_title}")
-      IconButton("step_prev", action: composition_previous, tone: ghost, size: small)
-      Caption("{composition_position}")
-      IconButton("step_next", action: composition_next, tone: ghost, size: small)
-      IconButton("add", action: composition_add, tone: ghost, size: small)
-      IconButton("copy", action: composition_duplicate, tone: ghost, size: small)
-      If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small) }
+      Caption("{t.vp_comp}")
+      If(has_multiple_compositions) { IconButton("step_prev", action: composition_previous, tone: ghost, size: small).a11y_label("{t.tt_comp_prev}").tooltip("{t.tt_comp_prev}") }
+      If(has_multiple_compositions) { Caption("{composition_position}") }
+      If(has_multiple_compositions) { IconButton("step_next", action: composition_next, tone: ghost, size: small).a11y_label("{t.tt_comp_next}").tooltip("{t.tt_comp_next}") }
+      IconButton("add", action: composition_add, tone: ghost, size: small).a11y_label("{t.tt_comp_new}").tooltip("{t.tt_comp_new}")
+      IconButton("copy", action: composition_duplicate, tone: ghost, size: small).a11y_label("{t.tt_comp_duplicate}").tooltip("{t.tt_comp_duplicate}")
+      If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).a11y_label("{t.tt_comp_delete}").tooltip("{t.tt_comp_delete}") }
+      PlaybackTransport(is_compact: true)
       Spacer
-      Caption("{t.zoom_lbl}")
-      IconButton("minus", action: composition_zoom_out, tone: ghost, size: small)
+      IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
       MaxWidth(88) { TextField(zoom, "100%", action: zoom_changed) }
-      IconButton("add", action: composition_zoom_in, tone: ghost, size: small)
-      IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small)
+      IconButton("add", action: composition_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+      IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
       If(viewport_split_wipe_enabled) { Button("{t.vp_compare_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("{t.vp_compare_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
     }
     If(in_sub_composition) {
@@ -169,10 +199,10 @@ component CompositionPreviewSettings() {
     }
     Wrap(item_spacing: 4, line_spacing: 4) {
       Caption("{t.preview_res_lbl}")
-      If(composition_proxy_full) { Button("Full", action: composition_proxy_full, tone: primary, size: small) } else { Button("Full", action: composition_proxy_full, tone: ghost, size: small) }
-      If(composition_proxy_half) { Button("1/2", action: composition_proxy_half, tone: primary, size: small) } else { Button("1/2", action: composition_proxy_half, tone: ghost, size: small) }
-      If(composition_proxy_quarter) { Button("1/4", action: composition_proxy_quarter, tone: primary, size: small) } else { Button("1/4", action: composition_proxy_quarter, tone: ghost, size: small) }
-      If(composition_proxy_eighth) { Button("1/8", action: composition_proxy_eighth, tone: primary, size: small) } else { Button("1/8", action: composition_proxy_eighth, tone: ghost, size: small) }
+      If(composition_proxy_full) { Button("Full", action: composition_proxy_full, tone: primary, size: small).a11y_label("{t.preview_res_lbl}: Full").tooltip("{t.preview_res_lbl}: Full") } else { Button("Full", action: composition_proxy_full, tone: ghost, size: small).a11y_label("{t.preview_res_lbl}: Full").tooltip("{t.preview_res_lbl}: Full") }
+      If(composition_proxy_half) { Button("1/2", action: composition_proxy_half, tone: primary, size: small).a11y_label("{t.preview_res_lbl}: 1/2").tooltip("{t.preview_res_lbl}: 1/2 · {t.proxy_hint}") } else { Button("1/2", action: composition_proxy_half, tone: ghost, size: small).a11y_label("{t.preview_res_lbl}: 1/2").tooltip("{t.preview_res_lbl}: 1/2 · {t.proxy_hint}") }
+      If(composition_proxy_quarter) { Button("1/4", action: composition_proxy_quarter, tone: primary, size: small).a11y_label("{t.preview_res_lbl}: 1/4").tooltip("{t.preview_res_lbl}: 1/4 · {t.proxy_hint}") } else { Button("1/4", action: composition_proxy_quarter, tone: ghost, size: small).a11y_label("{t.preview_res_lbl}: 1/4").tooltip("{t.preview_res_lbl}: 1/4 · {t.proxy_hint}") }
+      If(composition_proxy_eighth) { Button("1/8", action: composition_proxy_eighth, tone: primary, size: small).a11y_label("{t.preview_res_lbl}: 1/8").tooltip("{t.preview_res_lbl}: 1/8 · {t.proxy_hint}") } else { Button("1/8", action: composition_proxy_eighth, tone: ghost, size: small).a11y_label("{t.preview_res_lbl}: 1/8").tooltip("{t.preview_res_lbl}: 1/8 · {t.proxy_hint}") }
       If(composition_proxy_preview) { Button("{t.preview_on}", action: toggle_composition_proxy_preview, tone: primary, size: small) } else { Button("{t.preview_off}", action: toggle_composition_proxy_preview, tone: ghost, size: small) }
     }
   } } }
@@ -202,12 +232,25 @@ component CompositionSettingsPanel() {
 }
 
 component CompositionViewerPanel() {
+  If(ui_locale != "") {
   Padding(2) { VStack(spacing: 3) {
     Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
-      If(narrow) {
-        Canvas("kagari.viewport").frame(height: 220)
+      If(compact) {
+        ZStack {
+          If(narrow) {
+            Canvas("kagari.viewport").frame(height: 64)
+          } else {
+            Canvas("kagari.viewport").frame(height: 220)
+          }
+          If(!has_scene_layers) { CompositionEmptyState() }
+        }
       } else {
-        Grow(1) { Canvas("kagari.viewport") }
+        Grow(1) {
+          ZStack {
+            Grow(1) { Canvas("kagari.viewport") }
+            If(!has_scene_layers) { CompositionEmptyState() }
+          }
+        }
       }
     }
     If(preview_worker_failed) { Caption("{t.preview_failed_hint}") }
@@ -215,36 +258,64 @@ component CompositionViewerPanel() {
       Wrap(item_spacing: 6, line_spacing: 4) {
         Surface(padding: 2, spacing: 0, radius: 4, border: false, background: "#0b0e14") {
           Wrap(item_spacing: 2, line_spacing: 2) {
-            If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).tooltip("{t.tt_grid}") }
+            If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") }
             If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small).tooltip("{t.safe_area_hint}") } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small).tooltip("{t.safe_area_hint}") }
-            If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("Toggle Rule of Thirds Guide") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("Toggle Rule of Thirds Guide") }
-            If(checkerboard_visible) { Button("Alpha", action: toggle_checkerboard, tone: primary, size: small).tooltip("Toggle Transparency Checkerboard") } else { Button("Alpha", action: toggle_checkerboard, tone: ghost, size: small).tooltip("Toggle Transparency Checkerboard") }
-            Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small).tooltip("Cycle Viewport Channel (RGB / R / G / B / Alpha)")
-            Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("Cycle Preview Exposure")
-            If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("Toggle A/B Wipe") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("Toggle A/B Wipe") }
-            If(clean_feed_enabled) { Button("Clean", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("Clean", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+            If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") }
+            If(checkerboard_visible) { Button("Alpha", action: toggle_checkerboard, tone: primary, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") } else { Button("Alpha", action: toggle_checkerboard, tone: ghost, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") }
+            Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small).tooltip("{t.tt_cycle_viewport_channel_rgb_r_g_b_alpha}")
+            Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("{t.tt_cycle_preview_exposure}")
+            If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_a_b_wipe}") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_a_b_wipe}") }
+            If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
           }
         }
-        Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0b0e14") {
-          HStack(spacing: 2, align_items: center) {
-            IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).tooltip("{t.tt_prev_frame}")
-            If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: ghost, size: small).tooltip("{t.tt_play}") }
-            IconButton("stop", action: play_stop, tone: ghost, size: small).tooltip("{t.tt_stop}")
-            IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).tooltip("{t.tt_next_frame}")
-            If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).tooltip("{t.tt_loop}") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).tooltip("{t.tt_loop}") }
+        PlaybackTransport(is_compact: false)
+        If(!narrow) {
+          Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#1b140d") {
+            Text("{current_time}", size: 12).weight(semibold)
           }
+          Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#171c25") {
+            Caption("{composition_name}")
+          }
+          If(status_resolution != "") { Caption("· {status_resolution}") }
+          If(fps_label != "") { Caption("· {fps_label}") }
         }
-        Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#1b140d") {
-          Text("{current_time}", size: 12).weight(semibold)
-        }
-        Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#171c25") {
-          Caption("{composition_name}")
-        }
-        If(status_resolution != "") { Caption("· {status_resolution}") }
-        If(fps_label != "") { Caption("· {fps_label}") }
       }
     }.material(GlassCard)
   } }
+
+  }
+}
+
+component CompositionEmptyState() {
+  If(narrow) {
+    Center {
+      Surface(padding: 5, spacing: 4, radius: 8, border: true, background: "#111720") {
+        HStack(spacing: 6, align_items: center) {
+          Icon("particle", 18)
+          Text("{t.timeline_empty}", size: 13).weight(semibold)
+          Button("{t.timeline_add_text}", action: add_text_layer, tone: primary, size: small)
+        }
+      }
+    }
+  } else {
+    Center {
+      Surface(padding: 14, spacing: 8, radius: 8, border: true, background: "#111720") {
+        VStack(spacing: 8) {
+          HStack(spacing: 7, align_items: center) {
+            Icon("particle", 22)
+            Text("{t.canvas_empty_title}", size: 15).weight(semibold)
+          }
+          MaxWidth(360) { Caption("{t.canvas_empty_hint}") }
+          Wrap(item_spacing: 5, line_spacing: 5) {
+            Button("{t.canvas_add_text}", action: add_text_layer, tone: primary, size: small)
+            Button("{t.canvas_add_particles}", action: add_particle_layer, tone: secondary, size: small)
+            Button("{t.canvas_add_shape}", action: add_shape_layer, tone: secondary, size: small)
+            Button("{t.canvas_import_image}", action: import_image_layer, tone: ghost, size: small)
+          }
+        }
+      }
+    }
+  }
 }
 
 component CompositionPanel() {
@@ -277,7 +348,7 @@ component CompositionRemoveConfirmModal() {
         }
       }
       .context_menu() {
-        Submenu("Transform") {
+        Submenu("{t.props_tab_transform}") {
           Item("{t.cmd_center_anchor}", action: center_anchor_point, disabled: !selected_layer || selected_layer_locked)
           Item("{t.cmd_center_in_comp}", action: center_selected_layer_in_comp, disabled: !selected_layer || selected_layer_locked)
           Separator
@@ -287,21 +358,21 @@ component CompositionRemoveConfirmModal() {
           Separator
           Item("{t.cmd_reset_transform}", action: reset_layer_transform, disabled: !selected_layer || selected_layer_locked)
         }
-        Submenu("Align") {
-          Item("Align Left", action: align_comp_left, disabled: !selected_layer || selected_layer_locked)
-          Item("Center Horizontally", action: align_comp_center_h, disabled: !selected_layer || selected_layer_locked)
-          Item("Align Right", action: align_comp_right, disabled: !selected_layer || selected_layer_locked)
+        Submenu("{t.align_lbl}") {
+          Item("{t.tt_align_left}", action: align_comp_left, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.tt_center_horizontally}", action: align_comp_center_h, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.tt_align_right}", action: align_comp_right, disabled: !selected_layer || selected_layer_locked)
           Separator
-          Item("Align Top", action: align_comp_top, disabled: !selected_layer || selected_layer_locked)
-          Item("Center Vertically", action: align_comp_center_v, disabled: !selected_layer || selected_layer_locked)
-          Item("Align Bottom", action: align_comp_bottom, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.tt_align_top}", action: align_comp_top, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.tt_center_vertically}", action: align_comp_center_v, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.tt_align_bottom}", action: align_comp_bottom, disabled: !selected_layer || selected_layer_locked)
         }
-        Submenu("Time") {
+        Submenu("{t.menu_time}") {
           Item("{t.cmd_freeze_frame}", action: freeze_frame_at_playhead, disabled: !selected_layer || selected_layer_locked)
           Item("{t.cmd_time_reverse_layer}", action: time_reverse_selected_layer, disabled: !selected_layer || selected_layer_locked)
           Item("{t.cmd_reset_layer_timing}", action: reset_selected_layer_timing, disabled: !selected_layer || selected_layer_locked)
         }
-        Submenu("Mask") {
+        Submenu("{t.ws_mask}") {
           Item("{t.cmd_invert_masks}", action: invert_selected_layer_masks, disabled: !selected_layer || selected_layer_locked)
           Item("{t.cmd_clear_masks}", action: clear_selected_layer_masks, disabled: !selected_layer || selected_layer_locked)
         }

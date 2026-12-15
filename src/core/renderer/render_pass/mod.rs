@@ -162,6 +162,8 @@ impl WgpuRenderer {
             exposure_ev.to_bits(),
             lut_mode,
             (eff_w, eff_h),
+            self.preview_proxies,
+            crate::core::software_renderer::is_preview_render(),
         );
         let last_key = if target_snapshot {
             self.last_snapshot_key

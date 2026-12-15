@@ -150,3 +150,81 @@ mod two_d_advanced;
 mod two_d_effects;
 #[path = "gpu_preview_parity/two_d_extended.rs"]
 mod two_d_extended;
+
+#[test]
+fn packed_studio_preview_matches_float_readback_after_resize() {
+    let Some((device, queue)) = request_gpu() else {
+        eprintln!("skipping GPU preview pack: no adapter");
+        return;
+    };
+    let mut renderer = WgpuRenderer::new(device, queue);
+    for (w, h) in [(64, 64), (130, 74), (34, 18)] {
+        let mut comp = Composition::new("packed".into(), "Packed".into(), w, h, 24, 1);
+        comp.background_color = [0.0, 0.0, 0.0, 1.0];
+        let mut layer = Layer::new(
+            "test".into(),
+            "Test".into(),
+            LayerType::Solid {
+                color: [0.17, 0.5, 0.91, 0.8],
+            },
+            1,
+        );
+        layer.transform.position = constant([w as f32 * 0.5, h as f32 * 0.5]);
+        layer.transform.anchor_point = constant([w as f32 * 0.5, h as f32 * 0.5]);
+        comp.layers.push(layer);
+        let expected = renderer
+            .render_frame_to_rgba8_gpu(&comp, 0, w, h, 0., 0)
+            .unwrap();
+        let actual = renderer
+            .render_preview_to_rgba8_gpu(&comp, 0, w, h, 0., 0)
+            .unwrap();
+        assert!(expected.as_chunks::<4>().0.iter().any(|p| p[2] > 0));
+        assert_eq!(actual.len(), expected.len());
+        assert_eq!(
+            actual.iter().zip(&expected).position(|(a, b)| a != b),
+            None,
+            "{w}x{h}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "paired GPU draw, transfer and conversion timing on the local adapter"]
+fn packed_snapshot_timing() {
+    let (device, queue) = request_gpu().expect("GPU timing requires an adapter");
+    let mut renderer = WgpuRenderer::new(device, queue);
+    for (w, h) in [(960, 540), (1920, 1080)] {
+        let mut comp = Composition::new("timing".into(), "Timing".into(), w, h, 24, 1);
+        comp.background_color = [0.2, 0.35, 0.88, 1.0];
+        let mut samples = [vec![], vec![]];
+        for i in 0..22 {
+            let mut reference = None;
+            for mode in [i % 2, 1 - i % 2] {
+                let start = std::time::Instant::now();
+                let pixels = if mode == 0 {
+                    renderer.render_frame_to_rgba8_gpu(&comp, 0, w, h, 0., 0)
+                } else {
+                    renderer.render_preview_to_rgba8_gpu(&comp, 0, w, h, 0., 0)
+                }
+                .unwrap();
+                if i >= 3 {
+                    samples[mode].push(start.elapsed());
+                }
+                if let Some(other) = &reference {
+                    assert!(&pixels == other);
+                } else {
+                    reference = Some(pixels);
+                }
+            }
+        }
+        for (mode, times) in samples.iter_mut().enumerate() {
+            times.sort();
+            println!(
+                "{w}x{h} packed={} median={:?} n={}",
+                mode == 1,
+                times[times.len() / 2],
+                times.len()
+            );
+        }
+    }
+}

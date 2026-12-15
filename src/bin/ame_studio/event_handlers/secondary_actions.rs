@@ -99,16 +99,15 @@ impl KagariStudio {
                     self.project_sort_desc = true;
                 }
             }
-            ("project_view_toggle", _) => {
-                self.project_view_grid = !self.project_view_grid;
-            }
             ("project_toggle_select", _) => {
                 if let Some(path) = selected_row_id {
                     let key = path.to_owned();
-                    if !self.selected_project_paths.remove(&key) {
+                    if self.selected_project_paths.remove(&key) {
+                        self.active_project_path = self.selected_project_paths.first().cloned();
+                    } else {
                         self.selected_project_paths.insert(key.clone());
+                        self.active_project_path = Some(key);
                     }
-                    self.active_project_path = Some(key);
                 }
             }
             ("project_clear_selection", _) => {
@@ -135,32 +134,38 @@ impl KagariStudio {
                 }
             }
             ("project_remove_selected", _) => {
-                if let Some(path) = selected_row_id {
-                    let key = path.to_owned();
-                    if self.selected_project_paths.is_empty()
-                        || !self.selected_project_paths.contains(&key)
-                    {
-                        self.recent_projects
-                            .retain(|item| item.path.display().to_string() != key);
-                        self.selected_project_paths.remove(&key);
-                    } else {
-                        self.recent_projects.retain(|item| {
-                            !self
-                                .selected_project_paths
-                                .contains(&item.path.display().to_string())
-                        });
-                        self.selected_project_paths.clear();
+                let mut removed = self.selected_project_paths.clone();
+                if let Some(key) = selected_row_id {
+                    if !removed.contains(&key) {
+                        removed.clear();
+                        removed.insert(key);
                     }
-                } else if !self.selected_project_paths.is_empty() {
-                    self.recent_projects.retain(|item| {
-                        !self
-                            .selected_project_paths
-                            .contains(&item.path.display().to_string())
-                    });
-                    self.selected_project_paths.clear();
-                } else if let Some(key) = self.active_project_path.take() {
-                    self.recent_projects
-                        .retain(|item| item.path.display().to_string() != key);
+                } else if removed.is_empty() {
+                    removed.extend(self.active_project_path.clone());
+                }
+                if !removed.is_empty() {
+                    match update_recent_paths(|recent| recent.retain(|p| !removed.contains(p))) {
+                        Ok(()) => {
+                            self.recent_projects.retain(|item| {
+                                !removed.contains(item.path.to_string_lossy().as_ref())
+                            });
+                            self.selected_project_paths
+                                .retain(|key| !removed.contains(key));
+                            if self
+                                .active_project_path
+                                .as_ref()
+                                .is_some_and(|p| removed.contains(p))
+                            {
+                                self.active_project_path = None;
+                            }
+                        }
+                        Err(error) => self.set_document(
+                            &crate::ame_studio_rust_i18n::tr(
+                                "最近のプロジェクトを更新できませんでした",
+                            ),
+                            &error,
+                        ),
+                    }
                 }
             }
             ("project_reveal_item", _) => {

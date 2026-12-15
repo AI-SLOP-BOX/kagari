@@ -59,8 +59,16 @@ impl KagariStudio {
         use kagari_vfx::core::timeline::LayerType;
         let composition = self.project_model.active_composition();
         let marker_view = self.timeline_view == TimelineView::Markers;
+        let query = self.timeline_search.trim().to_lowercase();
+        let layer_by_id = composition
+            .layers
+            .iter()
+            .map(|layer| (layer.id.as_str(), layer))
+            .collect::<std::collections::HashMap<_, _>>();
+        let search_visible =
+            scene_search_visible_layer_ids(&composition.layers, &layer_by_id, &query);
         let mut hidden_layers = std::collections::HashSet::new();
-        if !marker_view && !self.collapsed_scene_layers.is_empty() {
+        if query.is_empty() && !marker_view && !self.collapsed_scene_layers.is_empty() {
             let mut children_by_parent: std::collections::HashMap<&str, Vec<&str>> =
                 std::collections::HashMap::with_capacity(composition.layers.len());
             for layer in &composition.layers {
@@ -96,7 +104,8 @@ impl KagariStudio {
             .layers
             .iter()
             .filter(|layer| {
-                !hidden_layers.contains(layer.id.as_str())
+                search_visible.contains(layer.id.as_str())
+                    && !hidden_layers.contains(layer.id.as_str())
                     && (marker_view || !self.hide_shy_layers || !layer.is_shy)
                     && match self.timeline_view {
                         TimelineView::All => true,

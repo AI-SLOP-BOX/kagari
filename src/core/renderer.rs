@@ -7,6 +7,9 @@ use half::f16;
 use std::sync::Arc;
 
 mod cache;
+mod pixel_transfer;
+mod preview_pack;
+pub(crate) use pixel_transfer::decode_rgba16f_row_to_rgba8;
 mod cache_identity;
 mod helpers;
 mod lut_gpu;
@@ -430,6 +433,7 @@ pub struct WgpuRenderer {
     text_texture_cache: std::cell::RefCell<TextTextureCache>,
     video_frame_cache: std::cell::RefCell<VideoFrameCache>,
     video_cache_version: std::cell::Cell<u64>,
+    preview_pack: Option<preview_pack::PreviewPack>,
     preview_readback_buffer: Option<(wgpu::Buffer, u64)>,
 }
 
@@ -535,20 +539,8 @@ impl WgpuRenderer {
         let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
         let buffer_size = u64::from(padded_bytes_per_row) * u64::from(h);
-        let needs_alloc = self
-            .preview_readback_buffer
-            .as_ref()
-            .is_none_or(|(_, cap)| *cap < buffer_size);
-        if needs_alloc {
-            let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("kagari_gpu_preview_readback"),
-                size: buffer_size,
-                usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            self.preview_readback_buffer = Some((buf, buffer_size));
-        }
-        let readback = &self.preview_readback_buffer.as_ref()?.0;
+        let readback =
+            readback_buffer(&self.device, &mut self.preview_readback_buffer, buffer_size);
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -590,6 +582,34 @@ impl WgpuRenderer {
         drop(mapped);
         readback.unmap();
         Some(())
+    }
+
+    /// Studio-only preview. Export readbacks keep source-resolution media.
+    pub fn render_preview_to_rgba8_gpu(
+        &mut self,
+        comp: &Composition,
+        frame: u32,
+        width: u32,
+        height: u32,
+        exposure_ev: f32,
+        lut_mode: u32,
+    ) -> Option<Vec<u8>> {
+        let _preview = crate::core::software_renderer::RenderPreviewGuard::install();
+        let limits = self.device.limits();
+        let size = u64::from(width) * u64::from(height);
+        if !comp.blend_linear
+            && comp.working_color_space == crate::core::color_science::WorkingColorSpace::Rec709
+            && size > 0
+            && size <= u64::from(limits.max_storage_buffer_binding_size) / 4
+            && limits.max_compute_invocations_per_workgroup >= 64
+            && width.div_ceil(8).max(height.div_ceil(8))
+                <= limits.max_compute_workgroups_per_dimension
+        {
+            self.set_preview_max_width(Some(width));
+            let _ = self.render_snapshot_frame(comp, frame, exposure_ev, lut_mode);
+            return self.pack_snapshot(width, height);
+        }
+        self.render_frame_to_rgba8_gpu(comp, frame, width, height, exposure_ev, lut_mode)
     }
 
     pub fn render_frame_to_rgba8_gpu(
@@ -658,52 +678,6 @@ impl WgpuRenderer {
     }
 }
 
-pub(crate) fn decode_rgba16f_row_to_rgba8(
-    src_row: &[u8],
-    dst_row: &mut [u8],
-    working_color_space: crate::core::color_science::WorkingColorSpace,
-    blend_linear: bool,
-) {
-    let needs_space_convert =
-        working_color_space != crate::core::color_science::WorkingColorSpace::Rec709;
-    for (px_src, px_dst) in src_row
-        .as_chunks::<8>()
-        .0
-        .iter()
-        .zip(dst_row.as_chunks_mut::<4>().0)
-    {
-        let mut rgb = [
-            f16::from_le_bytes([px_src[0], px_src[1]]).to_f32(),
-            f16::from_le_bytes([px_src[2], px_src[3]]).to_f32(),
-            f16::from_le_bytes([px_src[4], px_src[5]]).to_f32(),
-        ];
-        let a = f16::from_le_bytes([px_src[6], px_src[7]]).to_f32();
-        if blend_linear && a > 1e-5 {
-            let inv_a = 1.0 / a;
-            rgb =
-                rgb.map(|c| crate::core::color::linear_to_srgb_piecewise((c * inv_a).max(0.0)) * a);
-        }
-        if needs_space_convert {
-            rgb = crate::core::color_science::convert_color_space(
-                rgb,
-                working_color_space,
-                crate::core::color_science::WorkingColorSpace::Rec709,
-            );
-        }
-        let to_u8 = |v: f32| {
-            if v.is_finite() {
-                (v.clamp(0.0, 1.0) * 255.0).round() as u8
-            } else {
-                0
-            }
-        };
-        px_dst[0] = to_u8(rgb[0]);
-        px_dst[1] = to_u8(rgb[1]);
-        px_dst[2] = to_u8(rgb[2]);
-        px_dst[3] = to_u8(a);
-    }
-}
-
 impl WgpuRenderer {
     /// Last-resort 1x1 fallback view so a missing target can never panic the UI thread.
     fn dummy_view_or_create(&mut self, snapshot: bool) -> &wgpu::TextureView {
@@ -765,3 +739,20 @@ mod video_cache_tests;
 // Current status: active layers are composited via per-layer GPU draws
 // with matte bind groups on the GPU. The CPU path (software_renderer)
 // remains the reference implementation for export/fallback.
+
+fn readback_buffer<'a>(
+    device: &wgpu::Device,
+    slot: &'a mut Option<(wgpu::Buffer, u64)>,
+    size: u64,
+) -> &'a wgpu::Buffer {
+    if slot.as_ref().is_none_or(|(_, cap)| *cap < size) {
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("kagari_gpu_preview_readback"),
+            size,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        *slot = Some((buffer, size));
+    }
+    &slot.as_ref().expect("allocated readback").0
+}

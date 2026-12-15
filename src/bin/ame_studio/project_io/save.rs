@@ -128,7 +128,11 @@ impl KagariStudio {
         self.invalidate_roto_operations();
         self.project_generation = self.project_generation.wrapping_add(1);
         self.setup_return_screen = self.screen;
-        self.setup_name = "無題のプロジェクト".to_owned();
+        self.setup_location = self.project_dir.clone();
+        self.setup_name = crate::ame_studio_rust_i18n::tr("無題のプロジェクト");
+        self.setup_comp_name = crate::ame_studio_rust_i18n::tr("コンポジション 1");
+        self.setup_create_initial_comp = true;
+        self.setup_advanced_open = false;
         self.setup_width = "1920".to_owned();
         self.setup_height = "1080".to_owned();
         self.setup_fps = "60".to_owned();
@@ -136,6 +140,94 @@ impl KagariStudio {
         self.setup_error.clear();
         self.screen = Screen::ProjectSetup;
         self.render_queue = false;
+    }
+
+    pub(crate) fn create_setup_project(&mut self) -> Result<(), String> {
+        use crate::ame_studio_rust_i18n::{tr, trf};
+        let name = self.setup_name.trim().trim_end_matches(".json").trim();
+        if name.is_empty()
+            || matches!(name, "." | "..")
+            || name
+                .chars()
+                .any(|ch| ch.is_control() || "/\\:*?\"<>|".contains(ch))
+        {
+            return Err(tr("有効なプロジェクト名を入力してください。"));
+        }
+        if self.setup_location.trim().is_empty() {
+            return Err(tr("保存先フォルダーを指定してください。"));
+        }
+        let directory = expand_home_path(self.setup_location.trim());
+        let path = directory.join(format!("{name}.json"));
+        let mut project = kagari_vfx::core::timeline::Project::empty_for_new_project();
+        let comp = project.active_composition_mut();
+        if self.setup_create_initial_comp {
+            let parse = |text: &str, max: u32, message: &str| {
+                text.trim()
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|n| (1..=max).contains(n))
+                    .ok_or_else(|| tr(message))
+            };
+            comp.width = parse(
+                &self.setup_width,
+                16384,
+                "幅は1〜16384の整数で入力してください。",
+            )?;
+            comp.height = parse(
+                &self.setup_height,
+                16384,
+                "高さは1〜16384の整数で入力してください。",
+            )?;
+            comp.fps = parse(
+                &self.setup_fps,
+                240,
+                "フレームレートは1〜240の整数で入力してください。",
+            )?;
+            comp.duration_frames = comp.fps
+                * parse(
+                    &self.setup_duration_seconds,
+                    3600,
+                    "長さは1〜3600秒の整数で入力してください。",
+                )?;
+        }
+        comp.name = if self.setup_create_initial_comp && !self.setup_comp_name.trim().is_empty() {
+            self.setup_comp_name.trim().to_owned()
+        } else {
+            name.to_owned()
+        };
+        // Include the project-panel item in the very first snapshot. Otherwise
+        // the first editor refresh adds it and immediately dirties the project.
+        let comp_name = comp.name.clone();
+        use kagari_vfx::core::timeline::{ProjectItem, ProjectItemType};
+        project.assets.push(ProjectItem::new(
+            project.next_project_item_id("item_comp"),
+            comp_name,
+            ProjectItemType::Composition { comp_idx: 0 },
+        ));
+        let name = name.to_owned();
+        let json = kagari_vfx::core::project_migration::save_project_versioned(&project)?;
+        std::fs::create_dir_all(&directory)
+            .map_err(|e| trf("保存先フォルダーを作成できません: {}", &[&e.to_string()]))?;
+        // A missing primary can still be recovered by opening the project.
+        // Reusing its name would hide the recovery file and rotate it on save.
+        if path
+            .with_extension("json.bak")
+            .try_exists()
+            .map_err(|e| trf("プロジェクトを作成できません: {}", &[&e.to_string()]))?
+        {
+            return Err(tr(
+                "同名のバックアップがあります。復旧するか別の名前を指定してください。",
+            ));
+        }
+        kagari_vfx::core::atomic_file::create_atomic(&path, json.as_bytes()).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                tr("同名のプロジェクトがあります。別の名前を指定してください。")
+            } else {
+                trf("プロジェクトを作成できません: {}", &[&error.to_string()])
+            }
+        })?;
+        self.install_loaded_project(project, &name, Some(path))?;
+        Ok(())
     }
 
     pub(crate) fn request_new_project(&mut self) {
@@ -151,6 +243,7 @@ impl KagariStudio {
         self.asset_folder_id = None;
         self.new_asset_folder_name.clear();
         self.project_asset_search.clear();
+        self.project_assets_missing_only = false;
         self.selected_project_asset_id = None;
     }
 
@@ -167,11 +260,13 @@ impl KagariStudio {
 
     pub(crate) fn record_recent_project(&mut self, path: &std::path::Path) {
         let path = path.to_string_lossy().into_owned();
-        let mut recent = read_recent_project_paths();
-        recent.retain(|entry| entry != &path);
-        recent.insert(0, path);
-        recent.truncate(32);
-        if write_preference("recent_projects", serde_json::json!(recent)).is_ok() {
+        if update_recent_paths(|recent| {
+            recent.retain(|entry| entry != &path);
+            recent.insert(0, path);
+            recent.truncate(32);
+        })
+        .is_ok()
+        {
             self.recent_projects = load_recent_items();
         }
     }
@@ -241,11 +336,26 @@ impl KagariStudio {
         }
     }
 
+    pub(crate) fn autosave_due_for_revision(&self) -> bool {
+        self.autosave_secs > 0
+            && self.project_is_dirty
+            && self.project_file_path.is_some()
+            && !self
+                .last_snapshot
+                .as_ref()
+                .is_some_and(|(generation, revision, path)| {
+                    *generation == self.project_generation
+                        && *revision == self.preview_revision
+                        && !self.autosave_dir.trim().is_empty()
+                        && path.parent()
+                            == Some(expand_home_path(self.autosave_dir.trim()).as_path())
+                })
+    }
+
     pub(crate) fn maybe_autosave(&mut self) {
         self.poll_autosave();
         if self.autosave_job.is_some()
-            || self.autosave_secs == 0
-            || !self.project_is_dirty
+            || !self.autosave_due_for_revision()
             || self.last_autosave_at.elapsed().as_secs() < self.autosave_secs
         {
             return;
@@ -257,7 +367,7 @@ impl KagariStudio {
         let target = if self.autosave_dir.trim().is_empty() {
             path.clone()
         } else {
-            autosave_dir.join(autosave_snapshot_name(&path))
+            autosave_dir.join(format!("autosave-{}", autosave_snapshot_name(&path)))
         };
         let project = self.project_model.clone();
         let backup_dir = self.backup_dir.trim().to_owned();
@@ -289,11 +399,12 @@ impl KagariStudio {
                                         .and_then(|extension| extension.to_str())
                                         .unwrap_or("json");
                                     let prefix = autosave_snapshot_prefix(&source_path);
-                                    if let Err(error) = prune_backup_files(
+                                    if let Err(error) = prune_snapshots(
                                         &directory,
                                         &prefix,
                                         extension,
                                         backup_generations,
+                                        &snapshot,
                                     ) {
                                         backup_status = Some(format!(
                                             "バックアップの整理に失敗しました: {error}"
@@ -318,6 +429,27 @@ impl KagariStudio {
                         Some(source_path.as_path()),
                         &target_path,
                     )?;
+                    if autosave_dir_configured {
+                        // Only rotate our own snapshots after a successful atomic save.
+                        let prefix = format!("autosave-{}", autosave_snapshot_prefix(&source_path));
+                        let extension = source_path
+                            .extension()
+                            .and_then(std::ffi::OsStr::to_str)
+                            .unwrap_or("json");
+                        if let Err(error) = prune_snapshots(
+                            &autosave_dir,
+                            &prefix,
+                            extension,
+                            backup_generations,
+                            &target_path,
+                        ) {
+                            let warning = format!("自動保存ファイルの整理に失敗しました: {error}");
+                            backup_status = Some(match backup_status {
+                                Some(previous) => format!("{previous} / {warning}"),
+                                None => warning,
+                            });
+                        }
+                    }
                     Ok(backup_status)
                 })();
                 let (save_result, backup_status) = match result {
@@ -383,6 +515,12 @@ impl KagariStudio {
         job: AutosaveJob,
         outcome: Result<(Result<(), String>, Option<String>), String>,
     ) {
+        // A completed job from a closed project must not overwrite the new project's status.
+        if self.project_generation != job.project_generation
+            || self.project_file_path.as_ref() != Some(&job.project_path)
+        {
+            return;
+        }
         self.last_autosave_at = std::time::Instant::now();
         let (result, backup_status) = match outcome {
             Ok((result, backup_status)) => (result, backup_status),
@@ -390,18 +528,20 @@ impl KagariStudio {
         };
         match result {
             Ok(()) => {
-                let matches_current_project = self.project_generation == job.project_generation
-                    && self.project_file_path.as_ref() == Some(&job.project_path);
-                let saved_current_revision =
-                    matches_current_project && self.preview_revision == job.preview_revision;
+                let saved_current_revision = self.preview_revision == job.preview_revision;
+                if job.target_path != job.project_path {
+                    self.last_snapshot = Some((
+                        job.project_generation,
+                        job.preview_revision,
+                        job.target_path.clone(),
+                    ));
+                }
                 if job.target_path == job.project_path && saved_current_revision {
                     self.project_is_dirty = false;
                 }
                 self.save_status = match (backup_status, saved_current_revision) {
                     (Some(message), _) => format!("自動保存しました（{message}）"),
-                    (None, false) if matches_current_project => {
-                        "自動保存しました（追加の変更があります）".to_owned()
-                    }
+                    (None, false) => "自動保存しました（追加の変更があります）".to_owned(),
                     (None, _) if job.target_path == job.project_path => {
                         "自動保存しました".to_owned()
                     }
@@ -494,16 +634,47 @@ impl KagariStudio {
         // Anchor relative media paths at the project file so previews and
         // exports work no matter where the app was launched from. Saving
         // re-relativizes paths under the destination (see save.rs).
-        if let Some(base) = file_path.as_ref().and_then(|path| path.parent()) {
+        if let Some(base) = path.parent() {
             kagari_vfx::core::media_paths::resolve_relative_media_paths(&mut project, base);
         }
         self.install_loaded_project(project, default_name, file_path)?;
         if recovered_from_backup {
             self.project_is_dirty = true;
-            self.save_status =
-                "バックアップから復元しました。保存して修復してください。".to_owned();
+            self.save_status = crate::ame_studio_rust_i18n::tr(
+                "バックアップから復元しました。保存して修復してください。",
+            );
         }
         Ok(())
+    }
+
+    pub(crate) fn reset_project_export_defaults(&mut self) {
+        let name = self.project_name.replace(['/', '\\'], "_");
+        self.video_overwrite_pending = false;
+        self.video_overwrite_identity_pending = None;
+        self.still_overwrite_pending = false;
+        self.still_overwrite_identity_pending = None;
+        self.previous_still_running = self.still_export_events.is_some();
+        if !self.previous_still_running {
+            self.still_status.clear();
+        }
+        self.previous_render_running = self.render_events.is_some();
+        if self.previous_render_running {
+            // Keep the original destination even across consecutive switches.
+            if self.active_render_destination.is_none() {
+                self.active_render_destination = Some(self.video_output_path.clone());
+            }
+        } else {
+            self.active_render_destination = None;
+            self.render_status = crate::ame_studio_rust_i18n::tr("未実行");
+            self.render_progress = 0;
+        }
+        let extension = if matches!(self.video_export_codec_idx % 5, 2 | 3) {
+            "mov"
+        } else {
+            "mp4"
+        };
+        self.video_output_path = format!("~/Movies/{name}.{extension}");
+        self.output_path = format!("~/Movies/{name}.png");
     }
 
     pub(crate) fn install_loaded_project(
@@ -518,7 +689,7 @@ impl KagariStudio {
         self.project_is_dirty = false;
         self.save_status.clear();
         self.last_autosave_at = std::time::Instant::now();
-        self.output_path = format!("~/Movies/{default_name}.png");
+        self.reset_project_export_defaults();
         self.project_model = project;
         self.load_node_graph_from_composition();
         self.history = kagari_vfx::core::history::ProjectHistory::new(self.project_model.clone());

@@ -79,6 +79,31 @@ impl KagariStudio {
                 self.project_asset_search_all_folders = !self.project_asset_search_all_folders;
                 true
             }
+            ("toggle_project_assets_missing_only", _) => {
+                self.project_assets_missing_only = !self.project_assets_missing_only;
+                self.asset_grid_scroll = 0.0;
+                if self.project_assets_missing_only {
+                    self.project_asset_search.clear();
+                    if !self.selected_project_asset_id.as_deref().is_some_and(|id| {
+                        self.project_model
+                            .assets
+                            .iter()
+                            .any(|item| item.id == id && item.is_media_missing())
+                    }) {
+                        self.selected_project_asset_id = None;
+                    }
+                } else if let Some(parent) = self
+                    .selected_project_asset_id
+                    .as_deref()
+                    .and_then(|id| self.project_model.assets.iter().find(|item| item.id == id))
+                    .map(|item| item.parent_folder.clone())
+                {
+                    // Return to the selected asset's folder when leaving the
+                    // project-wide missing-media view.
+                    self.asset_folder_id = parent;
+                }
+                true
+            }
             ("project_assets_sort_name", _) => {
                 self.project_assets_sort_by_type = false;
                 true
@@ -265,6 +290,12 @@ impl KagariStudio {
                 if let Some(id) = selected_row_id.as_deref() {
                     self.relink_project_asset(id);
                 };
+                true
+            }
+            ("relink_selected_project_asset", _) => {
+                if let Some(id) = self.selected_project_asset_id.clone() {
+                    self.relink_project_asset(&id);
+                }
                 true
             }
             ("relink_scene_asset", _) => {

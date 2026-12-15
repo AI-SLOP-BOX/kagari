@@ -27,6 +27,7 @@ impl KagariStudio {
         } else {
             name.trim().to_owned()
         };
+        self.reset_project_export_defaults();
         self.project_model = kagari_vfx::core::timeline::Project::empty_for_new_project();
         self.load_node_graph_from_composition();
         self.history = kagari_vfx::core::history::ProjectHistory::new(self.project_model.clone());
@@ -67,7 +68,25 @@ impl KagariStudio {
         &mut self,
         action: HostAction,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        // Palette commands use the same guards and routing as buttons and menus.
+        let action = match action {
+            HostAction {
+                name,
+                value: Some(ActionValue::Text(command)),
+                ..
+            } if name == "execute_command" => {
+                self.command_palette_open = false;
+                HostAction {
+                    name: command,
+                    value: None,
+                    target: None,
+                }
+            }
+            other => other,
+        };
         let prior_frame = self.current_frame;
+        let prior_workspace = self.workspace;
+        let prior_timeline_view = self.timeline_view;
         if action.name.starts_with("setting_") {
             self.settings_feedback.clear();
         }
@@ -99,10 +118,16 @@ impl KagariStudio {
         if graph_action == Some(true) {
             // A rejected graph selection still changes view state in some
             // branches; keep bindings in sync before leaving the dispatcher.
+            if self.workspace != prior_workspace || self.timeline_view != prior_timeline_view {
+                self.timeline_vertical_scroll = 0.0;
+            }
             self.sync_bindings()?;
             return Ok(());
         }
         match (action.name.as_str(), action_val.clone()) {
+            ("dismiss_active_modal", _) => {
+                self.dismiss_active_modal();
+            }
             ("go_home", _) => {
                 self.screen = Screen::Home;
                 self.render_queue = false;
@@ -278,47 +303,15 @@ impl KagariStudio {
             }
             ("setup_create", _) => {
                 self.stop_playback();
-                let Ok(width) = self.setup_width.trim().parse::<u32>() else {
-                    self.setup_error = "幅は1〜16384の整数で入力してください。".to_owned();
-                    return self.sync_bindings();
-                };
-                let Ok(height) = self.setup_height.trim().parse::<u32>() else {
-                    self.setup_error = "高さは1〜16384の整数で入力してください。".to_owned();
-                    return self.sync_bindings();
-                };
-                let Ok(fps) = self.setup_fps.trim().parse::<u32>() else {
-                    self.setup_error =
-                        "フレームレートは1〜240の整数で入力してください。".to_owned();
-                    return self.sync_bindings();
-                };
-                let Ok(duration_seconds) = self.setup_duration_seconds.trim().parse::<u32>() else {
-                    self.setup_error = "長さは1〜3600秒の整数で入力してください。".to_owned();
-                    return self.sync_bindings();
-                };
-                if !(1..=16384).contains(&width) {
-                    self.setup_error = "幅は1〜16384の範囲で入力してください。".to_owned();
-                    return self.sync_bindings();
+                self.wait_for_autosave();
+                match self.create_setup_project() {
+                    Ok(()) => {
+                        self.setup_error.clear();
+                        self.screen = Screen::Editor;
+                        self.render_queue = false;
+                    }
+                    Err(error) => self.setup_error = error,
                 }
-                if !(1..=16384).contains(&height) {
-                    self.setup_error = "高さは1〜16384の範囲で入力してください。".to_owned();
-                    return self.sync_bindings();
-                }
-                if !(1..=240).contains(&fps) {
-                    self.setup_error =
-                        "フレームレートは1〜240の範囲で入力してください。".to_owned();
-                    return self.sync_bindings();
-                }
-                if !(1..=3600).contains(&duration_seconds) {
-                    self.setup_error = "長さは1〜3600秒の範囲で入力してください。".to_owned();
-                    return self.sync_bindings();
-                }
-                self.create_project_with_settings(
-                    self.setup_name.clone(),
-                    width,
-                    height,
-                    fps,
-                    duration_seconds,
-                );
             }
             ("open_recent_1", _) => {
                 if let Some(item) = self.recent_projects.first() {
@@ -357,6 +350,7 @@ impl KagariStudio {
                 self.workspace_vertical_ratios[self.workspace.index()] = value.clamp(0.20, 0.80);
             }
             ("workspace_reset_layout", _) => {
+                self.workspace_picker_open = false;
                 let index = self.workspace.index();
                 self.workspace_left_ratios[index] = WORKSPACE_LEFT_DEFAULTS[index];
                 self.workspace_center_ratios[index] = WORKSPACE_CENTER_DEFAULTS[index];
@@ -616,6 +610,11 @@ impl KagariStudio {
             }
         }
 
+        // A different view can contain far fewer rows than the previous one.
+        // Start at the top so the new workspace is immediately navigable.
+        if self.workspace != prior_workspace || self.timeline_view != prior_timeline_view {
+            self.timeline_vertical_scroll = 0.0;
+        }
         if self.current_frame != prior_frame {
             self.sync_selected_layer_controls();
         }
@@ -637,5 +636,23 @@ impl KagariStudio {
             _ => {}
         }
         self.sync_bindings()
+    }
+
+    fn dismiss_active_modal(&mut self) {
+        if self.settings_open {
+            self.handle_settings_action("close_settings", None, None);
+        } else if self.command_palette_open {
+            self.command_palette_open = false;
+        } else if self.project_switch_confirm_open {
+            self.project_switch_confirm_open = false;
+            self.pending_project_path = None;
+            self.pending_new_project = false;
+        } else if self.composition_remove_confirm_open {
+            self.composition_remove_confirm_open = false;
+        } else if self.layer_remove_confirm_open {
+            self.layer_remove_confirm_open = false;
+        } else if self.exit_confirm_open {
+            self.exit_confirm_open = false;
+        }
     }
 }

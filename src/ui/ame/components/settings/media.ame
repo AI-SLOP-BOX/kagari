@@ -4,38 +4,56 @@ component SettingsMediaPage() {
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("{t.import_lbl}", size: 13)
-      SettingsRow("{t.med_still_duration}", label_width: 180) {
-        HStack(spacing: 6, align_items: center) {
-          DragValue(still_duration_secs, min: 0.1, max: 600.0, action: setting_still_duration_changed)
-          Caption("{t.unit_secs}")
-        }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.med_still_duration}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          HStack(spacing: 6, align_items: center) {
+            DragValue(still_duration_secs, min: 0.1, max: 600.0, action: setting_still_duration_changed, compact: true, step: 1.0, fine_step: 0.1, default: 5.0, precision: 1)
+            Caption("{t.unit_secs}")
+          }
+        }.grow(1).a11y_label("{t.med_still_duration}")
       }
-      SettingsRow("{t.med_sequence}", label_width: 180) {
-        Checkbox("{t.seq_single_clip}", image_sequence_detect, action: setting_image_sequence_changed)
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.med_sequence}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Switch("{t.seq_single_clip}", image_sequence_detect, action: setting_image_sequence_changed)
+        }.grow(1).a11y_label("{t.med_sequence}")
       }
-      SettingsRow("{t.auto_proxy_gen}", label_width: 180) {
-        Checkbox("{t.auto_proxy_hint}", proxy_auto_generate, action: setting_proxy_auto_changed)
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.auto_proxy_gen}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Switch("{t.auto_proxy_hint}", proxy_auto_generate, action: setting_proxy_auto_changed)
+        }.grow(1).a11y_label("{t.auto_proxy_gen}")
       }
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("{t.decode_lbl}", size: 13)
-      SettingsRow("{t.med_hw_decode}", label_width: 180) {
-        Checkbox("{t.hw_decode_hint}", hardware_decode, action: setting_hardware_decode_changed)
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.med_hw_decode}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Switch("{t.hw_decode_hint}", hardware_decode, action: setting_hardware_decode_changed)
+        }.grow(1).a11y_label("{t.med_hw_decode}")
       }
-      SettingsRow("{t.med_pref_decoder}", label_width: 180) {
-        Select(preferred_decoder, action: setting_preferred_decoder_changed) {
-          Option("auto", "{t.med_auto_recommended}")
-          Option("ffmpeg", "FFmpeg")
-          Option("software", "{t.decoder_software}")
-        }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.med_pref_decoder}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Select(preferred_decoder, action: setting_preferred_decoder_changed) {
+            Option("auto", "{t.med_auto_recommended}")
+            Option("ffmpeg", "FFmpeg")
+            Option("software", "{t.decoder_software}")
+          }
+        }.grow(1).a11y_label("{t.med_pref_decoder}")
       }
-      SettingsRow("{t.med_color_space}", label_width: 180) {
-        Select(media_color_space, action: setting_media_color_space_changed) {
-          Option("project", "{t.follow_project_lbl}")
-          Option("srgb", "sRGB")
-          Option("rec709", "Rec. 709")
-        }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.med_color_space}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Select(media_color_space, action: setting_media_color_space_changed) {
+            Option("project", "{t.follow_project_lbl}")
+            Option("srgb", "sRGB")
+            Option("rec709", "Rec. 709")
+          }
+        }.grow(1).a11y_label("{t.med_color_space}")
       }
     }
 

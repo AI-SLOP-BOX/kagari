@@ -93,6 +93,8 @@
   record EffectCatalogItem {
     id: String;
     label: String;
+    category: String;
+    favorite: Bool;
   }
   record AnimationPresetItem {
     id: String;
@@ -101,11 +103,18 @@
   }
   record EffectParameter {
     id: String;
+    choice_kind: String;
     label: String;
     value: String;
+    value_label: String;
     unit: String;
     normalized: Float;
     is_numeric: Bool;
+  }
+  record EffectColor {
+    id: String;
+    label: String;
+    value: String;
   }
   record LayerStyleItem {
     id: String;
@@ -144,6 +153,7 @@
     location: String;
     date: String;
     selected: Bool;
+    preview_index: Int;
   }
   record DetectedOfxPlugin {
     name: String;

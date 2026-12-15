@@ -14,6 +14,11 @@ impl KagariStudio {
         {
             return None;
         }
+        if modifiers.shift {
+            if let Some(action) = shifted_page_action(key_str, modifiers.alt) {
+                return Some(action);
+            }
+        }
         if !modifiers.alt && !modifiers.shift {
             return match key_str {
                 "a" if self.selected_layer_id.is_some() => Some("timeline_solo_prop_anchor"),
@@ -84,9 +89,46 @@ impl KagariStudio {
         {
             return false;
         }
+        if let Some(action) = super::ame_studio_prefs_runtime::match_custom_shortcut_action(
+            key,
+            modifiers,
+            &self.shortcut_preset,
+            &self.custom_shortcuts,
+            true,
+        )
+        .filter(|action| {
+            matches!(
+                *action,
+                "step_frame_backward"
+                    | "step_frame_forward"
+                    | "step_ten_frames_backward"
+                    | "step_ten_frames_forward"
+                    | "zoom_timeline_in"
+                    | "zoom_timeline_out"
+                    | "graph_nudge_keyframe_left"
+                    | "graph_nudge_keyframe_right"
+                    | "graph_nudge_keyframe_left_10f"
+                    | "graph_nudge_keyframe_right_10f"
+                    | "nudge_layer_left"
+                    | "nudge_layer_right"
+                    | "nudge_selected_keyframes_left_1f"
+                    | "nudge_selected_keyframes_right_1f"
+            )
+        }) {
+            let _ = self.handle_action(HostAction {
+                name: action.to_owned(),
+                value: None,
+                target: None,
+            });
+            return true;
+        }
         let lower = key.to_ascii_lowercase();
         let key_str = lower.as_str();
-        let action_name = if !modifiers.alt && !modifiers.shift {
+        let action_name = if let Some(action) =
+            shifted_page_action(key_str, modifiers.alt).filter(|_| modifiers.shift)
+        {
+            Some(action)
+        } else if !modifiers.alt && !modifiers.shift {
             match key_str {
                 "," | "arrowleft" | "named(arrowleft)" | "pageup" | "named(pageup)" => {
                     Some("step_frame_backward")
@@ -124,5 +166,15 @@ impl KagariStudio {
             return true;
         }
         false
+    }
+}
+
+fn shifted_page_action(key: &str, alt: bool) -> Option<&'static str> {
+    match (key, alt) {
+        ("pageup" | "named(pageup)", false) => Some("step_ten_frames_backward"),
+        ("pagedown" | "named(pagedown)", false) => Some("step_ten_frames_forward"),
+        ("pageup" | "named(pageup)", true) => Some("graph_nudge_keyframe_left_10f"),
+        ("pagedown" | "named(pagedown)", true) => Some("graph_nudge_keyframe_right_10f"),
+        _ => None,
     }
 }

@@ -445,3 +445,57 @@ fn rotated_text_layer_and_real_font_metrics_support_double_click_edit() {
 
 #[path = "gizmos_and_text_part2.rs"]
 mod gizmos_and_text_part2;
+
+#[test]
+fn toolbar_text_fits_small_composition_and_click_keeps_origin() {
+    let mut app = KagariStudio::new().unwrap();
+    let comp = app.project_model.active_composition_mut();
+    comp.layers.clear();
+    comp.width = 128;
+    comp.height = 72;
+    app.add_text_layer();
+    let layer = &app.project_model.active_composition().layers[0];
+    let [x, y] = layer.transform.position.evaluate(0);
+    let LayerType::Text {
+        text,
+        font_family,
+        font_size,
+        ..
+    } = &layer.layer_type
+    else {
+        panic!("expected text");
+    };
+    kagari_vfx::core::font_rasterizer::with_font_rasterizer(|fonts| {
+        let family = fonts.resolve_text_family(font_family, text);
+        let (w, _, pixels) = fonts
+            .rasterize_text(&family, text, *font_size as f32, [1.0; 4], 0.0)
+            .unwrap();
+        assert!(x > 0.0 && y > 0.0);
+        let ink = pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, px)| px[3] != 0)
+            .map(|(i, _)| i as u32);
+        let xs = ink.clone().map(|i| i % w);
+        let ys = ink.map(|i| i / w);
+        assert_eq!(
+            2.0 * x + (xs.clone().min().unwrap() + xs.max().unwrap() + 1) as f32,
+            128.0
+        );
+        assert_eq!(
+            2.0 * y + (ys.clone().min().unwrap() + ys.max().unwrap() + 1) as f32,
+            72.0
+        );
+    });
+    app.add_text_at([12.0, 24.0]);
+    let clicked = app
+        .project_model
+        .active_composition()
+        .layers
+        .iter()
+        .find(|layer| Some(&layer.id) == app.selected_layer_id.as_ref())
+        .unwrap();
+    assert_eq!(clicked.transform.position.evaluate(0), [12.0, 24.0]);
+}

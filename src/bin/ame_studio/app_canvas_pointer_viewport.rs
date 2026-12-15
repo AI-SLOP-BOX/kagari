@@ -58,7 +58,11 @@ impl KagariStudio {
                         if let Some(layer) =
                             comp.layers.iter().find(|l| l.id == layer_id && !l.locked)
                         {
-                            for eff in layer.effects.iter().filter(|e| e.enabled) {
+                            for eff in layer.effects.iter().filter(|effect| {
+                                effect.enabled
+                                    && self.selected_effect_id.as_deref()
+                                        == Some(effect.id.as_str())
+                            }) {
                                 let corners = match &eff.effect_type {
                                     kagari_vfx::core::timeline::EffectType::CornerPin {
                                         top_left,
@@ -100,6 +104,7 @@ impl KagariStudio {
                     if let (Some(idx), Some(layer_id)) =
                         (self.corner_pin_drag, self.selected_layer_id.clone())
                     {
+                        let selected_effect_id = self.selected_effect_id.clone();
                         let nx = (point[0] / comp_w).clamp(-0.5, 1.5) as f32;
                         let ny = (point[1] / comp_h).clamp(-0.5, 1.5) as f32;
                         if let Some(layer) = self
@@ -109,7 +114,10 @@ impl KagariStudio {
                             .iter_mut()
                             .find(|l| l.id == layer_id && !l.locked)
                         {
-                            for eff in layer.effects.iter_mut().filter(|e| e.enabled) {
+                            for eff in layer.effects.iter_mut().filter(|effect| {
+                                effect.enabled
+                                    && selected_effect_id.as_deref() == Some(effect.id.as_str())
+                            }) {
                                 match &mut eff.effect_type {
                                     kagari_vfx::core::timeline::EffectType::CornerPin {
                                         top_left,
@@ -129,10 +137,11 @@ impl KagariStudio {
                                             2 => bottom_right,
                                             _ => bottom_left,
                                         };
-                                        *target =
-                                            kagari_vfx::core::timeline::Animatable::new_constant([
-                                                nx, ny,
-                                            ]);
+                                        set_animatable_at_frame(
+                                            target,
+                                            self.current_frame,
+                                            [nx, ny],
+                                        );
                                         self.mark_project_changed();
                                         return true;
                                     }

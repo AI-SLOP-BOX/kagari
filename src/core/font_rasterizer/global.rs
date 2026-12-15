@@ -5,11 +5,11 @@ pub static GLOBAL_FONT_RASTERIZER: OnceLock<std::sync::Mutex<FontRasterizer>> = 
 
 /// Initialize the global font rasterizer and load default system fonts.
 pub fn init_font_rasterizer() {
-    let _ = GLOBAL_FONT_RASTERIZER.set(std::sync::Mutex::new({
+    GLOBAL_FONT_RASTERIZER.get_or_init(|| {
         let mut rasterizer = FontRasterizer::new();
         rasterizer.load_all_system_fonts();
-        rasterizer
-    }));
+        std::sync::Mutex::new(rasterizer)
+    });
 }
 
 /// Access the global font rasterizer immutably.

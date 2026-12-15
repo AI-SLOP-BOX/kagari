@@ -1,6 +1,29 @@
 use super::*;
 
 impl KagariStudio {
+    /// Keep source-space anchors independent of composition and preview scale.
+    pub(crate) fn center_new_media(
+        layer: &mut kagari_vfx::core::timeline::Layer,
+        source: [u32; 2],
+        canvas: [u32; 2],
+        fill: bool,
+    ) {
+        use kagari_vfx::core::timeline::Animatable;
+        let [width, height] = canvas.map(|v| v as f32);
+        layer.transform.position = Animatable::new_constant([width * 0.5, height * 0.5]);
+        if source.contains(&0) {
+            return;
+        }
+        let [sw, sh] = source.map(|v| v as f32);
+        layer.transform.anchor_point = Animatable::new_constant([sw * 0.5, sh * 0.5]);
+        let scale = if fill {
+            (width / sw).max(height / sh)
+        } else {
+            (width / sw).min(height / sh).min(1.0)
+        } * 100.0;
+        layer.transform.scale = Animatable::new_constant([scale; 2]);
+    }
+
     pub(crate) fn place_project_asset(&mut self, item_id: &str, fill_image: bool) {
         self.place_project_asset_at(item_id, fill_image, None);
     }
@@ -21,6 +44,10 @@ impl KagariStudio {
         else {
             return;
         };
+        if item.is_media_missing() {
+            self.asset_status = "素材が見つかりません。再リンクしてください。".to_owned();
+            return;
+        }
         if let ProjectItemType::Video { path, .. } = &item.item_type {
             self.start_video_import(std::path::PathBuf::from(path), None, None, false);
             return;
@@ -79,17 +106,15 @@ impl KagariStudio {
             } else {
                 (0, 0)
             };
-            if image_dimensions.0 > 0 && image_dimensions.1 > 0 {
-                let scale = if fill_image {
-                    (width / image_dimensions.0 as f32).max(height / image_dimensions.1 as f32)
-                } else {
-                    (width / image_dimensions.0 as f32)
-                        .min(height / image_dimensions.1 as f32)
-                        .min(1.0)
-                } * 100.0;
-                layer.transform.scale =
-                    kagari_vfx::core::timeline::Animatable::new_constant([scale, scale]);
-            }
+            Self::center_new_media(
+                &mut layer,
+                [image_dimensions.0, image_dimensions.1],
+                [composition.width, composition.height],
+                fill_image,
+            );
+        } else if matches!(layer.layer_type, LayerType::Solid { .. }) {
+            layer.transform.anchor_point =
+                kagari_vfx::core::timeline::Animatable::new_constant([width * 0.5, height * 0.5]);
         }
         self.project_model.active_composition_mut().add_layer(layer);
         self.selected_layer_id = Some(id);

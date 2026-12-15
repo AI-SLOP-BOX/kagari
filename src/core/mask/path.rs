@@ -102,7 +102,7 @@ impl MaskPath {
         };
         let Some(sample_count) = end
             .checked_mul(samples_per_edge as usize)
-            .and_then(|count| count.checked_add(usize::from(self.is_closed)))
+            .and_then(|count| count.checked_add(1))
         else {
             return;
         };
@@ -142,11 +142,13 @@ impl MaskPath {
             }
         }
 
-        if self.is_closed {
-            if let Some(&first) = out_vec.first() {
-                out_vec.push(first);
-            }
-        }
+        // The sampling loop excludes t=1 on every edge. Close a ring or
+        // retain the final anchor of an open path, including a single line.
+        out_vec.push(if self.is_closed {
+            verts[0]
+        } else {
+            verts[n - 1]
+        });
     }
 
     /// Return mask anchor vertices at the given frame (not curve-sampled).

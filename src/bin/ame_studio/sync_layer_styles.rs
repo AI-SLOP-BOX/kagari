@@ -325,11 +325,13 @@ impl KagariStudio {
                 };
                 Value::Record(std::collections::BTreeMap::from([
                     ("id".to_owned(), Value::String(id)),
+                    ("choice_kind".to_owned(), Value::String(String::new())),
                     (
                         "label".to_owned(),
                         Value::String(crate::ame_studio_rust_i18n::tr(&label)),
                     ),
-                    ("value".to_owned(), Value::String(value)),
+                    ("value".to_owned(), Value::String(value.clone())),
+                    ("value_label".to_owned(), Value::String(value)),
                     ("unit".to_owned(), Value::String(unit)),
                     ("normalized".to_owned(), Value::Float(normalized)),
                     ("is_numeric".to_owned(), Value::Bool(is_numeric)),

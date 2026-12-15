@@ -428,3 +428,39 @@ fn test_vibrance_boosts_chroma_but_not_gray() {
         "chroma must shift under vibrance"
     );
 }
+
+#[test]
+fn vignette_zero_feather_keeps_midtones_and_tints_edges_symmetrically() {
+    let mut px = [80, 120, 160, 77].repeat(11 * 7);
+    crate::core::cpu_effects_new::apply_vignette(&mut px, 11, 7, 0.5, 1.0, 0.0, [1., 0., 0., 1.]);
+    assert_eq!(&px[4 * 38..4 * 39], &[80, 120, 160, 77]);
+    assert_eq!(&px[..4], &[168, 60, 80, 77]);
+    for (a, b) in px.as_chunks::<4>().0.iter().zip(px.as_chunks::<4>().0.iter().rev()) {
+        assert_eq!(a, b);
+    }
+}
+
+#[cfg(feature = "wgpu")]
+#[test]
+fn gpu_vignette_matches_cpu_color_strength_and_alpha() {
+    let Some(gpu) = crate::core::compute_pipeline::GpuComputeContext::new() else {
+        eprintln!("skipping GPU vignette");
+        return;
+    };
+    for (strength, feather) in [(0.0, 0.0), (0.45, 0.0), (0.6, 0.7), (1., 1.)] {
+        let mut px = [28, 94, 179, 107].repeat(63 * 37);
+        let mut reference = px.clone();
+        let tint = [0.9, 0.3, 0.15, 1.0];
+        crate::core::cpu_effects_new::apply_vignette(
+            &mut reference,
+            63,
+            37,
+            strength,
+            0.75,
+            feather,
+            tint,
+        );
+        assert!(gpu.vignette_kernel(&mut px, 63, 37, 0.75, feather, Some((strength, tint))));
+        assert!(px.iter().zip(&reference).all(|(a, b)| a.abs_diff(*b) <= 1));
+    }
+}

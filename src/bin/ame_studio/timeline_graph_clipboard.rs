@@ -166,13 +166,29 @@ pub(crate) fn nudge_graph_keyframe(
         effect_parameter_id,
         channel,
     )?;
-    let moved = match track {
-        GraphTrackMut::Scalar(anim) => anim.move_keyframe(frame, target_frame),
-        GraphTrackMut::Vec2(anim, _) => anim.move_keyframe(frame, target_frame),
-        GraphTrackMut::Vec3(anim, _) => anim.move_keyframe(frame, target_frame),
-        GraphTrackMut::Color(anim, _) => anim.move_keyframe(frame, target_frame),
-    };
-    moved.then_some(target_frame)
+    // Nudging stops before a neighbour. Pasting still supports explicit replacement.
+    fn nudge<T: kagari_vfx::core::property::Interpolate>(
+        track: &mut Animatable<T>,
+        frame: u32,
+        mut target: u32,
+    ) -> Option<u32> {
+        let keys = track.keyframes()?;
+        let index = keys.binary_search_by_key(&frame, |key| key.frame).ok()?;
+        if target > frame {
+            if let Some(next) = keys.get(index + 1) {
+                target = target.min(next.frame.saturating_sub(1));
+            }
+        } else if index > 0 {
+            target = target.max(keys[index - 1].frame.saturating_add(1));
+        }
+        track.move_keyframe(frame, target).then_some(target)
+    }
+    match track {
+        GraphTrackMut::Scalar(anim) => nudge(anim, frame, target_frame),
+        GraphTrackMut::Vec2(anim, _) => nudge(anim, frame, target_frame),
+        GraphTrackMut::Vec3(anim, _) => nudge(anim, frame, target_frame),
+        GraphTrackMut::Color(anim, _) => nudge(anim, frame, target_frame),
+    }
 }
 
 fn reverse_interpolation(interp: InterpolationType) -> InterpolationType {

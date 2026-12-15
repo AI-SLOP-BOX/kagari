@@ -64,21 +64,6 @@ pub(crate) fn viewport_preview_cache_needs_eviction(
     )
 }
 
-pub(crate) fn viewport_preview_cache_eviction_key(
-    keys: &[(u64, u32, u32, u32, u64)],
-    current_revision: u64,
-    current_frame: u32,
-) -> Option<(u64, u32, u32, u32, u64)> {
-    keys.iter()
-        .find(|key| key.0 != current_revision)
-        .copied()
-        .or_else(|| {
-            keys.iter()
-                .copied()
-                .max_by_key(|key| key.3.abs_diff(current_frame))
-        })
-}
-
 impl KagariStudio {
     pub(crate) fn viewport_preview_limit(&self) -> f64 {
         let mut preview_limit: f64 = match self.playback_quality.as_str() {
@@ -104,6 +89,12 @@ impl KagariStudio {
         }
         if !self.high_quality_preview {
             preview_limit = preview_limit.min(640.0);
+        }
+        // Scrubbing should favor frame response; the full-size preview is restored when the drag ends.
+        if self.adaptive_preview
+            && (self.is_playing || self.timeline_scrubbing || self.graph_scrubbing)
+        {
+            preview_limit = preview_limit.min(480.0);
         }
         preview_limit
     }
@@ -144,6 +135,24 @@ impl KagariStudio {
             width: preview_width,
             height: preview_height,
         };
+        let fast_scale = (480.0 / (f64::from(source_width) * pixel_aspect))
+            .min(480.0 / f64::from(source_height))
+            .min(1.0)
+            * proxy_scale;
+        let fast_key = ViewportPreviewKey {
+            width: (f64::from(source_width) * fast_scale).round().max(1.0) as u32,
+            height: (f64::from(source_height) * fast_scale).round().max(1.0) as u32,
+            ..preview_key
+        };
+        // Each video frame can point to a different file. Compare revisions
+        // at the job's frame, not at the moving playhead.
+        let media_at = |frame| {
+            if frame == frame_index {
+                media_revision
+            } else {
+                kagari_vfx::core::media_revision::composition_media_revision(composition, frame)
+            }
+        };
         let current_k = (
             preview_key.revision,
             preview_key.width,
@@ -154,27 +163,53 @@ impl KagariStudio {
         let current_preview_cached = self.preview_cache.contains_key(&current_k);
         if self.viewport_preview_active_key.is_some_and(|active| {
             let cancel_for_playhead = !current_preview_cached
-                && viewport_preview_job_should_cancel(active, preview_key, self.is_playing);
+                && viewport_preview_job_should_cancel(
+                    active,
+                    if preview_width > 480
+                        && active.width == fast_key.width
+                        && active.height == fast_key.height
+                    {
+                        fast_key
+                    } else {
+                        preview_key
+                    },
+                    self.is_playing,
+                );
             let cancel_for_config = active.revision != preview_key.revision
-                || active.media_revision != preview_key.media_revision;
+                || (active.frame == frame_index && active.media_revision != media_revision);
             cancel_for_playhead || cancel_for_config
         }) {
-            if let Some(cancel) = &self.viewport_preview_cancel {
+            if let Some(cancel) = self.viewport_preview_cancel.take() {
+                self.viewport_preview_active_key = None;
+                self.viewport_preview_inflight = false;
                 cancel.store(true, std::sync::atomic::Ordering::Relaxed);
             }
         }
         loop {
             match self.viewport_preview_result_rx.try_recv() {
                 Ok(result) => {
-                    if self.viewport_preview_active_key == Some(result.key) {
+                    // A full queue has no active request. Any completion frees a slot.
+                    if self.viewport_preview_active_key.is_none() {
                         self.viewport_preview_inflight = false;
-                        self.viewport_preview_active_key = None;
-                        self.viewport_preview_cancel = None;
+                    }
+                    // A -> B -> A can complete out of order. Match the request, not just the frame.
+                    if !self
+                        .viewport_preview_cancel
+                        .as_ref()
+                        .is_some_and(|flag| std::sync::Arc::ptr_eq(flag, &result.cancel))
+                    {
+                        continue;
+                    }
+                    self.viewport_preview_inflight = false;
+                    self.viewport_preview_active_key = None;
+                    self.viewport_preview_cancel = None;
+                    if std::env::var_os("KAGARI_PROFILE_UI").is_some() {
+                        eprintln!("preview {:?} ready={}", result.key, result.pixels.is_some());
                     }
                     let res_w = result.key.width;
                     let res_h = result.key.height;
                     if result.key.revision == preview_key.revision
-                        && result.key.media_revision == preview_key.media_revision
+                        && result.key.media_revision == media_at(result.key.frame)
                     {
                         if let Some(pixels) = result.pixels.filter(|pixels| {
                             pixels.len()
@@ -186,7 +221,7 @@ impl KagariStudio {
                                 std::sync::Arc::new(self.evaluate_compositor_graph_rgba8(
                                     res_w,
                                     res_h,
-                                    pixels.as_ref().clone(),
+                                    std::sync::Arc::unwrap_or_clone(pixels),
                                     comp_fps,
                                     composition.pixel_aspect,
                                 ))
@@ -211,43 +246,26 @@ impl KagariStudio {
                                 result.key.width,
                                 result.key.height,
                             );
-                            let mut cached_bytes = self
-                                .preview_cache
-                                .keys()
-                                .map(|key| viewport_preview_cache_entry_bytes(key.1, key.2))
-                                .fold(0u64, u64::saturating_add);
-                            let (max_cache_entries, max_cache_bytes) =
+                            let (max_entries, max_bytes) =
                                 viewport_preview_cache_limits(self.memory_limit_gb);
                             while viewport_preview_cache_needs_eviction_with_limits(
                                 self.preview_cache.len(),
-                                cached_bytes,
+                                self.preview_cache.bytes(),
                                 incoming_bytes,
-                                max_cache_entries,
-                                max_cache_bytes,
+                                max_entries,
+                                max_bytes,
                             ) {
-                                let cache_keys =
-                                    self.preview_cache.keys().copied().collect::<Vec<_>>();
-                                let evict_key = viewport_preview_cache_eviction_key(
-                                    &cache_keys,
-                                    preview_key.revision,
-                                    preview_key.frame,
-                                );
-                                let Some(evict_key) = evict_key else {
+                                if !self.preview_cache.evict_farthest(frame_index) {
                                     break;
-                                };
-                                if self.preview_cache.remove(&evict_key).is_some() {
-                                    cached_bytes = cached_bytes.saturating_sub(
-                                        viewport_preview_cache_entry_bytes(
-                                            evict_key.1,
-                                            evict_key.2,
-                                        ),
-                                    );
                                 }
                             }
                             self.preview_cache.insert(cache_k, image);
+                            if result.final_quality && !self.node_graph_live_preview {
+                                self.preview_cache.mark_final(cache_k);
+                            }
                             self.viewport_preview_failed = None;
                         } else {
-                            self.viewport_preview_failed = Some(preview_key);
+                            self.viewport_preview_failed = Some(result.key);
                         }
                     }
                 }
@@ -265,142 +283,85 @@ impl KagariStudio {
                 }
             }
         }
-        let current_k = (
-            preview_key.revision,
-            preview_key.width,
-            preview_key.height,
-            preview_key.frame,
-            preview_key.media_revision,
-        );
         let current_preview = self.preview_cache.get(&current_k).cloned();
-        let preview = current_preview
-            .clone()
-            .or_else(|| {
-                // Progressive preview: prefer any cached resolution of the exact same frame first.
-                self.preview_cache
-                    .iter()
-                    .filter(|(k, _)| {
-                        k.0 == preview_key.revision
-                            && k.3 == preview_key.frame
-                            && k.4 == preview_key.media_revision
-                    })
-                    .max_by_key(|(k, _)| k.1.saturating_mul(k.2))
-                    .map(|(_, img)| img.clone())
-            })
-            .or_else(|| {
-                // Fallback to closest cached frame of the same revision and dimensions
-                self.preview_cache
-                    .iter()
-                    .filter(|(k, _)| {
-                        k.0 == preview_key.revision
-                            && k.1 == preview_key.width
-                            && k.2 == preview_key.height
-                            && k.4 == preview_key.media_revision
-                    })
-                    .min_by_key(|(k, _)| (k.3 as i64 - preview_key.frame as i64).abs())
-                    .map(|(_, img)| img.clone())
-            });
-        if (current_preview.is_none() || !self.viewport_preview_inflight)
-            && !self.viewport_preview_worker_failed
-        {
-            if self.viewport_preview_inflight {
-                // Let the active render finish; the next frame will request the latest playhead.
-            } else {
-                let target_key = if current_preview.is_none()
-                    && self.viewport_preview_failed != Some(preview_key)
-                {
-                    if preview.is_none() && preview_width > 480 {
-                        // Fast-first progressive preview: render a quick 480px proxy before full preview.
-                        let fast_scale = (480.0 / (f64::from(source_width) * pixel_aspect))
-                            .min(480.0 / f64::from(source_height))
-                            .min(1.0)
-                            * proxy_scale;
-                        let fast_w = (f64::from(source_width) * fast_scale).round().max(1.0) as u32;
-                        let fast_h =
-                            (f64::from(source_height) * fast_scale).round().max(1.0) as u32;
-                        let fast_key = ViewportPreviewKey {
-                            revision: preview_key.revision,
-                            media_revision: preview_key.media_revision,
-                            frame: preview_key.frame,
-                            width: fast_w,
-                            height: fast_h,
-                        };
-                        if self.viewport_preview_failed != Some(fast_key) {
-                            Some(fast_key)
-                        } else {
-                            Some(preview_key)
-                        }
+        let preview = current_preview.clone().or_else(|| {
+            self.preview_cache
+                .fallback(preview_key, self.is_playing, media_at)
+                .cloned()
+        });
+        if !self.viewport_preview_inflight && !self.viewport_preview_worker_failed {
+            let target_key = if current_preview.is_none()
+                && self.viewport_preview_failed != Some(preview_key)
+            {
+                if preview.is_none() && preview_width > 480 {
+                    // Fast-first progressive preview: render a quick 480px proxy before full preview.
+                    if self.viewport_preview_failed != Some(fast_key) {
+                        Some(fast_key)
                     } else {
                         Some(preview_key)
                     }
-                } else if composition.duration_frames > 1 {
-                    let (max_entries, max_bytes) =
-                        viewport_preview_cache_limits(self.memory_limit_gb);
-                    let cached_bytes = self
-                        .preview_cache
-                        .keys()
-                        .map(|key| viewport_preview_cache_entry_bytes(key.1, key.2))
-                        .fold(0u64, u64::saturating_add);
-                    let entry_bytes =
-                        viewport_preview_cache_entry_bytes(preview_width, preview_height);
-                    if self.preview_cache.len() < max_entries
-                        && cached_bytes.saturating_add(entry_bytes) <= max_bytes
-                    {
-                        self.next_background_ram_preview_frame()
-                            .and_then(|candidate_frame| {
-                                let candidate_media_rev =
-                                    kagari_vfx::core::media_revision::composition_media_revision(
-                                        composition,
-                                        candidate_frame,
-                                    );
-                                let candidate_k = (
-                                    preview_key.revision,
-                                    preview_width,
-                                    preview_height,
-                                    candidate_frame,
-                                    candidate_media_rev,
-                                );
-                                let candidate_key = ViewportPreviewKey {
-                                    revision: preview_key.revision,
-                                    media_revision: candidate_media_rev,
-                                    frame: candidate_frame,
-                                    width: preview_width,
-                                    height: preview_height,
-                                };
-                                (!self.preview_cache.contains_key(&candidate_k)
-                                    && self.viewport_preview_failed != Some(candidate_key))
-                                .then_some(candidate_key)
-                            })
-                    } else {
-                        None
-                    }
+                } else {
+                    Some(preview_key)
+                }
+            } else if composition.duration_frames > 1 {
+                let (max_entries, max_bytes) = viewport_preview_cache_limits(self.memory_limit_gb);
+                let cached_bytes = self.preview_cache.bytes();
+                let entry_bytes = viewport_preview_cache_entry_bytes(preview_width, preview_height);
+                if self.preview_cache.len() < max_entries
+                    && cached_bytes.saturating_add(entry_bytes) <= max_bytes
+                {
+                    self.next_background_ram_preview_frame(preview_width, preview_height)
+                        .and_then(|candidate_frame| {
+                            let candidate_media_rev = media_at(candidate_frame);
+                            let candidate_k = (
+                                preview_key.revision,
+                                preview_width,
+                                preview_height,
+                                candidate_frame,
+                                candidate_media_rev,
+                            );
+                            let candidate_key = ViewportPreviewKey {
+                                revision: preview_key.revision,
+                                media_revision: candidate_media_rev,
+                                frame: candidate_frame,
+                                width: preview_width,
+                                height: preview_height,
+                            };
+                            (!self.preview_cache.contains_key(&candidate_k)
+                                && self.viewport_preview_failed != Some(candidate_key))
+                            .then_some(candidate_key)
+                        })
                 } else {
                     None
+                }
+            } else {
+                None
+            };
+            if let Some(job_key) = target_key {
+                let job = ViewportPreviewJob {
+                    key: job_key,
+                    composition: Box::new(composition.clone()),
+                    cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                    color_management: self.color_management.clone(),
+                    gamma: self.gamma.clone(),
+                    hdr_enabled: self.hdr_enabled,
                 };
-                if let Some(job_key) = target_key {
-                    let job = ViewportPreviewJob {
-                        key: job_key,
-                        composition: Box::new(composition.clone()),
-                        cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
-                        color_management: self.color_management.clone(),
-                        gamma: self.gamma.clone(),
-                        hdr_enabled: self.hdr_enabled,
-                    };
-                    let cancel = job.cancel.clone();
-                    match self.viewport_preview_request_tx.try_send(job) {
-                        Ok(()) => {
-                            self.viewport_preview_inflight = true;
-                            self.viewport_preview_active_key = Some(job_key);
-                            self.viewport_preview_cancel = Some(cancel);
-                        }
-                        Err(std::sync::mpsc::TrySendError::Full(_)) => {}
-                        Err(std::sync::mpsc::TrySendError::Disconnected(_)) => {
-                            self.viewport_preview_failed = Some(job_key);
-                            self.viewport_preview_worker_failed = true;
-                            let _ = self
-                                .ui
-                                .set_binding("preview_worker_failed", Value::Bool(true));
-                        }
+                let cancel = job.cancel.clone();
+                match self.viewport_preview_request_tx.try_send(job) {
+                    Ok(()) => {
+                        self.viewport_preview_inflight = true;
+                        self.viewport_preview_active_key = Some(job_key);
+                        self.viewport_preview_cancel = Some(cancel);
+                    }
+                    Err(std::sync::mpsc::TrySendError::Full(_)) => {
+                        self.viewport_preview_inflight = true
+                    }
+                    Err(std::sync::mpsc::TrySendError::Disconnected(_)) => {
+                        self.viewport_preview_failed = Some(job_key);
+                        self.viewport_preview_worker_failed = true;
+                        let _ = self
+                            .ui
+                            .set_binding("preview_worker_failed", Value::Bool(true));
                     }
                 }
             }

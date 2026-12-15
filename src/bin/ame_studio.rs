@@ -34,6 +34,9 @@ pub(crate) use ame_studio_parallel_preview::*;
 mod ame_studio_effect_edit_ops;
 #[path = "ame_studio/effect_ops.rs"]
 mod ame_studio_effect_ops;
+#[path = "ame_studio/effect_parameter_specs.rs"]
+mod ame_studio_effect_parameter_specs;
+pub(crate) use ame_studio_effect_parameter_specs::*;
 #[path = "ame_studio/engine_hub_handlers/mod.rs"]
 mod ame_studio_engine_hub_handlers;
 #[path = "ame_studio/event_editor_workspace_handlers.rs"]
@@ -77,6 +80,16 @@ mod ame_studio_layer_controls;
 mod ame_studio_media_import;
 #[path = "ame_studio/media_proxy.rs"]
 mod ame_studio_media_proxy;
+#[path = "ame_studio/studio_shortcuts.rs"]
+mod ame_studio_shortcuts;
+pub(crate) use ame_studio_shortcuts::*;
+#[path = "ame_studio/effect_graph_labels.rs"]
+mod ame_studio_effect_graph_labels;
+#[path = "ame_studio/effect_i18n.rs"]
+mod ame_studio_effect_i18n;
+pub(crate) use ame_studio_effect_graph_labels::*;
+#[path = "ame_studio/effect_search_aliases.rs"]
+mod ame_studio_effect_search_aliases;
 #[path = "ame_studio/studio_prefs_runtime.rs"]
 mod ame_studio_prefs_runtime;
 #[path = "ame_studio/preset_ops.rs"]
@@ -91,6 +104,8 @@ mod ame_studio_roto_brush;
 mod ame_studio_roto_brush_messages;
 #[path = "ame_studio/rust_i18n.rs"]
 mod ame_studio_rust_i18n;
+#[path = "ame_studio/status_i18n.rs"]
+mod ame_studio_status_i18n;
 #[path = "ame_studio/sync_assets.rs"]
 mod ame_studio_sync_assets;
 #[path = "ame_studio/sync_bindings.rs"]
@@ -190,6 +205,7 @@ pub struct KagariStudio {
     aegp_status: String,
     settings_open: bool,
     command_palette_open: bool,
+    workspace_picker_open: bool,
     exit_confirm_open: bool,
     project_switch_confirm_open: bool,
     composition_remove_confirm_open: bool,
@@ -269,12 +285,17 @@ pub struct KagariStudio {
     backup_generations: u64,
     asset_library_dir: String,
     shortcut_filter: String,
+    shortcut_search: String,
     shortcut_preset: String,
     custom_shortcuts: std::collections::HashMap<String, String>,
     compact: bool,
     narrow: bool,
+    tiny_height: bool,
+    home_hero_large: bool,
+    home_hero_xlarge: bool,
     medium: bool,
     wide: bool,
+    home_scroll_tier: String,
     render_queue: bool,
     workspace: Workspace,
     selected_tool: &'static str,
@@ -284,10 +305,10 @@ pub struct KagariStudio {
     roto_status: String,
     layer_name: String,
     search: String,
+    timeline_search: String,
     project_search: String,
     project_sort: String,
     project_sort_desc: bool,
-    project_view_grid: bool,
     selected_project_paths: std::collections::BTreeSet<String>,
     active_project_path: Option<String>,
     current_time: String,
@@ -331,7 +352,7 @@ pub struct KagariStudio {
     viewport_hover_pos: Option<[f64; 2]>,
     timeline_hover_pos: Option<[f64; 2]>,
     preview_revision: u64,
-    preview_cache: std::collections::HashMap<(u64, u32, u32, u32, u64), vello::peniko::ImageData>,
+    preview_cache: ame_studio_preview_store::PreviewStore,
     viewport_preview_request_tx: std::sync::mpsc::SyncSender<ViewportPreviewJob>,
     viewport_preview_result_rx: std::sync::mpsc::Receiver<ViewportPreviewResult>,
     viewport_preview_inflight: bool,
@@ -396,6 +417,7 @@ pub struct KagariStudio {
     playback_anchor: Option<(std::time::Instant, u32)>,
     last_autosave_at: std::time::Instant,
     autosave_job: Option<AutosaveJob>,
+    last_snapshot: Option<(u64, u64, std::path::PathBuf)>,
     zoom: String,
     position_x: f64,
     position_y: f64,
@@ -406,6 +428,10 @@ pub struct KagariStudio {
     scale_y: f64,
     opacity: f64,
     effect_search: String,
+    recent_effect_ids: Vec<String>,
+    favorite_effect_ids: Vec<String>,
+    effect_catalog_expanded: bool,
+    effect_browser_expanded: bool,
     animation_preset_search: String,
     animation_preset_status: String,
     text_font_search: String,
@@ -414,6 +440,7 @@ pub struct KagariStudio {
     new_asset_folder_name: String,
     project_asset_search: String,
     project_asset_search_all_folders: bool,
+    project_assets_missing_only: bool,
     project_assets_sort_by_type: bool,
     selected_project_asset_id: Option<String>,
     selected_layer: bool,
@@ -436,6 +463,11 @@ pub struct KagariStudio {
     still_status: String,
     still_export_events: Option<std::sync::mpsc::Receiver<Result<std::path::PathBuf, String>>>,
     video_output_path: String,
+    // A project switch must not retarget a running export or its completion message.
+    active_render_destination: Option<String>,
+    batch_export_state: Option<ame_studio_export_video::batch_export::BatchExportState>,
+    previous_render_running: bool,
+    previous_still_running: bool,
     video_export_codec_idx: usize,
     video_export_quality: u8,
     video_export_audio_enabled: bool,
@@ -684,6 +716,8 @@ mod ame_studio_timeline_property_rows;
 pub(crate) use ame_studio_timeline_property_rows::*;
 #[path = "ame_studio/git_ops.rs"]
 mod ame_studio_git_ops;
+#[path = "ame_studio/preview_store.rs"]
+mod ame_studio_preview_store;
 #[path = "ame_studio/ram_preview_bar.rs"]
 mod ame_studio_ram_preview_bar;
 pub(crate) use ame_studio_ram_preview_bar::*;

@@ -32,6 +32,10 @@ impl KagariStudio {
                 self.text_font_search = value.chars().take(100).collect();
                 true
             }
+            ("text_font_search_clear", _) => {
+                self.text_font_search.clear();
+                true
+            }
             ("text_font_size_changed", Some(ActionValue::Text(value))) => {
                 self.update_selected_text_property("font_size", &value);
                 true

@@ -10,8 +10,11 @@ component SettingsFilepathPage() {
           TextField(project_dir, "{t.project_folder}", action: setting_project_dir_changed)
         }
       }
-      SettingsRow("{t.fp_auto_naming}", label_width: 170) {
-        Checkbox("{t.auto_name_new}", auto_project_names, action: setting_auto_project_names_changed)
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.fp_auto_naming}", size: 13).frame(width: 170)
+        HStack(spacing: 8) {
+          Switch("{t.auto_name_new}", auto_project_names, action: setting_auto_project_names_changed)
+        }.grow(1).a11y_label("{t.fp_auto_naming}")
       }
     }
 
@@ -45,17 +48,20 @@ component SettingsFilepathPage() {
           TextField(autosave_dir, "{t.settings_gen_autosave}", action: setting_autosave_dir_changed)
         }
       }
-      SettingsRow("{t.fp_autosave_interval}", label_width: 170) {
-        Select(autosave_interval, action: setting_autosave_interval_changed) {
-          Option("0", "{t.settings_autosave_off}")
-          Option("30", "{t.settings_autosave_30}")
-          Option("60", "{t.settings_autosave_60}")
-          Option("180", "{t.settings_autosave_180}")
-          Option("300", "{t.settings_autosave_300}")
-          Option("600", "{t.settings_autosave_600}")
-          Option("900", "{t.settings_autosave_900}")
-          Option("1800", "{t.settings_autosave_1800}")
-        }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.fp_autosave_interval}", size: 13).frame(width: 170)
+        HStack(spacing: 8) {
+          Select(autosave_interval, action: setting_autosave_interval_changed) {
+            Option("0", "{t.settings_autosave_off}")
+            Option("30", "{t.settings_autosave_30}")
+            Option("60", "{t.settings_autosave_60}")
+            Option("180", "{t.settings_autosave_180}")
+            Option("300", "{t.settings_autosave_300}")
+            Option("600", "{t.settings_autosave_600}")
+            Option("900", "{t.settings_autosave_900}")
+            Option("1800", "{t.settings_autosave_1800}")
+          }
+        }.grow(1).a11y_label("{t.fp_autosave_interval}")
       }
       VStack(spacing: 4) {
         Caption("{t.backup_path}")
@@ -63,8 +69,11 @@ component SettingsFilepathPage() {
           TextField(backup_dir, "{t.backup_lbl}", action: setting_backup_dir_changed)
         }
       }
-      SettingsRow("{t.fp_backup_gens}", label_width: 170) {
-        HStack(spacing: 6, align_items: center) { DragValue(backup_generations, min: 1.0, max: 100.0, action: setting_backup_generations_changed) Caption("{t.fp_generations}") }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.fp_backup_gens}", size: 13).frame(width: 170)
+        HStack(spacing: 8) {
+          HStack(spacing: 6, align_items: center) { DragValue(backup_generations, min: 1.0, max: 100.0, action: setting_backup_generations_changed, compact: true, step: 1.0, fine_step: 1.0, default: 10.0, precision: 0) Caption("{t.fp_generations}") }
+        }.grow(1).a11y_label("{t.fp_backup_gens}")
       }
     }
 

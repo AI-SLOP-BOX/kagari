@@ -33,10 +33,17 @@ mod tests {
     mod canvas_navigation;
     #[path = "color_grading.rs"]
     mod color_grading;
+    #[path = "effect_graph_color_labels.rs"]
+    mod effect_graph_color_labels;
+    #[cfg(feature = "studio-bench")]
+    #[path = "frame_bench.rs"]
+    mod frame_bench;
     #[path = "gizmos_and_text.rs"]
     mod gizmos_and_text;
     #[path = "graph_and_mask_tools.rs"]
     mod graph_and_mask_tools;
+    #[path = "graph_keyframe_buttons.rs"]
+    mod graph_keyframe_buttons;
     #[path = "graph_navigation_tracker.rs"]
     mod graph_navigation_tracker;
     #[path = "ime_repro.rs"]
@@ -49,6 +56,8 @@ mod tests {
     mod roto_brush;
     #[path = "scene_3d_project.rs"]
     mod scene_3d_project;
+    #[path = "shortcut_search.rs"]
+    mod shortcut_search;
     #[path = "ui_render.rs"]
     mod ui_render;
     #[path = "ui_render_e2e.rs"]

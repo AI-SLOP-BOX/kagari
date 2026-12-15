@@ -17,10 +17,12 @@ impl KagariStudio {
             "engine_hub_status",
             Value::String(self.engine_hub_status.clone()),
         );
-        let _ = self.ui.set_binding(
-            "node_graph_status",
-            Value::String(self.node_graph_status.clone()),
-        );
+        let node_graph_status =
+            crate::ame_studio_status_i18n::translate_status(&self.node_graph_status)
+                .unwrap_or_else(|| self.node_graph_status.clone());
+        let _ = self
+            .ui
+            .set_binding("node_graph_status", Value::String(node_graph_status));
         let _ = self.ui.set_binding(
             "node_graph_live_preview",
             Value::Bool(self.node_graph_live_preview),
@@ -130,6 +132,25 @@ impl KagariStudio {
         let _ = self
             .ui
             .set_binding("effect_cat_key", Value::Bool(self.effect_category == "key"));
+        let _ = self.ui.set_binding(
+            "effect_cat_stylize",
+            Value::Bool(self.effect_category == "stylize"),
+        );
+        let _ = self.ui.set_binding(
+            "effect_cat_texture",
+            Value::Bool(self.effect_category == "texture"),
+        );
+        let _ = self.ui.set_binding(
+            "effect_cat_composite",
+            Value::Bool(self.effect_category == "composite"),
+        );
+        let _ = self.ui.set_binding(
+            "effect_cat_favorites",
+            Value::Bool(self.effect_category == "favorites"),
+        );
+        if matches!(self.screen, Screen::Editor | Screen::Export) {
+            self.sync_export_bindings()?;
+        }
         if self.screen == Screen::Editor {
             self.ensure_composition_project_items();
             let visible_timeline_layers = self.sync_project_timeline_bindings()?;

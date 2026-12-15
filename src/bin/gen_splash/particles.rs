@@ -9,45 +9,45 @@ pub fn add_embers_and_burst(comp: &mut Composition) {
         comp,
         "ember_w",
         [1.0, 0.95, 0.85, 1.0],
-        10.0,
+        16.0,
         0.0,
         320.0,
         15.0,
-        5,
-        40,
+        1,
+        31,
     );
     add_orbit_dot(
         comp,
         "ember_y",
         [1.0, 0.75, 0.2, 1.0],
-        12.0,
+        17.0,
         90.0,
         300.0,
         15.0,
-        8,
-        41,
+        3,
+        32,
     );
     add_orbit_dot(
         comp,
         "ember_o",
         [1.0, 0.45, 0.08, 1.0],
-        13.0,
+        18.0,
         180.0,
         310.0,
         15.0,
-        11,
-        42,
+        5,
+        33,
     );
     add_orbit_dot(
         comp,
         "ember_r",
         [0.85, 0.15, 0.03, 1.0],
-        12.0,
+        17.0,
         270.0,
         290.0,
         15.0,
-        14,
-        43,
+        7,
+        34,
     );
 
     // 合体フラッシュ
@@ -73,22 +73,22 @@ pub fn add_embers_and_burst(comp: &mut Composition) {
         f.transform.position = Animatable::new_constant([960.0, 480.0]);
         f.transform.scale = Animatable::new_animated(vec![
             Keyframe::new(0, [0.0, 0.0], InterpolationType::Linear),
-            Keyframe::new(42, [0.0, 0.0], InterpolationType::Linear),
-            Keyframe::new(46, [9.0, 9.0], InterpolationType::Linear),
-            Keyframe::new(54, [13.0, 13.0], InterpolationType::Linear),
-            Keyframe::new(70, [15.0, 15.0], InterpolationType::Linear),
+            Keyframe::new(30, [0.0, 0.0], InterpolationType::Linear),
+            Keyframe::new(34, [9.0, 9.0], InterpolationType::Linear),
+            Keyframe::new(42, [13.0, 13.0], InterpolationType::Linear),
+            Keyframe::new(58, [15.0, 15.0], InterpolationType::Linear),
         ]);
         f.transform.opacity = Animatable::new_animated(vec![
             Keyframe::new(0, 0.0, InterpolationType::Linear),
-            Keyframe::new(42, 0.0, InterpolationType::Linear),
-            Keyframe::new(45, 85.0, InterpolationType::Linear),
-            Keyframe::new(52, 40.0, InterpolationType::Linear),
-            Keyframe::new(70, 0.0, InterpolationType::Linear),
+            Keyframe::new(30, 0.0, InterpolationType::Linear),
+            Keyframe::new(33, 85.0, InterpolationType::Linear),
+            Keyframe::new(40, 40.0, InterpolationType::Linear),
+            Keyframe::new(58, 0.0, InterpolationType::Linear),
         ]);
     }
 
     // === Netflix式: 光柱 + 奥から手前へのドリー ===
-    add_pillar(comp, 40, 48, 75);
+    add_pillar(comp, 30, 38, 64);
 
     comp.add_layer(Layer::new(
         "logo".into(),
@@ -100,40 +100,41 @@ pub fn add_embers_and_burst(comp: &mut Composition) {
     ));
     {
         let logo = comp.layers.last_mut().unwrap();
+        logo.transform.anchor_point = Animatable::new_constant([627.0, 627.0]);
         logo.transform.position = Animatable::new_animated(vec![
             Keyframe::new(0, [960.0, 520.0], InterpolationType::Linear),
-            Keyframe::new(40, [960.0, 520.0], InterpolationType::Linear),
-            Keyframe::new(72, [960.0, 478.0], bez_both(0.1, 0.6)),
-            Keyframe::new(90, [960.0, 482.0], bez_in(0.4)),
+            Keyframe::new(28, [960.0, 520.0], InterpolationType::Linear),
+            Keyframe::new(60, [960.0, 346.0], bez_both(0.1, 0.6)),
+            Keyframe::new(76, [960.0, 354.0], bez_in(0.4)),
         ]);
         logo.transform.scale = Animatable::new_animated(vec![
             Keyframe::new(0, [4.0, 4.0], InterpolationType::Linear),
-            Keyframe::new(40, [4.0, 4.0], InterpolationType::Linear),
-            Keyframe::new(72, [47.0, 47.0], bez_both(0.1, 0.65)),
-            Keyframe::new(88, [42.0, 42.0], bez_in(0.4)),
+            Keyframe::new(28, [4.0, 4.0], InterpolationType::Linear),
+            Keyframe::new(60, [47.0, 47.0], bez_both(0.1, 0.65)),
+            Keyframe::new(76, [42.0, 42.0], bez_in(0.4)),
             Keyframe::new(130, [43.0, 43.0], InterpolationType::Linear),
             Keyframe::new(150, [42.0, 42.0], InterpolationType::Linear),
         ]);
         logo.transform.opacity = Animatable::new_animated(vec![
             Keyframe::new(0, 0.0, InterpolationType::Linear),
-            Keyframe::new(40, 0.0, InterpolationType::Linear),
-            Keyframe::new(58, 100.0, bez_in(0.4)),
-            Keyframe::new(135, 100.0, InterpolationType::Linear),
+            Keyframe::new(28, 0.0, InterpolationType::Linear),
+            Keyframe::new(46, 100.0, bez_in(0.4)),
+            Keyframe::new(125, 100.0, InterpolationType::Linear),
             Keyframe::new(150, 0.0, InterpolationType::Linear),
         ]);
     }
 
     // === Netflix式: ロゴの輪郭が光の筋に分解 ===
-    add_edge_streak(comp, "edge_l1", -1.0, 66, 320.0);
-    add_edge_streak(comp, "edge_r1", 1.0, 68, 320.0);
-    add_edge_streak(comp, "edge_l2", -1.0, 71, 220.0);
-    add_edge_streak(comp, "edge_r2", 1.0, 73, 220.0);
+    add_edge_streak(comp, "edge_l1", -1.0, 54, 320.0);
+    add_edge_streak(comp, "edge_r1", 1.0, 56, 320.0);
+    add_edge_streak(comp, "edge_l2", -1.0, 59, 220.0);
+    add_edge_streak(comp, "edge_r2", 1.0, 61, 220.0);
 
     // === 衝撃波リング ===
     for (i, (size, thick, alpha, app, exp, fade)) in [
-        (420.0, 5.0, 0.9, 44, 56, 72),
-        (950.0, 3.0, 0.6, 47, 62, 78),
-        (1500.0, 2.0, 0.35, 50, 68, 84),
+        (420.0, 5.0, 0.9, 32, 44, 60),
+        (950.0, 3.0, 0.6, 35, 50, 66),
+        (1500.0, 2.0, 0.35, 38, 56, 72),
     ]
     .into_iter()
     .enumerate()
@@ -207,16 +208,16 @@ pub fn add_embers_and_burst(comp: &mut Composition) {
         let l = comp.layers.last_mut().unwrap();
         l.transform.position = Animatable::new_animated(vec![
             Keyframe::new(0, [960.0, 480.0], InterpolationType::Linear),
-            Keyframe::new(46, [960.0, 480.0], InterpolationType::Linear),
-            Keyframe::new(62, [ex, ey], bez_out(0.35)),
+            Keyframe::new(34, [960.0, 480.0], InterpolationType::Linear),
+            Keyframe::new(50, [ex, ey], bez_out(0.35)),
         ]);
         l.transform.rotation = Animatable::new_constant(ang + 90.0);
         l.transform.opacity = Animatable::new_animated(vec![
             Keyframe::new(0, 0.0, InterpolationType::Linear),
-            Keyframe::new(46, 0.0, InterpolationType::Linear),
-            Keyframe::new(48, 100.0, InterpolationType::Linear),
-            Keyframe::new(56, 45.0, InterpolationType::Linear),
-            Keyframe::new(66, 0.0, InterpolationType::Linear),
+            Keyframe::new(34, 0.0, InterpolationType::Linear),
+            Keyframe::new(36, 100.0, InterpolationType::Linear),
+            Keyframe::new(44, 45.0, InterpolationType::Linear),
+            Keyframe::new(54, 0.0, InterpolationType::Linear),
         ]);
     }
 }

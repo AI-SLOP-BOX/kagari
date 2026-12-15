@@ -115,8 +115,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let rx = uv.x * aspect;
         let ry = uv.y;
         let r = clamp(layer.effect_vignette_roundness, 0.1, 10.0);
-        let norm_dist = min(pow(max(rx * rx + ry * ry, 0.00001), r * 0.5), 1.0);
-        let soft_start = max(1.0 - clamp(layer.effect_vignette_feather, 0.0, 1.0), 0.001);
+        let norm_dist = min(pow(rx * rx + ry * ry, r * 0.5), 1.0);
+        let soft_start = clamp(1.0 - layer.effect_vignette_feather, 0.001, 0.9999);
         let vignette = clamp((norm_dist - soft_start) / max(1.0 - soft_start, 0.0001), 0.0, 1.0);
         let vignette_strength = vignette * clamp(layer.effect_vignette_intensity, 0.0, 1.0);
 

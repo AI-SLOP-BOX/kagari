@@ -1,7 +1,7 @@
 //! DaVinci-grade secondary color grading tools:
 //! - HSL Qualifier (hue/saturation/luminance key with soft falloff)
 //! - Power Window (ellipse / rectangle spatial matte with feather & rotation)
-//! - 3D `.cube` LUT exporter for `ColorWheelGradeParams`
+//! - 3D `.cube` LUT exporters for ColorWheelGradeParams and Film Emulation
 
 use crate::core::color_wheel_gpu::{apply_color_wheel_grade_cpu, ColorWheelGradeParams};
 use serde::{Deserialize, Serialize};
@@ -243,6 +243,52 @@ pub fn export_color_wheel_to_cube_lut(
     out
 }
 
+/// Generates a 3D LUT that matches the Film Emulation grade used by the
+/// Color workspace's Lift / Gamma / Gain wheels.
+pub fn export_film_emulation_to_cube_lut(
+    lift: f32,
+    gamma: f32,
+    gain: f32,
+    hue_shift_deg: f32,
+    lut_size: usize,
+    title: &str,
+) -> String {
+    let size = lut_size.clamp(2, 65);
+    let mut out = String::with_capacity(size * size * size * 24 + 128);
+    let _ = writeln!(out, "TITLE \"{}\"", title.replace('"', "'"));
+    let _ = writeln!(out, "LUT_3D_SIZE {size}");
+    let _ = writeln!(out, "DOMAIN_MIN 0.0 0.0 0.0");
+    let _ = writeln!(out, "DOMAIN_MAX 1.0 1.0 1.0");
+    let denom = (size - 1) as f32;
+    for b in 0..size {
+        for g in 0..size {
+            for r in 0..size {
+                let mut pixel = [
+                    (r as f32 / denom * 255.0).round() as u8,
+                    (g as f32 / denom * 255.0).round() as u8,
+                    (b as f32 / denom * 255.0).round() as u8,
+                    255,
+                ];
+                crate::core::ae_effects_pack_v20::apply_film_emulation(
+                    &mut pixel,
+                    lift,
+                    gamma.max(0.01),
+                    gain.max(0.0),
+                    hue_shift_deg,
+                );
+                let _ = writeln!(
+                    out,
+                    "{:.6} {:.6} {:.6}",
+                    f32::from(pixel[0]) / 255.0,
+                    f32::from(pixel[1]) / 255.0,
+                    f32::from(pixel[2]) / 255.0,
+                );
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,5 +352,32 @@ mod tests {
             })
             .count();
         assert_eq!(data_lines, 4 * 4 * 4);
+    }
+
+    #[test]
+    fn film_emulation_cube_matches_the_selected_layer_grade() {
+        let (lift, gamma, gain, hue_shift) = (0.08, 1.2, 1.1, 12.0);
+        let cube = export_film_emulation_to_cube_lut(lift, gamma, gain, hue_shift, 3, "Main Title");
+        assert!(cube.contains("TITLE \"Main Title\""));
+        assert!(cube.contains("LUT_3D_SIZE 3"));
+
+        // .cube data is ordered blue, then green, then red. Compare the
+        // middle sample against the same Film Emulation kernel used by render.
+        let middle = cube.lines().nth(4 + 13).expect("middle LUT sample");
+        let values = middle
+            .split_whitespace()
+            .map(|value| value.parse::<f32>().expect("numeric LUT value"))
+            .collect::<Vec<_>>();
+        let mut expected = [128, 128, 128, 255];
+        crate::core::ae_effects_pack_v20::apply_film_emulation(
+            &mut expected,
+            lift,
+            gamma,
+            gain,
+            hue_shift,
+        );
+        for (actual, expected) in values.iter().zip(expected) {
+            assert!((actual - f32::from(expected) / 255.0).abs() < 1e-6);
+        }
     }
 }

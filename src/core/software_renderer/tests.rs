@@ -532,3 +532,86 @@ mod watchdog_tests {
 #[cfg(test)]
 #[path = "shadow_tests.rs"]
 mod shadow_tests;
+
+#[test]
+fn solid_rows_keep_fractional_edges_and_crop_offsets() {
+    let comp = Composition::new("c".into(), "grid".into(), 48, 30, 30, 1);
+    let color = [0.3, 0.75, 0.6, 0.8];
+    let layer = Layer::new("tile".into(), "tile".into(), LayerType::Solid { color }, 1);
+    for (cx, cy, bx, by) in [
+        (21.0, 10.0, 8.0, 4.0),
+        (13.25, 7.5, 4.75, 0.5),
+        (39.999, 17.001, 12.0, 3.0),
+        (-10.0, 9.0, 0.0, 2.0),
+        (19.0, 12.0, 0.0, 0.0),
+    ] {
+        let mut pixels = vec![0; 25 * 13 * 4];
+        raster::rasterize_layer_content(raster::RasterCtx {
+            comp: &comp,
+            layer: &layer,
+            frame: 0,
+            effective_frame: 0,
+            source_frame: 0.0,
+            masks: &[],
+            min_x: 11,
+            min_y: 5,
+            max_x: 36,
+            max_y: 18,
+            bw: 25,
+            bh: 13,
+            width: 48,
+            height: 30,
+            cx,
+            cy,
+            three_d_matrix: None,
+            scale: [100.0; 2],
+            cos_r: 1.0,
+            sin_r: 0.0,
+            flip_x: false,
+            flip_y: false,
+            bounds_x: bx,
+            bounds_y: by,
+            base_color: color,
+            layer_buf: &mut pixels,
+        });
+        for (i, actual) in pixels.as_chunks::<4>().0.iter().enumerate() {
+            let x = (11 + i % 25) as f32 - cx;
+            let y = (5 + i / 25) as f32 - cy;
+            let expected = if x >= -bx && x <= bx && y >= -by && y <= by {
+                color.map(|v| (v * 255.0) as u8)
+            } else {
+                [0; 4]
+            };
+            assert_eq!(*actual, expected, "center {cx},{cy} pixel {i}");
+        }
+    }
+}
+
+#[test]
+fn normal_blend_keeps_partial_alpha_and_overwrites_opaque_pixels() {
+    let layer = Layer::new(
+        "tile".into(),
+        "tile".into(),
+        LayerType::Solid { color: [1.0; 4] },
+        1,
+    );
+    let mut dst = [15, 25, 35, 0, 20, 40, 60, 255, 5, 6, 7, 8];
+    let src = [1, 2, 3, 255, 120, 140, 160, 128, 250, 240, 230, 0];
+    composite::composite_layer_buffer(
+        &mut dst,
+        &src,
+        &composite::CompositeCtx {
+            layer: &layer,
+            matte: None,
+            min_x: 0,
+            min_y: 0,
+            bw: 3,
+            bh: 1,
+            width: 3,
+            height: 1,
+            blend_linear: false,
+            l_opacity: 1.0,
+        },
+    );
+    assert_eq!(dst, [1, 2, 3, 255, 70, 90, 110, 255, 5, 6, 7, 8]);
+}

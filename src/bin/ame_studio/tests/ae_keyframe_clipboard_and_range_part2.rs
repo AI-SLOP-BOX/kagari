@@ -312,7 +312,16 @@ fn ameui_117_shortcut_repeat_and_modifiers_changed_work() {
         ..KeyModifiers::default()
     };
     assert!(app.on_shortcut_repeat("arrowright", alt_shift));
-    assert!(app.selected_keyframe_frames.contains(&(id0, 11)));
+    assert!(app.selected_keyframe_frames.contains(&(id0.clone(), 11)));
+
+    // User remaps a repeated editor command; held-key events follow the same mapping.
+    app.shortcut_preset = "custom".to_owned();
+    app.custom_shortcuts.insert(
+        "nudge_selected_keyframes_right_1f".to_owned(),
+        "Alt+Shift+E".to_owned(),
+    );
+    assert!(app.on_shortcut_repeat("e", alt_shift));
+    assert!(app.selected_keyframe_frames.contains(&(id0, 12)));
 
     // Repeat zoom in (=)
     app.timeline_zoom = 1.0;

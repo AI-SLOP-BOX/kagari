@@ -333,6 +333,8 @@ pub(crate) fn composite_layer_buffer(buffer: &mut [u8], layer_buf: &[u8], ctx: &
     {
         target_slice
             .par_chunks_exact_mut(row_stride)
+            // Avoid scheduling a task per scanline for small preview tiles.
+            .with_min_len((8192 / bw.max(1) as usize).max(1))
             .enumerate()
             .for_each(|(ly, dst_row)| {
                 if cancellation_requested(&cancel_flag) {
@@ -355,6 +357,11 @@ pub(crate) fn composite_layer_buffer(buffer: &mut [u8], layer_buf: &[u8], ctx: &
                     }
                     let idx = min_x_offset + lx * 4;
                     if idx + 3 >= dst_row.len() {
+                        continue;
+                    }
+                    if src_a == 1.0 {
+                        dst_row[idx..idx + 3].copy_from_slice(&layer_buf[lidx..lidx + 3]);
+                        dst_row[idx + 3] = 255;
                         continue;
                     }
                     let dst_a = dst_row[idx + 3] as f32 / 255.0;

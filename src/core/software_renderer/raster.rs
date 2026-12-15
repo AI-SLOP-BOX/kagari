@@ -33,8 +33,6 @@ pub(crate) struct RasterCtx<'a> {
     pub bounds_x: f32,
     pub bounds_y: f32,
     pub base_color: [f32; 4],
-    pub l_opacity: f32,
-    pub buffer: &'a mut [u8],
     pub layer_buf: &'a mut [u8],
 }
 
@@ -134,18 +132,47 @@ fn rasterize_image_layer(ctx: RasterCtx<'_>) {
         ),
         _ => unreachable!(),
     };
-    let Some(img) = crate::core::image_cache::load_image_shared(&img_path) else {
+    // Use the transformed layer size, not the clipped viewport. Keep the
+    // original for perspective projections and user-supplied proxies.
+    let target = (super::preview_proxy_active()
+        && three_d_matrix.is_none()
+        && matches!(layer.layer_type, LayerType::Video { .. }))
+    .then(|| {
+        (
+            (2.0 * bounds_x.abs()).ceil() as u32,
+            (2.0 * bounds_y.abs()).ceil() as u32,
+        )
+    });
+    let load = |path: &str| {
+        target
+            .filter(|_| !std::path::Path::new(path).is_file())
+            .and_then(|size| crate::core::video_decode::load_video_frame(path, Some(size)))
+            .or_else(|| crate::core::image_cache::load_image_shared(path))
+    };
+    let Some(img) = load(&img_path) else {
         return;
     };
     let next_img = if blend_t > 0.0 && next_img_path != img_path {
-        crate::core::image_cache::load_image_shared(&next_img_path)
-            .filter(|next| next.width == img.width && next.height == img.height)
+        load(&next_img_path).filter(|next| next.width == img.width && next.height == img.height)
     } else {
         None
     };
-    {
-        for py in min_y..max_y {
-            if super::render_cancelled() {
+    use rayon::prelude::*;
+    if bw == 0 || min_y >= max_y {
+        return;
+    }
+    let cancel = super::get_render_cancel_flag();
+    layer_buf
+        .par_chunks_exact_mut(bw as usize * 4)
+        .take((max_y - min_y) as usize)
+        .with_min_len((8192 / bw as usize).max(1))
+        .enumerate()
+        .for_each(|(row, layer_buf)| {
+            let py = min_y + row as u32;
+            if cancel
+                .as_ref()
+                .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
+            {
                 return;
             }
             for px in min_x..max_x {
@@ -213,7 +240,7 @@ fn rasterize_image_layer(ctx: RasterCtx<'_>) {
                     let sample = crate::core::frame_blending::blend_rgba_samples(
                         sample_a, sample_b, blend_t,
                     );
-                    let lidx = (((py - min_y) * bw + (px - min_x)) * 4) as usize;
+                    let lidx = (px - min_x) as usize * 4;
                     if lidx + 3 < layer_buf.len() {
                         layer_buf[lidx] = sample[0].round().clamp(0.0, 255.0) as u8;
                         layer_buf[lidx + 1] = sample[1].round().clamp(0.0, 255.0) as u8;
@@ -223,8 +250,7 @@ fn rasterize_image_layer(ctx: RasterCtx<'_>) {
                     }
                 }
             }
-        }
-    }
+        });
 }
 
 /// Flat rasterization for solid (and other non-shape) layers.
@@ -247,6 +273,30 @@ fn rasterize_flat_layer(ctx: RasterCtx<'_>) {
         layer_buf,
         ..
     } = ctx;
+    if masks.is_empty() && sin_r == 0.0 && cos_r == 1.0 && cx.is_finite() && cy.is_finite() {
+        // Use the same inclusive sample test as the rotated path. In particular,
+        // rounding cx +/- bounds_x first can change fractional edge coverage.
+        let inside = |px: &u32| (*px as f32 - cx).abs() <= bounds_x;
+        let Some(first) = (min_x..max_x).find(inside) else {
+            return;
+        };
+        let last = (first..max_x).rfind(inside).unwrap_or(first);
+        let color = base_color.map(|channel| (channel * 255.0) as u8);
+        let pixels = layer_buf.as_chunks_mut::<4>().0;
+        for py in min_y..max_y {
+            if super::render_cancelled() {
+                return;
+            }
+            if (py as f32 - cy).abs() <= bounds_y {
+                let start = (py - min_y) as usize * bw as usize;
+                let range = start + (first - min_x) as usize..=start + (last - min_x) as usize;
+                if let Some(row) = pixels.get_mut(range) {
+                    row.fill(color);
+                }
+            }
+        }
+        return;
+    }
     // Other non-shape layers: flat rasterization with mask support
     for py in min_y..max_y {
         if super::render_cancelled() {

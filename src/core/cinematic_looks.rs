@@ -1,7 +1,8 @@
-//! One-click Cinematic Looks (Teal & Orange, 35mm Film Halation, Cyberpunk Neon, Clean Commercial).
+//! Curated one-click VFX and cinematic look stacks.
 
 use crate::core::property::Animatable;
 use crate::core::timeline::{Effect, EffectType, Layer};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CinematicLookPreset {
@@ -9,11 +10,21 @@ pub enum CinematicLookPreset {
     FilmHalation35mm,
     CyberpunkNeon,
     CleanCommercial,
+    ElectricArc,
+    AnalogGlitch,
+    DreamBloom,
 }
 
+static LOOK_EFFECT_NONCE: AtomicU64 = AtomicU64::new(0);
+
 fn make_effect(layer_id: &str, suffix: &str, name: &str, effect_type: EffectType) -> Effect {
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or_default();
+    let nonce = LOOK_EFFECT_NONCE.fetch_add(1, Ordering::Relaxed);
     Effect {
-        id: format!("look_{}_{}", layer_id, suffix),
+        id: format!("look_{layer_id}_{suffix}_{timestamp}_{nonce}"),
         name: name.to_owned(),
         effect_type,
         enabled: true,
@@ -139,6 +150,114 @@ pub fn apply_cinematic_look_to_layer(layer: &mut Layer, preset: CinematicLookPre
                     hue_shift: Animatable::new_constant(0.0),
                     saturation: Animatable::new_constant(12.0),
                     lightness: Animatable::new_constant(2.0),
+                },
+            ));
+        }
+        CinematicLookPreset::ElectricArc => {
+            layer.effects.push(make_effect(
+                &layer.id,
+                "electric_glow",
+                "Look: Electric Arc Bloom",
+                EffectType::GlowPro {
+                    threshold: Animatable::new_constant(0.28),
+                    radius: Animatable::new_constant(32.0),
+                    intensity: Animatable::new_constant(2.6),
+                },
+            ));
+            layer.effects.push(make_effect(
+                &layer.id,
+                "electric_sweep",
+                "Look: Electric Light Sweep",
+                EffectType::LightSweep {
+                    direction_deg: Animatable::new_constant(-18.0),
+                    center: Animatable::new_constant(0.46),
+                    width: Animatable::new_constant(0.12),
+                    sweep_intensity: Animatable::new_constant(68.0),
+                    edge_intensity: Animatable::new_constant(24.0),
+                },
+            ));
+            layer.effects.push(make_effect(
+                &layer.id,
+                "electric_fringe",
+                "Look: Electric Lens Fringe",
+                EffectType::ChromaticAberration {
+                    shift_r: Animatable::new_constant(3.5),
+                    shift_b: Animatable::new_constant(-3.5),
+                    edge_falloff: Animatable::new_constant(0.45),
+                    iris_linked: false,
+                },
+            ));
+        }
+        CinematicLookPreset::AnalogGlitch => {
+            layer.effects.push(make_effect(
+                &layer.id,
+                "analog_displace",
+                "Look: Analog Signal Tear",
+                EffectType::GlitchDisplacement {
+                    seed: Animatable::new_constant(3.0),
+                    amount: Animatable::new_constant(2.5),
+                },
+            ));
+            layer.effects.push(make_effect(
+                &layer.id,
+                "analog_flicker",
+                "Look: Analog Flicker",
+                EffectType::Flicker {
+                    amount: Animatable::new_constant(18.0),
+                    speed: Animatable::new_constant(9.0),
+                    seed: Animatable::new_constant(7.0),
+                },
+            ));
+            layer.effects.push(make_effect(
+                &layer.id,
+                "analog_scanlines",
+                "Look: CRT Scanlines",
+                EffectType::CrtScanlines {
+                    line_spacing: Animatable::new_constant(3.0),
+                    intensity: Animatable::new_constant(18.0),
+                },
+            ));
+            layer.effects.push(make_effect(
+                &layer.id,
+                "analog_fringe",
+                "Look: Analog Color Fringing",
+                EffectType::ChromaticAberration {
+                    shift_r: Animatable::new_constant(2.5),
+                    shift_b: Animatable::new_constant(-2.5),
+                    edge_falloff: Animatable::new_constant(0.55),
+                    iris_linked: true,
+                },
+            ));
+        }
+        CinematicLookPreset::DreamBloom => {
+            layer.effects.push(make_effect(
+                &layer.id,
+                "dream_glow",
+                "Look: Dream Bloom",
+                EffectType::GlowPro {
+                    threshold: Animatable::new_constant(0.72),
+                    radius: Animatable::new_constant(28.0),
+                    intensity: Animatable::new_constant(1.25),
+                },
+            ));
+            layer.effects.push(make_effect(
+                &layer.id,
+                "dream_tint",
+                "Look: Lavender Dream Tint",
+                EffectType::ColorTint {
+                    color: Animatable::new_constant([0.72, 0.52, 1.0, 1.0]),
+                    intensity: Animatable::new_constant(10.0),
+                },
+            ));
+            layer.effects.push(make_effect(
+                &layer.id,
+                "dream_vignette",
+                "Look: Soft Dream Vignette",
+                EffectType::Vignette {
+                    intensity: Animatable::new_constant(16.0),
+                    roundness: Animatable::new_constant(0.72),
+                    feather: Animatable::new_constant(78.0),
+                    color: Animatable::new_constant([0.08, 0.03, 0.18, 1.0]),
                 },
             ));
         }

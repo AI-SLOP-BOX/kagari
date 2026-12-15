@@ -7,8 +7,9 @@ component CommandSearchButton() {
             Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#8d95a2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='7'/><path d='m21 21-4.3-4.3'/></svg>", 14, 14)
             Text("{t.search_placeholder}", size: 12)
             Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#2a303c") {
-              Text("Ctrl+K", size: 10)
+              Text("{shortcut_primary_k}", size: 10)
             }
+
           }
         }
       }
@@ -16,59 +17,56 @@ component CommandSearchButton() {
     }
   }
 
+component CommandSearchIconButton() {
+    If(ui_locale != "") {
+      IconButton("search", action: toggle_command_palette, tone: ghost, size: small)
+        .a11y_label("{t.search_placeholder}")
+        .tooltip("{t.search_placeholder} ({shortcut_primary_k})")
+    }
+  }
+
 component AppBar() {
     If(ui_locale != "") {
-    Padding(horizontal: 12, vertical: 6) {
+    Padding(horizontal: 12, vertical: 4) {
       If(narrow) {
         Wrap(item_spacing: 6, line_spacing: 4) {
           HStack(spacing: 6, align_items: center) {
-            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24'><rect x='1' y='1' width='22' height='22' rx='6' fill='#1c2129' stroke='#ff8a2a' stroke-width='1.5'/><path d='M12 4.5L17.5 12L12 19.5L6.5 12Z' fill='#ff8a2a'/><path d='M12 8.5L14.8 12L12 15.5L9.2 12Z' fill='#ffd180'/></svg>", 22, 22)
+            BrandMark22()
             Text("Kagari Studio", size: 13).weight(semibold)
-          }
-          If(home_page) {
-            Button("{t.nav_home}", action: go_home, tone: primary, size: small)
-          } else {
-            Button("{t.nav_home}", action: go_home, tone: ghost, size: small)
-          }
-          If(editor_page) {
-            If(is_color_workspace || is_effects_workspace) {
-              Button("{t.nav_edit}", action: workspace_default, tone: ghost, size: small)
-            } else {
-              Button("{t.nav_edit}", action: back_to_editor, tone: primary, size: small)
+            If(editor_page) {
+              Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#303642") { Spacer }.frame(width: 1, height: 14)
+              MaxWidth(100) { Caption("{project_name}").tooltip("{project_name}") }
             }
-          } else {
-            Button("{t.nav_edit}", action: back_to_editor, tone: ghost, size: small)
           }
-          If(editor_page && is_color_workspace) {
-            Button("{t.nav_color}", action: workspace_color, tone: primary, size: small)
-          } else {
-            Button("{t.nav_color}", action: workspace_color, tone: ghost, size: small)
+          If(!editor_page) {
+            If(home_page) {
+              Button("{t.nav_home}", action: go_home, tone: primary, size: regular)
+            } else {
+              Button("{t.nav_home}", action: go_home, tone: ghost, size: regular)
+            }
           }
-          If(editor_page && is_effects_workspace) {
-            Button("{t.nav_effects}", action: workspace_effects, tone: primary, size: small)
-          } else {
-            Button("{t.nav_effects}", action: workspace_effects, tone: ghost, size: small)
-          }
-          If(export_page) {
-            Button("{t.nav_export}", action: go_export, tone: primary, size: small)
-          } else {
-            Button("{t.nav_export}", action: go_export, tone: ghost, size: small)
+          If(editor_page || export_page) {
+            If(export_page) {
+              Button("{t.nav_export}", action: go_export, tone: primary, size: regular)
+            } else {
+              Button("{t.nav_export}", action: go_export, tone: ghost, size: regular)
+            }
           }
           If(editor_page) {
-            Button("{t.btn_save}", action: save_project, tone: primary, size: small)
+            Button("{t.btn_save}", action: save_project, tone: primary, size: regular)
           }
-          Button("{t.btn_commands}", action: toggle_command_palette, tone: ghost, size: small)
+          Button("{t.btn_commands}", action: toggle_command_palette, tone: ghost, size: regular)
           If(settings_page) {
-            IconButton("settings", action: go_settings, tone: primary, size: small)
+            IconButton("settings", action: go_settings, tone: primary, size: regular).a11y_label("{t.nav_settings}").tooltip("{t.nav_settings}")
           } else {
-            IconButton("settings", action: go_settings, tone: ghost, size: small)
+            IconButton("settings", action: go_settings, tone: ghost, size: regular).a11y_label("{t.nav_settings}").tooltip("{t.nav_settings}")
           }
         }
       } else {
         HStack(spacing: 8, align_items: center) {
           HitArea("ホーム", action: go_home) {
             HStack(spacing: 8, align_items: center) {
-              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><rect x='1' y='1' width='22' height='22' rx='6' fill='#1c2129' stroke='#ff8a2a' stroke-width='1.5'/><path d='M12 4.5L17.5 12L12 19.5L6.5 12Z' fill='#ff8a2a'/><path d='M12 8.5L14.8 12L12 15.5L9.2 12Z' fill='#ffd180'/></svg>", 24, 24)
+              BrandMark24()
               Text("Kagari Studio", size: 14).weight(semibold)
             }
           }
@@ -88,8 +86,9 @@ component AppBar() {
           If(export_page) { Spacer }
           If(editor_page) {
             HStack(spacing: 8, align_items: center) {
-              CommandSearchButton()
-              Button("{t.btn_save_export}", action: go_export, tone: primary, size: small)
+              CommandSearchIconButton()
+              Button("{t.btn_save}", action: save_project, tone: ghost, size: small)
+              Button("{t.nav_export}", action: go_export, tone: primary, size: small)
             }
           }
         }

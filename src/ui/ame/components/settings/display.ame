@@ -1,85 +1,117 @@
+component SettingsAccentColorPicker() {
+  ColorSwatches(selected: accent_color) {
+    Swatch("#f39c29")
+    Swatch("#2b82f6")
+    Swatch("#8b5cf6")
+    Swatch("#ec4899")
+    Swatch("#ef4444")
+    Swatch("#eab308")
+    Swatch("#22c55e")
+    Swatch("#06b6d4")
+  }
+}
+
 component SettingsDisplayPage() {
   VStack(spacing: 12) {
     VStack(spacing: 4) { Title("{t.menu_view}") Caption("{t.settings_display_hint}") }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("{t.sec_ui}", size: 13)
-      SettingsRow("{t.ui_scale}", label_width: 180) {
-        Select(ui_scale, action: setting_ui_scale_changed) {
-          Option("85", "{t.settings_scale_compact}")
-          Option("100", "{t.settings_scale_standard}")
-          Option("115", "{t.settings_scale_comfy}")
-          Option("125", "{t.settings_scale_large}")
-        }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.ui_scale}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Select(ui_scale, action: setting_ui_scale_changed) {
+            Option("85", "{t.settings_scale_compact}")
+            Option("100", "{t.settings_scale_standard}")
+            Option("115", "{t.settings_scale_comfy}")
+            Option("125", "{t.settings_scale_large}")
+          }
+        }.grow(1).a11y_label("{t.ui_scale}")
       }
-      SettingsRow("{t.theme_lbl}", label_width: 180) {
-        Select(ui_theme, action: setting_theme_changed) {
-          Option("dark", "{t.settings_gen_theme_dark}")
-          Option("light", "{t.settings_gen_theme_light}")
-        }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.theme_lbl}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Select(ui_theme, action: setting_theme_changed) {
+            Option("dark", "{t.settings_gen_theme_dark}")
+            Option("light", "{t.settings_gen_theme_light}")
+          }
+        }.grow(1).a11y_label("{t.theme_lbl}")
       }
-      SettingsRow("{t.disp_accent}", label_width: 180) {
-        ColorSwatches(selected: accent_color) {
-          Swatch("#f39c29")
-          Swatch("#2b82f6")
-          Swatch("#8b5cf6")
-          Swatch("#ec4899")
-          Swatch("#ef4444")
-          Swatch("#eab308")
-          Swatch("#22c55e")
-          Swatch("#06b6d4")
-        }
+      VStack(spacing: 8, align_items: start) {
+        Text("{t.disp_accent}", size: 13)
+        SettingsAccentColorPicker().a11y_label("{t.disp_accent}")
       }
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("{t.sec_preview}", size: 13)
-      SettingsRow("{t.disp_preview_res}", label_width: 180) {
-        Select(preview_resolution, action: setting_preview_resolution_changed) {
-          Option("auto", "{t.settings_colorspace_auto}")
-          Option("full", "Full")
-          Option("half", "1/2")
-          Option("quarter", "1/4")
-        }
-      }
-      SettingsRow("{t.disp_hq_preview}", label_width: 180) {
-        Checkbox("{t.hq_when_possible}", high_quality_preview, action: setting_high_quality_changed)
-      }
-      SettingsRow("{t.disp_safe_area}", label_width: 180) {
-        Checkbox("{t.safe_area_hint}", safe_area_visible, action: setting_safe_area_changed)
-      }
-      SettingsRow("{t.disp_grid}", label_width: 180) {
-        VStack(spacing: 6) {
-          Checkbox("{t.grid_on}", grid_visible, action: setting_grid_visible_changed)
-          HStack(spacing: 8, align_items: center) {
-            Caption("{t.disp_spacing}")
-            Grow(1) { DragValue(grid_spacing, min: 8.0, max: 512.0, action: setting_grid_spacing_changed) }
-            Caption("px")
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.disp_preview_res}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Select(preview_resolution, action: setting_preview_resolution_changed) {
+            Option("auto", "{t.settings_colorspace_auto}")
+            Option("full", "Full")
+            Option("half", "1/2")
+            Option("quarter", "1/4")
           }
-        }
+        }.grow(1).a11y_label("{t.disp_preview_res}")
+      }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.disp_hq_preview}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Switch("{t.hq_when_possible}", high_quality_preview, action: setting_high_quality_changed)
+        }.grow(1).a11y_label("{t.disp_hq_preview}")
+      }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.disp_safe_area}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Switch("{t.safe_area_hint}", safe_area_visible, action: setting_safe_area_changed)
+        }.grow(1).a11y_label("{t.disp_safe_area}")
+      }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.disp_grid}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          VStack(spacing: 6) {
+            Switch("{t.grid_on}", grid_visible, action: setting_grid_visible_changed)
+            HStack(spacing: 8, align_items: center) {
+              Caption("{t.disp_spacing}")
+              Grow(1) { DragValue(grid_spacing, min: 8.0, max: 512.0, action: setting_grid_spacing_changed, compact: true, step: 1.0, fine_step: 0.1, default: 100.0, precision: 0) }
+              Caption("px")
+            }
+          }
+        }.grow(1).a11y_label("{t.disp_grid}")
       }
     }
 
     Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
       Text("{t.color_output}", size: 13)
-      SettingsRow("{t.disp_working_space}", label_width: 180) {
-        Select(color_management, action: setting_color_management_changed) {
-          Option("project", "{t.follow_project_srgb}")
-          Option("aces", "{t.tone_map_acescg}")
-          Option("rec709", "{t.disp_rec709}")
-          Option("srgb", "{t.disp_srgb}")
-        }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.disp_working_space}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Select(color_management, action: setting_color_management_changed) {
+            Option("project", "{t.follow_project_srgb}")
+            Option("aces", "{t.tone_map_acescg}")
+            Option("rec709", "{t.disp_rec709}")
+            Option("srgb", "{t.disp_srgb}")
+          }
+        }.grow(1).a11y_label("{t.disp_working_space}")
       }
-      SettingsRow("{t.disp_gamma}", label_width: 180) {
-        Select(gamma, action: setting_gamma_changed) {
-          Option("2.2", "{t.settings_gamma_srgb}")
-          Option("2.4", "2.4 (Broadcast)")
-          Option("1.8", "1.8 (Soft)")
-          Option("1.0", "1.0 (Linear)")
-        }
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.disp_gamma}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Select(gamma, action: setting_gamma_changed) {
+            Option("2.2", "{t.settings_gamma_srgb}")
+            Option("2.4", "2.4 (Broadcast)")
+            Option("1.8", "1.8 (Soft)")
+            Option("1.0", "1.0 (Linear)")
+          }
+        }.grow(1).a11y_label("{t.disp_gamma}")
       }
-      SettingsRow("{t.disp_hdr_tonemap}", label_width: 180) {
-        Checkbox("{t.highlight_compress}", hdr_enabled, action: setting_hdr_changed)
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.disp_hdr_tonemap}", size: 13).frame(width: 180)
+        HStack(spacing: 8) {
+          Switch("{t.highlight_compress}", hdr_enabled, action: setting_hdr_changed)
+        }.grow(1).a11y_label("{t.disp_hdr_tonemap}")
       }
     }
   }

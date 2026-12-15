@@ -5,6 +5,12 @@ mod generators_and_graph;
 mod node_graph_canvas;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_effect_colors;
+#[cfg(test)]
+mod tests_effect_search_aliases;
+#[cfg(test)]
+mod tests_effects;
 mod tests_preview;
 
 impl KagariStudio {
@@ -602,6 +608,22 @@ impl KagariStudio {
                 self.effect_category = "key";
                 true
             }
+            "effect_cat_stylize" => {
+                self.effect_category = "stylize";
+                true
+            }
+            "effect_cat_texture" => {
+                self.effect_category = "texture";
+                true
+            }
+            "effect_cat_composite" => {
+                self.effect_category = "composite";
+                true
+            }
+            "effect_cat_favorites" => {
+                self.effect_category = "favorites";
+                true
+            }
             "node_graph_reset" => {
                 let mut g = kagari_vfx::core::compositor_node_graph::CompositorNodeGraph::new();
                 g.add_node(
@@ -753,10 +775,6 @@ impl KagariStudio {
                 self.engine_hub_expanded = !self.engine_hub_expanded;
                 true
             }
-            "load_demo_vfx_scene" => {
-                self.load_demo_vfx_scene();
-                true
-            }
             "tutorial_next" => {
                 self.tutorial_step = if self.tutorial_step >= 4 {
                     0
@@ -769,7 +787,7 @@ impl KagariStudio {
                 self.tutorial_step = 0;
                 true
             }
-            _ => false,
+            _ => self.handle_engine_hub_scene_action(action_name),
         };
         if handled
             && (action_name.starts_with("node_graph_")

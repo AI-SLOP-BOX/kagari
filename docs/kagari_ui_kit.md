@@ -1,6 +1,34 @@
 # Kagari UI Kit
 
-eguiを継続し、通常の操作部品は `ui::kui` を入口とする。
+## Kagari Studio と AmeKit
+
+`kagari-studio` は AmeUI で画面を構成する。共通の操作部品は、まず同じ親ディレクトリにある `../AmeKit/README.md` と `../AmeKit/components/` で探す。画面固有の状態やファイル操作は Kagari が管理する。
+
+書き出し画面では AmeKit の `feedback.ame` から `ConfirmBar`、`inputs.ame` から `PathPickerRowWithHint`、`media.ame` から `TimecodeBadge` を取り込んでいる。確認バーと出力先のラベルは翻訳キーが文字列として表示されるのを避けるため、動画用と静止画用のテンプレートに展開する。実際の訳文は表示時のロケールで決まる。上書きとキャンセルの操作はそれぞれの呼び出し元で指定する。
+
+- `python3 scripts/sync_amekit.py --check` で選択中の部品と取り込み元を照合する。
+- 更新時は `python3 scripts/sync_amekit.py` を実行し、`src/ui/ame/components/amekit.ame` の差分を確認する。生成物も Kagari に含めるため、通常のビルドや単体の `amec check` では AmeKit の配置に依存しない。
+- Linux ビルダーで `amekit_export_confirmations_keep_localized_labels_and_separate_actions` と `export_screen_tracks_worker_progress_without_reopening_editor` を実行し、UI マトリクスの日本語・英語の 480px ケースも確認する。
+
+### Linux での Studio 実画面テスト
+
+既存の Linux ビルダーで、検証対象と同じソースからビルドしたバイナリを指定する。必要なツールは Xvfb、xvfb-run、xdotool、ImageMagick の import、Python 3 と Pillow、FFmpeg と ffprobe。GPU のない環境では Mesa のソフトウェア Vulkan ドライバーを利用できる。
+
+```bash
+studio="$HOME/kagari-linux-check/target/debug/kagari-studio"
+python3 scripts/studio_x11_roundtrip.py "$studio"
+python3 scripts/studio_x11_soak.py "$studio" --cycles 90
+```
+
+実行ごとに検証用ディレクトリを作り、冒頭にその場所を表示する。テスト後も原因調査用の画像とログが残る。
+
+- `studio_x11_roundtrip.py` は専用のホームと X11 画面を使う。新規作成、テキスト追加、保存の後、保存データのコピーに検証用の 440 Hz 音声を加える。再起動して再生・停止し、動画と PNG を書き出す。最後にテスト用コピーをバックアップだけの状態にして、もう一度再起動する。最近のプロジェクトから開いて再保存し、本体の復旧とバックアップの不変性を確認する。
+- 出力だけを再検査するには `python3 scripts/check_studio_roundtrip.py "$dir/Movies/Tone.png" "$dir/Movies/Tone.mp4"` を実行する。`dir` は上で表示された検証用ディレクトリ。静止テキストの位置、全 48 フレームの輝度差、音声周波数、再生時間を検査する。この検査は 320×180、24 fps、2 秒の専用素材向け。
+- `studio_x11_soak.py` はデモの再生・停止、フレーム移動、ウィンドウのリサイズ、コマンドパレット操作を繰り返す。各周期の画像と `rss.tsv` を照合し、描画の停止やメモリの増加を調べる。負荷の影響を避けるため、フレーム時間の比較は他の検査を止めて行う。
+
+## 旧 egui 画面の構成
+
+egui の通常の操作部品は `ui::kui` を入口とする。
 Painterはタイムライン、ノード、カーブ、メーター、スコープ、ビューアーの特殊描画に使用する。
 
 ## 共通部品
@@ -75,3 +103,19 @@ UI部品のテストだけでは視覚品質の完了判定にしない。
 - ログ: `/tmp/kagari-property-system-tests.log`。前段階のログ: `/tmp/kagari-ui-kit-tests.log`。
 - 最新の指示に従い、GUI確認を停止してコード修正を優先。最終変更後の実画面は未検証。
 - 全テスト成功のコミット条件を満たしていないため、変更は未コミット。
+
+## 4K・8K 素材の回帰検査
+
+FFmpeg が使える Linux ビルダーで、既存のビルド先を指定して実行する。
+
+```sh
+python3 scripts/studio_large_media_probe.py ~/kagari-linux-check/target
+```
+
+100 枚の単色レイヤーで UI の状態更新と CPU 描画を計測する。960×540 のプレビューは 7 回の中央値、原寸描画は 1 回の参考値を出す。ウィンドウへの表示時間は含まない。
+
+動画の検査では前半が赤、後半が青の 24 fps の MP4 を一時生成し、4K のコンポジションへ読み込む。選択枠の対角と、前後にシークした 10 フレームのプレビュー全画素で該当色の成分を確認する。左上の 5 個の正方形の緑成分からフレーム番号を読み取り、色の切り替わりの前後や最終フレームも含め、指定した番号と一致することを検査する。
+
+Studio のプレビューワーカーを経由する場合は、同じコマンドの先頭に `KAGARI_PROBE_WORKER=1` を付ける。動画の計測にはコンポジションの複製、キュー待ち、描画、表示用の色変換を含む。ウィンドウの描画とディスプレイの更新は含まない。GPU の選択は Studio と同じで、ソフトウェア Vulkan 環境では CPU にフォールバックする。
+
+CPU と Studio の GPU のオンデマンド動画プレビューは、投影変換のないレイヤーについて、表示に必要な幅と高さを下回らない範囲で FFmpeg の出力を 1/2 ずつ縮小する。元動画の寸法でレイアウトを維持し、フレームとストリームのキャッシュを出力寸法・フレームレートで区別する。書き出しでは元解像度を使う。

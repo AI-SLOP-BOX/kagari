@@ -239,6 +239,19 @@ impl GpuComputeContext {
         radius: f32,
         softness: f32,
     ) -> bool {
+        self.vignette_kernel(pixels, w, h, radius, softness, None)
+    }
+
+    pub(crate) fn vignette_kernel(
+        &self,
+        pixels: &mut [u8],
+        w: u32,
+        h: u32,
+        radius: f32,
+        softness: f32,
+        style: Option<(f32, [f32; 4])>,
+    ) -> bool {
+        let (strength, color) = style.unwrap_or((1.0, [0.0; 4]));
         self.dispatch_fx(
             pixels,
             w,
@@ -251,14 +264,14 @@ impl GpuComputeContext {
                 angle: 0.0,
                 brightness: radius,
                 contrast: softness,
-                saturation: 1.0,
+                saturation: strength,
                 hue_shift: 0.0,
-                param_f3: 0.0,
-                param_f4: 0.0,
-                param_f5: 0.0,
+                param_f3: color[0],
+                param_f4: color[1],
+                param_f5: color[2],
                 param_f6: 0.0,
                 param_f7: 0.0,
-                param_f8: 0.0,
+                param_f8: if style.is_some() { 1.0 } else { 0.0 },
                 _pad: 0.0,
             },
             "gpu_vign",

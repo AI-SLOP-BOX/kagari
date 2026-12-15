@@ -157,6 +157,18 @@ impl KagariStudio {
                 self.setup_name = value;
                 true
             }
+            ("setup_browse_directory", _) => {
+                let mut dialog = rfd::FileDialog::new();
+                let directory = expand_home_path(self.setup_location.trim());
+                if directory.is_dir() {
+                    dialog = dialog.set_directory(directory);
+                }
+                if let Some(path) = dialog.pick_folder() {
+                    self.setup_location = path.display().to_string();
+                    self.setup_error.clear();
+                }
+                true
+            }
             ("setup_location_changed", Some(ActionValue::Text(value))) => {
                 self.setup_location = value;
                 true

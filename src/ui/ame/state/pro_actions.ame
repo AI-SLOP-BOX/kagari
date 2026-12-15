@@ -16,6 +16,10 @@
   action auto_silence_cut_selected;
   action multicam_sync_selected;
   action batch_export_presets_run;
+  action batch_export_start;
+  action batch_export_choose_directory;
+  action toggle_project_assets_missing_only;
+  action relink_selected_project_asset;
   action beat_markers_from_audio;
   action apply_ui_showcase_zoom;
   action add_kinetic_title;
@@ -23,6 +27,10 @@
   action apply_look_teal_orange;
   action apply_look_film_halation;
   action apply_look_cyberpunk;
+  action apply_look_clean_commercial;
+  action apply_look_electric_arc;
+  action apply_look_analog_glitch;
+  action apply_look_dream_bloom;
   action export_preset_youtube_4k;
   action export_preset_master_prores;
   action export_preset_shorts_9x16;

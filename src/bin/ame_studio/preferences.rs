@@ -50,7 +50,12 @@ impl KagariStudio {
                 self.settings_category = 0;
                 self.settings_feedback.clear();
                 self.settings_search.clear();
+                self.shortcut_search.clear();
                 self.settings_snapshot = Some(self.settings_draft());
+                true
+            }
+            ("settings_search_clear", _) => {
+                self.settings_search.clear();
                 true
             }
             ("settings_search_changed", Some(ActionValue::Text(value))) => {
@@ -338,6 +343,14 @@ impl KagariStudio {
             }
             ("setting_shortcut_filter_changed", Some(ActionValue::Text(value))) => {
                 self.shortcut_filter = value.clone();
+                true
+            }
+            ("setting_shortcut_search_changed", Some(ActionValue::Text(value))) => {
+                self.shortcut_search = value.clone();
+                true
+            }
+            ("setting_shortcut_search_clear", _) => {
+                self.shortcut_search.clear();
                 true
             }
             ("setting_shortcut_preset_changed", Some(ActionValue::Text(value))) => {
