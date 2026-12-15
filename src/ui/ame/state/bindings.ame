@@ -245,9 +245,9 @@
   bind selected_mask_name: String = "";
   bind mask_mode_label: String = "加算";
   bind mask_inverted: Bool = false;
-  bind mask_feather: String = "0";
-  bind mask_opacity: String = "100";
-  bind mask_expansion: String = "0";
+  bind mask_feather: Float = 0.0;
+  bind mask_opacity: Float = 100.0;
+  bind mask_expansion: Float = 0.0;
   bind layer_frame_blending: Bool = false;
   bind layer_motion_blur: Bool = false;
   bind layer_preserve_transparency: Bool = false;

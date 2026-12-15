@@ -240,12 +240,24 @@ impl KagariStudio {
                 };
                 true
             }
+            ("mask_feather_changed", Some(ActionValue::Number(value))) => {
+                self.update_selected_mask_value(&value.to_string(), MaskValueChannel::Feather);
+                true
+            }
             ("mask_feather_changed", Some(ActionValue::Text(value))) => {
                 self.update_selected_mask_value(&value, MaskValueChannel::Feather);
                 true
             }
+            ("mask_opacity_changed", Some(ActionValue::Number(value))) => {
+                self.update_selected_mask_value(&value.to_string(), MaskValueChannel::Opacity);
+                true
+            }
             ("mask_opacity_changed", Some(ActionValue::Text(value))) => {
                 self.update_selected_mask_value(&value, MaskValueChannel::Opacity);
+                true
+            }
+            ("mask_expansion_changed", Some(ActionValue::Number(value))) => {
+                self.update_selected_mask_value(&value.to_string(), MaskValueChannel::Expansion);
                 true
             }
             ("mask_expansion_changed", Some(ActionValue::Text(value))) => {

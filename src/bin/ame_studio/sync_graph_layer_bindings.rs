@@ -171,24 +171,25 @@ impl KagariStudio {
             "mask_inverted",
             Value::Bool(selected_mask.is_some_and(|mask| mask.inverted)),
         )?;
-        for (name, value) in [
+        for (name, value, fallback) in [
             (
                 "mask_feather",
                 selected_mask.map(|mask| mask.feather.evaluate(self.current_frame)),
+                0.0,
             ),
             (
                 "mask_opacity",
                 selected_mask.map(|mask| mask.opacity.evaluate(self.current_frame)),
+                100.0,
             ),
             (
                 "mask_expansion",
                 selected_mask.map(|mask| mask.expansion.evaluate(self.current_frame)),
+                0.0,
             ),
         ] {
-            self.ui.set_binding(
-                name,
-                Value::String(value.map(|value| format!("{value:.2}")).unwrap_or_default()),
-            )?;
+            self.ui
+                .set_binding(name, Value::Float(f64::from(value.unwrap_or(fallback))))?;
         }
         let selected_keyframes = selected_layer
             .map(|layer| {
