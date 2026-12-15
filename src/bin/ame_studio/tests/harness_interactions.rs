@@ -392,3 +392,151 @@ fn harness_focused_textfield_blocks_playback_and_delete_shortcuts() {
         .join()
         .unwrap();
 }
+
+#[test]
+fn harness_overlapping_layers_select_and_drag_topmost_layer() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            invoke(&mut app, "back_to_editor", None);
+            // Background full-comp solid at (960, 540)
+            invoke(&mut app, "add_solid_layer", None);
+            let bg_id = app.project_model.active_composition().layers[0].id.clone();
+            // Foreground shape scaled to 400% (400x400px) at (1120, 540), covering x=920..1320
+            app.add_shape_at([1120.0, 540.0]);
+            let fg_id = app.project_model.active_composition().layers[1].id.clone();
+            app.project_model.active_composition_mut().layers[1]
+                .transform
+                .scale = kagari_vfx::core::timeline::Animatable::new_constant([400.0, 400.0]);
+            // Select background first so we also verify clicking foreground switches selection
+            app.selected_layer_id = Some(bg_id.clone());
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            let _ = harness.capture_snapshot().expect("initial draw");
+            let (left, top, scale_x, scale_y) = harness
+                .app()
+                .viewport_mapping
+                .expect("viewport mapping populated");
+            // Click/drag inside the foreground shape (comp x=1060, y=540):
+            // 100 comp-px (~25.7 screen-px) away from the center 3D light gizmo (>14px),
+            // overlapping both the background solid and the topmost foreground shape.
+            let start_x = left + 1060.0 * scale_x;
+            let start_y = top + 540.0 * scale_y;
+            let bg_before = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(0);
+            let fg_before = harness.app().project_model.active_composition().layers[1]
+                .transform
+                .position
+                .evaluate(0);
+
+            assert!(
+                harness
+                    .canvas_drag(
+                        "kagari.viewport",
+                        (start_x, start_y),
+                        (start_x + 80.0, start_y + 40.0),
+                        8,
+                    )
+                    .expect("overlapping viewport drag")
+            );
+
+            assert_eq!(
+                harness.app().selected_layer_id.as_deref(),
+                Some(fg_id.as_str()),
+                "clicking overlapping region must select the topmost foreground layer, not background"
+            );
+            let comp = harness.app().project_model.active_composition();
+            assert_eq!(
+                comp.layers[0].transform.position.evaluate(0),
+                bg_before,
+                "background layer must stay put when dragging foreground layer"
+            );
+            assert_ne!(
+                comp.layers[1].transform.position.evaluate(0),
+                fg_before,
+                "topmost foreground layer must move on drag"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn harness_hidden_layer_cannot_be_grabbed_and_updates_snapshot() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "add_solid_layer", None);
+            let layer_id = app.project_model.active_composition().layers[0].id.clone();
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            let visible_snap = harness.capture_snapshot().expect("visible snapshot");
+            let (left, top, scale_x, scale_y) = harness
+                .app()
+                .viewport_mapping
+                .expect("viewport mapping populated");
+            let comp = harness.app().project_model.active_composition();
+            let start_x = left + f64::from(comp.width) * 0.5 * scale_x + 40.0;
+            let start_y = top + f64::from(comp.height) * 0.5 * scale_y + 40.0;
+            let initial_pos = comp.layers[0].transform.position.evaluate(0);
+
+            invoke(
+                harness.app_mut(),
+                "toggle_layer_visibility",
+                Some(ActionValue::Text(layer_id)),
+            );
+            harness.app_mut().sync_bindings().expect("sync bindings");
+            harness.refresh().expect("refresh after hide");
+
+            let hidden_snap = harness.capture_snapshot().expect("hidden snapshot");
+            let diff = compare_snapshots(&visible_snap, &hidden_snap, 0).expect("snapshot diff");
+            assert!(
+                diff.changed_pixels > 0,
+                "hiding layer must immediately change rendered snapshot"
+            );
+
+            let _ = harness
+                .canvas_drag(
+                    "kagari.viewport",
+                    (start_x, start_y),
+                    (start_x + 120.0, start_y + 60.0),
+                    8,
+                )
+                .expect("drag over hidden layer");
+            let after_pos = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(0);
+            assert_eq!(
+                after_pos, initial_pos,
+                "hidden layer must not be grabbed or moved via viewport drag"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}

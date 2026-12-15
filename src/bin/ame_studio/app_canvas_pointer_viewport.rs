@@ -367,8 +367,9 @@ impl KagariStudio {
                         .active_composition()
                         .layers
                         .iter()
+                        .rev()
                         .filter(|layer| layer.visible && layer.is_active(self.current_frame))
-                        .filter_map(|layer| {
+                        .find_map(|layer| {
                             let position = layer.transform.position.evaluate(self.current_frame);
                             let dx = f64::from(position[0]) - point[0];
                             let dy = f64::from(position[1]) - point[1];
@@ -389,13 +390,11 @@ impl KagariStudio {
                                 (f64::from(size[1]) * f64::from(transform_scale[1].abs()) / 200.0)
                                     .max(1.0)
                                     + hit_padding;
-                            let distance = dx.hypot(dy);
                             (local_x.abs() <= half_width && local_y.abs() <= half_height)
-                                .then(|| (distance, layer.id.clone(), position, layer.locked))
+                                .then(|| (layer.id.clone(), position, layer.locked))
                         })
-                        .min_by(|a, b| a.0.total_cmp(&b.0))
                 };
-                if let Some((_, id, position, locked)) = selected {
+                if let Some((id, position, locked)) = selected {
                     self.selected_layer_id = Some(id.clone());
                     if event.click_count >= 2 && !locked {
                         if let Some((hit_id, char_idx)) = self
