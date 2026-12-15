@@ -143,7 +143,7 @@ impl KagariStudio {
                         None,
                     ),
                     ShapeFillType::RadialGradient { radius, colors, .. } => (
-                        "円形グラデーション",
+                        "放射グラデーション",
                         colors
                             .first()
                             .map(rgba_to_hex)

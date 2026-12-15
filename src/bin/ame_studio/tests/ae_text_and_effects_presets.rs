@@ -138,3 +138,31 @@ fn typewriter_animator_lower_third_rig_and_spin_in_work() {
         assert!((rot[1].value - rot[0].value - 90.0).abs() < 1e-2);
     }
 }
+
+#[test]
+fn radial_gradient_fill_type_roundtrips_canonical_label() {
+    use kagari_vfx::core::timeline::{LayerType, ShapeFillType};
+
+    let mut app = KagariStudio::new().unwrap();
+    invoke(&mut app, "back_to_editor", None);
+    app.add_shape_layer();
+    invoke(
+        &mut app,
+        "select_shape_fill_type",
+        Some(ActionValue::Text("放射グラデーション".to_owned())),
+    );
+    app.sync_bindings().unwrap();
+
+    let comp = app.project_model.active_composition();
+    assert!(matches!(
+        comp.layers[0].layer_type,
+        LayerType::Shape {
+            fill_type: ShapeFillType::RadialGradient { .. },
+            ..
+        }
+    ));
+    assert_eq!(
+        app.ui.binding("shape_fill_type_label"),
+        Some(&Value::String("放射グラデーション".to_owned()))
+    );
+}

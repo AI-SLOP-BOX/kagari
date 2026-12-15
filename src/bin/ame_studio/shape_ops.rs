@@ -285,7 +285,7 @@ impl KagariStudio {
                     stops: existing_stops,
                 };
             }
-            "放射グラデーション" => {
+            "放射グラデーション" | "円形グラデーション" => {
                 *fill_type = ShapeFillType::RadialGradient {
                     center: [0.0, 0.0],
                     radius: (composition_width * 0.5).max(1.0),

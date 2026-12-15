@@ -28,7 +28,19 @@ component LightProperties() {
   Padding(4) { VStack(spacing: 4) {
     Caption("{t.sec_light}")
     If(selected_layer_locked) {
-      Caption("{t.opt_type}: {selected_light_type_label}")
+      If(selected_light_type_label == "環境光") {
+        Caption("{t.opt_type}: {t.light_ambient}")
+      } else {
+        If(selected_light_type_label == "スポット") {
+          Caption("{t.opt_type}: {t.light_spot}")
+        } else {
+          If(selected_light_type_label == "平行光") {
+            Caption("{t.opt_type}: {t.light_parallel}")
+          } else {
+            Caption("{t.opt_type}: {t.light_point}")
+          }
+        }
+      }
     } else {
       Select(selected_light_type_label, action: select_light_type) {
         Option("環境光", "{t.light_ambient}")
@@ -292,7 +304,15 @@ component ShapeProperties() {
     HStack(spacing: 5, align_items: center) {
       MinWidth(72) { Caption("{t.fill_lbl}") }
       If(selected_layer_locked) {
-        Caption("{shape_fill_type_label}")
+        If(shape_fill_type_label == "線形グラデーション") {
+          Caption("{t.grad_linear}")
+        } else {
+          If(shape_fill_type_label == "放射グラデーション") {
+            Caption("{t.grad_radial}")
+          } else {
+            Caption("{t.solid_color_opt}")
+          }
+        }
       } else {
         Select(shape_fill_type_label, action: select_shape_fill_type) {
           Option("単色", "{t.solid_color_opt}")
@@ -310,7 +330,7 @@ component ShapeProperties() {
       If(shape_fill_type_label == "線形グラデーション") {
         HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.angle}") } Grow(1) { If(selected_layer_locked) { Caption("{shape_gradient_angle}") } else { TextField(shape_gradient_angle, "0", action: shape_gradient_angle_changed) } } Caption("°") }
       }
-      If(shape_fill_type_label == "円形グラデーション") {
+      If(shape_fill_type_label == "放射グラデーション") {
         HStack(spacing: 5, align_items: center) { MinWidth(72) { Caption("{t.radius}") } Grow(1) { If(selected_layer_locked) { Caption("{shape_gradient_radius}") } else { TextField(shape_gradient_radius, "960", action: shape_gradient_radius_changed) } } Caption("px") }
       }
       Caption("{t.gradient_center_hint}")
