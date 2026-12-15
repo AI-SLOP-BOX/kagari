@@ -48,6 +48,8 @@ mod tests {
     mod graph_navigation_tracker;
     #[path = "harness_interactions.rs"]
     mod harness_interactions;
+    #[path = "harness_visual_feedback.rs"]
+    mod harness_visual_feedback;
     #[path = "ime_repro.rs"]
     mod ime_repro;
     #[path = "playback_actions.rs"]

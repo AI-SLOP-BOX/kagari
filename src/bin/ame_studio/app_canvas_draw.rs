@@ -714,55 +714,7 @@ impl KagariStudio {
             || self.viewport_scale_drag.is_some()
             || self.viewport_rotation_drag.is_some()
         {
-            if let Some(layer_id) = self.selected_layer_id.as_deref() {
-                if let Some(layer) = self
-                    .project_model
-                    .active_composition()
-                    .layers
-                    .iter()
-                    .find(|l| l.id == layer_id)
-                {
-                    let hud_label = if self.viewport_rotation_drag.is_some() {
-                        format!(
-                            "R: {:.1}°",
-                            layer.transform.rotation.evaluate(self.current_frame)
-                        )
-                    } else if self.viewport_scale_drag.is_some() {
-                        let s = layer.transform.scale.evaluate(self.current_frame);
-                        format!("S: {:.0}% × {:.0}%", s[0] * 100.0, s[1] * 100.0)
-                    } else {
-                        let p = layer.transform.position.evaluate(self.current_frame);
-                        format!("X: {:.0}   Y: {:.0}", p[0], p[1])
-                    };
-                    let hud_w = (hud_label.len() as f64 * 7.2 + 18.0).max(92.0);
-                    let hud_rect =
-                        RoundedRect::new(x + 12.0, y + 12.0, x + 12.0 + hud_w, y + 34.0, 5.0);
-                    scene.fill(
-                        Fill::NonZero,
-                        Affine::IDENTITY,
-                        Color::from_rgba8(14, 17, 22, 225),
-                        None,
-                        &hud_rect,
-                    );
-                    scene.stroke(
-                        &Stroke::new(1.0),
-                        Affine::IDENTITY,
-                        Color::from_rgba8(80, 160, 255, 185),
-                        None,
-                        &hud_rect,
-                    );
-                    context.draw_text(
-                        scene,
-                        &bounds,
-                        &hud_label,
-                        x + 21.0,
-                        y + 16.0,
-                        12.0,
-                        Color::from_rgb8(236, 242, 250),
-                        None,
-                    );
-                }
-            }
+            self.draw_viewport_drag_hud(scene, context, &bounds, x, y, width, height);
         } else {
             let comp = self.project_model.active_composition();
             crate::ame_studio_viewport_hud::draw_viewport_monitor_hud(

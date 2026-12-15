@@ -238,3 +238,120 @@ pub(crate) fn draw_viewport_monitor_hud(
         None,
     );
 }
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_viewport_snap_guides(
+    scene: &mut Scene,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    mapping: (f64, f64, f64, f64),
+    comp_width: u32,
+    comp_height: u32,
+    snap_x: bool,
+    snap_y: bool,
+) {
+    if !snap_x && !snap_y {
+        return;
+    }
+    let (left, top, scale_x, scale_y) = mapping;
+    let cx = x + left + f64::from(comp_width) * 0.5 * scale_x;
+    let cy = y + top + f64::from(comp_height) * 0.5 * scale_y;
+    let glow = Color::from_rgba8(64, 196, 255, 70);
+    let core = Color::from_rgba8(96, 218, 255, 235);
+    if snap_x && cx >= x && cx <= x + width {
+        let line = vello::kurbo::Line::new((cx, y), (cx, y + height));
+        scene.stroke(&Stroke::new(3.0), Affine::IDENTITY, glow, None, &line);
+        scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, core, None, &line);
+    }
+    if snap_y && cy >= y && cy <= y + height {
+        let line = vello::kurbo::Line::new((x, cy), (x + width, cy));
+        scene.stroke(&Stroke::new(3.0), Affine::IDENTITY, glow, None, &line);
+        scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, core, None, &line);
+    }
+    if snap_x && snap_y {
+        let ring = vello::kurbo::Circle::new((cx, cy), 5.0);
+        scene.stroke(&Stroke::new(1.5), Affine::IDENTITY, core, None, &ring);
+    }
+}
+
+impl KagariStudio {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_viewport_drag_hud(
+        &self,
+        scene: &mut Scene,
+        context: &mut CanvasContext<'_>,
+        bounds: &CanvasBounds,
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+    ) {
+        let Some(layer_id) = self.selected_layer_id.as_deref() else {
+            return;
+        };
+        let comp = self.project_model.active_composition();
+        let Some(layer) = comp.layers.iter().find(|l| l.id == layer_id) else {
+            return;
+        };
+        let hud_label = if self.viewport_rotation_drag.is_some() {
+            format!(
+                "R: {:.1}°",
+                layer.transform.rotation.evaluate(self.current_frame)
+            )
+        } else if self.viewport_scale_drag.is_some() {
+            let s = layer.transform.scale.evaluate(self.current_frame);
+            format!("S: {:.0}% × {:.0}%", s[0] * 100.0, s[1] * 100.0)
+        } else {
+            let p = layer.transform.position.evaluate(self.current_frame);
+            let snap_x = (p[0] - comp.width as f32 * 0.5).abs() < 0.5;
+            let snap_y = (p[1] - comp.height as f32 * 0.5).abs() < 0.5;
+            if let Some(mapping) = self.viewport_mapping {
+                draw_viewport_snap_guides(
+                    scene,
+                    x,
+                    y,
+                    width,
+                    height,
+                    mapping,
+                    comp.width,
+                    comp.height,
+                    snap_x,
+                    snap_y,
+                );
+            }
+            if snap_x || snap_y {
+                format!("X: {:.0}   Y: {:.0}  · SNAP", p[0], p[1])
+            } else {
+                format!("X: {:.0}   Y: {:.0}", p[0], p[1])
+            }
+        };
+        let hud_w = (hud_label.len() as f64 * 7.2 + 18.0).max(92.0);
+        let hud_rect = RoundedRect::new(x + 12.0, y + 12.0, x + 12.0 + hud_w, y + 34.0, 5.0);
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            Color::from_rgba8(14, 17, 22, 225),
+            None,
+            &hud_rect,
+        );
+        scene.stroke(
+            &Stroke::new(1.0),
+            Affine::IDENTITY,
+            Color::from_rgba8(80, 160, 255, 185),
+            None,
+            &hud_rect,
+        );
+        context.draw_text(
+            scene,
+            bounds,
+            &hud_label,
+            x + 21.0,
+            y + 16.0,
+            12.0,
+            Color::from_rgb8(236, 242, 250),
+            None,
+        );
+    }
+}
