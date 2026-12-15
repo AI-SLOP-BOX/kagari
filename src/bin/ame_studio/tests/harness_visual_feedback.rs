@@ -165,19 +165,49 @@ fn harness_scale_and_rotation_drag_coalesce_and_show_hud() {
 
             // Drag rotation handle -> rotation changes + single undo restores 0.0.
             let _ = harness.capture_snapshot().expect("refresh gizmo");
+            let pre_rot_snap = harness.capture_snapshot().expect("pre-rotation snapshot");
             let rot_handle = gizmo.rotation_handle;
             let initial_rot = harness.app().project_model.active_composition().layers[0]
                 .transform
                 .rotation
                 .evaluate(0);
             assert!(harness
-                .canvas_drag(
+                .canvas_pointer(
                     "kagari.viewport",
-                    rot_handle,
-                    (rot_handle.0 + 45.0, rot_handle.1 + 15.0),
-                    8,
+                    CanvasPointerPhase::Down,
+                    rot_handle.0,
+                    rot_handle.1,
+                    KeyModifiers::default(),
                 )
-                .expect("rotation handle drag"));
+                .expect("rotation down"));
+            assert!(harness
+                .canvas_pointer(
+                    "kagari.viewport",
+                    CanvasPointerPhase::Moved,
+                    rot_handle.0 + 45.0,
+                    rot_handle.1 + 15.0,
+                    KeyModifiers::default(),
+                )
+                .expect("rotation move"));
+            let active_rot_snap = harness
+                .capture_snapshot()
+                .expect("active rotation protractor snapshot");
+            assert!(
+                compare_snapshots(&pre_rot_snap, &active_rot_snap, 0)
+                    .expect("diff")
+                    .changed_pixels
+                    > 0,
+                "active rotation drag must render protractor arc and angle HUD"
+            );
+            assert!(harness
+                .canvas_pointer(
+                    "kagari.viewport",
+                    CanvasPointerPhase::Up,
+                    rot_handle.0 + 45.0,
+                    rot_handle.1 + 15.0,
+                    KeyModifiers::default(),
+                )
+                .expect("rotation up"));
             let rotated = harness.app().project_model.active_composition().layers[0]
                 .transform
                 .rotation

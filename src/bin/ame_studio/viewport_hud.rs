@@ -296,13 +296,104 @@ impl KagariStudio {
             return;
         };
         let hud_label = if self.viewport_rotation_drag.is_some() {
-            format!(
-                "R: {:.1}°",
-                layer.transform.rotation.evaluate(self.current_frame)
-            )
+            let rot = layer.transform.rotation.evaluate(self.current_frame);
+            if let Some(mapping) = self.viewport_mapping {
+                let gizmo = crate::ame_studio_viewport_gizmos::compute_layer_screen_gizmo(
+                    comp,
+                    layer,
+                    self.current_frame,
+                    mapping,
+                );
+                let ax = x + gizmo.anchor.0;
+                let ay = y + gizmo.anchor.1;
+                let hx = x + gizmo.rotation_handle.0;
+                let hy = y + gizmo.rotation_handle.1;
+                let radius = (hx - ax).hypot(hy - ay).clamp(26.0, 96.0);
+                let ring = vello::kurbo::Circle::new((ax, ay), radius);
+                scene.stroke(
+                    &Stroke::new(1.0),
+                    Affine::IDENTITY,
+                    Color::from_rgba8(96, 218, 255, 90),
+                    None,
+                    &ring,
+                );
+                // 0-degree reference ray (upward) & current angle ray
+                let ref_ray = vello::kurbo::Line::new((ax, ay), (ax, ay - radius));
+                let cur_angle = f64::from(rot).to_radians();
+                let end_x = ax + radius * cur_angle.sin();
+                let end_y = ay - radius * cur_angle.cos();
+                let cur_ray = vello::kurbo::Line::new((ax, ay), (end_x, end_y));
+                scene.stroke(
+                    &Stroke::new(1.0),
+                    Affine::IDENTITY,
+                    Color::from_rgba8(180, 200, 230, 140),
+                    None,
+                    &ref_ray,
+                );
+                scene.stroke(
+                    &Stroke::new(1.5),
+                    Affine::IDENTITY,
+                    Color::from_rgba8(96, 218, 255, 230),
+                    None,
+                    &cur_ray,
+                );
+                if cur_angle.abs() > 1e-3 {
+                    let sweep = cur_angle.clamp(-std::f64::consts::TAU, std::f64::consts::TAU);
+                    let arc = vello::kurbo::Arc::new(
+                        (ax, ay),
+                        (radius, radius),
+                        -std::f64::consts::FRAC_PI_2,
+                        sweep,
+                        0.0,
+                    );
+                    let mut wedge = vello::kurbo::BezPath::new();
+                    wedge.move_to((ax, ay));
+                    wedge.line_to((ax, ay - radius));
+                    use vello::kurbo::Shape as _;
+                    for el in arc.path_elements(0.1) {
+                        wedge.push(el);
+                    }
+                    wedge.close_path();
+                    scene.fill(
+                        Fill::NonZero,
+                        Affine::IDENTITY,
+                        Color::from_rgba8(80, 180, 255, 42),
+                        None,
+                        &wedge,
+                    );
+                }
+            }
+            let snapped_45 = ((rot / 45.0).round() * 45.0 - rot).abs() < 0.5;
+            if snapped_45 {
+                format!("R: {:.1}°  · SNAP", rot)
+            } else {
+                format!("R: {:.1}°", rot)
+            }
         } else if self.viewport_scale_drag.is_some() {
             let s = layer.transform.scale.evaluate(self.current_frame);
-            format!("S: {:.0}% × {:.0}%", s[0] * 100.0, s[1] * 100.0)
+            let base = layer.bounding_size();
+            let px_w = (f64::from(base[0]) * f64::from(s[0].abs()) / 100.0).round();
+            let px_h = (f64::from(base[1]) * f64::from(s[1].abs()) / 100.0).round();
+            if let Some(mapping) = self.viewport_mapping {
+                let gizmo = crate::ame_studio_viewport_gizmos::compute_layer_screen_gizmo(
+                    comp,
+                    layer,
+                    self.current_frame,
+                    mapping,
+                );
+                let c = gizmo.corners;
+                let diag1 =
+                    vello::kurbo::Line::new((x + c[0].0, y + c[0].1), (x + c[2].0, y + c[2].1));
+                let diag2 =
+                    vello::kurbo::Line::new((x + c[1].0, y + c[1].1), (x + c[3].0, y + c[3].1));
+                let guide_col = Color::from_rgba8(96, 218, 255, 110);
+                scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, guide_col, None, &diag1);
+                scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, guide_col, None, &diag2);
+            }
+            format!(
+                "S: {:.0}% × {:.0}%  ({:.0} × {:.0} px)",
+                s[0], s[1], px_w, px_h
+            )
         } else {
             let p = layer.transform.position.evaluate(self.current_frame);
             let snap_x = (p[0] - comp.width as f32 * 0.5).abs() < 0.5;
