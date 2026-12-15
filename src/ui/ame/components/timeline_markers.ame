@@ -1,7 +1,6 @@
 component TimelineMarkers() {
   If(ui_locale != "") {
-  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(4) { VStack(spacing: 4) {
-    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+  Surface(padding: 4, spacing: 4, radius: 5, border: false, background: "#12161f") { VStack(spacing: 4) {
       Wrap(item_spacing: 4, line_spacing: 4) {
         Caption("{t.comp_markers}")
         Button("{t.btn_playhead}", action: add_timeline_marker, tone: ghost, size: small).tooltip("{t.cmd_add_comp_marker}")
@@ -21,13 +20,12 @@ component TimelineMarkers() {
           }
         }
       }
-    }
     If(has_timeline_markers) {
       HorizontalVirtualList(timeline_markers, marker, key: id, width: 280, height: 32, item_width: auto, overscan: 4) {
         If(marker.selected) { Button("{marker.time}  {marker.label}", action: go_timeline_marker, tone: primary, size: small) } else { Button("{marker.time}  {marker.label}", action: go_timeline_marker, tone: ghost, size: small) }
       }
     } else { Caption("{t.no_markers_hint}") }
-  } } }
+  } }
 
   }
 }

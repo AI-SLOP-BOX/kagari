@@ -251,7 +251,7 @@ component TimelineRuler() {
 
 component TimelinePanel() {
   If(ui_locale != "") {
-    Card(padding: 6, spacing: 4, hover_strength: 0.0, hover_elevation: 0.0) {
+    Surface(padding: 6, spacing: 4, radius: 6, border: true, background: "#0e1117") {
       VStack(spacing: 4) {
           If(wide) {
             VStack(spacing: 4) {
@@ -286,11 +286,11 @@ component TimelinePanel() {
                   Button("{t.btn_ease_f9}", action: ease_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.btn_ease_f9}")
                   KeyframeNavigation()
                   Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
-                  Button("{t.btn_split}", action: split_selected_layer_at_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_split}")
+                  Button("{t.btn_split}", action: split_selected_layer_at_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_split}")
                   IconButton("folder_open", action: precompose_selected_layers, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_precompose}").tooltip("{t.tt_precompose}")
                   If(selected_is_precomp) { Button("{t.btn_open}", action: open_selected_precomp, tone: primary, size: small) }
-                  Button("[ In", action: layer_in_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_in}").tooltip("{t.tt_set_in}")
-                  Button("Out ]", action: layer_out_to_playhead, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_out}").tooltip("{t.tt_set_out}")
+                  Button("[ In", action: layer_in_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_in}").tooltip("{t.tt_set_in}")
+                  Button("Out ]", action: layer_out_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_out}").tooltip("{t.tt_set_out}")
                   Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
                   If(timeline_nle_mode) { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: primary, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") } else { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: ghost, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") }
                   If(timeline_snap_enabled) { IconButton("magnet", action: toggle_timeline_snap, tone: primary, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") } else { IconButton("magnet", action: toggle_timeline_snap, tone: ghost, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") }
@@ -408,7 +408,7 @@ component TimelinePanel() {
             } else {
               If(wide || (tiny_height && is_default_workspace)) { TimelineRuler() }
               TimelineRows()
-              TimelineMarkers()
+              If(has_timeline_markers || timeline_view_markers) { TimelineMarkers() }
               If(tiny_height) {
                 Accordion("{t.tl_more_tools}") {
                   If(is_default_workspace) {

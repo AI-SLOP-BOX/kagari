@@ -295,7 +295,7 @@ component CompositionViewerPanel() {
 }
 
 component CompositionEmptyState() {
-  If(narrow) {
+  If(narrow || is_assets_workspace) {
     Center {
       Surface(padding: 5, spacing: 4, radius: 8, border: true, background: "#111720") {
         HStack(spacing: 6, align_items: center) {
