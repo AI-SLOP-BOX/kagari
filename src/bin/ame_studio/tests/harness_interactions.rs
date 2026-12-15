@@ -9,6 +9,7 @@ fn harness_timeline_drag_scrubs_playhead_and_updates_snapshot() {
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
             invoke(&mut app, "back_to_editor", None);
             invoke(&mut app, "add_solid_layer", None);
             app.sync_bindings().expect("sync bindings");
@@ -51,6 +52,7 @@ fn harness_viewport_drag_moves_selected_layer_and_updates_snapshot() {
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
             invoke(&mut app, "back_to_editor", None);
             invoke(&mut app, "add_solid_layer", None);
             app.sync_bindings().expect("sync bindings");
@@ -112,6 +114,7 @@ fn harness_viewport_scroll_pans_and_zooms_headlessly() {
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
             invoke(&mut app, "back_to_editor", None);
             invoke(&mut app, "add_solid_layer", None);
             app.sync_bindings().expect("sync bindings");
@@ -167,6 +170,7 @@ fn harness_viewport_drag_coalesces_into_single_undo_step() {
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
             invoke(&mut app, "back_to_editor", None);
             invoke(&mut app, "add_solid_layer", None);
             app.sync_bindings().expect("sync bindings");
@@ -226,6 +230,7 @@ fn harness_locked_layer_ignores_viewport_drag() {
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
             invoke(&mut app, "back_to_editor", None);
             invoke(&mut app, "add_solid_layer", None);
             let layer_id = app.project_model.active_composition().layers[0].id.clone();
@@ -284,6 +289,7 @@ fn harness_resize_keeps_viewport_mapping_accurate_for_drag() {
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
             invoke(&mut app, "back_to_editor", None);
             invoke(&mut app, "add_solid_layer", None);
             app.sync_bindings().expect("sync bindings");
@@ -346,6 +352,7 @@ fn harness_focused_textfield_blocks_playback_and_delete_shortcuts() {
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
             invoke(&mut app, "back_to_editor", None);
             invoke(&mut app, "workspace_text", None);
             invoke(&mut app, "add_text_layer", None);
@@ -399,6 +406,7 @@ fn harness_overlapping_layers_select_and_drag_topmost_layer() {
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
             invoke(&mut app, "back_to_editor", None);
             // Background full-comp solid at (960, 540)
             invoke(&mut app, "add_solid_layer", None);
@@ -480,6 +488,7 @@ fn harness_hidden_layer_cannot_be_grabbed_and_updates_snapshot() {
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
             invoke(&mut app, "back_to_editor", None);
             invoke(&mut app, "add_solid_layer", None);
             let layer_id = app.project_model.active_composition().layers[0].id.clone();
@@ -534,6 +543,217 @@ fn harness_hidden_layer_cannot_be_grabbed_and_updates_snapshot() {
             assert_eq!(
                 after_pos, initial_pos,
                 "hidden layer must not be grabbed or moved via viewport drag"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn harness_color_wheel_drag_coalesces_into_single_undo_step() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "add_solid_layer", None);
+            invoke(&mut app, "workspace_color", None);
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            let _ = harness.capture_snapshot().expect("initial color draw");
+            let initial_values = harness.app().current_color_wheel_values();
+
+            let dragged = harness
+                .canvas_drag("kagari.color_wheels", (60.0, 80.0), (105.0, 35.0), 10)
+                .expect("color wheel drag");
+            assert!(dragged, "color wheel drag must be consumed");
+
+            let moved_values = harness.app().current_color_wheel_values();
+            assert_ne!(
+                moved_values, initial_values,
+                "10-step color wheel drag must change color grading values"
+            );
+
+            harness.app_mut().undo_project();
+            let undone_values = harness.app().current_color_wheel_values();
+            assert_eq!(
+                undone_values, initial_values,
+                "single undo after multi-step color wheel drag must restore pre-drag values"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn harness_timeline_scrub_resets_dirty_state_on_release() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            use ame_ui::app::App;
+
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "add_solid_layer", None);
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            let _ = harness.capture_snapshot().expect("initial draw");
+            assert!(harness
+                .canvas_drag("kagari.timeline", (220.0, 12.0), (420.0, 12.0), 10)
+                .expect("timeline scrub"));
+            assert!(
+                !harness.app().timeline_scrubbing,
+                "timeline_scrubbing must reset to false after pointer Up"
+            );
+            // Isolate timeline dirty-state settling from async background preview worker timing.
+            harness.app_mut().viewport_preview_inflight = false;
+            harness.app_mut().viewport_preview_active_key = None;
+            harness.app_mut().viewport_preview_worker_failed = true;
+            let _ = harness.capture_snapshot().expect("settled draw");
+            assert!(
+                !harness.app().canvas_scene_dirty("kagari.timeline"),
+                "timeline canvas_scene_dirty must settle to false after release + redraw"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn harness_rotated_layer_hit_test_matches_visual_bounds() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            // Narrow horizontal bar (100x100 base scaled to 600%x40% => 600x40px) rotated 45 deg at (1200, 540)
+            app.add_shape_at([1200.0, 540.0]);
+            {
+                let layer = &mut app.project_model.active_composition_mut().layers[0];
+                layer.transform.scale =
+                    kagari_vfx::core::timeline::Animatable::new_constant([600.0, 40.0]);
+                layer.transform.rotation =
+                    kagari_vfx::core::timeline::Animatable::new_constant(45.0);
+            }
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            let _ = harness.capture_snapshot().expect("initial draw");
+            let (left, top, scale_x, scale_y) = harness
+                .app()
+                .viewport_mapping
+                .expect("viewport mapping populated");
+
+            // Point along the unrotated horizontal axis (1400, 540) is outside the 45-deg rotated bar
+            let miss_x = left + 1400.0 * scale_x;
+            let miss_y = top + 540.0 * scale_y;
+            let initial_pos = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(0);
+            let _ = harness
+                .canvas_drag(
+                    "kagari.viewport",
+                    (miss_x, miss_y),
+                    (miss_x + 40.0, miss_y + 40.0),
+                    4,
+                )
+                .expect("miss drag");
+            assert_eq!(
+                harness.app().project_model.active_composition().layers[0]
+                    .transform
+                    .position
+                    .evaluate(0),
+                initial_pos,
+                "unrotated axis point outside 45-deg bar must not grab the layer"
+            );
+
+            // Point rotated 45 deg: (1200 + 140, 540 + 140) lies right on the rotated bar
+            let hit_x = left + 1340.0 * scale_x;
+            let hit_y = top + 680.0 * scale_y;
+            assert!(
+                harness
+                    .canvas_drag(
+                        "kagari.viewport",
+                        (hit_x, hit_y),
+                        (hit_x + 60.0, hit_y + 30.0),
+                        8,
+                    )
+                    .expect("hit drag")
+            );
+            let moved_pos = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(0);
+            assert!(
+                moved_pos[0] > initial_pos[0] && moved_pos[1] > initial_pos[1],
+                "point on the 45-deg rotated bar must grab and drag the layer: {initial_pos:?} -> {moved_pos:?}"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn harness_command_palette_closes_on_escape() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "toggle_command_palette", None);
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1440,
+                    height: 900,
+                },
+            )
+            .expect("UiTestHarness should build for KagariStudio");
+
+            assert!(harness.app().command_palette_open);
+            assert!(harness
+                .app_mut()
+                .handle_global_key("escape", KeyModifiers::default()));
+            assert!(
+                !harness.app().command_palette_open,
+                "Escape must close command palette immediately"
             );
         })
         .unwrap()

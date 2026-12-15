@@ -276,6 +276,9 @@ impl KagariStudio {
                 if let Some(drag) = self.color_wheel_drag.take() {
                     if drag.changed {
                         self.mark_project_changed();
+                    }
+                    self.finish_history_interaction("カラーホイール調整");
+                    if drag.changed {
                         self.sync_bindings_logged();
                     }
                     self.request_ui_redraw();

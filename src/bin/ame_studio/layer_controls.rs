@@ -132,7 +132,9 @@ impl KagariStudio {
             || self.mask_vertex_drag.is_some()
             || self.bezier_shape_vertex_drag.is_some()
             || self.light_gizmo_drag.is_some()
-            || self.camera_nav_drag.is_some();
+            || self.camera_nav_drag.is_some()
+            || self.color_wheel_drag.is_some()
+            || self.puppet_pin_drag.is_some();
         if interaction_active && self.history_interaction_snapshot.is_none() {
             self.history_interaction_snapshot = Some(self.history.current().clone());
         }

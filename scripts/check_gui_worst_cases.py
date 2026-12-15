@@ -106,11 +106,41 @@ def scan_rust_zorder_traps() -> list[str]:
     return findings
 
 
+def scan_rust_drag_and_scrub_traps() -> list[str]:
+    findings: list[str] = []
+    for rs_file in sorted(STUDIO_DIR.rglob("*.rs")):
+        if "tests" in rs_file.parts:
+            continue
+        text = rs_file.read_text(encoding="utf-8", errors="ignore")
+        # 1. Scrubbing flag set to true must also have a reset to false in the same file
+        if "timeline_scrubbing = true" in text and "timeline_scrubbing = false" not in text:
+            line_no = text.find("timeline_scrubbing = true")
+            line_num = text[:line_no].count("\n") + 1
+            findings.append(
+                f"[scrubbing-stuck-dirty] {rs_file.relative_to(ROOT)}:{line_num}: "
+                "`timeline_scrubbing = true` without a matching `timeline_scrubbing = false` reset"
+            )
+        # 2. Pointer drag files clearing *_drag = None on Up/Cancelled should coalesce history
+        if (
+            "CanvasPointerPhase::Up" in text
+            and "_drag = None" in text
+            and "finish_history_interaction" not in text
+            and "commit_history" not in text
+            and "mark_project_changed" in text
+        ):
+            findings.append(
+                f"[drag-missing-history-finish] {rs_file.relative_to(ROOT)}: "
+                "clears `*_drag = None` and mutates project without `finish_history_interaction`"
+            )
+    return findings
+
+
 def main() -> int:
     all_findings = []
     all_findings.extend(scan_ame_select_and_if_consistency())
     all_findings.extend(scan_ame_unlocalized_visible_text())
     all_findings.extend(scan_rust_zorder_traps())
+    all_findings.extend(scan_rust_drag_and_scrub_traps())
 
     if not all_findings:
         print("check_gui_worst_cases: 0 static traps detected.")

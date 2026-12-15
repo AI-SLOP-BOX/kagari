@@ -109,6 +109,7 @@ impl KagariStudio {
                 if self.puppet_pin_drag.take().is_some() =>
             {
                 self.mark_project_changed();
+                self.finish_history_interaction("パペットピン編集");
                 true
             }
             _ => false,

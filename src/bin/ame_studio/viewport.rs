@@ -303,7 +303,7 @@ impl KagariStudio {
                 } else {
                     Some(preview_key)
                 }
-            } else if composition.duration_frames > 1 {
+            } else if self.background_render && composition.duration_frames > 1 {
                 let (max_entries, max_bytes) = viewport_preview_cache_limits(self.memory_limit_gb);
                 let cached_bytes = self.preview_cache.bytes();
                 let entry_bytes = viewport_preview_cache_entry_bytes(preview_width, preview_height);
