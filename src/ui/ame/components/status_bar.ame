@@ -42,9 +42,9 @@ component StatusBar() {
             Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#162436") {
               Caption("{preview_badge}")
             }
-            Caption("{status_resolution}")
-            Caption("·")
-            Caption("{status_frame}")
+            If(status_resolution != "") { Caption("{status_resolution}") }
+            If(status_resolution != "" && status_frame != "") { Caption("·") }
+            If(status_frame != "") { Caption("{status_frame}") }
             If(selected_layer) {
               Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#1b202b") {
                 Caption("{layer_name}")
@@ -73,10 +73,10 @@ component StatusBar() {
           } else {
             HStack(spacing: 8) {
               Text("Kagari", size: 12).weight(semibold)
-              Caption("{status_resolution}")
-              Caption("·")
-              Caption("{status_frame}")
-              Caption("·")
+              If(status_resolution != "") { Caption("{status_resolution}") }
+              If(status_resolution != "" && status_frame != "") { Caption("·") }
+              If(status_frame != "") { Caption("{status_frame}") }
+              If(status_resolution != "" || status_frame != "") { Caption("·") }
               Caption("{preview_badge}")
               If(asset_status_notice) { MaxWidth(420) { Caption("{asset_status_display}") } }
               Spacer

@@ -1,8 +1,8 @@
 component PropertiesContent() {
   If(ui_locale != "") {
   VStack(spacing: 4) {
-    Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
-      HStack(spacing: 6) { Text("{t.panel_properties}", size: 14).weight(semibold) Spacer If(selected_layer) { Caption("{layer_name}") } else { Caption("{t.deselect_lbl}") } }
+    Padding(horizontal: 10, vertical: 4) {
+      HStack(spacing: 6) { Text("{t.panel_properties}", size: 13).weight(semibold) Spacer If(selected_layer) { Caption("{layer_name}") } else { Caption("{t.deselect_lbl}") } }
     }
     If(selected_layer_locked) { LockedLayerGuidance() }
     If(selected_layer) {
