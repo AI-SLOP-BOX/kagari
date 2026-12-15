@@ -1,7 +1,7 @@
 component TimelineLayerSearch() {
   HStack(spacing: 3, align_items: center) {
     Icon("search", 12)
-    Grow(1) { TextField(timeline_search, "{t.scene_search_ph}", action: timeline_search_changed) }
+    Grow(1) { TextField(timeline_search, "{t.search_placeholder}", action: timeline_search_changed) }
     If(timeline_search_active) { IconButton("close", action: timeline_search_clear, tone: ghost, size: small).a11y_label("{t.timeline_search_clear_label}").tooltip("{t.timeline_search_clear_label}") }
   }
 }
@@ -294,10 +294,12 @@ component TimelinePanel() {
                   Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
                   If(timeline_nle_mode) { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: primary, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") } else { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: ghost, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") }
                   If(timeline_snap_enabled) { IconButton("magnet", action: toggle_timeline_snap, tone: primary, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") } else { IconButton("magnet", action: toggle_timeline_snap, tone: ghost, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") }
-                  IconButton("minus", action: timeline_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
-                  Caption("{timeline_zoom_label}")
-                  IconButton("add", action: timeline_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
-                  Button("{t.btn_fit}", action: timeline_zoom_fit, tone: ghost, size: small).tooltip("{t.tt_fit_all}")
+                  HStack(spacing: 2, align_items: center) {
+                    IconButton("minus", action: timeline_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+                    Caption("{timeline_zoom_label}")
+                    IconButton("add", action: timeline_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+                    Button("{t.btn_fit}", action: timeline_zoom_fit, tone: ghost, size: small).tooltip("{t.tt_fit_all}")
+                  }
                   If(selected_layer) {
                     Surface(padding: 2, spacing: 0, radius: 4, border: true, background: "#111620") {
                       HStack(spacing: 2, align_items: center) {
