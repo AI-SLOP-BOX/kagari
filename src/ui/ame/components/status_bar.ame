@@ -20,22 +20,25 @@ component StatusBar() {
   If(ui_locale != "") {
     VStack(spacing: 0) {
       Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#222732") { Spacer }.frame(height: 1)
-      Surface(padding: 5, spacing: 0, radius: 0, border: false, background: "#101216") {
+      Surface(padding: 5, spacing: 0, radius: 0, border: false, background: "#090b10") {
         If(wide) {
           HStack(spacing: 8, align_items: center) {
             HStack(spacing: 6, align_items: center) {
               Svg("<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><circle cx='4' cy='4' r='3.5' fill='#38bdf8'/></svg>", 8, 8)
               Text("Kagari Studio", size: 12).weight(semibold)
             }
-            Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#171c26") {
+            Surface(padding: 3, spacing: 0, radius: 5, border: false, background: "#121722") {
               SelectedToolLabel()
             }
             If(gpu_enabled) {
-              Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#142620") {
-                Caption("GPU")
+              Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#0e201b") {
+                HStack(spacing: 4, align_items: center) {
+                  Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
+                  Caption("GPU")
+                }
               }
             } else {
-              Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#1b2029") {
+              Surface(padding: 3, spacing: 0, radius: 5, border: false, background: "#121722") {
                 Caption("CPU")
               }
             }

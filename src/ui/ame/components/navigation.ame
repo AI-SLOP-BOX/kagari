@@ -18,7 +18,7 @@ component HomeNavRail() {
       }
     } else {
       Grow(1) { MaxWidth(220) { Grow(1) { MinWidth(208) { Grow(1) {
-        Surface(padding: 14, spacing: 10, radius: 0, border: false, background: "#14181f") {
+        Surface(padding: 14, spacing: 10, radius: 0, border: false, background: "#0c1018") {
           Padding(horizontal: 10, vertical: 6) {
             HStack(spacing: 10, align_items: center) {
               BrandMark24()
@@ -39,7 +39,7 @@ component HomeNavRail() {
               }.a11y_label("{t.nav_projects}").tooltip("{t.nav_projects}")
             }
             HitArea("テンプレート", action: new_project) {
-              Surface(padding: 9, spacing: 0, radius: 8, border: false, background: "#14181f") {
+              Surface(padding: 9, spacing: 0, radius: 8, border: false, background: "#0c1018") {
                 HStack(spacing: 10, align_items: center) {
                   Spacer.frame(width: 3, height: 20)
                   Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M3 9h18M9 21V9'/></svg>", 16, 16)
@@ -69,7 +69,7 @@ component HomeNavRail() {
     }
     }
 component SidebarNavItem(active: Bool, icon_color: String) {
-    Surface(padding: 9, spacing: 0, radius: 8, border: false, background: "#14181f") {
+    Surface(padding: 9, spacing: 0, radius: 8, border: false, background: "#0c1018") {
       HStack(spacing: 10, align_items: center) {
         If(active) {
           Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#f58c4b") { Spacer }.frame(width: 3, height: 20)

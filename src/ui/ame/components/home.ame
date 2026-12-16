@@ -90,13 +90,26 @@ component HomeShowreelCopy() {
 component HomeActionNewCard() {
     If(ui_locale != "") {
     HitArea("new_project", action: new_project) { Card(padding: 12, spacing: 6) {
-        Wrap(item_spacing: 10, line_spacing: 6) {
-          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect x='0.5' y='0.5' width='43' height='43' rx='10' fill='#28180e' stroke='#7c3d18'/><path d='M22 15v14M15 22h14' stroke='#fb923c' stroke-width='2.2' stroke-linecap='round'/></svg>", 44, 44)
-          VStack(spacing: 3) {
-            Text("{t.home_new_project}", size: 16).weight(semibold)
-            Text("{t.home_new_project_sub}", size: 13)
+        If(narrow) {
+          Wrap(item_spacing: 10, line_spacing: 6) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect x='0.5' y='0.5' width='43' height='43' rx='10' fill='#28180e' stroke='#7c3d18'/><path d='M22 15v14M15 22h14' stroke='#fb923c' stroke-width='2.2' stroke-linecap='round'/></svg>", 44, 44)
+            VStack(spacing: 3) {
+              Text("{t.home_new_project}", size: 16).weight(semibold)
+              Text("{t.home_new_project_sub}", size: 13)
+            }
+            Button("{t.home_create_btn}", action: new_project, tone: secondary, size: small)
           }
-          Button("{t.home_create_btn}", action: new_project, tone: ghost, size: small)
+        } else {
+          HStack(spacing: 12, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect x='0.5' y='0.5' width='43' height='43' rx='10' fill='#28180e' stroke='#7c3d18'/><path d='M22 15v14M15 22h14' stroke='#fb923c' stroke-width='2.2' stroke-linecap='round'/></svg>", 44, 44)
+            Grow(1) {
+              VStack(spacing: 3) {
+                Text("{t.home_new_project}", size: 16).weight(semibold)
+                Text("{t.home_new_project_sub}", size: 13)
+              }
+            }
+            Button("{t.home_create_btn}", action: new_project, tone: secondary, size: small)
+          }
         }
       } }
     }
@@ -105,13 +118,26 @@ component HomeActionNewCard() {
 component HomeActionOpenCard() {
     If(ui_locale != "") {
     HitArea("open_project", action: open_project) { Card(padding: 12, spacing: 6) {
-        Wrap(item_spacing: 10, line_spacing: 6) {
-          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect x='0.5' y='0.5' width='43' height='43' rx='10' fill='#0e2030' stroke='#1e4d6b'/><path d='M14 17a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2z' fill='none' stroke='#38bdf8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>", 44, 44)
-          VStack(spacing: 3) {
-            Text("{t.home_open_project}", size: 16).weight(semibold)
-            Text("{t.home_open_project_sub}", size: 13)
+        If(narrow) {
+          Wrap(item_spacing: 10, line_spacing: 6) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect x='0.5' y='0.5' width='43' height='43' rx='10' fill='#0e2030' stroke='#1e4d6b'/><path d='M14 17a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2z' fill='none' stroke='#38bdf8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>", 44, 44)
+            VStack(spacing: 3) {
+              Text("{t.home_open_project}", size: 16).weight(semibold)
+              Text("{t.home_open_project_sub}", size: 13)
+            }
+            Button("{t.home_browse_btn}", action: open_project, tone: secondary, size: small)
           }
-          Button("{t.home_browse_btn}", action: open_project, tone: ghost, size: small)
+        } else {
+          HStack(spacing: 12, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect x='0.5' y='0.5' width='43' height='43' rx='10' fill='#0e2030' stroke='#1e4d6b'/><path d='M14 17a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2z' fill='none' stroke='#38bdf8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>", 44, 44)
+            Grow(1) {
+              VStack(spacing: 3) {
+                Text("{t.home_open_project}", size: 16).weight(semibold)
+                Text("{t.home_open_project_sub}", size: 13)
+              }
+            }
+            Button("{t.home_browse_btn}", action: open_project, tone: secondary, size: small)
+          }
         }
       } }
     }
