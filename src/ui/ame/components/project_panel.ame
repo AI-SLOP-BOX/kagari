@@ -124,7 +124,16 @@ component ProjectPanel() {
               }
             }
           } else {
-            Caption("{t.scene_empty_hint2}")
+            Surface(padding: 8, spacing: 6, radius: 8, border: true, background: "#101520") {
+              VStack(spacing: 6) {
+                Caption("{t.scene_empty_hint2}")
+                Wrap(item_spacing: 4, line_spacing: 4) {
+                  Button("{t.sp_particle}", action: add_particle_layer, tone: secondary, size: small)
+                  Button("{t.sp_adjust}", action: add_adjustment_layer, tone: secondary, size: small)
+                  Button("{t.add_camera}", action: add_scene_camera, tone: secondary, size: small)
+                }
+              }
+            }
           }
         }
       }

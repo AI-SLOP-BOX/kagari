@@ -1,12 +1,12 @@
 component CommandSearchButton() {
     If(ui_locale != "") {
     HitArea("検索", action: toggle_command_palette) {
-      Surface(padding: 5, spacing: 0, radius: 16, border: true, background: "#1c2129") {
+      Surface(padding: 5, spacing: 0, radius: 16, border: true, background: "#101520") {
         Padding(horizontal: 8, vertical: 1) {
           HStack(spacing: 8, align_items: center) {
             Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#8d95a2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='7'/><path d='m21 21-4.3-4.3'/></svg>", 14, 14)
             Text("{t.search_placeholder}", size: 12)
-            Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#2a303c") {
+            Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#1b2230") {
               Text("{shortcut_primary_k}", size: 10)
             }
 
