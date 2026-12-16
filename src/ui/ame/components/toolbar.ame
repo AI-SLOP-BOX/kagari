@@ -1,5 +1,5 @@
 component ToolBar() {
-    Surface(padding: 3, spacing: 3, radius: 5, border: false, background: "#12151b") {
+    Surface(padding: 4, spacing: 3, radius: 0, border: false, background: "#090b10") {
       VStack(spacing: 4) {
         If(narrow) {
           VStack(spacing: 4) {
@@ -22,7 +22,7 @@ component ToolBar() {
           }
         } else {
           If(wide) {
-            HStack(spacing: 6, align_items: center) {
+            HStack(spacing: 4, align_items: center) {
               HitArea("ホーム", action: go_home) {
                 BrandMark22()
               }
@@ -30,7 +30,7 @@ component ToolBar() {
                 Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#303642") { Spacer }.frame(width: 1, height: 16)
                 MaxWidth(176) { Caption("{project_name}").tooltip("{project_name}") }
               }
-              Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#0e1118") {
+              Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
                 HStack(spacing: 2, align_items: center) {
                   If(selected_tool == "Selection") { IconButton("cursor", action: tool_select, tone: primary, size: small).a11y_label("{t.tt_tool_select}").tooltip("{t.tt_tool_select}") } else { IconButton("cursor", action: tool_select, tone: ghost, size: small).a11y_label("{t.tt_tool_select}").tooltip("{t.tt_tool_select}") }
                   If(selected_tool == "Hand") { IconButton("hand", action: tool_hand, tone: primary, size: small).a11y_label("{t.tt_tool_hand}").tooltip("{t.tt_tool_hand}") } else { IconButton("hand", action: tool_hand, tone: ghost, size: small).a11y_label("{t.tt_tool_hand}").tooltip("{t.tt_tool_hand}") }
@@ -45,7 +45,7 @@ component ToolBar() {
                 }
               }
               Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 16)
-              Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#0e1118") {
+              Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
                 HStack(spacing: 2, align_items: center) {
                   IconButton("undo", action: undo_project, tone: ghost, size: small, disabled: !can_undo).a11y_label("{t.tt_undo}").tooltip("{t.tt_undo} ({shortcut_undo})")
                   IconButton("redo", action: redo_project, tone: ghost, size: small, disabled: !can_redo).a11y_label("{t.tt_redo}").tooltip("{t.tt_redo} ({shortcut_redo})")
@@ -55,9 +55,9 @@ component ToolBar() {
                 }
               }
               Spacer
-              Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#0e1118") {
+              Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
                 WorkspaceTabsPrimary()
-              }
+              }.material(GlassCard)
               Spacer
               CommandSearchIconButton()
               Button("{t.btn_save}", action: save_project, tone: ghost, size: small)
@@ -109,9 +109,9 @@ component ToolBar() {
                     Item("{t.menu_export}", action: go_export)
                   }
               }
-              Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#0e1118") {
+              Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
                 WorkspaceTabsPrimary()
-              }
+              }.material(GlassCard)
             }
           }
         }

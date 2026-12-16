@@ -1,8 +1,8 @@
 component DefaultLeftDock() {
     If(ui_locale != "") {
-    Surface(padding: 2, spacing: 0, radius: 6, border: true, background: "#0e1117") {
-    VStack(spacing: 4) {
-      Surface(padding: 1, radius: 5, border: true, background: "#141821") {
+    Surface(padding: 3, spacing: 0, radius: 10, border: true, background: "#0c0f16") {
+    VStack(spacing: 5) {
+      Surface(padding: 2, radius: 7, border: true, background: "#121722") {
         HStack(spacing: 1, align_items: center) {
           Grow(1) { If(dock_left_is_project) { Button("{t.dock_pj}", action: dock_left_project, tone: primary, size: small) } else { Button("{t.dock_pj}", action: dock_left_project, tone: ghost, size: small) } }
           Grow(1) { If(dock_left_is_scene) { Button("{t.dock_scene}", action: dock_left_scene, tone: primary, size: small) } else { Button("{t.dock_scene}", action: dock_left_scene, tone: ghost, size: small) } }
@@ -28,9 +28,9 @@ component DefaultLeftDock() {
 
 component DefaultRightDock() {
     If(ui_locale != "") {
-    Surface(padding: 0, spacing: 0, radius: 6, border: true, background: "#0e1117") {
-    VStack(spacing: 4) {
-      Surface(padding: 1, radius: 5, border: true, background: "#141821") {
+    Surface(padding: 3, spacing: 0, radius: 10, border: true, background: "#0c0f16") {
+    VStack(spacing: 5) {
+      Surface(padding: 2, radius: 7, border: true, background: "#121722") {
         HStack(spacing: 1, align_items: center) {
           Grow(1) { If(dock_right_is_properties) { Button("{t.dock_prop}", action: dock_right_properties, tone: primary, size: small) } else { Button("{t.dock_prop}", action: dock_right_properties, tone: ghost, size: small) } }
           Grow(1) { If(dock_right_is_effects) { Button("{t.dock_fx}", action: dock_right_effects, tone: primary, size: small) } else { Button("{t.dock_fx}", action: dock_right_effects, tone: ghost, size: small) } }

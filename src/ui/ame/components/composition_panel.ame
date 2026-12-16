@@ -241,9 +241,11 @@ component CompositionViewerPanel() {
         }
       } else {
         Grow(1) {
-          ZStack {
-            Grow(1) { Canvas("kagari.viewport") }
-            If(!has_scene_layers) { CompositionEmptyState() }
+          Surface(padding: 0, spacing: 0, radius: 10, border: true, background: "#07090d") {
+            ZStack {
+              Grow(1) { Canvas("kagari.viewport") }
+              If(!has_scene_layers) { CompositionEmptyState() }
+            }
           }
         }
       }
@@ -307,10 +309,10 @@ component CompositionEmptyState() {
     }
   } else {
     Center {
-      Surface(padding: 12, spacing: 6, radius: 10, border: true, background: "#0f131b") {
-        VStack(spacing: 6) {
+      Surface(padding: 20, spacing: 10, radius: 14, border: true, background: "#101520") {
+        VStack(spacing: 10) {
           HStack(spacing: 8, align_items: center) {
-            Icon("particle", 20)
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none'><path d='M12 2L20 12L12 22L4 12L12 2Z' stroke='#f58c4b' stroke-width='2' fill='#2a160c'/><path d='M12 7L16 12L12 17L8 12L12 7Z' fill='#fbbf24'/></svg>", 22, 22)
             Text("{t.canvas_empty_title}", size: 15).weight(semibold)
           }
           MaxWidth(360) { Caption("{t.canvas_empty_hint}") }
@@ -321,7 +323,7 @@ component CompositionEmptyState() {
             Button("{t.canvas_import_image}", action: import_image_layer, tone: secondary, size: small)
           }
         }
-      }
+      }.material(GlassCard)
     }
   }
 }

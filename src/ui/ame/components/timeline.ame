@@ -251,8 +251,8 @@ component TimelineRuler() {
 
 component TimelinePanel() {
   If(ui_locale != "") {
-    Surface(padding: 6, spacing: 4, radius: 6, border: true, background: "#0e1117") {
-      VStack(spacing: 4) {
+    Surface(padding: 8, spacing: 5, radius: 10, border: true, background: "#0c0f16") {
+      VStack(spacing: 5) {
           If(wide) {
             VStack(spacing: 4) {
               HStack(spacing: 5, align_items: center) {
