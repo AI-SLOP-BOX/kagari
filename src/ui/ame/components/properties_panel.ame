@@ -101,13 +101,17 @@ component PropertiesContent() {
           Caption("{fps_label} · {t.timecode_word} {current_time}")
           Caption("{t.props_pick_layer_hint}")
           Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#1b212c") { Spacer }.frame(height: 1)
-          Text("{t.quick_add}", size: 12).weight(semibold)
-          Wrap(item_spacing: 6, line_spacing: 6) {
-            Button("{t.add_text_short}", action: add_text_layer, tone: secondary, size: small, icon: "type")
-            Button("{t.add_shape_short}", action: add_shape_layer, tone: secondary, size: small, icon: "shape")
-            Button("{t.sp_solid}", action: add_solid_layer, tone: secondary, size: small, icon: "layers")
-            Button("{t.sp_adjust}", action: add_adjustment_layer, tone: secondary, size: small, icon: "effect")
-            Button("{t.add_particle_short}", action: add_particle_layer, tone: secondary, size: small, icon: "particle")
+          Surface(padding: 8, spacing: 6, radius: 8, border: true, background: "#101520") {
+            VStack(spacing: 6) {
+              Text("{t.quick_add}", size: 12).weight(semibold)
+              Wrap(item_spacing: 6, line_spacing: 6) {
+                Button("{t.add_text_short}", action: add_text_layer, tone: primary, size: small, icon: "type")
+                Button("{t.add_shape_short}", action: add_shape_layer, tone: secondary, size: small, icon: "shape")
+                Button("{t.sp_solid}", action: add_solid_layer, tone: secondary, size: small, icon: "layers")
+                Button("{t.sp_adjust}", action: add_adjustment_layer, tone: secondary, size: small, icon: "effect")
+                Button("{t.add_particle_short}", action: add_particle_layer, tone: secondary, size: small, icon: "particle")
+              }
+            }
           }
         }
       }
