@@ -301,18 +301,16 @@ component TimelinePanel() {
               }
               If(!timeline_view_flowchart) {
                 Wrap(item_spacing: 2, line_spacing: 2) {
-                  If(has_timeline_layers) {
-                    IconButton("diamond", action: add_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_add_key}").tooltip("{t.tt_add_key}")
-                    Button("{t.btn_ease_f9}", action: ease_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.btn_ease_f9}")
-                    KeyframeNavigation()
-                    Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
-                    Button("{t.btn_split}", action: split_selected_layer_at_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_split}")
-                    IconButton("folder_open", action: precompose_selected_layers, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_precompose}").tooltip("{t.tt_precompose}")
-                    If(selected_is_precomp) { Button("{t.btn_open}", action: open_selected_precomp, tone: primary, size: small) }
-                    Button("[ In", action: layer_in_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_in}").tooltip("{t.tt_set_in}")
-                    Button("Out ]", action: layer_out_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_out}").tooltip("{t.tt_set_out}")
-                    Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
-                  }
+                  IconButton("diamond", action: add_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_add_key}").tooltip("{t.tt_add_key}")
+                  Button("{t.btn_ease_f9}", action: ease_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.btn_ease_f9}")
+                  KeyframeNavigation()
+                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
+                  Button("{t.btn_split}", action: split_selected_layer_at_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_split}")
+                  IconButton("folder_open", action: precompose_selected_layers, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_precompose}").tooltip("{t.tt_precompose}")
+                  If(selected_is_precomp) { Button("{t.btn_open}", action: open_selected_precomp, tone: primary, size: small) }
+                  Button("[ In", action: layer_in_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_in}").tooltip("{t.tt_set_in}")
+                  Button("Out ]", action: layer_out_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_out}").tooltip("{t.tt_set_out}")
+                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
                   If(timeline_nle_mode) { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: primary, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") } else { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: ghost, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") }
                   If(timeline_snap_enabled) { IconButton("magnet", action: toggle_timeline_snap, tone: primary, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") } else { IconButton("magnet", action: toggle_timeline_snap, tone: ghost, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") }
                   HStack(spacing: 2, align_items: center) {
@@ -332,10 +330,8 @@ component TimelinePanel() {
                       }
                     }
                   }
-                  If(has_timeline_layers) {
-                    IconButton("chevron_down", action: expand_all_timeline_layers, tone: ghost, size: small).a11y_label("{t.tt_tl_expand_props}").tooltip("{t.tt_tl_expand_props}")
-                    IconButton("chevron_right", action: collapse_all_timeline_layers, tone: ghost, size: small).a11y_label("{t.tt_tl_collapse_props}").tooltip("{t.tt_tl_collapse_props}")
-                  }
+                  IconButton("chevron_down", action: expand_all_timeline_layers, tone: ghost, size: small).a11y_label("{t.tt_tl_expand_props}").tooltip("{t.tt_tl_expand_props}")
+                  IconButton("chevron_right", action: collapse_all_timeline_layers, tone: ghost, size: small).a11y_label("{t.tt_tl_collapse_props}").tooltip("{t.tt_tl_collapse_props}")
                 }
                 If(timeline_nle_mode) {
                   Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#111620") {
