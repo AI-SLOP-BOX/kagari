@@ -246,7 +246,7 @@ component CompositionViewerPanel() {
               Grow(1) { Canvas("kagari.viewport") }
               If(!has_scene_layers) { CompositionEmptyState() }
             }
-          }
+          }.material(AccentBorder)
         }
       }
     }
@@ -337,7 +337,7 @@ component CompositionEmptyState() {
             Button("{t.canvas_import_image}", action: import_image_layer, tone: secondary, size: small)
           }
         }
-      }.material(GlassCard)
+      }.material(GlassCard).material(AccentBorder).material(HeroBloom)
     }
   }
 }

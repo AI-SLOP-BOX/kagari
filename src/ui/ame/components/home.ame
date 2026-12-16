@@ -60,7 +60,7 @@ component HomeShowreelHero() {
             }
           }
         }
-      }.material(GlassCard)
+      }.material(GlassCard).material(AccentBorder).material(HeroBloom)
     }
   }
 

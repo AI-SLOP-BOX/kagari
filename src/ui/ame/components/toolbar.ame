@@ -57,7 +57,7 @@ component ToolBar() {
               Spacer
               Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
                 WorkspaceTabsPrimary()
-              }.material(GlassCard)
+              }.material(GlassCard).material(AccentBorder)
               Spacer
               CommandSearchIconButton()
               Button("{t.btn_save}", action: save_project, tone: ghost, size: small)
@@ -111,7 +111,7 @@ component ToolBar() {
               }
               Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
                 WorkspaceTabsPrimary()
-              }.material(GlassCard)
+              }.material(GlassCard).material(AccentBorder)
             }
           }
         }

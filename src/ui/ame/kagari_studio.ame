@@ -67,9 +67,12 @@ app KagariStudio {
   }
   material HeroBloom {
     kind: bloom
+    intensity: 28
+    radius: 14
   }
   material AccentBorder {
     kind: gradient_border
+    border_width: 1
   }
   material HomeMeshBg {
     kind: mesh_gradient
@@ -520,6 +523,8 @@ app KagariStudio {
               }
               .padding(14)
             }
+            .material(AccentBorder)
+            .material(HeroBloom)
             .frame(height: 480)
           }
         }
