@@ -186,13 +186,13 @@ component ExportPanel() {
 component ExportScrollContent() {
     Padding(12) {
       VStack(spacing: 10) {
-        Surface(padding: 8, spacing: 0, radius: 8, border: true, background: "#14181f") {
+        Surface(padding: 8, spacing: 0, radius: 8, border: true, background: "#0f141e") {
           If(narrow) {
             VStack(spacing: 4) {
               Text("{t.export_title}", size: 20).weight(semibold)
               Caption("{t.export_subtitle}")
               Wrap(item_spacing: 8, line_spacing: 6) {
-                Button("{t.export_project_save_btn}", action: save_project, tone: primary, size: small)
+                Button("{t.export_project_save_btn}", action: save_project, tone: secondary, size: small)
                 Button("{t.export_back_to_editor}", action: back_to_editor, tone: ghost, size: small)
               }
             }
@@ -208,11 +208,11 @@ component ExportScrollContent() {
                   Caption("{status_resolution} · {fps_label}")
                 }
               }
-              Button("{t.export_project_save_btn}", action: save_project, tone: primary, size: small)
+              Button("{t.export_project_save_btn}", action: save_project, tone: secondary, size: small)
               Button("{t.export_back_to_editor}", action: back_to_editor, tone: ghost, size: small)
             }
           }
-        }.material(GlassCard)
+        }.material(GlassCard).material(AccentBorder)
         If(narrow) {
           ExportCards()
         } else {
