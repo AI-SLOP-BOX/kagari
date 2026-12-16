@@ -98,9 +98,15 @@ component SceneCreationPanel() {
 }
 
 component SceneHierarchyPanel() {
-  Card(padding: 6, spacing: 5, hover_strength: 0.0, hover_elevation: 0.0) { VStack(spacing: 5) {
-    Wrap(item_spacing: 4, line_spacing: 4) {
-      Text("{t.scene_hierarchy}", size: 14)
+  Card(padding: 8, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) { VStack(spacing: 6) {
+    HStack(spacing: 6, align_items: center) {
+      Text("{t.scene_hierarchy}", size: 14).weight(semibold)
+      Spacer
+      Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#101520") {
+        Caption("{align_selected_count} {t.align_targets_lbl}")
+      }
+    }
+    Wrap(item_spacing: 3, line_spacing: 3) {
       If(narrow) {
         IconButton("chevron_right", action: collapse_all_scene_groups, tone: ghost, size: small).a11y_label("{t.collapse_all}").tooltip("{t.collapse_all}")
         IconButton("chevron_down", action: expand_all_scene_groups, tone: ghost, size: small).a11y_label("{t.expand_all}").tooltip("{t.expand_all}")
@@ -108,10 +114,6 @@ component SceneHierarchyPanel() {
         Button("{t.collapse_all}", action: collapse_all_scene_groups, tone: ghost, size: small)
         Button("{t.expand_all}", action: expand_all_scene_groups, tone: ghost, size: small)
       }
-      Caption("{align_selected_count} {t.align_targets_lbl}")
-    }
-    HStack(spacing: 4, align_items: center) {
-      Caption("{t.sp_disp}")
       Button("{t.show_all_layers}", action: show_all_scene_layers, tone: ghost, size: small)
       Button("{t.hide_all_layers}", action: hide_all_scene_layers, tone: ghost, size: small)
     }
@@ -145,8 +147,20 @@ component SceneHierarchyPanel() {
           If(!has_scene_layer_matches) { Caption("{t.no_layer_matches}") }
         }
       }
-    } else { Caption("{t.scene_empty_hint}") }
+    } else {
+      Surface(padding: 10, spacing: 6, radius: 6, border: true, background: "#0f131b") {
+        VStack(spacing: 6) {
+          Caption("{t.scene_empty_hint}")
+          Wrap(item_spacing: 4, line_spacing: 4) {
+            Button("{t.sp_text}", action: add_text_layer, tone: secondary, size: small)
+            Button("{t.sp_particle}", action: add_particle_layer, tone: secondary, size: small)
+            Button("{t.sp_shape}", action: add_shape_layer, tone: secondary, size: small)
+          }
+        }
+      }
+    }
   } }
+  .material(GlassCard)
 }
 
 component SceneAlignmentPanel() {
