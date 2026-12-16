@@ -32,27 +32,29 @@ component ProjectAssetPanel() {
       If(asset_folder_has_parent && !project_assets_missing_only) { IconButton("arrow_up", action: leave_project_asset_folder, tone: ghost, size: small).a11y_label("{t.ap_parent_folder}").tooltip("{t.ap_parent_folder}") }
       Spacer
     }
-    Accordion("{t.new_folder_acc}") {
-      HStack(spacing: 5) {
-        Grow(1) { TextField(new_asset_folder_name, "{t.new_folder_ph}", action: new_asset_folder_name_changed) }
-        Button("{t.new_folder_btn}", action: create_project_asset_folder, tone: secondary, size: small)
+    If(has_project_assets || project_asset_search != "" || project_assets_missing_only || asset_folder_has_parent) {
+      Accordion("{t.new_folder_acc}") {
+        HStack(spacing: 5) {
+          Grow(1) { TextField(new_asset_folder_name, "{t.new_folder_ph}", action: new_asset_folder_name_changed) }
+          Button("{t.new_folder_btn}", action: create_project_asset_folder, tone: secondary, size: small)
+        }
       }
-    }
-    Wrap(item_spacing: 4, line_spacing: 4) {
-      Select(project_assets_sort_mode, action: project_assets_sort_changed) {
-        Option("name", "{t.opt_name}")
-        Option("type", "{t.opt_type}")
+      Wrap(item_spacing: 4, line_spacing: 4) {
+        Select(project_assets_sort_mode, action: project_assets_sort_changed) {
+          Option("name", "{t.opt_name}")
+          Option("type", "{t.opt_type}")
+        }
+        If(project_asset_grid_mode) { Button("{t.view_list}", action: toggle_project_asset_view_mode, tone: secondary, size: small) } else { Button("{t.view_grid}", action: toggle_project_asset_view_mode, tone: secondary, size: small) }
+        If(project_assets_missing_only) { Button("{t.missing_assets_only}", action: toggle_project_assets_missing_only, tone: primary, size: small) } else { Button("{t.missing_assets_only}", action: toggle_project_assets_missing_only, tone: ghost, size: small) }
       }
-      If(project_asset_grid_mode) { Button("{t.view_list}", action: toggle_project_asset_view_mode, tone: secondary, size: small) } else { Button("{t.view_grid}", action: toggle_project_asset_view_mode, tone: secondary, size: small) }
-      If(project_assets_missing_only) { Button("{t.missing_assets_only}", action: toggle_project_assets_missing_only, tone: primary, size: small) } else { Button("{t.missing_assets_only}", action: toggle_project_assets_missing_only, tone: ghost, size: small) }
-    }
-    HStack(spacing: 4, align_items: center) {
-      Icon("search", 12)
-      Grow(1) { TextField(project_asset_search, "{t.scene_search_ph}", action: project_asset_search_changed) }
-      If(project_asset_search != "") {
-        HStack(spacing: 4, align_items: center) {
-          Button("{t.sp_clear_search}", action: clear_project_asset_search, tone: ghost, size: small)
-          If(!project_assets_missing_only) { If(project_asset_search_all_folders) { Button("{t.ap_all_folders}", action: project_asset_search_all_folders, tone: primary, size: small) } else { Button("{t.ap_all_folders}", action: project_asset_search_all_folders, tone: ghost, size: small) } }
+      HStack(spacing: 4, align_items: center) {
+        Icon("search", 12)
+        Grow(1) { TextField(project_asset_search, "{t.scene_search_ph}", action: project_asset_search_changed) }
+        If(project_asset_search != "") {
+          HStack(spacing: 4, align_items: center) {
+            Button("{t.sp_clear_search}", action: clear_project_asset_search, tone: ghost, size: small)
+            If(!project_assets_missing_only) { If(project_asset_search_all_folders) { Button("{t.ap_all_folders}", action: project_asset_search_all_folders, tone: primary, size: small) } else { Button("{t.ap_all_folders}", action: project_asset_search_all_folders, tone: ghost, size: small) } }
+          }
         }
       }
     }

@@ -29,10 +29,12 @@ component ProjectPanel() {
               }
             }
           }
-          HStack(spacing: 4, align_items: center) {
-            Icon("search", 12)
-            Grow(1) { TextField(search, "{t.scene_search2_ph}", action: search_changed) }
-            If(search != "") { IconButton("close", action: clear_scene_search, tone: ghost, size: small).a11y_label("{t.sp_clear_search}").tooltip("{t.sp_clear_search}") }
+          If(has_scene_layers || search != "") {
+            HStack(spacing: 4, align_items: center) {
+              Icon("search", 12)
+              Grow(1) { TextField(search, "{t.scene_search2_ph}", action: search_changed) }
+              If(search != "") { IconButton("close", action: clear_scene_search, tone: ghost, size: small).a11y_label("{t.sp_clear_search}").tooltip("{t.sp_clear_search}") }
+            }
           }
           If(has_scene_layers) {
             ForEach(scene_layers, layer, key: id, height: 152, row_height: 54, overscan: 6) {
