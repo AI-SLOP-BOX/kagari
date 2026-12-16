@@ -1,20 +1,20 @@
 component AssetImportPanel() {
   DropTarget(action: import_dropped_file) {
     Padding(horizontal: 6, vertical: 2) {
-      Surface(padding: 6, spacing: 4, radius: 6, border: false, background: "#111620") { VStack(spacing: 4) {
+      Surface(padding: 8, spacing: 5, radius: 8, border: true, background: "#0f141e") { VStack(spacing: 5) {
         HStack(spacing: 6, align_items: center) {
-          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg>", 13, 13)
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='#38bdf8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg>", 13, 13)
           Text("{t.panel_import_assets}", size: 13).weight(semibold)
           Spacer
         }
-        Wrap(item_spacing: 2, line_spacing: 2) {
-          Button("{t.import_image}", action: import_image_layer, tone: ghost, size: small)
+        Wrap(item_spacing: 4, line_spacing: 4) {
+          Button("{t.import_image}", action: import_image_layer, tone: secondary, size: small)
           If(asset_importing) {
             If(asset_import_cancellable) { Button("{t.import_cancel}", action: cancel_video_import, tone: primary, size: small) } else { Caption("{t.seq_processing}") }
-          } else { Button("{t.import_video}", action: import_video_layer, tone: ghost, size: small) }
-          Button("{t.import_seq}", action: import_image_sequence_layer, tone: ghost, size: small)
-          Button("{t.import_3d}", action: import_model_layer, tone: ghost, size: small)
-          Button("{t.import_audio}", action: import_audio_layer, tone: ghost, size: small)
+          } else { Button("{t.import_video}", action: import_video_layer, tone: secondary, size: small) }
+          Button("{t.import_seq}", action: import_image_sequence_layer, tone: secondary, size: small)
+          Button("{t.import_3d}", action: import_model_layer, tone: secondary, size: small)
+          Button("{t.import_audio}", action: import_audio_layer, tone: secondary, size: small)
         }
         Caption("{t.drop_hint}")
       } }

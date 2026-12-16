@@ -154,6 +154,8 @@ impl KagariStudio {
             .set_binding("home_hero_large", Value::Bool(self.home_hero_large))?;
         self.ui
             .set_binding("home_hero_xlarge", Value::Bool(self.home_hero_xlarge))?;
+        self.ui
+            .set_binding("home_hero_asset_ready", Value::Bool(true))?;
         self.ui.set_binding("medium", Value::Bool(self.medium))?;
         self.ui.set_binding("wide", Value::Bool(self.wide))?;
         self.ui.set_binding(

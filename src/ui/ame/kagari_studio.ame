@@ -4,7 +4,23 @@ app KagariStudio {
     size: 1600, 1000
     min_size: 640, 480
   }
-  theme dark;
+  theme {
+    mode: dark;
+    panel_radius: 10;
+    control_radius: 7;
+    input_radius: 7;
+    background: "#07090e";
+    surface: "#0d111a";
+    surface_border: "#222a3a";
+    input_background: "#0a0e16";
+    input_border: "#252f42";
+    accent: "#F28B3C";
+    accent_hover: "#FFA85E";
+    accent_pressed: "#D46D22";
+    accent_text: "#0B0D12";
+    selection: "#F28B3C";
+    focus_ring: "#FB923C";
+  }
   accessibility {
     exit_retention: true
     layout_motion: true

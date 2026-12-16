@@ -73,7 +73,7 @@ component PlaybackTransport(is_compact: Bool) {
   Surface(padding: 2, spacing: 0, radius: 6, border: true, background: "#0b0e14") {
     HStack(spacing: 2, align_items: center) {
       IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).a11y_label("{t.tt_prev_frame}").tooltip("{t.tt_prev_frame}")
-      If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).a11y_label("{t.tt_pause}").tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: secondary, size: small).a11y_label("{t.tt_play}").tooltip("{t.tt_play}") }
+      If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).a11y_label("{t.tt_pause}").tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: primary, size: small).a11y_label("{t.tt_play}").tooltip("{t.tt_play}") }
       If(!is_compact) { IconButton("stop", action: play_stop, tone: ghost, size: small).a11y_label("{t.tt_stop}").tooltip("{t.tt_stop}") }
       IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).a11y_label("{t.tt_next_frame}").tooltip("{t.tt_next_frame}")
       If(!is_compact) { If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).a11y_label("{t.tt_loop}").tooltip("{t.tt_loop}") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).a11y_label("{t.tt_loop}").tooltip("{t.tt_loop}") } }
@@ -285,7 +285,7 @@ component CompositionViewerPanel() {
           Spacer
           PlaybackTransport(is_compact: false)
           Surface(padding: 4, spacing: 0, radius: 5, border: true, background: "#141821") {
-            Text("{current_time}", size: 12).weight(semibold)
+            Text("{current_time}", size: 12).accent().weight(semibold)
           }
           If(fps_label != "") { Caption("{fps_label}") }
         }
@@ -311,8 +311,14 @@ component CompositionEmptyState() {
     Center {
       Surface(padding: 20, spacing: 10, radius: 14, border: true, background: "#101520") {
         VStack(spacing: 10) {
+          HStack(spacing: 6) {
+            Surface(padding: 4, spacing: 0, radius: 5, border: true, background: "#24160d") {
+              Caption("KAGARI VFX · COMPOSITOR")
+            }
+            Spacer
+          }
           HStack(spacing: 8, align_items: center) {
-            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none'><path d='M12 2L20 12L12 22L4 12L12 2Z' stroke='#f58c4b' stroke-width='2' fill='#2a160c'/><path d='M12 7L16 12L12 17L8 12L12 7Z' fill='#fbbf24'/></svg>", 22, 22)
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24' fill='none'><path d='M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4' stroke='#38bdf8' stroke-width='1.5' stroke-linecap='round'/><path d='M12 4L19 12L12 20L5 12L12 4Z' stroke='#f58c4b' stroke-width='1.8' fill='#2a160c'/><path d='M12 8.5L15.5 12L12 15.5L8.5 12L12 8.5Z' fill='#fbbf24'/></svg>", 26, 26)
             Text("{t.canvas_empty_title}", size: 15).weight(semibold)
           }
           MaxWidth(360) { Caption("{t.canvas_empty_hint}") }

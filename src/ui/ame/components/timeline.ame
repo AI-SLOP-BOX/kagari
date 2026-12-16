@@ -35,7 +35,20 @@ component TimelineEmptyState() {
         Caption("{t.audio_timeline_empty}")
         Button("{t.audio_import_timeline}", action: import_audio_layer, tone: primary, size: small)
       } else {
-        Caption("{t.timeline_empty}")
+        If(compact) {
+          Caption("{t.timeline_empty}")
+        } else {
+          Center {
+            Surface(padding: 8, spacing: 6, radius: 8, border: true, background: "#101520") {
+              HStack(spacing: 8, align_items: center) {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'><path d='M8 2L14 8L8 14L2 8L8 2Z' stroke='#f97316' stroke-width='1.5' fill='#2a160c'/></svg>", 14, 14)
+                Caption("{t.timeline_empty}")
+                Button("{t.canvas_add_text}", action: add_text_layer, tone: secondary, size: small)
+                Button("{t.canvas_add_particles}", action: add_particle_layer, tone: secondary, size: small)
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -223,12 +236,18 @@ component KeyframeNavigation() {
 }
 
 component TimelineRuler() {
-  Surface(padding: 2, spacing: 0, radius: 3, border: false, background: "#131519") {
-    HStack(spacing: 3, align_items: center) {
+  Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#101520") {
+    HStack(spacing: 4, align_items: center) {
       If(compact) {
-        Caption("{t.tl_ticks}").frame(width: 210)
+        HStack(spacing: 5, align_items: center) {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='12' viewBox='0 0 10 12'><path d='M1 1h8l-4 5v5' stroke='#f97316' stroke-width='1.6' fill='#f97316' stroke-linecap='round' stroke-linejoin='round'/></svg>", 10, 12)
+          Caption("{t.tl_ticks}")
+        }.frame(width: 210)
       } else {
-        Caption("{t.tl_ruler}").frame(width: 285)
+        HStack(spacing: 5, align_items: center) {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='12' viewBox='0 0 10 12'><path d='M1 1h8l-4 5v5' stroke='#f97316' stroke-width='1.6' fill='#f97316' stroke-linecap='round' stroke-linejoin='round'/></svg>", 10, 12)
+          Caption("{t.tl_ruler}")
+        }.frame(width: 285)
       }
       Grow(1) {
         HStack(spacing: 0) {

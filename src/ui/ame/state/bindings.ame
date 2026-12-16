@@ -12,6 +12,7 @@
   bind tiny_height: Bool = false;
   bind home_hero_large: Bool = false;
   bind home_hero_xlarge: Bool = false;
+  bind home_hero_asset_ready: Bool = false;
   bind medium: Bool = false;
   bind wide: Bool = true;
   bind home_scroll_tier: String = "full";
