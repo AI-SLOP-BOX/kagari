@@ -36,14 +36,11 @@ component StatusBar() {
                   Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
                   Caption("GPU")
                 }
-              }
+              }.tooltip("{preview_badge}")
             } else {
               Surface(padding: 3, spacing: 0, radius: 5, border: false, background: "#121722") {
                 Caption("CPU")
-              }
-            }
-            Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#162436") {
-              Caption("{preview_badge}")
+              }.tooltip("{preview_badge}")
             }
             If(status_resolution != "") { Caption("{status_resolution}") }
             If(status_resolution != "" && status_frame != "") { Caption("·") }
