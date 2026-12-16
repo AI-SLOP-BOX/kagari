@@ -258,12 +258,16 @@ component CompositionViewerPanel() {
             Wrap(item_spacing: 2, line_spacing: 2) {
               If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") }
               If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small).tooltip("{t.safe_area_hint}") } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small).tooltip("{t.safe_area_hint}") }
-              If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") }
+              If(has_scene_layers) {
+                If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") }
+              }
               If(checkerboard_visible) { Button("Alpha", action: toggle_checkerboard, tone: primary, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") } else { Button("Alpha", action: toggle_checkerboard, tone: ghost, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") }
               Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small).tooltip("{t.tt_cycle_viewport_channel_rgb_r_g_b_alpha}")
-              Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("{t.tt_cycle_preview_exposure}")
-              If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_a_b_wipe}") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_a_b_wipe}") }
-              If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+              If(has_scene_layers) {
+                Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("{t.tt_cycle_preview_exposure}")
+                If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_a_b_wipe}") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_a_b_wipe}") }
+                If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+              }
             }
           }
           PlaybackTransport(is_compact: false)
@@ -274,12 +278,16 @@ component CompositionViewerPanel() {
             HStack(spacing: 1, align_items: center) {
               If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") }
               If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small).tooltip("{t.safe_area_hint}") } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small).tooltip("{t.safe_area_hint}") }
-              If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") }
+              If(has_scene_layers) {
+                If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") }
+              }
               If(checkerboard_visible) { Button("Alpha", action: toggle_checkerboard, tone: primary, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") } else { Button("Alpha", action: toggle_checkerboard, tone: ghost, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") }
               Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small).tooltip("{t.tt_cycle_viewport_channel_rgb_r_g_b_alpha}")
-              Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("{t.tt_cycle_preview_exposure}")
-              If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_a_b_wipe}") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_a_b_wipe}") }
-              If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+              If(has_scene_layers) {
+                Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("{t.tt_cycle_preview_exposure}")
+                If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_a_b_wipe}") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_a_b_wipe}") }
+                If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+              }
             }
           }
           Spacer
