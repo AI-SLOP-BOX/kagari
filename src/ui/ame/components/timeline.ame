@@ -291,6 +291,7 @@ component TimelinePanel() {
                 }
                 Surface(padding: 2, spacing: 0, radius: 7, border: true, background: "#101520") {
                   HStack(spacing: 2, align_items: center) {
+                    If(timeline_view_all) { Button("{t.tl_layers}", action: timeline_view_all, tone: primary, size: small) } else { Button("{t.tl_layers}", action: timeline_view_all, tone: ghost, size: small) }
                     If(timeline_view_graph) { Button("{t.ws_graph}", action: timeline_view_graph, tone: primary, size: small) } else { Button("{t.ws_graph}", action: timeline_view_graph, tone: ghost, size: small) }
                     If(timeline_view_flowchart) { Button("{t.btn_node}", action: timeline_view_flowchart, tone: primary, size: small) } else { Button("{t.btn_node}", action: timeline_view_flowchart, tone: ghost, size: small) }
                   }
