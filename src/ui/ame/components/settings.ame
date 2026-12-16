@@ -276,12 +276,19 @@ component SettingsPages() {
 component SettingsSearchEmptyState() {
   If(ui_locale != "") {
     Center {
-      Surface(padding: 16, spacing: 8, radius: 8, border: true, background: "#171c24") {
-        VStack(spacing: 6, align_items: center) {
+      Card(padding: 18, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+        VStack(spacing: 8, align_items: center) {
+          ZStack {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><rect x='0.5' y='0.5' width='35' height='35' rx='9' fill='#28170d' stroke='#f28b3c' stroke-opacity='0.65'/></svg>", 36, 36)
+            Center {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='7'/><path d='m21 21-4.3-4.3'/></svg>", 16, 16)
+            }
+          }
           Text("{t.settings_search_no_results}", size: 14).weight(semibold)
           MaxWidth(300) { Caption("{t.settings_search_no_results_hint}") }
         }
       }
+      .material(GlassCard)
     }
   }
 }
@@ -306,7 +313,7 @@ component SettingsFooter() {
         Spacer
         HitArea("settings_cancel", action: settings_cancel) { ZStack { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='104' height='32' viewBox='0 0 104 32'><rect x='0.5' y='0.5' width='103' height='31' rx='15.5' fill='#1c2129' stroke='#2d3442'/></svg>", 104, 32)
           Center { Text("{t.btn_cancel}", size: 12).weight(medium) } } }
-        HitArea("settings_apply", action: settings_apply) { ZStack { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='92' height='32' viewBox='0 0 92 32'><rect x='0.5' y='0.5' width='91' height='31' rx='15.5' fill='#262d38' stroke='#3a4454'/></svg>", 92, 32)
+        HitArea("settings_apply", action: settings_apply) { ZStack { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='92' height='32' viewBox='0 0 92 32'><rect x='0.5' y='0.5' width='91' height='31' rx='15.5' fill='#9a4612' stroke='#f58c4b'/></svg>", 92, 32)
           Center { Text("OK", size: 12).weight(semibold) } } }
       }
     }
@@ -318,7 +325,7 @@ component SettingsPanel() {
         If(narrow || !medium || home_scroll_tier == "short" || home_scroll_tier == "tiny") {
           If(home_scroll_tier == "tiny") {
             Padding(horizontal: 8, vertical: 4) {
-                Card(padding: 0, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0, background: "#181d25", border_color: "#2b3240") {
+                Card(padding: 0, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0, background: "#141821", border_color: "#2b3240") {
                   VStack(spacing: 0) {
                     SettingsHeader()
                     Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#252c38") { Spacer }.frame(height: 1)
@@ -328,11 +335,14 @@ component SettingsPanel() {
                     Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#252c38") { Spacer }.frame(height: 1)
                     SettingsFooter()
                   }
-                }.relative_width(width: 0.96, min_width: 420, max_width: 500).frame(height: 410)
+                }
+                .material(GlassCard)
+                .material(AccentBorder)
+                .relative_width(width: 0.96, min_width: 420, max_width: 500).frame(height: 410)
             }
           } else {
             Padding(horizontal: 8, vertical: 8) {
-                Card(padding: 0, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0, background: "#181d25", border_color: "#2b3240") {
+                Card(padding: 0, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0, background: "#141821", border_color: "#2b3240") {
                   VStack(spacing: 0) {
                     SettingsHeader()
                     Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#252c38") { Spacer }.frame(height: 1)
@@ -342,13 +352,16 @@ component SettingsPanel() {
                     Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#252c38") { Spacer }.frame(height: 1)
                     SettingsFooter()
                   }
-                }.relative_width(width: 0.96, min_width: 420, max_width: 616).frame(height: 456)
+                }
+                .material(GlassCard)
+                .material(AccentBorder)
+                .relative_width(width: 0.96, min_width: 420, max_width: 616).frame(height: 456)
             }
           }
         } else {
           Padding(horizontal: 8, vertical: 12) {
             MinWidth(700) {
-              Card(padding: 0, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0, background: "#181d25", border_color: "#2b3240") {
+              Card(padding: 0, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0, background: "#141821", border_color: "#2b3240") {
                 HStack(spacing: 0) {
                   MinWidth(220) { MaxWidth(224) { SettingsSidebar().frame(height: 740) } }
                   Grow(1) {
@@ -365,7 +378,10 @@ component SettingsPanel() {
                     }
                   }
                 }
-              }.frame(height: 740).relative_width(width: 0.96, min_width: 700, max_width: 1120)
+              }
+              .material(GlassCard)
+              .material(AccentBorder)
+              .frame(height: 740).relative_width(width: 0.96, min_width: 700, max_width: 1120)
             }
           }
         }
@@ -397,6 +413,8 @@ component ExitConfirmModal() {
           }
         }
       }
+      .material(GlassCard)
+      .material(AccentBorder)
     }
   }
 
@@ -416,5 +434,7 @@ component ProjectSwitchConfirmModal() {
           }
         }
       }
+      .material(GlassCard)
+      .material(AccentBorder)
     }
   }

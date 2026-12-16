@@ -15,9 +15,9 @@ component ProjectSetupForm() {
     VStack(spacing: 14) {
       HStack(spacing: 12, align_items: center) {
         ZStack {
-          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'><rect x='0.5' y='0.5' width='39' height='39' rx='10' fill='#1c2129' stroke='#2d3442'/></svg>", 40, 40)
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'><rect x='0.5' y='0.5' width='39' height='39' rx='10' fill='#28170d' stroke='#f28b3c' stroke-opacity='0.65'/></svg>", 40, 40)
           Center {
-            Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#d8dee4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12 10v6'/><path d='M9 13h6'/><path d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/></svg>", 18, 18)
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12 10v6'/><path d='M9 13h6'/><path d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/></svg>", 18, 18)
           }
         }
         VStack(spacing: 3) {
@@ -27,7 +27,7 @@ component ProjectSetupForm() {
         Spacer
         If(narrow) {
           HitArea("setup_create", action: setup_create) {
-            Surface(padding: 9, spacing: 0, radius: 18, border: true, background: "#262d38") {
+            Surface(padding: 9, spacing: 0, radius: 18, border: true, background: "#9a4612") {
               Padding(horizontal: 12, vertical: 0) { Text("{t.create_project}", size: 13).weight(semibold) }
             }
           }
@@ -116,6 +116,7 @@ component ProjectSetupForm() {
             }
           }
         }
+        .material(GlassCard)
       }
       If(setup_error != "") { Caption("{setup_error}") }
 
@@ -128,7 +129,7 @@ component ProjectSetupForm() {
             }
           }
           HitArea("setup_create", action: setup_create) {
-            Surface(padding: 9, spacing: 0, radius: 18, border: true, background: "#262d38") {
+            Surface(padding: 9, spacing: 0, radius: 18, border: true, background: "#9a4612") {
               Padding(horizontal: 16, vertical: 0) { Text("{t.create_project}", size: 14).weight(semibold) }
             }
           }
