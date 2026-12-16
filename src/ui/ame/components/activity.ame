@@ -19,8 +19,14 @@ component ActivityPanel() {
 component ActivityScrollContent() {
           Padding(horizontal: 16, vertical: 16) {
             VStack(spacing: 14) {
-              Surface(padding: 12, spacing: 0, radius: 8, border: true, background: "#14181f") {
-                HStack(spacing: 10, align_items: center) {
+              Card(padding: 14, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
+                HStack(spacing: 12, align_items: center) {
+                  ZStack {
+                    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><rect x='0.5' y='0.5' width='35' height='35' rx='9' fill='#28170d' stroke='#f28b3c' stroke-opacity='0.65'/></svg>", 36, 36)
+                    Center {
+                      Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>", 17, 17)
+                    }
+                  }
                   VStack(spacing: 3) {
                     Text("{t.act_history}", size: 22).weight(bold)
                     Caption("{t.activity_hint}")
@@ -29,6 +35,7 @@ component ActivityScrollContent() {
                   Button("{t.go_home_btn}", action: go_home, tone: secondary, size: small)
                 }
               }
+              .material(GlassCard)
               ForEach(recent_project_items, project, key: path) {
                 HitArea("open_recent_project", action: open_recent_project) {
                   Card(padding: 12, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
@@ -58,11 +65,23 @@ component ActivityScrollContent() {
                 }.a11y_label("{project.name}, {t.open_enter}").tooltip("{t.open_enter}")
               }
               If(!has_recents) {
-                Card(padding: 18, spacing: 8, hover_strength: 0.0, hover_elevation: 0.0) {
-                  Text("{t.no_activity}", size: 16).weight(semibold)
-                  Caption("{t.activity_empty_hint}")
-                  Button("{t.open_project_btn}", action: open_project, tone: primary, size: small)
+                Card(padding: 18, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+                  HStack(spacing: 12, align_items: center) {
+                    ZStack {
+                      Svg("<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><rect x='0.5' y='0.5' width='35' height='35' rx='9' fill='#28170d' stroke='#f28b3c' stroke-opacity='0.65'/></svg>", 36, 36)
+                      Center {
+                        Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>", 17, 17)
+                      }
+                    }
+                    VStack(spacing: 4) {
+                      Text("{t.no_activity}", size: 16).weight(semibold)
+                      Caption("{t.activity_empty_hint}")
+                    }
+                    Spacer
+                    Button("{t.open_project_btn}", action: open_project, tone: primary, size: small)
+                  }
                 }
+                .material(GlassCard)
               }
             }
           }

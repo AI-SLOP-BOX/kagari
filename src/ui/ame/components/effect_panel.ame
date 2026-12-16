@@ -519,18 +519,20 @@ component ColorWorkspacePanel() {
             }
           }
         } else {
-          HStack(spacing: 8, align_items: center) {
-            Text("{t.ws_color}", size: 15).weight(semibold)
-            If(selected_layer) {
-              Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#1a202c") {
-                Caption("{layer_name}")
+          VStack(spacing: 6) {
+            HStack(spacing: 8, align_items: center) {
+              Text("{t.ws_color}", size: 15).weight(semibold)
+              If(selected_layer) {
+                Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#1a202c") {
+                  Caption("{layer_name}")
+                }
+              } else {
+                Caption("{t.fx_no_layer}")
               }
-            } else {
-              Caption("{t.fx_no_layer}")
+              Spacer
             }
-            Spacer
-            Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0b0e14") {
-              HStack(spacing: 2, align_items: center) {
+            Surface(padding: 3, spacing: 0, radius: 6, border: true, background: "#0b0e14") {
+              Wrap(item_spacing: 3, line_spacing: 3) {
                 Button("{t.fx_preset_teal_orange}", action: apply_look_teal_orange, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_look_teal_orange_tip}").tooltip("{t.fx_look_teal_orange_tip}")
                 Button("{t.fx_preset_halation}", action: apply_look_film_halation, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_look_halation_tip}").tooltip("{t.fx_look_halation_tip}")
                 Button("{t.fx_preset_cyberpunk}", action: apply_look_cyberpunk, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_look_cyberpunk_tip}").tooltip("{t.fx_look_cyberpunk_tip}")
