@@ -297,8 +297,8 @@ component TimelinePanel() {
                     EmberTab(active: timeline_view_flowchart) { Button("{t.btn_node}", action: timeline_view_flowchart, tone: ghost, size: small) }
                   }
                 }
-                Grow(1) { MinWidth(92) { TimelineLayerSearch() } }
-                MaxWidth(92) { TextField(current_time, "00:00:02:12", action: time_changed) }
+                Grow(1) { MinWidth(82) { TimelineLayerSearch() } }
+                MaxWidth(100) { TextField(current_time, "00:00:02:12", action: time_changed) }
                 Caption("{fps_label}")
               }
               If(!timeline_view_flowchart) {
