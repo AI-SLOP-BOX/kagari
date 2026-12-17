@@ -103,11 +103,21 @@ component GraphEditorPanel() {
       }
       If(selected_layer_locked) { Caption("{t.ge_unlock_layer}") } else { Caption("{t.ge_drag_hint}") }
     } else {
-      Surface(padding: 16, spacing: 0, radius: 5, border: true, background: "#090b0f") {
+      Surface(padding: 16, spacing: 0, radius: 8, border: true, background: "#0f131b") {
         VStack(spacing: 8, align_items: center) {
+          ZStack {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 34 34'><rect x='0.5' y='0.5' width='33' height='33' rx='9' fill='#28170d' stroke='#f28b3c' stroke-opacity='0.65'/></svg>", 34, 34)
+            Center {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 18 C 8 18, 9 6, 15 6 C 19 6, 20 14, 21 14'/><circle cx='15' cy='6' r='2'/></svg>", 16, 16)
+            }
+          }
           If(!selected_layer) {
             Text("{t.ge_pick_layer}", size: 15).weight(semibold)
-            If(narrow && !is_graph_workspace) { Button("{t.an_open_scene_workspace}", action: workspace_scene, tone: secondary, size: small) }
+            Wrap(item_spacing: 6, line_spacing: 4) {
+              Button("{t.canvas_add_text}", action: add_text_layer, tone: primary, size: small)
+              Button("{t.canvas_add_particles}", action: add_particle_layer, tone: secondary, size: small)
+              If(narrow && !is_graph_workspace) { Button("{t.an_open_scene_workspace}", action: workspace_scene, tone: secondary, size: small) }
+            }
           } else {
             If(selected_layer_locked) {
               Text("{t.locked_hint}", size: 15).weight(semibold)
@@ -122,6 +132,7 @@ component GraphEditorPanel() {
       }
     }
   }
+  .material(GlassCard)
 
   }
 }

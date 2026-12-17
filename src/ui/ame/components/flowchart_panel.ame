@@ -1,11 +1,14 @@
 component FlowchartPanel() {
   If(ui_locale != "") {
     Card(padding: 8, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) {
-      Surface(padding: 6, spacing: 4, radius: 6, border: false, background: "#12161f") {
+      Surface(padding: 6, spacing: 4, radius: 6, border: true, background: "#12161f") {
         HStack(spacing: 6, align_items: center) {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='6' height='6' rx='1.5'/><rect x='15' y='14' width='6' height='6' rx='1.5'/><path d='M9 7h4a2 2 0 0 1 2 2v5'/></svg>", 16, 16)
           Text("{t.dag_title}", size: 14).weight(semibold)
           Spacer
-          Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#0e1218") {
+          Button("+ Key&Grade", action: node_graph_preset_key_grade, tone: secondary, size: small)
+          Button("+ CineGlow", action: node_graph_preset_cinematic_glow, tone: secondary, size: small)
+          Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#0e1218") {
             Caption("{node_graph_status}")
           }
         }
@@ -96,5 +99,6 @@ component FlowchartPanel() {
         }
       }
     }
+    .material(GlassCard)
   }
 }
