@@ -95,13 +95,28 @@ component PropertiesContent() {
         }
       }
     } else {
-      Padding(10) {
-        VStack(spacing: 10) {
-          Text("{t.comp_overview}", size: 13).weight(semibold)
-          Caption("{fps_label} · {t.timecode_word} {current_time}")
-          Caption("{t.props_pick_layer_hint}")
-          Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#1b212c") { Spacer }.frame(height: 1)
-          Surface(padding: 8, spacing: 6, radius: 8, border: true, background: "#101520") {
+      Padding(8) {
+        VStack(spacing: 8) {
+          Card(padding: 10, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) {
+            VStack(spacing: 6) {
+              HStack(spacing: 6, align_items: center) {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#f28b3c'/></svg>", 6, 6)
+                Text("{t.comp_overview}", size: 13).weight(semibold)
+                Spacer
+              }
+              Surface(padding: 5, spacing: 0, radius: 6, border: true, background: "#0c1018") {
+                HStack(spacing: 6, align_items: center) {
+                  If(status_resolution != "") { Caption("{status_resolution}") }
+                  Caption("{fps_label}")
+                  Spacer
+                  Caption("{current_time}")
+                }
+              }
+              Caption("{t.props_pick_layer_hint}")
+            }
+          }
+          .material(GlassCard)
+          Card(padding: 10, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) {
             VStack(spacing: 6) {
               Text("{t.quick_add}", size: 12).weight(semibold)
               Wrap(item_spacing: 6, line_spacing: 6) {
@@ -113,6 +128,7 @@ component PropertiesContent() {
               }
             }
           }
+          .material(GlassCard)
         }
       }
     }

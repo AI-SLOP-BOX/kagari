@@ -25,29 +25,32 @@ component CompositionHeader() {
       }
     } else {
       HStack(spacing: 6, align_items: center) {
-        HStack(spacing: 2, align_items: center) {
-          Caption("{t.vp_comp}")
-          If(has_multiple_compositions) { IconButton("step_prev", action: composition_previous, tone: ghost, size: small).a11y_label("{t.tt_comp_prev}").tooltip("{t.tt_comp_prev}") }
-          If(has_multiple_compositions) { Caption("{composition_position}") }
-          If(has_multiple_compositions) { IconButton("step_next", action: composition_next, tone: ghost, size: small).a11y_label("{t.tt_comp_next}").tooltip("{t.tt_comp_next}") }
-          IconButton("add", action: composition_add, tone: ghost, size: small).a11y_label("{t.tt_comp_new}").tooltip("{t.tt_comp_new}")
-          IconButton("copy", action: composition_duplicate, tone: ghost, size: small).a11y_label("{t.tt_comp_duplicate}").tooltip("{t.tt_comp_duplicate}")
-          If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).a11y_label("{t.tt_comp_delete}").tooltip("{t.tt_comp_delete}") }
+        Surface(padding: 2, spacing: 0, radius: 7, border: true, background: "#10141d") {
+          HStack(spacing: 2, align_items: center) {
+            Padding(horizontal: 4, vertical: 0) { Caption("{t.vp_comp}") }
+            If(has_multiple_compositions) { IconButton("step_prev", action: composition_previous, tone: ghost, size: small).a11y_label("{t.tt_comp_prev}").tooltip("{t.tt_comp_prev}") }
+            If(has_multiple_compositions) { Caption("{composition_position}") }
+            If(has_multiple_compositions) { IconButton("step_next", action: composition_next, tone: ghost, size: small).a11y_label("{t.tt_comp_next}").tooltip("{t.tt_comp_next}") }
+            IconButton("add", action: composition_add, tone: ghost, size: small).a11y_label("{t.tt_comp_new}").tooltip("{t.tt_comp_new}")
+            IconButton("copy", action: composition_duplicate, tone: ghost, size: small).a11y_label("{t.tt_comp_duplicate}").tooltip("{t.tt_comp_duplicate}")
+            If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).a11y_label("{t.tt_comp_delete}").tooltip("{t.tt_comp_delete}") }
+          }
         }
         Spacer
-        HStack(spacing: 2, align_items: center) {
-          IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
-          MinWidth(60) { MaxWidth(60) { TextField(zoom, "100%", action: zoom_changed) } }
-          IconButton("add", action: composition_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
-          If(wide) { Button("50%", action: composition_zoom_50, tone: ghost, size: small).a11y_label("{t.tt_zoom_50}").tooltip("{t.tt_zoom_50}") }
-          IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
-          If(wide) { Button("200%", action: composition_zoom_200, tone: ghost, size: small).a11y_label("{t.tt_zoom_200}").tooltip("{t.tt_zoom_200}") }
+        Surface(padding: 2, spacing: 0, radius: 7, border: true, background: "#10141d") {
+          HStack(spacing: 2, align_items: center) {
+            IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+            MinWidth(60) { MaxWidth(60) { TextField(zoom, "100%", action: zoom_changed) } }
+            IconButton("add", action: composition_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+            If(wide) { Button("50%", action: composition_zoom_50, tone: ghost, size: small).a11y_label("{t.tt_zoom_50}").tooltip("{t.tt_zoom_50}") }
+            IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
+            If(wide) { Button("200%", action: composition_zoom_200, tone: ghost, size: small).a11y_label("{t.tt_zoom_200}").tooltip("{t.tt_zoom_200}") }
+          }
         }
-        Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#242a36") { Spacer }.frame(width: 1, height: 14)
         If(viewport_split_wipe_enabled) {
           Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_split_comparison_wipe}")
         } else {
-          Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_split_comparison_wipe}")
+          Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: secondary, size: small).tooltip("{t.tt_toggle_split_comparison_wipe}")
         }
       }
     }
