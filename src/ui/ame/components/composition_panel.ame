@@ -36,6 +36,14 @@ component CompositionHeader() {
             If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).a11y_label("{t.tt_comp_delete}").tooltip("{t.tt_comp_delete}") }
           }
         }
+        If(wide && status_resolution != "") {
+          Surface(padding: 4, spacing: 0, radius: 6, border: true, background: "#0b1418") {
+            HStack(spacing: 5, align_items: center) {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
+              Caption("LIVE · {status_resolution}")
+            }
+          }
+        }
         Spacer
         Surface(padding: 2, spacing: 0, radius: 7, border: true, background: "#10141d") {
           HStack(spacing: 2, align_items: center) {
@@ -244,7 +252,7 @@ component CompositionViewerPanel() {
         }
       } else {
         Grow(1) {
-          Surface(padding: 0, spacing: 0, radius: 10, border: true, background: "#07090d") {
+          Surface(padding: 0, spacing: 0, radius: 10, border: true, background: "#05060a") {
             ZStack {
               Grow(1) { Canvas("kagari.viewport") }
               If(!has_scene_layers) { CompositionEmptyState() }
@@ -254,7 +262,7 @@ component CompositionViewerPanel() {
       }
     }
     If(preview_worker_failed) { Caption("{t.preview_failed_hint}") }
-    Surface(padding: 4, spacing: 0, radius: 6, border: false, background: "#101319") {
+    Surface(padding: 4, spacing: 0, radius: 7, border: true, background: "#0c1018") {
       If(narrow) {
         Wrap(item_spacing: 4, line_spacing: 4) {
           Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#0b0e14") {
@@ -326,7 +334,8 @@ component CompositionEmptyState() {
           }
           MaxWidth(360) { Caption("{t.canvas_empty_hint}") }
           Wrap(item_spacing: 6, line_spacing: 6) {
-            Button("{t.canvas_add_text}", action: add_text_layer, tone: primary, size: small)
+            Button("{t.home_play_demo}", action: load_demo_vfx_scene, tone: primary, size: small)
+            Button("{t.canvas_add_text}", action: add_text_layer, tone: secondary, size: small)
             Button("{t.canvas_add_particles}", action: add_particle_layer, tone: secondary, size: small)
             Button("{t.canvas_add_shape}", action: add_shape_layer, tone: secondary, size: small)
             Button("{t.canvas_import_image}", action: import_image_layer, tone: secondary, size: small)
