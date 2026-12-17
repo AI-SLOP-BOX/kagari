@@ -3,7 +3,7 @@ component EffectPanel(show_guidance: Bool) {
   Padding(horizontal: 4, vertical: 0) {
     VStack(spacing: 3) {
         If(!(tiny_height && is_effects_workspace)) {
-        Surface(padding: 6, spacing: 0, radius: 4, border: true, background: "#14181f") {
+        Surface(padding: 6, spacing: 0, radius: 6, border: true, background: "#0e131c") {
           HStack(spacing: 4, align_items: center) {
             If(tutorial_step_1) {
               Svg("<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><circle cx='6' cy='6' r='5' fill='none' stroke='#ff8a2a' stroke-width='1.5'/><circle cx='6' cy='6' r='2.5' fill='#ff8a2a'/></svg>", 12, 12)
@@ -67,14 +67,18 @@ component EffectPanel(show_guidance: Bool) {
         }
         AppliedEffectControls()
         If(selected_layer && !effect_search_has_query) {
-          VStack(spacing: 2) {
-            Wrap(item_spacing: 4, line_spacing: 3) {
-              Button("{t.fx_bloom}", action: apply_soft_bloom_effect_stack, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("{t.fx_bloom_tip}")
-              Button("{t.fx_add_blur}", action: add_gaussian_blur, tone: ghost, size: small, disabled: selected_layer_locked)
-            }
-            Wrap(item_spacing: 4, line_spacing: 3) {
-              Button("{t.fx_copy_all_effects}", action: copy_selected_layer_effects, tone: ghost, size: small, disabled: !has_effect_items).tooltip("{t.fx_copy_effects_tip}")
-              Button("{t.fx_paste_all_effects}", action: paste_layer_effects, tone: ghost, size: small, disabled: !has_layer_effect_clipboard || selected_layer_locked).tooltip("{t.fx_paste_effects_tip}")
+          Surface(padding: 6, spacing: 4, radius: 6, border: true, background: "#0f141e") {
+            VStack(spacing: 4) {
+              Wrap(item_spacing: 4, line_spacing: 3) {
+                Button("{t.fx_bloom}", action: apply_soft_bloom_effect_stack, tone: primary, size: small, disabled: selected_layer_locked).tooltip("{t.fx_bloom_tip}")
+                Button("{t.cmd_fx_glowpro}", action: add_glow_pro, tone: secondary, size: small, disabled: selected_layer_locked)
+                Button("{t.fx_add_blur}", action: add_gaussian_blur, tone: secondary, size: small, disabled: selected_layer_locked)
+                Button("{t.cmd_fx_ca}", action: add_chromatic_aberration, tone: secondary, size: small, disabled: selected_layer_locked)
+              }
+              Wrap(item_spacing: 4, line_spacing: 3) {
+                Button("{t.fx_copy_all_effects}", action: copy_selected_layer_effects, tone: ghost, size: small, disabled: !has_effect_items).tooltip("{t.fx_copy_effects_tip}")
+                Button("{t.fx_paste_all_effects}", action: paste_layer_effects, tone: ghost, size: small, disabled: !has_layer_effect_clipboard || selected_layer_locked).tooltip("{t.fx_paste_effects_tip}")
+              }
             }
           }
         }

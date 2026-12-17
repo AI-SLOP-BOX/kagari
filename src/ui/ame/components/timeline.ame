@@ -39,14 +39,15 @@ component TimelineEmptyState() {
           Caption("{t.timeline_empty}")
         } else {
           Center {
-            Surface(padding: 8, spacing: 6, radius: 8, border: true, background: "#101520") {
+            Surface(padding: 8, spacing: 6, radius: 8, border: true, background: "#0f141e") {
               HStack(spacing: 8, align_items: center) {
                 Svg("<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'><path d='M8 2L14 8L8 14L2 8L8 2Z' stroke='#f97316' stroke-width='1.5' fill='#2a160c'/></svg>", 14, 14)
                 Caption("{t.timeline_empty}")
+                Button("{t.home_play_demo}", action: load_demo_vfx_scene, tone: primary, size: small)
                 Button("{t.canvas_add_text}", action: add_text_layer, tone: secondary, size: small)
                 Button("{t.canvas_add_particles}", action: add_particle_layer, tone: secondary, size: small)
               }
-            }
+            }.material(AccentBorder)
           }
         }
       }
