@@ -320,8 +320,8 @@ fn harness_resize_keeps_viewport_mapping_accurate_for_drag() {
             );
 
             let comp = harness.app().project_model.active_composition();
-            let start_x = after_mapping.0 + f64::from(comp.width) * 0.5 * after_mapping.2 + 30.0;
-            let start_y = after_mapping.1 + f64::from(comp.height) * 0.5 * after_mapping.3 + 30.0;
+            let start_x = after_mapping.0 + (f64::from(comp.width) * 0.5 + 600.0) * after_mapping.2;
+            let start_y = after_mapping.1 + f64::from(comp.height) * 0.5 * after_mapping.3;
             let initial_pos = comp.layers[0].transform.position.evaluate(0);
 
             assert!(harness
