@@ -131,8 +131,10 @@ component ProjectAssetPanel() {
         }
       }
     } else {
-      If(project_asset_search != "") { Caption("{t.no_assets_match}") } else {
-        If(project_assets_missing_only) { Caption("{t.no_missing_assets}") } else { If(asset_folder_has_parent) { Caption("{t.folder_empty}") } else { Caption("{t.no_project_assets}") } }
+      Surface(padding: 10, spacing: 0, radius: 8, border: true, background: "#0f131b") {
+        If(project_asset_search != "") { Caption("{t.no_assets_match}") } else {
+          If(project_assets_missing_only) { Caption("{t.no_missing_assets}") } else { If(asset_folder_has_parent) { Caption("{t.folder_empty}") } else { Caption("{t.no_project_assets}") } }
+        }
       }
     }
   } }
