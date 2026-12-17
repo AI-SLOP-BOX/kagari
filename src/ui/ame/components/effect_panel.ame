@@ -71,9 +71,7 @@ component EffectPanel(show_guidance: Bool) {
             VStack(spacing: 4) {
               Wrap(item_spacing: 4, line_spacing: 3) {
                 Button("{t.fx_bloom}", action: apply_soft_bloom_effect_stack, tone: primary, size: small, disabled: selected_layer_locked).tooltip("{t.fx_bloom_tip}")
-                Button("{t.cmd_fx_glowpro}", action: add_glow_pro, tone: secondary, size: small, disabled: selected_layer_locked)
                 Button("{t.fx_add_blur}", action: add_gaussian_blur, tone: secondary, size: small, disabled: selected_layer_locked)
-                Button("{t.cmd_fx_ca}", action: add_chromatic_aberration, tone: secondary, size: small, disabled: selected_layer_locked)
               }
               Wrap(item_spacing: 4, line_spacing: 3) {
                 Button("{t.fx_copy_all_effects}", action: copy_selected_layer_effects, tone: ghost, size: small, disabled: !has_effect_items).tooltip("{t.fx_copy_effects_tip}")
