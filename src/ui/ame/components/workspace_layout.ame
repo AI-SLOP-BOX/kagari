@@ -27,8 +27,8 @@ component DefaultLeftDock() {
         If(dock_left_is_assets) {
           Grow(1) { ScrollView(760) { ProjectAssetBrowser() } }
         } else {
-          ScrollView(230) { ProjectPanel() }
-          Grow(1) { ScrollView(440) { ProjectAssetBrowser() } }
+          ScrollView(210) { ProjectPanel() }
+          Grow(1) { ScrollView(380) { ProjectAssetBrowser() } }
         }
       }
     }
@@ -153,16 +153,20 @@ component DockSpaceWorkspace() {
 
 component ResponsiveWorkScroll() {
     If(home_scroll_tier == "tiny") {
-      ScrollView(280) { VStack(spacing: 0) { CompactWorkContent() } }
+      If(workspace_picker_open) {
+        ScrollView(110) { VStack(spacing: 0) { CompactWorkContent() } }
+      } else {
+        ScrollView(272) { VStack(spacing: 0) { CompactWorkContent() } }
+      }
     } else {
       If(home_scroll_tier == "short") {
-        ScrollView(420) { VStack(spacing: 0) { CompactWorkContent() } }
+        ScrollView(340) { VStack(spacing: 0) { CompactWorkContent() } }
       } else {
         If(home_scroll_tier == "medium") {
-          ScrollView(600) { VStack(spacing: 0) { CompactWorkContent() } }
+          ScrollView(560) { VStack(spacing: 0) { CompactWorkContent() } }
         } else {
           If(home_scroll_tier == "tall") {
-            ScrollView(680) { VStack(spacing: 0) { CompactWorkContent() } }
+            ScrollView(660) { VStack(spacing: 0) { CompactWorkContent() } }
           } else {
             ScrollView(760) { VStack(spacing: 0) { CompactWorkContent() } }
           }
@@ -312,12 +316,14 @@ component WorkAreaWide() {
     }
   }
   If(is_color_workspace) {
-    SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
-      SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
-        CompositionPreview()
-        ScrollView(260) { FlowchartPanel() }
+    Grow(1) {
+      SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
+        SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
+          CompositionPreview()
+          Grow(1) { ScrollView(160) { FlowchartPanel() } }
+        }
+        Grow(1) { ScrollView(160) { ColorWorkspacePanel() } }
       }
-      ScrollView(380) { ColorWorkspacePanel() }
     }
   }
   If(is_layer_style_workspace) {
@@ -374,8 +380,8 @@ component WorkAreaWide() {
   If(is_timeline_workspace) {
     SplitPane(Horizontal, workspace_left_ratio, action: workspace_left_resized) {
       VStack(spacing: 5) {
-        ScrollView(540) { ProjectPanel() }.relative_frame(height: 0.563, min_height: 100, max_height: 540)
-        ScrollView(420) { ProjectAssetBrowser() }.relative_frame(height: 0.437, min_height: 100, max_height: 420)
+        ScrollView(440) { ProjectPanel() }.relative_frame(height: 0.563, min_height: 100, max_height: 440)
+        ScrollView(340) { ProjectAssetBrowser() }.relative_frame(height: 0.437, min_height: 100, max_height: 340)
       }
       SplitPane(Horizontal, workspace_center_ratio, action: workspace_center_resized) {
         SplitPane(Vertical, workspace_vertical_ratio, action: workspace_vertical_resized) {
@@ -471,7 +477,7 @@ component WorkAreaWide() {
           CompositionPreview().opacity(spotlight_center_top_opacity)
           ScrollView(450) { TimelinePanel() }.opacity(spotlight_bottom_opacity)
         }
-        ScrollView(820) {
+        ScrollView(620) {
           VStack(spacing: 5) {
             EffectPanel(show_guidance: true)
             Accordion("{t.dock_prop}") { PropertiesContent() }

@@ -161,7 +161,7 @@ component ToolBar() {
               Button("Esc", action: toggle_workspace_picker, tone: secondary, size: small)
             }
             If(narrow) {
-              ScrollView(120) { WorkspacePickerChoices() }.frame(height: 120)
+              ScrollView(100) { WorkspacePickerChoices() }.frame(height: 100)
             } else {
               WorkspacePickerChoices()
             }

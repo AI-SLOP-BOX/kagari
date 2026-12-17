@@ -147,20 +147,16 @@ component TextAnimatorProperties() {
       If(text_animator_enabled) {
         Wrap(item_spacing: 5, line_spacing: 3) {
           Caption("{t.selection_lbl}")
-          If(selected_layer_locked) {
-            Caption("{text_animator_shape_label}")
-          } else {
-            Select(text_animator_shape_label, action: select_text_animator_shape) {
-              Option("Square", "Square")
-              Option("Ramp Up", "Ramp Up")
-              Option("Ramp Down", "Ramp Down")
-              Option("Triangle", "Triangle")
-              Option("Round", "Round")
-              Option("Smooth", "Smooth")
-              Option("Wobble", "Wobble")
-              Option("Random", "Random")
-              Option("Expression", "Expression")
-            }
+          Select(text_animator_shape_label, action: select_text_animator_shape, disabled: selected_layer_locked) {
+            Option("Square", "Square")
+            Option("Ramp Up", "Ramp Up")
+            Option("Ramp Down", "Ramp Down")
+            Option("Triangle", "Triangle")
+            Option("Round", "Round")
+            Option("Smooth", "Smooth")
+            Option("Wobble", "Wobble")
+            Option("Random", "Random")
+            Option("Expression", "Expression")
           }
           If(text_animator_random_order) { Button("{t.random_order}", action: toggle_text_animator_random_order, tone: primary, size: small, disabled: selected_layer_locked) } else { Button("{t.char_order}", action: toggle_text_animator_random_order, tone: ghost, size: small, disabled: selected_layer_locked) }
         }
@@ -256,15 +252,11 @@ component LayerProxyProperties() {
     If(selected_is_image || selected_is_video) {
       Wrap(item_spacing: 5, line_spacing: 3) {
         Caption("{t.next_render}")
-        If(selected_layer_locked) {
-          Caption("{layer_proxy_resolution_label}")
-        } else {
-          Select(layer_proxy_resolution_label, action: select_layer_proxy_resolution) {
-            Option("Full", "Full")
-            Option("1/2", "1/2")
-            Option("1/4", "1/4")
-            Option("1/8", "1/8")
-          }
+        Select(layer_proxy_resolution_label, action: select_layer_proxy_resolution, disabled: selected_layer_locked) {
+          Option("Full", "Full")
+          Option("1/2", "1/2")
+          Option("1/4", "1/4")
+          Option("1/8", "1/8")
         }
         If(layer_proxy_enabled) { Button("{t.proxy_applied}", action: toggle_layer_proxy, tone: primary, size: small, disabled: selected_layer_locked || !layer_proxy_has_file) } else { Button("{t.apply_proxy}", action: toggle_layer_proxy, tone: ghost, size: small, disabled: selected_layer_locked || !layer_proxy_has_file) }
       }

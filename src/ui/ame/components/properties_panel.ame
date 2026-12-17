@@ -154,7 +154,7 @@ component PropertiesPanel() {
   If(compact) {
     ScrollView(430) { PropertiesContent() }
   } else {
-    ScrollView(820) { PropertiesContent() }
+    ScrollView(620) { PropertiesContent() }
   }
 }
 

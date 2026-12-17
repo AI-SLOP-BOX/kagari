@@ -7,7 +7,7 @@ component ExportCards() {
         If(!previous_render_running && !narrow && status_resolution != "") {
           Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#162436") { Caption("{status_resolution} · {fps_label}") }
         }
-        If(render_running) { Caption("{t.export_format_label}: {video_export_codec}") } else { Select(video_export_codec, action: select_video_export_codec) { Option("H.264 · MP4", "H.264 · MP4") Option("H.265 · MP4", "H.265 · MP4") Option("H.265 10-bit · MP4", "H.265 10-bit · MP4") Option("ProRes 422 · MOV", "ProRes 422 · MOV") Option("ProRes 4444 · MOV", "ProRes 4444 · MOV") } }
+        Select(video_export_codec, action: select_video_export_codec, disabled: render_running) { Option("H.264 · MP4", "H.264 · MP4") Option("H.265 · MP4", "H.265 · MP4") Option("H.265 10-bit · MP4", "H.265 10-bit · MP4") Option("ProRes 422 · MOV", "ProRes 422 · MOV") Option("ProRes 4444 · MOV", "ProRes 4444 · MOV") }
       }
       If(!previous_render_running && narrow && status_resolution != "") {
         If(fps_label != "") { Caption("{status_resolution} · {fps_label}") } else { Caption("{status_resolution}") }
@@ -170,7 +170,7 @@ component ExportCards() {
 
 component ExportPanel() {
   If(ui_locale != "") {
-    If(home_scroll_tier == "tiny") { ScrollView(340) { ExportScrollContent() } } else {
+    If(home_scroll_tier == "tiny") { ScrollView(360) { ExportScrollContent() } } else {
     If(home_scroll_tier == "short") { ScrollView(480) { ExportScrollContent() } } else {
       If(home_scroll_tier == "medium") { ScrollView(640) { ExportScrollContent() } } else {
         If(home_scroll_tier == "tall") { ScrollView(760) { ExportScrollContent() } } else {
