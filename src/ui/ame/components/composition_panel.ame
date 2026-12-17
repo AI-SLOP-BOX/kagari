@@ -334,7 +334,7 @@ component CompositionEmptyState() {
           }
           MaxWidth(360) { Caption("{t.canvas_empty_hint}") }
           Wrap(item_spacing: 6, line_spacing: 6) {
-            Button("{t.home_play_demo}", action: load_demo_vfx_scene, tone: primary, size: small)
+            Button("{t.home_sc_nodes_btn}", action: load_demo_vfx_scene, tone: primary, size: small)
             Button("{t.canvas_add_text}", action: add_text_layer, tone: secondary, size: small)
             Button("{t.canvas_add_particles}", action: add_particle_layer, tone: secondary, size: small)
             Button("{t.canvas_add_shape}", action: add_shape_layer, tone: secondary, size: small)

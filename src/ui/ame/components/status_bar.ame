@@ -71,15 +71,35 @@ component StatusBar() {
               If(asset_status_notice) { MaxWidth(420) { Caption("{asset_status_display}") } }
             }
           } else {
-            HStack(spacing: 8) {
-              Text("Kagari", size: 12).weight(semibold)
+            HStack(spacing: 8, align_items: center) {
+              HStack(spacing: 5, align_items: center) {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 8 8'><circle cx='4' cy='4' r='3.5' fill='#38bdf8'/></svg>", 7, 7)
+                Text("Kagari", size: 12).weight(semibold)
+              }
+              Surface(padding: 3, spacing: 0, radius: 5, border: false, background: "#121722") {
+                SelectedToolLabel()
+              }
+              If(gpu_enabled) {
+                Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#0e201b") {
+                  HStack(spacing: 4, align_items: center) {
+                    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
+                    Caption("GPU")
+                  }
+                }.tooltip("{preview_badge}")
+              } else {
+                Caption("{preview_badge}")
+              }
               If(status_resolution != "") { Caption("{status_resolution}") }
               If(status_resolution != "" && status_frame != "") { Caption("·") }
               If(status_frame != "") { Caption("{status_frame}") }
-              If(status_resolution != "" || status_frame != "") { Caption("·") }
-              Caption("{preview_badge}")
-              If(asset_status_notice) { MaxWidth(420) { Caption("{asset_status_display}") } }
+              If(selected_layer) {
+                Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#1b202b") {
+                  Caption("{layer_name}")
+                }
+              }
+              If(asset_status_notice) { MaxWidth(340) { Caption("{asset_status_display}") } }
               Spacer
+              Canvas("kagari.vu_meter").frame(width: 72, height: 14)
               Caption("{save_status}")
             }
           }
