@@ -174,13 +174,13 @@ component ToolBar() {
 component WorkspaceTabsPrimary() {
   If(ui_locale != "") {
   Wrap(item_spacing: 2, line_spacing: 2) {
-    If(is_default_workspace) { Button("{t.ws_default}", action: workspace_default, tone: primary, size: small) } else { Button("{t.ws_default}", action: workspace_default, tone: ghost, size: small) }
-    If(is_timeline_workspace) { Button("{t.ws_timeline}", action: workspace_timeline, tone: primary, size: small) } else { Button("{t.ws_timeline}", action: workspace_timeline, tone: ghost, size: small) }
-    If(is_graph_workspace) { Button("{t.ws_graph}", action: workspace_graph, tone: primary, size: small) } else { Button("{t.ws_graph}", action: workspace_graph, tone: ghost, size: small) }
-    If(is_effects_workspace) { Button("{t.ws_effects}", action: workspace_effects, tone: primary, size: small) } else { Button("{t.ws_effects}", action: workspace_effects, tone: ghost, size: small) }
-    If(is_color_workspace) { Button("{t.ws_color}", action: workspace_color, tone: primary, size: small) } else { Button("{t.ws_color}", action: workspace_color, tone: ghost, size: small) }
-    If(is_audio_workspace) { Button("{t.ws_audio}", action: workspace_audio, tone: primary, size: small) } else { Button("{t.ws_audio}", action: workspace_audio, tone: ghost, size: small) }
-    If(is_dock_workspace) { Button("{t.ws_dock}", action: workspace_dock, tone: primary, size: small).tooltip("{t.tt_free_dockspace_drag_float_panels}") } else { Button("{t.ws_dock}", action: workspace_dock, tone: ghost, size: small).tooltip("{t.tt_free_dockspace_drag_float_panels}") }
+    EmberTab(active: is_default_workspace) { Button("{t.ws_default}", action: workspace_default, tone: ghost, size: small) }
+    EmberTab(active: is_timeline_workspace) { Button("{t.ws_timeline}", action: workspace_timeline, tone: ghost, size: small) }
+    EmberTab(active: is_graph_workspace) { Button("{t.ws_graph}", action: workspace_graph, tone: ghost, size: small) }
+    EmberTab(active: is_effects_workspace) { Button("{t.ws_effects}", action: workspace_effects, tone: ghost, size: small) }
+    EmberTab(active: is_color_workspace) { Button("{t.ws_color}", action: workspace_color, tone: ghost, size: small) }
+    EmberTab(active: is_audio_workspace) { Button("{t.ws_audio}", action: workspace_audio, tone: ghost, size: small) }
+    EmberTab(active: is_dock_workspace) { Button("{t.ws_dock}", action: workspace_dock, tone: ghost, size: small).tooltip("{t.tt_free_dockspace_drag_float_panels}") }
     If(is_scene_workspace) { Button("{t.dock_scene} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
     If(is_composition_workspace) { Button("{t.dock_composition} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
     If(is_animation_workspace) { Button("{t.filter_animation} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
