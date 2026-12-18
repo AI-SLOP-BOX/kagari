@@ -30,15 +30,22 @@ fn studio_textfield_japanese_ime_preedit_commit_backspace_roundtrip() {
             )
             .expect("UiTestHarness should build for KagariStudio");
 
-            let found = harness
-                .type_text_in_field("テキストを入力", "a")
-                .unwrap_or(false);
             assert!(
-                found,
-                "should find and focus text_content TextArea (id={:?}, is_text={:?}, content_tab={:?})",
-                harness.find_text_field("テキストを入力"),
+                harness.find_text_field("テキストを入力").is_some(),
+                "should find text_content TextArea (is_text={:?}, content_tab={:?})",
                 harness.state_json("selected_is_text"),
                 harness.state_json("properties_section_content"),
+            );
+            let _ = harness.type_text_in_field("テキストを入力", "");
+            assert!(
+                harness
+                    .press_key("Named(End)", KeyModifiers::default())
+                    .unwrap_or(false),
+                "End should move caret to the end of pre-existing text"
+            );
+            assert!(
+                harness.ime_commit("a").unwrap_or(false),
+                "TextArea should accept initial ASCII input at caret end"
             );
 
             assert!(
