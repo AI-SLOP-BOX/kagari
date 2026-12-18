@@ -14,11 +14,11 @@ component DocumentsPanel() {
               }
             }
             Grow(1) {
-                            If(home_scroll_tier == "tiny") { ScrollView(320) { DocumentsScrollContent() } } else {
-                If(home_scroll_tier == "short") { ScrollView(420) { DocumentsScrollContent() } } else {
-                  If(home_scroll_tier == "medium") { ScrollView(600) { DocumentsScrollContent() } } else {
-                    If(home_scroll_tier == "tall") { ScrollView(760) { DocumentsScrollContent() } } else {
-                      ScrollView(880) { DocumentsScrollContent() }
+              If(home_scroll_tier == "tiny") { ScrollView(380) { DocumentsScrollContent() } } else {
+                If(home_scroll_tier == "short") { ScrollView(560) { DocumentsScrollContent() } } else {
+                  If(home_scroll_tier == "medium") { ScrollView(720) { DocumentsScrollContent() } } else {
+                    If(home_scroll_tier == "tall") { ScrollView(860) { DocumentsScrollContent() } } else {
+                      ScrollView(960) { DocumentsScrollContent() }
                     }
                   }
                 }
@@ -47,11 +47,11 @@ component DocsDetailPanel() {
               }
             }
             Grow(1) {
-                            If(home_scroll_tier == "tiny") { ScrollView(320) { DocsDetailScrollContent() } } else {
-                If(home_scroll_tier == "short") { ScrollView(420) { DocsDetailScrollContent() } } else {
-                  If(home_scroll_tier == "medium") { ScrollView(600) { DocsDetailScrollContent() } } else {
-                    If(home_scroll_tier == "tall") { ScrollView(760) { DocsDetailScrollContent() } } else {
-                      ScrollView(880) { DocsDetailScrollContent() }
+              If(home_scroll_tier == "tiny") { ScrollView(380) { DocsDetailScrollContent() } } else {
+                If(home_scroll_tier == "short") { ScrollView(560) { DocsDetailScrollContent() } } else {
+                  If(home_scroll_tier == "medium") { ScrollView(720) { DocsDetailScrollContent() } } else {
+                    If(home_scroll_tier == "tall") { ScrollView(860) { DocsDetailScrollContent() } } else {
+                      ScrollView(960) { DocsDetailScrollContent() }
                     }
                   }
                 }

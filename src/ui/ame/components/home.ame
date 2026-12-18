@@ -377,15 +377,15 @@ component HomeMainColumn() {
             ScrollView(360) { HomeScrollContent() }
           } else {
             If(home_scroll_tier == "short") {
-              ScrollView(400) { HomeScrollContent() }
+              ScrollView(490) { HomeScrollContent() }
             } else {
               If(home_scroll_tier == "medium") {
-                ScrollView(600) { HomeScrollContent() }
+                ScrollView(590) { HomeScrollContent() }
               } else {
                 If(home_scroll_tier == "tall") {
-                  ScrollView(760) { HomeScrollContent() }
+                  ScrollView(750) { HomeScrollContent() }
                 } else {
-                  ScrollView(840) { HomeScrollContent() }
+                  ScrollView(880) { HomeScrollContent() }
                 }
               }
             }
@@ -407,23 +407,18 @@ component HomeScrollContent() {
           HomeHeader()
           RecentCardsGrid()
         } else {
-          If(home_scroll_tier == "short") {
+          If(narrow) {
             HomeHeader()
-            RecentCardsGrid()
+            HomeShowreelHero()
           } else {
-            If(narrow) {
-              HomeHeader()
-              HomeShowreelHero()
-            } else {
-              HomeShowreelHero()
-              HomeHeader()
-            }
-            RecentCardsGrid()
-            QuickStartTemplates()
-            HomeShowcaseSection()
+            HomeShowreelHero()
+            HomeHeader()
           }
+          RecentCardsGrid()
+          QuickStartTemplates()
+          HomeShowcaseSection()
         }
-        Spacer.frame(height: 56)
+        Spacer.frame(height: 40)
       }
     }
   }

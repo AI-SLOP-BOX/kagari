@@ -10,11 +10,9 @@ component SettingsGeneralPage() {
         Switch("{t.settings_gen_show_home}", show_home_on_startup, action: setting_home_changed)
       }
       If(!show_home_on_startup) {
-        HStack(spacing: 8, align_items: center) {
+        Wrap(item_spacing: 12, line_spacing: 4) {
           Text("{t.resume_lbl}", size: 13).frame(width: 170)
-          HStack(spacing: 8) {
-            Switch("{t.open_last_project}", restore_previous_state, action: setting_restore_changed)
-          }.grow(1).a11y_label("{t.resume_lbl}")
+          Switch("{t.open_last_project}", restore_previous_state, action: setting_restore_changed).a11y_label("{t.resume_lbl}")
         }
       }
       Wrap(item_spacing: 12, line_spacing: 4) {
