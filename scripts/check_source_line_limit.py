@@ -6,7 +6,7 @@ from pathlib import Path
 
 LIMIT = 800
 EXTENSIONS = {".rs", ".ame", ".wgsl", ".py", ".sh"}
-SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", "target", "vendor"}
+SKIP_DIRS = {".git", ".agents", ".venv", "__pycache__", "node_modules", "target", "vendor"}
 
 
 def main() -> int:
