@@ -31,9 +31,9 @@ fn particle_trail_max_8_no_out_of_bounds() {
             p.trail_len
         );
         // All trail entries within the used range should be finite
-        for i in 0..p.trail_len as usize {
+        for (i, point) in p.trail.iter().enumerate().take(p.trail_len as usize) {
             assert!(
-                p.trail[i].0.is_finite() && p.trail[i].1.is_finite(),
+                point.0.is_finite() && point.1.is_finite(),
                 "non-finite trail value at index {}",
                 i
             );
