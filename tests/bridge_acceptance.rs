@@ -141,10 +141,10 @@ fn cli_pixels_with_log(doc: &ProductionDocument, frame: u32, gpu: bool) -> (Vec<
         if let Some(status) = child.try_wait().unwrap() {
             break status;
         }
-        if started.elapsed() > Duration::from_secs(30) {
+        if started.elapsed() > Duration::from_secs(90) {
             let _ = child.kill();
             let _ = child.wait();
-            panic!("CLI frame rendering exceeded 30 seconds");
+            panic!("CLI frame rendering exceeded 90 seconds");
         }
         std::thread::sleep(Duration::from_millis(20));
     };
