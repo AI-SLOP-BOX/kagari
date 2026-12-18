@@ -205,7 +205,12 @@ pub fn stabilize_markerless_pose3d_track(
     for frame_index in 0..pose.frames.len() {
         let start = frame_index.saturating_sub(radius);
         let end = (frame_index + radius + 1).min(pose.frames.len());
-        for joint in 0..count {
+        for (joint, target) in pose.frames[frame_index]
+            .joints
+            .iter_mut()
+            .enumerate()
+            .take(count)
+        {
             let values = (start..end)
                 .filter_map(|index| {
                     let point = *original[index].get(joint)?;
@@ -220,8 +225,8 @@ pub fn stabilize_markerless_pose3d_track(
                 values.iter().map(|point| point[1]).sum::<f32>() / values.len() as f32,
                 values.iter().map(|point| point[2]).sum::<f32>() / values.len() as f32,
             ];
-            if pose.frames[frame_index].joints[joint] != smoothed {
-                pose.frames[frame_index].joints[joint] = smoothed;
+            if *target != smoothed {
+                *target = smoothed;
                 changed += 1;
             }
         }

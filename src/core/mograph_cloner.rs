@@ -154,8 +154,8 @@ pub fn evaluate_cloner(mode: &ClonerMode, effectors: &[Effector]) -> Vec<CloneIn
                     }
                     let r_scl = signed_hash(seed, idx as u64, 6);
                     let s_factor = (1.0 + scale_amp * r_scl * w).max(0.01);
-                    for c in 0..3 {
-                        clone.scale[c] *= s_factor;
+                    for scale in &mut clone.scale {
+                        *scale *= s_factor;
                     }
                 }
                 Effector::Step {
