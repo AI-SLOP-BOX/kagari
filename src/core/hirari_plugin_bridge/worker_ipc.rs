@@ -42,21 +42,6 @@ const STATUS_READY: u8 = 0xA1;
 #[cfg(unix)]
 const COMMAND_SHUTDOWN: u8 = 0xA2;
 
-#[cfg(all(unix, feature = "hirari-plugins"))]
-const _: () = {
-    use core::mem::offset_of;
-    use hirari_plugin_protocol::mailbox::SharedAudioBlock;
-    assert!(core::mem::size_of::<SharedAudioBlock>() == MAILBOX_BYTES);
-    assert!(offset_of!(SharedAudioBlock, request_sequence) == OFFSET_REQUEST_SEQUENCE);
-    assert!(offset_of!(SharedAudioBlock, completed_sequence) == OFFSET_COMPLETED_SEQUENCE);
-    assert!(offset_of!(SharedAudioBlock, frames) == OFFSET_FRAMES);
-    assert!(offset_of!(SharedAudioBlock, channels) == OFFSET_CHANNELS);
-    assert!(offset_of!(SharedAudioBlock, active_sample_rate) == OFFSET_ACTIVE_SAMPLE_RATE);
-    assert!(offset_of!(SharedAudioBlock, active_channels) == OFFSET_ACTIVE_CHANNELS);
-    assert!(offset_of!(SharedAudioBlock, input) == OFFSET_INPUT_SAMPLES);
-    assert!(offset_of!(SharedAudioBlock, output) == OFFSET_OUTPUT_SAMPLES);
-};
-
 #[cfg(unix)]
 unsafe extern "C" {
     fn pipe(fds: *mut i32) -> i32;

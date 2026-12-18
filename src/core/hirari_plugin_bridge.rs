@@ -72,11 +72,6 @@ pub fn validate_plugin_state(data: &[u8], version: u32, expected_checksum: u64) 
     }
 }
 
-#[cfg(feature = "hirari-plugins")]
-pub fn protocol_ring_storage_bytes() -> usize {
-    hirari_plugin_protocol::RING_STORAGE_BYTES
-}
-
 /// Locates Hirari's isolated plugin host worker binary (`hirari-plugin-host-worker`) if built or in PATH.
 pub fn find_hirari_worker_binary() -> Option<PathBuf> {
     if let Ok(explicit) = std::env::var("HIRARI_PLUGIN_WORKER") {
