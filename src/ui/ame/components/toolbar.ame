@@ -1,0 +1,243 @@
+component PuppetPinToolButton(active: Bool) {
+  HitArea("tool_puppet", action: tool_puppet) {
+    If(active) {
+      ZStack {
+        Svg("<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'><rect width='26' height='26' rx='6' fill='#f28b3c'/></svg>", 26, 26)
+        Center {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#111419' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 17v5'/><path d='M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'/></svg>", 15, 15)
+        }
+      }
+    } else {
+      ZStack {
+        Svg("<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'><rect width='26' height='26' rx='6' fill='transparent'/></svg>", 26, 26)
+        Center {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#c8d0dc' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12 17v5'/><path d='M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'/></svg>", 15, 15)
+        }
+      }
+    }
+  }.a11y_label("{t.tt_tool_puppet}").tooltip("{t.tt_tool_puppet}")
+}
+
+component ToolBar() {
+    Surface(padding: 4, spacing: 3, radius: 0, border: false, background: "#090b10") {
+      VStack(spacing: 4) {
+        If(narrow) {
+          VStack(spacing: 4) {
+            Wrap(item_spacing: 2, line_spacing: 4) {
+              If(selected_tool == "Selection") { IconButton("cursor", action: tool_select, tone: primary, size: regular).a11y_label("{t.tt_tool_select}").tooltip("{t.tt_tool_select}") } else { IconButton("cursor", action: tool_select, tone: ghost, size: regular).a11y_label("{t.tt_tool_select}").tooltip("{t.tt_tool_select}") }
+              If(selected_tool == "Hand") { IconButton("hand", action: tool_hand, tone: primary, size: regular).a11y_label("{t.tt_tool_hand}").tooltip("{t.tt_tool_hand}") } else { IconButton("hand", action: tool_hand, tone: ghost, size: regular).a11y_label("{t.tt_tool_hand}").tooltip("{t.tt_tool_hand}") }
+              If(selected_tool == "Zoom") { IconButton("zoom_in", action: tool_zoom, tone: primary, size: regular).a11y_label("{t.tt_tool_zoom}").tooltip("{t.tt_tool_zoom}") } else { IconButton("zoom_in", action: tool_zoom, tone: ghost, size: regular).a11y_label("{t.tt_tool_zoom}").tooltip("{t.tt_tool_zoom}") }
+              If(selected_tool == "Text") { IconButton("type", action: tool_text, tone: primary, size: regular).a11y_label("{t.tt_tool_text}").tooltip("{t.tt_tool_text}") } else { IconButton("type", action: tool_text, tone: ghost, size: regular).a11y_label("{t.tt_tool_text}").tooltip("{t.tt_tool_text}") }
+              If(selected_tool == "Shape") { IconButton("shape", action: tool_shape, tone: primary, size: regular).a11y_label("{t.tt_tool_shape}").tooltip("{t.tt_tool_shape}") } else { IconButton("shape", action: tool_shape, tone: ghost, size: regular).a11y_label("{t.tt_tool_shape}").tooltip("{t.tt_tool_shape}") }
+              If(selected_tool == "Pen") { IconButton("edit", action: tool_pen, tone: primary, size: regular).a11y_label("{t.tt_tool_pen}").tooltip("{t.tt_tool_pen}") } else { IconButton("edit", action: tool_pen, tone: ghost, size: regular).a11y_label("{t.tt_tool_pen}").tooltip("{t.tt_tool_pen}") }
+              If(selected_tool_roto) { IconButton("brush", action: tool_roto, tone: primary, size: regular).a11y_label("{t.tt_tool_roto}").tooltip("{t.tt_tool_roto}") } else { IconButton("brush", action: tool_roto, tone: ghost, size: regular).a11y_label("{t.tt_tool_roto}").tooltip("{t.tt_tool_roto}") }
+              PuppetPinToolButton(active: selected_tool == "Puppet")
+              IconButton("undo", action: undo_project, tone: ghost, size: small, disabled: !can_undo).a11y_label("{t.tt_undo}").tooltip("{t.tt_undo} ({shortcut_undo})")
+              IconButton("redo", action: redo_project, tone: ghost, size: small, disabled: !can_redo).a11y_label("{t.tt_redo}").tooltip("{t.tt_redo} ({shortcut_redo})")
+              IconButton("effect", action: add_adjustment_layer, tone: ghost, size: small).a11y_label("{t.tt_add_adjustment}").tooltip("{t.tt_add_adjustment}")
+              IconButton("particle", action: add_particle_layer, tone: ghost, size: small).a11y_label("{t.tt_add_particle}").tooltip("{t.tt_add_particle}")
+              If(roto_analysis_busy) { Button("{t.roto_cancel}", action: roto_cancel, tone: ghost, size: regular) }
+            }
+            WorkspaceTabsPrimary()
+          }
+        } else {
+          If(wide) {
+            HStack(spacing: 4, align_items: center) {
+              HitArea("ホーム", action: go_home) {
+                BrandMark22()
+              }
+              If(editor_page) {
+                Surface(padding: 4, spacing: 0, radius: 6, border: true, background: "#10141d") {
+                  HStack(spacing: 6, align_items: center) {
+                    If(project_is_dirty) {
+                      Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#f59e0b'/></svg>", 6, 6)
+                    } else {
+                      Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
+                    }
+                    MaxWidth(164) { Caption("{project_name}").tooltip("{project_name}") }
+                  }
+                }
+              }
+              Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
+                HStack(spacing: 2, align_items: center) {
+                  If(selected_tool == "Selection") { IconButton("cursor", action: tool_select, tone: primary, size: small).a11y_label("{t.tt_tool_select}").tooltip("{t.tt_tool_select}") } else { IconButton("cursor", action: tool_select, tone: ghost, size: small).a11y_label("{t.tt_tool_select}").tooltip("{t.tt_tool_select}") }
+                  If(selected_tool == "Hand") { IconButton("hand", action: tool_hand, tone: primary, size: small).a11y_label("{t.tt_tool_hand}").tooltip("{t.tt_tool_hand}") } else { IconButton("hand", action: tool_hand, tone: ghost, size: small).a11y_label("{t.tt_tool_hand}").tooltip("{t.tt_tool_hand}") }
+                  If(selected_tool == "Zoom") { IconButton("zoom_in", action: tool_zoom, tone: primary, size: small).a11y_label("{t.tt_tool_zoom}").tooltip("{t.tt_tool_zoom}") } else { IconButton("zoom_in", action: tool_zoom, tone: ghost, size: small).a11y_label("{t.tt_tool_zoom}").tooltip("{t.tt_tool_zoom}") }
+                  If(selected_tool == "Text") { IconButton("type", action: tool_text, tone: primary, size: small).a11y_label("{t.tt_tool_text}").tooltip("{t.tt_tool_text}") } else { IconButton("type", action: tool_text, tone: ghost, size: small).a11y_label("{t.tt_tool_text}").tooltip("{t.tt_tool_text}") }
+                  If(selected_tool == "Shape") { IconButton("shape", action: tool_shape, tone: primary, size: small).a11y_label("{t.tt_tool_shape}").tooltip("{t.tt_tool_shape}") } else { IconButton("shape", action: tool_shape, tone: ghost, size: small).a11y_label("{t.tt_tool_shape}").tooltip("{t.tt_tool_shape}") }
+                  If(selected_tool == "Pen") { IconButton("edit", action: tool_pen, tone: primary, size: small).a11y_label("{t.tt_tool_pen}").tooltip("{t.tt_tool_pen}") } else { IconButton("edit", action: tool_pen, tone: ghost, size: small).a11y_label("{t.tt_tool_pen}").tooltip("{t.tt_tool_pen}") }
+                  If(selected_tool_roto) { IconButton("brush", action: tool_roto, tone: primary, size: small).a11y_label("{t.tt_tool_roto}").tooltip("{t.tt_tool_roto}") } else { IconButton("brush", action: tool_roto, tone: ghost, size: small).a11y_label("{t.tt_tool_roto}").tooltip("{t.tt_tool_roto}") }
+                  PuppetPinToolButton(active: selected_tool == "Puppet")
+                }
+              }
+              Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 16)
+              Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
+                HStack(spacing: 2, align_items: center) {
+                  IconButton("undo", action: undo_project, tone: ghost, size: small, disabled: !can_undo).a11y_label("{t.tt_undo}").tooltip("{t.tt_undo} ({shortcut_undo})")
+                  IconButton("redo", action: redo_project, tone: ghost, size: small, disabled: !can_redo).a11y_label("{t.tt_redo}").tooltip("{t.tt_redo} ({shortcut_redo})")
+                  IconButton("effect", action: add_adjustment_layer, tone: ghost, size: small).a11y_label("{t.tt_add_adjustment}").tooltip("{t.tt_add_adjustment}")
+                  IconButton("particle", action: add_particle_layer, tone: ghost, size: small).a11y_label("{t.tt_add_particle}").tooltip("{t.tt_add_particle}")
+                  If(roto_analysis_busy) { Button("{t.roto_cancel}", action: roto_cancel, tone: ghost, size: small) }
+                }
+              }
+              Spacer
+              Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
+                WorkspaceTabsPrimary()
+              }.material(GlassCard).material(AccentBorder)
+              Spacer
+              CommandSearchIconButton()
+              Button("{t.btn_save}", action: save_project, tone: ghost, size: small)
+                .tooltip("{t.menu_save}")
+                .context_menu() {
+                  Item("{t.menu_save}", action: save_project)
+                  Item("{t.menu_export}", action: go_export)
+                }
+              Button("{t.nav_export}", action: go_export, tone: primary, size: small)
+            }
+          } else {
+            VStack(spacing: 4) {
+              Wrap(item_spacing: 6, line_spacing: 4) {
+                HitArea("ホーム", action: go_home) {
+                  BrandMark22()
+                }
+                If(editor_page) {
+                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#303642") { Spacer }.frame(width: 1, height: 14)
+                  MaxWidth(132) { Caption("{project_name}").tooltip("{project_name}") }
+                }
+                Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#0e1118") {
+                  HStack(spacing: 2, align_items: center) {
+                    If(selected_tool == "Selection") { IconButton("cursor", action: tool_select, tone: primary, size: small).a11y_label("{t.tt_tool_select}").tooltip("{t.tt_tool_select}") } else { IconButton("cursor", action: tool_select, tone: ghost, size: small).a11y_label("{t.tt_tool_select}").tooltip("{t.tt_tool_select}") }
+                    If(selected_tool == "Hand") { IconButton("hand", action: tool_hand, tone: primary, size: small).a11y_label("{t.tt_tool_hand}").tooltip("{t.tt_tool_hand}") } else { IconButton("hand", action: tool_hand, tone: ghost, size: small).a11y_label("{t.tt_tool_hand}").tooltip("{t.tt_tool_hand}") }
+                    If(selected_tool == "Zoom") { IconButton("zoom_in", action: tool_zoom, tone: primary, size: small).a11y_label("{t.tt_tool_zoom}").tooltip("{t.tt_tool_zoom}") } else { IconButton("zoom_in", action: tool_zoom, tone: ghost, size: small).a11y_label("{t.tt_tool_zoom}").tooltip("{t.tt_tool_zoom}") }
+                    If(selected_tool == "Text") { IconButton("type", action: tool_text, tone: primary, size: small).a11y_label("{t.tt_tool_text}").tooltip("{t.tt_tool_text}") } else { IconButton("type", action: tool_text, tone: ghost, size: small).a11y_label("{t.tt_tool_text}").tooltip("{t.tt_tool_text}") }
+                    If(selected_tool == "Shape") { IconButton("shape", action: tool_shape, tone: primary, size: small).a11y_label("{t.tt_tool_shape}").tooltip("{t.tt_tool_shape}") } else { IconButton("shape", action: tool_shape, tone: ghost, size: small).a11y_label("{t.tt_tool_shape}").tooltip("{t.tt_tool_shape}") }
+                    If(selected_tool == "Pen") { IconButton("edit", action: tool_pen, tone: primary, size: small).a11y_label("{t.tt_tool_pen}").tooltip("{t.tt_tool_pen}") } else { IconButton("edit", action: tool_pen, tone: ghost, size: small).a11y_label("{t.tt_tool_pen}").tooltip("{t.tt_tool_pen}") }
+                    If(selected_tool_roto) { IconButton("brush", action: tool_roto, tone: primary, size: small).a11y_label("{t.tt_tool_roto}").tooltip("{t.tt_tool_roto}") } else { IconButton("brush", action: tool_roto, tone: ghost, size: small).a11y_label("{t.tt_tool_roto}").tooltip("{t.tt_tool_roto}") }
+                    PuppetPinToolButton(active: selected_tool == "Puppet")
+                  }
+                }
+                Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0e1116") {
+                  HStack(spacing: 2, align_items: center) {
+                    IconButton("undo", action: undo_project, tone: ghost, size: small, disabled: !can_undo).a11y_label("{t.tt_undo}").tooltip("{t.tt_undo} ({shortcut_undo})")
+                    IconButton("redo", action: redo_project, tone: ghost, size: small, disabled: !can_redo).a11y_label("{t.tt_redo}").tooltip("{t.tt_redo} ({shortcut_redo})")
+                    IconButton("effect", action: add_adjustment_layer, tone: ghost, size: small).a11y_label("{t.tt_add_adjustment}").tooltip("{t.tt_add_adjustment}")
+                    IconButton("particle", action: add_particle_layer, tone: ghost, size: small).a11y_label("{t.tt_add_particle}").tooltip("{t.tt_add_particle}")
+                    If(roto_analysis_busy) { Button("{t.roto_cancel}", action: roto_cancel, tone: ghost, size: small) }
+                  }
+                }
+                CommandSearchButton()
+                Button("{t.btn_save}", action: save_project, tone: primary, size: small)
+                  .tooltip("{t.menu_save} (Right-click: {t.menu_export})")
+                  .context_menu() {
+                    Item("{t.menu_save}", action: save_project)
+                    Item("{t.menu_export}", action: go_export)
+                  }
+              }
+              Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
+                WorkspaceTabsPrimary()
+              }.material(GlassCard).material(AccentBorder)
+            }
+          }
+        }
+        If(selected_tool_roto) {
+          HStack(spacing: 8, align_items: center) {
+            If(roto_foreground) { Button("{t.tb_foreground}", action: roto_mode_foreground, tone: primary, size: small) } else { Button("{t.tb_foreground}", action: roto_mode_foreground, tone: ghost, size: small) }
+            If(!(roto_foreground)) { Button("{t.tb_background_alt}", action: roto_mode_background, tone: primary, size: small) } else { Button("{t.tb_background_alt}", action: roto_mode_background, tone: ghost, size: small) }
+            Caption("{t.roto_brush_lbl}")
+            Slider(roto_brush_radius, min: 1.0, max: 128.0, action: roto_brush_radius_changed)
+            Caption("{t.roto_feather_lbl}")
+            Slider(roto_feather_radius, min: 0.0, max: 32.0, action: roto_feather_radius_changed)
+            Button("{t.perf_clear}", action: roto_clear, tone: ghost, size: small, disabled: roto_analysis_busy)
+            Button("{t.roto_propagate}", action: roto_propagate, tone: ghost, size: small, disabled: roto_analysis_busy)
+            Caption("{roto_status}")
+          }
+        }
+        If(workspace_picker_open) {
+          Surface(padding: 8, spacing: 6, radius: 6, border: true, background: "#181d25") {
+            HStack(spacing: 8, align_items: center) {
+              Text("{t.tt_more_workspaces_right_click_or_ctrl_plus_k}").weight(semibold)
+              Spacer
+              Button("{t.tt_reset_layout}", action: workspace_reset_layout, tone: ghost, size: small)
+              Button("Esc", action: toggle_workspace_picker, tone: secondary, size: small)
+            }
+            If(narrow) {
+              ScrollView(100) { WorkspacePickerChoices() }.frame(height: 100)
+            } else {
+              WorkspacePickerChoices()
+            }
+          }
+        }
+      }
+    }
+  }
+
+component WorkspaceTabsPrimary() {
+  If(ui_locale != "") {
+  Wrap(item_spacing: 2, line_spacing: 2) {
+    EmberTab(active: is_default_workspace) { Button("{t.ws_default}", action: workspace_default, tone: ghost, size: small) }
+    EmberTab(active: is_timeline_workspace) { Button("{t.ws_timeline}", action: workspace_timeline, tone: ghost, size: small) }
+    EmberTab(active: is_graph_workspace) { Button("{t.ws_graph}", action: workspace_graph, tone: ghost, size: small) }
+    EmberTab(active: is_effects_workspace) { Button("{t.ws_effects}", action: workspace_effects, tone: ghost, size: small) }
+    EmberTab(active: is_color_workspace) { Button("{t.ws_color}", action: workspace_color, tone: ghost, size: small) }
+    EmberTab(active: is_audio_workspace) { Button("{t.ws_audio}", action: workspace_audio, tone: ghost, size: small) }
+    EmberTab(active: is_dock_workspace) { Button("{t.ws_dock}", action: workspace_dock, tone: ghost, size: small).tooltip("{t.tt_free_dockspace_drag_float_panels}") }
+    If(is_scene_workspace) { Button("{t.dock_scene} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
+    If(is_composition_workspace) { Button("{t.dock_composition} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
+    If(is_animation_workspace) { Button("{t.filter_animation} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
+    If(is_assets_workspace) { Button("{t.proj_assets_title} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
+    If(is_camera_light_workspace) { Button("{t.ws_camera_light} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
+    If(is_layer_style_workspace) { Button("{t.ws_layer_style} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
+    If(is_mask_workspace) { Button("{t.ws_mask} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
+    If(is_text_workspace) { Button("{t.ws_text} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
+    If(is_time_remap_workspace) { Button("{t.ws_remap} ⋯", action: toggle_workspace_picker, tone: primary, size: small) }
+    If(!(is_scene_workspace || is_composition_workspace || is_animation_workspace || is_assets_workspace || is_camera_light_workspace || is_layer_style_workspace || is_mask_workspace || is_text_workspace || is_time_remap_workspace)) {
+      Button("⋯", action: toggle_workspace_picker, tone: ghost, size: small).a11y_label("{t.tt_more_workspaces_right_click_or_ctrl_plus_k}").tooltip("{t.tt_more_workspaces_right_click_or_ctrl_plus_k}")
+    }
+  }
+
+  }
+}
+
+component WorkspacePickerChoices() {
+  If(ui_locale != "") {
+    Wrap(item_spacing: 4, line_spacing: 4) {
+      If(is_default_workspace) { Button("{t.ws_default}", action: workspace_default, tone: primary) } else { Button("{t.ws_default}", action: workspace_default, tone: ghost) }
+      If(is_composition_workspace) { Button("{t.dock_composition}", action: workspace_composition, tone: primary) } else { Button("{t.dock_composition}", action: workspace_composition, tone: ghost) }
+      If(is_scene_workspace) { Button("{t.dock_scene}", action: workspace_scene, tone: primary) } else { Button("{t.dock_scene}", action: workspace_scene, tone: ghost) }
+      If(is_timeline_workspace) { Button("{t.ws_timeline}", action: workspace_timeline, tone: primary) } else { Button("{t.ws_timeline}", action: workspace_timeline, tone: ghost) }
+      If(is_animation_workspace) { Button("{t.filter_animation}", action: workspace_animation, tone: primary) } else { Button("{t.filter_animation}", action: workspace_animation, tone: ghost) }
+      If(is_graph_workspace) { Button("{t.ws_graph}", action: workspace_graph, tone: primary) } else { Button("{t.ws_graph}", action: workspace_graph, tone: ghost) }
+      If(is_effects_workspace) { Button("{t.ws_effects}", action: workspace_effects, tone: primary) } else { Button("{t.ws_effects}", action: workspace_effects, tone: ghost) }
+      If(is_assets_workspace) { Button("{t.proj_assets_title}", action: workspace_assets, tone: primary) } else { Button("{t.proj_assets_title}", action: workspace_assets, tone: ghost) }
+      If(is_camera_light_workspace) { Button("{t.ws_camera_light}", action: workspace_camera_light, tone: primary) } else { Button("{t.ws_camera_light}", action: workspace_camera_light, tone: ghost) }
+      If(is_color_workspace) { Button("{t.ws_color}", action: workspace_color, tone: primary) } else { Button("{t.ws_color}", action: workspace_color, tone: ghost) }
+      If(is_layer_style_workspace) { Button("{t.ws_layer_style}", action: workspace_layer_style, tone: primary) } else { Button("{t.ws_layer_style}", action: workspace_layer_style, tone: ghost) }
+      If(is_mask_workspace) { Button("{t.ws_mask}", action: workspace_mask, tone: primary) } else { Button("{t.ws_mask}", action: workspace_mask, tone: ghost) }
+      If(is_text_workspace) { Button("{t.ws_text}", action: workspace_text, tone: primary) } else { Button("{t.ws_text}", action: workspace_text, tone: ghost) }
+      If(is_audio_workspace) { Button("{t.ws_audio}", action: workspace_audio, tone: primary) } else { Button("{t.ws_audio}", action: workspace_audio, tone: ghost) }
+      If(is_time_remap_workspace) { Button("{t.ws_remap}", action: workspace_time_remap, tone: primary) } else { Button("{t.ws_remap}", action: workspace_time_remap, tone: ghost) }
+      If(is_dock_workspace) { Button("{t.ws_dock}", action: workspace_dock, tone: primary) } else { Button("{t.ws_dock}", action: workspace_dock, tone: ghost) }
+    }
+  }
+}
+
+component WorkspaceTabs() {
+  If(ui_locale != "") {
+  Wrap(item_spacing: 2, line_spacing: 2) {
+    If(is_default_workspace) { Button("{t.ws_default}", action: workspace_default, tone: primary, size: small) } else { Button("{t.ws_default}", action: workspace_default, tone: ghost, size: small) }
+    If(is_timeline_workspace) { Button("{t.ws_timeline}", action: workspace_timeline, tone: primary, size: small) } else { Button("{t.ws_timeline}", action: workspace_timeline, tone: ghost, size: small) }
+    If(is_graph_workspace) { Button("{t.ws_graph}", action: workspace_graph, tone: primary, size: small) } else { Button("{t.ws_graph}", action: workspace_graph, tone: ghost, size: small) }
+    If(is_effects_workspace) { Button("{t.ws_effects}", action: workspace_effects, tone: primary, size: small) } else { Button("{t.ws_effects}", action: workspace_effects, tone: ghost, size: small) }
+    If(is_camera_light_workspace) { Button("{t.ws_camera_light}", action: workspace_camera_light, tone: primary, size: small) } else { Button("{t.ws_camera_light}", action: workspace_camera_light, tone: ghost, size: small) }
+    If(is_color_workspace) { Button("{t.ws_color}", action: workspace_color, tone: primary, size: small) } else { Button("{t.ws_color}", action: workspace_color, tone: ghost, size: small) }
+    If(is_layer_style_workspace) { Button("{t.ws_layer_style}", action: workspace_layer_style, tone: primary, size: small) } else { Button("{t.ws_layer_style}", action: workspace_layer_style, tone: ghost, size: small) }
+    If(is_mask_workspace) { Button("{t.ws_mask}", action: workspace_mask, tone: primary, size: small) } else { Button("{t.ws_mask}", action: workspace_mask, tone: ghost, size: small) }
+    If(is_text_workspace) { Button("{t.ws_text}", action: workspace_text, tone: primary, size: small) } else { Button("{t.ws_text}", action: workspace_text, tone: ghost, size: small) }
+    If(is_audio_workspace) { Button("{t.ws_audio}", action: workspace_audio, tone: primary, size: small) } else { Button("{t.ws_audio}", action: workspace_audio, tone: ghost, size: small) }
+    If(is_time_remap_workspace) { Button("{t.ws_remap}", action: workspace_time_remap, tone: primary, size: small) } else { Button("{t.ws_remap}", action: workspace_time_remap, tone: ghost, size: small) }
+    If(is_dock_workspace) { Button("{t.ws_dock}", action: workspace_dock, tone: primary, size: small).tooltip("{t.tt_free_dockspace_drag_float_panels}") } else { Button("{t.ws_dock}", action: workspace_dock, tone: ghost, size: small).tooltip("{t.tt_free_dockspace_drag_float_panels}") }
+    IconButton("reset", action: workspace_reset_layout, tone: ghost, size: small).a11y_label("{t.tt_reset_layout}").tooltip("{t.tt_reset_layout}")
+  }
+
+  }
+}

@@ -1,0 +1,501 @@
+component TimelineLayerSearch() {
+  HStack(spacing: 3, align_items: center) {
+    Icon("search", 12)
+    Grow(1) { TextField(timeline_search, "{t.search_placeholder}", action: timeline_search_changed) }
+    If(timeline_search_active) { IconButton("close", action: timeline_search_clear, tone: ghost, size: small).a11y_label("{t.timeline_search_clear_label}").tooltip("{t.timeline_search_clear_label}") }
+  }
+}
+
+component TimelineLayerFilter() {
+  Select(timeline_filter_mode, action: timeline_filter_changed) {
+    Option("all", "{t.filter_all}")
+    Option("animation", "{t.filter_animation}")
+    Option("current_keyframes", "{t.filter_current_keys}")
+    Option("audio", "{t.filter_audio}")
+    Option("media", "{t.filter_media}")
+    Option("text", "{t.tl_filt_text}")
+    Option("shapes", "{t.tl_filt_shapes}")
+    Option("3d", "{t.import_3d}")
+    Option("cameras", "{t.add_camera}")
+    Option("lights", "{t.add_light}")
+    Option("markers", "{t.filter_markers}")
+  }
+}
+
+component TimelineEmptyState() {
+  If(timeline_search_active) {
+    Caption("{t.timeline_no_matches}")
+    Button("{t.timeline_search_clear_label}", action: timeline_search_clear, tone: secondary, size: small)
+  } else {
+    If(timeline_filter_mode != "all") {
+      Caption("{t.timeline_no_matches}")
+      Button("{t.show_all_layers}", action: timeline_view_all, tone: secondary, size: small)
+    } else {
+      If(is_audio_workspace) {
+        Caption("{t.audio_timeline_empty}")
+        Button("{t.audio_import_timeline}", action: import_audio_layer, tone: primary, size: small)
+      } else {
+        If(compact) {
+          Caption("{t.timeline_empty}")
+        } else {
+          Center {
+            Surface(padding: 8, spacing: 6, radius: 8, border: true, background: "#0f141e") {
+              HStack(spacing: 8, align_items: center) {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'><path d='M8 2L14 8L8 14L2 8L8 2Z' stroke='#f97316' stroke-width='1.5' fill='#2a160c'/></svg>", 14, 14)
+                Caption("{t.timeline_empty}")
+                Button("{t.home_sc_nodes_btn}", action: load_demo_vfx_scene, tone: primary, size: small)
+                Button("{t.canvas_add_text}", action: add_text_layer, tone: secondary, size: small)
+                Button("{t.canvas_add_particles}", action: add_particle_layer, tone: secondary, size: small)
+              }
+            }.material(AccentBorder)
+          }
+        }
+      }
+    }
+  }
+}
+
+component TimelineRows() {
+  HStack(spacing: 3) {
+    If(compact) {
+      MinWidth(210) { VStack(spacing: 2) {
+        Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#141820") {
+          HStack(spacing: 2) {
+            Caption("{t.tl_layers}").frame(width: 120)
+            Spacer
+            Caption("{t.tl_switches}")
+          }
+        }.frame(height: 22)
+        If(!has_timeline_layers) {
+          Surface(padding: 4, spacing: 3, radius: 4, border: true, background: "#121720") {
+            Wrap(item_spacing: 3, line_spacing: 3) {
+              TimelineEmptyState()
+            }
+          }
+        }
+        ForEach(timeline_layers, layer, key: id, height: 220, row_height: 28, overscan: 6) {
+          HStack(spacing: 2, align_items: center) {
+            MaxWidth(120) { If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small).tooltip("{layer.name}") } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small).tooltip("{layer.name}") } }
+            If(layer.visible) { IconButton("eye", action: toggle_layer_visibility, tone: ghost, size: small).a11y_label("{t.tt_toggle_visibility}").tooltip("{t.tt_toggle_visibility}") } else { IconButton("eye_off", action: toggle_layer_visibility, tone: ghost, size: small).a11y_label("{t.tt_toggle_visibility}").tooltip("{t.tt_toggle_visibility}") }
+            If(layer.locked) { IconButton("lock", action: toggle_layer_lock, tone: ghost, size: small).a11y_label("{t.tt_toggle_lock}").tooltip("{t.tt_toggle_lock}") } else { IconButton("unlock", action: toggle_layer_lock, tone: ghost, size: small).a11y_label("{t.tt_toggle_lock}").tooltip("{t.tt_toggle_lock}") }
+          }.frame(height: 28)
+        }
+      } }
+    } else {
+    If(has_timeline_layers) {
+      MinWidth(285) { VStack(spacing: 2) {
+      Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#141820") {
+        HStack(spacing: 3, align_items: center) {
+          Caption("{t.tl_layers}").frame(width: 112)
+          Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 12)
+          Caption("{t.tl_mode}").frame(width: 44)
+          Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 12)
+          Caption("{t.tl_matte}").frame(width: 38)
+          Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 12)
+          Spacer
+          Caption("{t.tl_switches}")
+        }
+      }.frame(height: 22)
+        ForEach(timeline_layers, layer, key: id, height: 176, row_height: 56, overscan: 8) {
+          Surface(padding: 1, spacing: 0, radius: 4, border: true, background: "#131720") {
+          HStack(spacing: 2, align_items: center) {
+            If(layer.kind == "動画" || layer.kind == "画像") {
+              Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#38bdf8") { Spacer }.frame(width: 3, height: 22)
+            } else {
+              If(layer.kind == "音声") {
+                Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#22c55e") { Spacer }.frame(width: 3, height: 22)
+              } else {
+                If(layer.kind == "カメラ" || layer.kind == "ライト") {
+                  Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#a855f7") { Spacer }.frame(width: 3, height: 22)
+                } else {
+                  If(layer.kind == "テキスト") {
+                    Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#f58c4b") { Spacer }.frame(width: 3, height: 22)
+                  } else {
+                    If(layer.kind == "調整レイヤー") {
+                      Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#ec4899") { Spacer }.frame(width: 3, height: 22)
+                    } else {
+                      Surface(padding: 0, spacing: 0, radius: 2, border: false, background: "#60a5fa") { Spacer }.frame(width: 3, height: 22)
+                    }
+                  }
+                }
+              }
+            }
+            Caption("{layer.indent}")
+            If(layer.has_children) { If(layer.collapsed) { IconButton("chevron_right", action: toggle_scene_group, tone: ghost, size: small).a11y_label("{t.tt_expand_group}").tooltip("{t.tt_expand_group}") } else { IconButton("chevron_down", action: toggle_scene_group, tone: ghost, size: small).a11y_label("{t.tt_collapse_group}").tooltip("{t.tt_collapse_group}") } } else { Icon("tree_branch", 12) }
+            If(layer.kind == "動画" || layer.kind == "画像") { Icon("film", 12) } else { If(layer.kind == "音声") { Icon("music", 12) } else { If(layer.kind == "カメラ") { Icon("camera", 12) } else { If(layer.kind == "ライト") { Icon("light", 12) } else { If(layer.kind == "テキスト") { Icon("edit", 12) } else { If(layer.kind == "シェイプ" || layer.kind == "平面") { Icon("grid", 12) } else { If(layer.kind == "調整レイヤー") { Icon("effect", 12) } else { Icon("particle", 12) } } } } } } }
+            MaxWidth(100) { If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small).tooltip("{layer.name}") } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small).tooltip("{layer.name}") } }
+            Surface(padding: 1, spacing: 0, radius: 4, border: false, background: "#181d26") {
+              Button("{layer.blend_mode}", action: cycle_layer_blend_mode, tone: ghost, size: small).a11y_label("{t.tt_cycle_layer_blend_mode}").tooltip("{t.tt_cycle_layer_blend_mode}")
+            }
+            Surface(padding: 1, spacing: 0, radius: 4, border: false, background: "#181d26") {
+              Button("{layer.track_matte}", action: cycle_layer_track_matte, tone: ghost, size: small).a11y_label("{t.tt_cycle_layer_track_matte}").tooltip("{t.tt_cycle_layer_track_matte}")
+            }
+            Spacer
+            If(layer.visible) { IconButton("eye", action: toggle_layer_visibility, tone: ghost, size: small).a11y_label("{t.tt_toggle_visibility}").tooltip("{t.tt_toggle_visibility}") } else { IconButton("eye_off", action: toggle_layer_visibility, tone: primary, size: small).a11y_label("{t.tt_toggle_visibility}").tooltip("{t.tt_toggle_visibility}") }
+            If(layer.locked) { IconButton("lock", action: toggle_layer_lock, tone: primary, size: small).a11y_label("{t.tt_toggle_lock}").tooltip("{t.tt_toggle_lock}") } else { IconButton("unlock", action: toggle_layer_lock, tone: ghost, size: small).a11y_label("{t.tt_toggle_lock}").tooltip("{t.tt_toggle_lock}") }
+            If(layer.solo) { Button("S", action: toggle_layer_solo, tone: primary, size: small).a11y_label("{t.solo_lbl}").tooltip("{t.solo_lbl}") } else { Button("S", action: toggle_layer_solo, tone: ghost, size: small).a11y_label("{t.solo_lbl}").tooltip("{t.solo_lbl}") }
+            If(layer.has_audio) { If(layer.audio_muted) { Button("M", action: toggle_audio_mute, tone: primary, size: small).a11y_label("{t.mute_lbl}").tooltip("{t.mute_lbl}") } else { Button("M", action: toggle_audio_mute, tone: ghost, size: small).a11y_label("{t.mute_lbl}").tooltip("{t.mute_lbl}") } }
+          }.frame(height: 30)
+          }.context_menu() {
+            Item("{t.ctx_duplicate} ({shortcut_duplicate})", action: duplicate_selected_layer)
+            Item("{t.ctx_duplicate_children}", action: duplicate_layer_hierarchy)
+            Item("{t.ctx_split} ({shortcut_split})", action: split_selected_layer_at_playhead)
+            Item("{t.ctx_precompose} ({shortcut_precompose})", action: precompose_selected_layers)
+            Item("{t.ctx_unprecompose}", action: unprecompose_selected_layer)
+            Item("{t.ctx_open_precomp}", action: open_selected_precomp)
+            Separator
+            Submenu("{t.ctx_transform}") {
+              Item("{t.cmd_center_anchor}", action: center_anchor_point, disabled: layer.locked)
+              Item("{t.cmd_center_in_comp}", action: center_selected_layer_in_comp, disabled: layer.locked)
+              Item("{t.cmd_reset_transform}", action: reset_layer_transform, disabled: layer.locked)
+            }
+            Submenu("{t.ctx_time}") {
+              Item("{t.ctx_set_in}", action: set_selected_layer_in_to_playhead, disabled: layer.locked)
+              Item("{t.ctx_set_out}", action: set_selected_layer_out_to_playhead, disabled: layer.locked)
+              Item("{t.ctx_snap_nearest_marker}", action: snap_selected_layer_to_nearest_marker, disabled: layer.locked)
+              Item("{t.ctx_shift_keys_playhead}", action: shift_layer_keyframes_to_playhead, disabled: layer.locked)
+              Item("{t.cmd_freeze_frame}", action: freeze_frame_at_playhead, disabled: layer.locked)
+              Item("{t.cmd_time_reverse_layer}", action: time_reverse_selected_layer, disabled: layer.locked)
+            }
+            Submenu("{t.ctx_keyframe_assistant}") {
+              Item("{t.cmd_fade_in_opacity}", action: fade_in_selected_layer_opacity, disabled: layer.locked)
+              Item("{t.cmd_fade_out_opacity}", action: fade_out_selected_layer_opacity, disabled: layer.locked)
+              Item("{t.ctx_auto_fade}", action: apply_auto_fade_in_out_15f, disabled: layer.locked)
+              Item("{t.ctx_loop_layer_to_comp}", action: loop_selected_layer_to_comp, disabled: layer.locked)
+            }
+            Submenu("{t.ctx_switches}") {
+              Item("{t.cmd_toggle_3d}", action: toggle_selected_layer_3d, disabled: layer.locked)
+              Item("{t.cmd_toggle_motion_blur}", action: toggle_selected_layer_motion_blur, disabled: layer.locked)
+              Item("{t.cmd_toggle_adjustment}", action: toggle_selected_layer_adjustment, disabled: layer.locked)
+              Item("{t.cmd_toggle_guide}", action: toggle_selected_layer_guide, disabled: layer.locked)
+              Item("{t.cmd_toggle_fx_switch}", action: toggle_selected_layer_effects_enabled, disabled: layer.locked)
+              Separator
+              Item("{t.cmd_solo_exclusive}", action: solo_selected_layer_exclusive)
+              Item("{t.cmd_lock_other_layers}", action: lock_other_layers)
+            }
+            Separator
+            Item("{t.ctx_delete_layer}", action: request_remove_selected_layer, disabled: layer.locked)
+          }
+        }
+    } }
+    } else {
+      MinWidth(320) {
+        Surface(padding: 12, spacing: 6, radius: 6, border: false, background: "#0b0e14") {
+          If(ui_locale != "") {
+            VStack(spacing: 6) {
+              TimelineEmptyState()
+            }
+          }
+        }
+      }
+    }
+    }
+    Grow(1) { MinWidth(115) {
+      Surface(padding: 1, spacing: 0, radius: 5, border: false, background: "#090b0f") {
+        If(timeline_height_expanded) {
+          Canvas("kagari.timeline").frame(height: 380)
+        } else {
+          Canvas("kagari.timeline").frame(height: 220)
+        }
+      }
+    } }
+  }
+}
+
+component CompactTimelineControls() {
+  If(ui_locale != "") {
+  Wrap(item_spacing: 4, line_spacing: 4) {
+    Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#111620") {
+      HStack(spacing: 2, align_items: center) {
+        IconButton("rewind", action: play_rewind, tone: ghost, size: small).a11y_label("{t.tt_rewind_j}").tooltip("{t.tt_rewind_j}")
+        IconButton("fast_forward", action: play_forward, tone: ghost, size: small).a11y_label("{t.tt_fast_forward_l}").tooltip("{t.tt_fast_forward_l}")
+      }
+    }
+    Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#141820") {
+      HStack(spacing: 4, align_items: center) {
+        MinWidth(112) { TextField(current_time, "00:00:02:12", action: time_changed) }
+        Caption("{fps_label}")
+      }
+    }
+    Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#111620") {
+      HStack(spacing: 2, align_items: center) {
+        Button("{t.btn_key}", action: add_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_add_key}")
+        Button("{t.btn_ease_f9}", action: ease_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.easy_ease_all}")
+        KeyframeNavigation()
+      }
+    }
+  }
+
+  }
+}
+
+component KeyframeNavigation() {
+  HStack(spacing: 2, align_items: center) {
+    IconButton("step_prev", action: previous_keyframe, tone: ghost, size: small).a11y_label("{t.prev_key}").tooltip("{t.prev_key}")
+    IconButton("step_next", action: next_keyframe, tone: ghost, size: small).a11y_label("{t.next_key}").tooltip("{t.next_key}")
+  }
+}
+
+component TimelineRuler() {
+  Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#101520") {
+    HStack(spacing: 4, align_items: center) {
+      If(compact) {
+        HStack(spacing: 5, align_items: center) {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='12' viewBox='0 0 10 12'><path d='M1 1h8l-4 5v5' stroke='#f97316' stroke-width='1.6' fill='#f97316' stroke-linecap='round' stroke-linejoin='round'/></svg>", 10, 12)
+          Caption("{t.tl_ticks}")
+        }.frame(width: 210)
+      } else {
+        HStack(spacing: 5, align_items: center) {
+          Svg("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='12' viewBox='0 0 10 12'><path d='M1 1h8l-4 5v5' stroke='#f97316' stroke-width='1.6' fill='#f97316' stroke-linecap='round' stroke-linejoin='round'/></svg>", 10, 12)
+          Caption("{t.tl_ruler}")
+        }.frame(width: 285)
+      }
+      Grow(1) {
+        HStack(spacing: 0) {
+          Caption("{timeline_time_0}")
+          Spacer
+          Caption("{timeline_time_1}")
+          Spacer
+          Caption("{timeline_time_2}")
+          Spacer
+          Caption("{timeline_time_3}")
+          Spacer
+          Caption("{timeline_time_4}")
+          Spacer
+          Caption("{timeline_time_5}")
+        }
+      }
+    }
+  }
+}
+
+component TimelinePanel() {
+  If(ui_locale != "") {
+    Surface(padding: 8, spacing: 5, radius: 10, border: true, background: "#0c0f16") {
+      VStack(spacing: 5) {
+          If(wide) {
+            VStack(spacing: 4) {
+              HStack(spacing: 5, align_items: center) {
+                If(is_audio_workspace) { Text("{t.panel_audio_timeline}", size: 14).weight(bold) } else { Text("{t.panel_timeline}", size: 14).weight(bold) }
+                Select(timeline_filter_mode, action: timeline_filter_changed) {
+                  Option("all", "{t.filter_all}")
+                  Option("animation", "{t.filter_animation}")
+                  Option("current_keyframes", "{t.filter_current_keys}")
+                  Option("audio", "{t.filter_audio}")
+                  Option("media", "{t.filter_media}")
+                  Option("text", "{t.tl_filt_text}")
+                  Option("shapes", "{t.tl_filt_shapes}")
+                  Option("3d", "{t.import_3d}")
+                  Option("cameras", "{t.add_camera}")
+                  Option("lights", "{t.add_light}")
+                  Option("markers", "{t.filter_markers}")
+                }
+                Surface(padding: 2, spacing: 0, radius: 7, border: true, background: "#101520") {
+                  HStack(spacing: 2, align_items: center) {
+                    EmberTab(active: timeline_view_all) { Button("{t.tl_layers}", action: timeline_view_all, tone: ghost, size: small) }
+                    EmberTab(active: timeline_view_graph) { Button("{t.ws_graph}", action: timeline_view_graph, tone: ghost, size: small) }
+                    EmberTab(active: timeline_view_flowchart) { Button("{t.btn_node}", action: timeline_view_flowchart, tone: ghost, size: small) }
+                  }
+                }
+                Grow(1) { MinWidth(82) { TimelineLayerSearch() } }
+                MaxWidth(100) { TextField(current_time, "00:00:02:12", action: time_changed) }
+                Caption("{fps_label}")
+              }
+              If(!timeline_view_flowchart) {
+                Wrap(item_spacing: 2, line_spacing: 2) {
+                  IconButton("diamond", action: add_keyframe, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_add_key}").tooltip("{t.tt_add_key}")
+                  Button("{t.btn_ease_f9}", action: ease_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.btn_ease_f9}")
+                  KeyframeNavigation()
+                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
+                  Button("{t.btn_split}", action: split_selected_layer_at_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_split}")
+                  IconButton("folder_open", action: precompose_selected_layers, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_precompose}").tooltip("{t.tt_precompose}")
+                  If(selected_is_precomp) { Button("{t.btn_open}", action: open_selected_precomp, tone: primary, size: small) }
+                  Button("[ In", action: layer_in_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_in}").tooltip("{t.tt_set_in}")
+                  Button("Out ]", action: layer_out_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_set_out}").tooltip("{t.tt_set_out}")
+                  Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 14)
+                  If(timeline_nle_mode) { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: primary, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") } else { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: ghost, size: small).a11y_label("{t.tt_nle}").tooltip("{t.tt_nle}") }
+                  If(timeline_snap_enabled) { IconButton("magnet", action: toggle_timeline_snap, tone: primary, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") } else { IconButton("magnet", action: toggle_timeline_snap, tone: ghost, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") }
+                  HStack(spacing: 2, align_items: center) {
+                    IconButton("minus", action: timeline_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+                    Caption("{timeline_zoom_label}")
+                    IconButton("add", action: timeline_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+                    Button("{t.btn_fit}", action: timeline_zoom_fit, tone: ghost, size: small).tooltip("{t.tt_fit_all}")
+                  }
+                  If(selected_layer) {
+                    Surface(padding: 2, spacing: 0, radius: 4, border: true, background: "#111620") {
+                      HStack(spacing: 2, align_items: center) {
+                        Button("{t.tl_prop_position_label}", action: timeline_solo_prop_position, tone: ghost, size: small).a11y_label("{t.tt_tl_prop_position}").tooltip("{t.tt_tl_prop_position}")
+                        Button("{t.tl_prop_anchor_label}", action: timeline_solo_prop_anchor, tone: ghost, size: small).a11y_label("{t.tt_tl_prop_anchor}").tooltip("{t.tt_tl_prop_anchor}")
+                        Button("{t.tl_prop_scale_label}", action: timeline_solo_prop_scale, tone: ghost, size: small).a11y_label("{t.tt_tl_prop_scale}").tooltip("{t.tt_tl_prop_scale}")
+                        Button("{t.tl_prop_rotation_label}", action: timeline_solo_prop_rotation, tone: ghost, size: small).a11y_label("{t.tt_tl_prop_rotation}").tooltip("{t.tt_tl_prop_rotation}")
+                        Button("{t.tl_prop_opacity_label}", action: timeline_solo_prop_opacity, tone: ghost, size: small).a11y_label("{t.tt_tl_prop_opacity}").tooltip("{t.tt_tl_prop_opacity}")
+                      }
+                    }
+                  }
+                  IconButton("chevron_down", action: expand_all_timeline_layers, tone: ghost, size: small).a11y_label("{t.tt_tl_expand_props}").tooltip("{t.tt_tl_expand_props}")
+                  IconButton("chevron_right", action: collapse_all_timeline_layers, tone: ghost, size: small).a11y_label("{t.tt_tl_collapse_props}").tooltip("{t.tt_tl_collapse_props}")
+                }
+                If(timeline_nle_mode) {
+                  Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#111620") {
+                    Wrap(item_spacing: 3, line_spacing: 2) {
+                      Caption("{t.tl_nle_controls}")
+                      Button("◀◀ J", action: shuttle_j, tone: ghost, size: small).tooltip("{t.tt_shuttle_reverse_shift_plus_j}")
+                      Button("⏸ K", action: shuttle_k, tone: ghost, size: small).tooltip("{t.tt_shuttle_pause_shift_plus_k}")
+                      Button("L ▶▶", action: shuttle_l, tone: ghost, size: small).tooltip("{t.tt_shuttle_forward_shift_plus_l}")
+                      Button("{t.tl_ripple_start}", action: ripple_trim_start, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_ripple_trim_start_shift_plus_q}")
+                      Button("{t.tl_ripple_end}", action: ripple_trim_end, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_ripple_trim_end_shift_plus_w}")
+                      Button("{t.tl_ripple_delete}", action: ripple_delete_layer, tone: destructive, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_ripple_delete_alt_plus_shift_plus_del}")
+                      Button("{t.tl_dissolve_15f}", action: apply_cross_dissolve_15f, tone: primary, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_apply_15f_cross_dissolve}")
+                      Button("{t.tl_copy_properties}", action: copy_layer_attributes, tone: ghost, size: small, disabled: !selected_layer).tooltip("{t.tt_copy_layer_attributes_alt_plus_shift_plus_c}")
+                      Button("{t.tl_paste_properties}", action: paste_layer_attributes, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).tooltip("{t.tt_paste_layer_attributes_alt_plus_shift_plus_v}")
+                    }
+                  }
+                }
+              }
+            }
+          } else {
+            HStack(spacing: 5) {
+              If(is_audio_workspace) { Text("{t.audio_title}", size: 13) } else { Text("{t.ws_timeline}", size: 13) }
+              If(tiny_height) { MaxWidth(150) { TimelineLayerFilter() } } else { Grow(1) { TimelineLayerFilter() } }
+              If(!tiny_height) {
+                If(hide_shy_layers) { IconButton("eye_off", action: toggle_shy_visibility, tone: primary, size: small).a11y_label("{t.tt_shy}").tooltip("{t.tt_shy}") } else { IconButton("eye_off", action: toggle_shy_visibility, tone: ghost, size: small).a11y_label("{t.tt_shy}").tooltip("{t.tt_shy}") }
+              }
+              If(tiny_height && timeline_view_all) { Button("{t.ws_timeline}", action: timeline_view_all, tone: primary, size: small) }
+              If(tiny_height && !timeline_view_all) { Button("{t.ws_timeline}", action: timeline_view_all, tone: ghost, size: small) }
+              If(tiny_height && timeline_view_graph) { Button("{t.ws_graph}", action: timeline_view_graph, tone: primary, size: small) }
+              If(tiny_height && !timeline_view_graph) { Button("{t.ws_graph}", action: timeline_view_graph, tone: ghost, size: small) }
+            }
+            If(tiny_height && !is_default_workspace) {
+              HStack(spacing: 3) {
+                MinWidth(150) { TimelineLayerSearch() }
+                CompactTimelineControls()
+              }
+            } else { If(!tiny_height) {
+              TimelineLayerSearch()
+            } }
+            If(!tiny_height) { Wrap(item_spacing: 3, line_spacing: 3) {
+              If(timeline_view_all) { Button("{t.ws_timeline}", action: timeline_view_all, tone: primary, size: small) } else { Button("{t.ws_timeline}", action: timeline_view_all, tone: ghost, size: small) }
+              If(timeline_view_graph) { Button("{t.ws_graph}", action: timeline_view_graph, tone: primary, size: small) } else { Button("{t.ws_graph}", action: timeline_view_graph, tone: ghost, size: small) }
+              If(timeline_view_flowchart) { Button("{t.btn_node}", action: timeline_view_flowchart, tone: primary, size: small) } else { Button("{t.btn_node}", action: timeline_view_flowchart, tone: ghost, size: small) }
+            } }
+            If(!timeline_view_flowchart) {
+              If(!tiny_height) { CompactTimelineControls() }
+              If(!tiny_height || !is_default_workspace) { Wrap(item_spacing: 3, line_spacing: 3) {
+                IconButton("minus", action: timeline_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+                Caption("{timeline_zoom_label}")
+                IconButton("add", action: timeline_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+                Button("{t.btn_fit}", action: timeline_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
+                Button("{t.btn_split}", action: split_selected_layer_at_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_split}").tooltip("{t.tt_split}")
+                Button("{t.tl_in_lbl}", action: layer_in_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_set_in}").tooltip("{t.tt_set_in}")
+                Button("{t.tl_out_lbl}", action: layer_out_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_set_out}").tooltip("{t.tt_set_out}")
+                IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.sp_up1}").tooltip("{t.sp_up1}")
+                IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.sp_down1}").tooltip("{t.sp_down1}")
+                If(timeline_snap_enabled) { IconButton("magnet", action: toggle_timeline_snap, tone: primary, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") } else { IconButton("magnet", action: toggle_timeline_snap, tone: ghost, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") }
+              } }
+              If(!tiny_height && !narrow) {
+                HStack(spacing: 3, align_items: center) {
+                  Caption("{t.tl_range}")
+                  Caption("{t.start}")
+                  MaxWidth(48) { TextField(work_area_start_frame, "0", action: work_area_start_frame_changed) }
+                  Button("{t.btn_playhead}", action: set_playback_range_start, tone: ghost, size: small)
+                  Caption("{t.end}")
+                  MaxWidth(48) { TextField(work_area_end_frame, "0", action: work_area_end_frame_changed) }
+                  Button("{t.btn_playhead}", action: set_playback_range_end, tone: ghost, size: small)
+                  Button("{t.tl_clear}", action: clear_playback_range, tone: ghost, size: small)
+                  Spacer
+                }
+              } else { If(!tiny_height) {
+                Accordion("{t.tl_range}") {
+                  Wrap(item_spacing: 4, line_spacing: 4) {
+                    Caption("{t.tl_wa_start_f}")
+                    MaxWidth(54) { TextField(work_area_start_frame, "0", action: work_area_start_frame_changed) }
+                    Button("{t.tl_current}", action: set_playback_range_start, tone: secondary, size: small).tooltip("{t.tt_set_work_area_start}")
+                    Caption("{t.tl_end_f}")
+                    MaxWidth(54) { TextField(work_area_end_frame, "0", action: work_area_end_frame_changed) }
+                    Button("{t.tl_current}", action: set_playback_range_end, tone: secondary, size: small).tooltip("{t.tt_set_work_area_end}")
+                    Caption("{work_area_label}")
+                    Button("{t.tl_clear}", action: clear_playback_range, tone: secondary, size: small)
+                  }
+                }
+              } }
+            }
+          }
+          If(timeline_view_current_keyframes) { Caption("{current_time}{t.keys_at_time_suffix}") }
+          If(timeline_view_graph) {
+            GraphEditorPanel()
+          } else {
+            If(timeline_view_flowchart) {
+              FlowchartPanel()
+            } else {
+              If(wide || (tiny_height && is_default_workspace)) { TimelineRuler() }
+              TimelineRows()
+              If(has_timeline_markers || timeline_view_markers) { TimelineMarkers() }
+              If(tiny_height) {
+                Accordion("{t.tl_more_tools}") {
+                  If(is_default_workspace) {
+                    TimelineLayerSearch()
+                    CompactTimelineControls()
+                    If(!timeline_view_flowchart) {
+                      Wrap(item_spacing: 3, line_spacing: 3) {
+                        IconButton("minus", action: timeline_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+                        Caption("{timeline_zoom_label}")
+                        IconButton("add", action: timeline_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+                        Button("{t.btn_fit}", action: timeline_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
+                        Button("{t.btn_split}", action: split_selected_layer_at_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_split}").tooltip("{t.tt_split}")
+                        Button("{t.tl_in_lbl}", action: layer_in_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_set_in}").tooltip("{t.tt_set_in}")
+                        Button("{t.tl_out_lbl}", action: layer_out_to_playhead, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_set_out}").tooltip("{t.tt_set_out}")
+                        If(timeline_snap_enabled) { IconButton("magnet", action: toggle_timeline_snap, tone: primary, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") } else { IconButton("magnet", action: toggle_timeline_snap, tone: ghost, size: small).a11y_label("{t.tt_snap}").tooltip("{t.tt_snap}") }
+                      }
+                    }
+                  }
+                  Wrap(item_spacing: 3, line_spacing: 3) {
+                    If(timeline_view_flowchart) { Button("{t.btn_node}", action: timeline_view_flowchart, tone: primary, size: small) } else { Button("{t.btn_node}", action: timeline_view_flowchart, tone: ghost, size: small) }
+                    If(hide_shy_layers) { IconButton("eye_off", action: toggle_shy_visibility, tone: primary, size: small).a11y_label("{t.tt_shy}").tooltip("{t.tt_shy}") } else { IconButton("eye_off", action: toggle_shy_visibility, tone: ghost, size: small).a11y_label("{t.tt_shy}").tooltip("{t.tt_shy}") }
+                    If(timeline_view_markers) { Button("{t.filter_markers}", action: timeline_view_markers, tone: primary, size: small) } else { Button("{t.filter_markers}", action: timeline_view_markers, tone: ghost, size: small) }
+                    If(timeline_nle_mode) { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: primary, size: small) } else { Button("{t.tl_nle_mode}", action: toggle_timeline_nle_mode, tone: ghost, size: small) }
+                    If(timeline_height_expanded) { IconButton("maximize", action: toggle_timeline_height, tone: primary, size: small).a11y_label("{t.tt_tl_height_std}").tooltip("{t.tt_tl_height_std}") } else { IconButton("maximize", action: toggle_timeline_height, tone: ghost, size: small).a11y_label("{t.tt_tl_height_expand}").tooltip("{t.tt_tl_height_expand}") }
+                    IconButton("folder_open", action: precompose_selected_layers, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_precompose}").tooltip("{t.tt_precompose}")
+                    IconButton("copy", action: duplicate_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.ctx_duplicate}").tooltip("{t.ctx_duplicate} ({shortcut_duplicate})")
+                  }
+                  Wrap(item_spacing: 4, line_spacing: 4) {
+                    Caption("{t.tl_wa_start_f}")
+                    MaxWidth(54) { TextField(work_area_start_frame, "0", action: work_area_start_frame_changed) }
+                    Button("{t.tl_current}", action: set_playback_range_start, tone: secondary, size: small).tooltip("{t.tt_set_work_area_start}")
+                    Caption("{t.tl_end_f}")
+                    MaxWidth(54) { TextField(work_area_end_frame, "0", action: work_area_end_frame_changed) }
+                    Button("{t.tl_current}", action: set_playback_range_end, tone: secondary, size: small).tooltip("{t.tt_set_work_area_end}")
+                    Caption("{work_area_label}")
+                    Button("{t.tl_clear}", action: clear_playback_range, tone: secondary, size: small)
+                  }
+                }
+              }
+              If(timeline_view_markers) { LayerMarkerTrackList() }
+            }
+          }
+        }
+        .context_menu() {
+          Submenu("{t.ctx_property_filter}") {
+            Item("{t.cmd_tl_filter_all}", action: timeline_filter_all)
+            Item("{t.cmd_tl_filter_anim}", action: timeline_filter_animated)
+            Separator
+            Item("{t.cmd_tl_solo_pos}", action: timeline_solo_prop_position, disabled: !selected_layer)
+            Item("{t.cmd_tl_solo_scl}", action: timeline_solo_prop_scale, disabled: !selected_layer)
+            Item("{t.cmd_tl_solo_rot}", action: timeline_solo_prop_rotation, disabled: !selected_layer)
+            Item("{t.cmd_tl_solo_opa}", action: timeline_solo_prop_opacity, disabled: !selected_layer)
+          }
+          Item("{t.cmd_toggle_comp_shy}", action: toggle_comp_shy_switch, checked: hide_shy_layers)
+          Separator
+          Item("{t.cmd_add_comp_marker}", action: add_timeline_marker)
+          Item("{t.tt_tl_bpm_markers}", action: generate_bpm_markers_120)
+          Item("{t.ctx_sequence_to_markers}", action: sequence_layers_to_comp_markers)
+          Item("{t.cmd_work_area_to_layer}", action: work_area_to_selected_layer, disabled: !selected_layer)
+          Item("{t.export_fit_range_tip}", action: fit_work_area_to_all_layers)
+          Item("{t.ctx_work_area_to_comp}", action: extract_work_area_to_new_comp)
+          Item("{t.cmd_reset_work_area}", action: reset_work_area)
+          Item("{t.ctx_clear_range}", action: clear_playback_range)
+          Separator
+          Item("{t.cmd_palette_item}", action: toggle_command_palette)
+        }
+      }
+  }
+  }

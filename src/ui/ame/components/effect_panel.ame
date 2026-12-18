@@ -1,0 +1,624 @@
+component EffectPanel(show_guidance: Bool) {
+  If(ui_locale != "") {
+  Padding(horizontal: 4, vertical: 0) {
+    VStack(spacing: 3) {
+        If(!(tiny_height && is_effects_workspace)) {
+        Surface(padding: 6, spacing: 0, radius: 6, border: true, background: "#0e131c") {
+          HStack(spacing: 4, align_items: center) {
+            If(tutorial_step_1) {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><circle cx='6' cy='6' r='5' fill='none' stroke='#ff8a2a' stroke-width='1.5'/><circle cx='6' cy='6' r='2.5' fill='#ff8a2a'/></svg>", 12, 12)
+            }
+            Text("{t.fx_cat_effects}", size: 14).weight(semibold)
+            Spacer
+            If(selected_layer) {
+              If(wide) { MaxWidth(160) { Caption("{layer_name}").tooltip("{layer_name}") } } else { MaxWidth(140) { Caption("{layer_name}").tooltip("{layer_name}") } }
+            }
+          }
+        }
+        }
+        If(!selected_layer && show_guidance) {
+          Wrap(item_spacing: 6, line_spacing: 3) {
+            Caption("{t.fx_no_layer}")
+            Button("{t.an_open_scene_workspace}", action: workspace_scene, tone: secondary, size: small)
+          }
+        }
+        If(selected_layer_locked && show_guidance) { LockedLayerGuidance() }
+        HStack(spacing: 4) {
+          Grow(1) { TextField(effect_search, "{t.fx_search_ph}", action: effect_search_changed) }
+          If(effect_search_has_query) {
+            IconButton("close", action: effect_search_clear, tone: ghost, size: small).a11y_label("{t.fx_clear_search}").tooltip("{t.fx_clear_search}")
+          }
+        }
+        If(effect_search_has_query) {
+          If(has_effect_catalog_items) {
+            VStack(spacing: 3) {
+              Caption("{t.fx_add_from_results}")
+              VStack(spacing: 2) {
+                ForEach(effect_catalog_items, candidate, key: id) {
+                  Surface(padding: 2, spacing: 0, radius: 4, border: false, background: "#171c25") {
+                    HStack(spacing: 4, align_items: center) {
+                      Grow(1) { Button("{candidate.label}", action: add_effect_catalog, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{candidate.label} ({candidate.category})").tooltip("{candidate.label} · {candidate.category}") }
+                      MaxWidth(96) { Caption("{candidate.category}").tooltip("{candidate.category}") }
+                          If(candidate.favorite) { IconButton("star", action: effect_favorite_toggle, tone: primary, size: regular).a11y_label("{candidate.label} · {t.fx_remove_favorite}").tooltip("{t.fx_remove_favorite}") } else { IconButton("star", action: effect_favorite_toggle, tone: ghost, size: regular).a11y_label("{candidate.label} · {t.fx_add_favorite}").tooltip("{t.fx_add_favorite}") }
+                    }
+                  }
+                }
+              }
+              If(effect_catalog_more_matches) {
+                If(effect_catalog_expanded) {
+                  Wrap(item_spacing: 4, line_spacing: 3) {
+                    Caption("{t.fx_search_all_visible} ({effect_catalog_match_count})")
+                    Button("{t.fx_show_top_matches}", action: effect_catalog_toggle_expand, tone: ghost, size: small)
+                  }
+                } else {
+                  Wrap(item_spacing: 4, line_spacing: 3) {
+                    Caption("{t.fx_search_refine}")
+                    Button("{t.fx_show_all_matches} ({effect_catalog_match_count})", action: effect_catalog_toggle_expand, tone: secondary, size: small)
+                  }
+                }
+              }
+            }
+          } else {
+            Wrap(item_spacing: 6, line_spacing: 3) {
+              Caption("{t.fx_no_match}")
+              Button("{t.fx_browse_effects}", action: effect_browser_open, tone: secondary, size: small)
+            }
+          }
+        }
+        AppliedEffectControls()
+        If(selected_layer && !effect_search_has_query) {
+          Surface(padding: 6, spacing: 4, radius: 6, border: true, background: "#0f141e") {
+            VStack(spacing: 4) {
+              Wrap(item_spacing: 4, line_spacing: 3) {
+                Button("{t.fx_bloom}", action: apply_soft_bloom_effect_stack, tone: primary, size: small, disabled: selected_layer_locked).tooltip("{t.fx_bloom_tip}")
+                Button("{t.fx_add_blur}", action: add_gaussian_blur, tone: secondary, size: small, disabled: selected_layer_locked)
+              }
+              Wrap(item_spacing: 4, line_spacing: 3) {
+                Button("{t.fx_copy_all_effects}", action: copy_selected_layer_effects, tone: ghost, size: small, disabled: !has_effect_items).tooltip("{t.fx_copy_effects_tip}")
+                Button("{t.fx_paste_all_effects}", action: paste_layer_effects, tone: ghost, size: small, disabled: !has_layer_effect_clipboard || selected_layer_locked).tooltip("{t.fx_paste_effects_tip}")
+              }
+            }
+          }
+        }
+        If(selected_layer && has_recent_effect_items && !effect_search_has_query) {
+          Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#11141a") {
+            VStack(spacing: 2) {
+              Text("{t.fx_recent_title}", size: 12).weight(semibold)
+              VStack(spacing: 2) {
+                ForEach(recent_effect_items, recent, key: id) {
+                  Surface(padding: 2, spacing: 0, radius: 4, border: false, background: "#171c25") {
+                    HStack(spacing: 0, align_items: center) {
+                      Grow(1) { Button("{recent.label}", action: add_effect_catalog, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{recent.label} ({recent.category})").tooltip("{recent.label} · {recent.category}") }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        If(!effect_search_has_query && (selected_layer || is_effects_workspace)) {
+          VStack(spacing: 4) {
+            If(effect_browser_expanded) {
+              Button("{t.fx_hide_effects}", action: effect_browser_toggle, tone: ghost, size: small)
+            } else {
+              Button("{t.fx_add_effects}", action: effect_browser_toggle, tone: secondary, size: small)
+            }
+            If(effect_browser_expanded) {
+              VStack(spacing: 4) {
+                Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#141820") {
+                  Wrap(item_spacing: 3, line_spacing: 3) {
+                    If(effect_cat_all) { Button("{t.fx_filter_all}", action: effect_cat_all, tone: primary, size: small).a11y_label("{t.fx_all}").tooltip("{t.fx_all}") } else { Button("{t.fx_filter_all}", action: effect_cat_all, tone: ghost, size: small).a11y_label("{t.fx_all}").tooltip("{t.fx_all}") }
+                    If(effect_cat_color) { Button("{t.fx_filter_color}", action: effect_cat_color, tone: primary, size: small).a11y_label("{t.fx_color_tone}").tooltip("{t.fx_color_tone}") } else { Button("{t.fx_filter_color}", action: effect_cat_color, tone: ghost, size: small).a11y_label("{t.fx_color_tone}").tooltip("{t.fx_color_tone}") }
+                    If(effect_cat_blur) { Button("{t.fx_filter_blur}", action: effect_cat_blur, tone: primary, size: small).a11y_label("{t.fx_cat_blur}").tooltip("{t.fx_cat_blur}") } else { Button("{t.fx_filter_blur}", action: effect_cat_blur, tone: ghost, size: small).a11y_label("{t.fx_cat_blur}").tooltip("{t.fx_cat_blur}") }
+                    If(effect_cat_distort) { Button("{t.fx_filter_distort}", action: effect_cat_distort, tone: primary, size: small).a11y_label("{t.fx_cat_distort}").tooltip("{t.fx_cat_distort}") } else { Button("{t.fx_filter_distort}", action: effect_cat_distort, tone: ghost, size: small).a11y_label("{t.fx_cat_distort}").tooltip("{t.fx_cat_distort}") }
+                    If(effect_cat_key) { Button("{t.fx_filter_key}", action: effect_cat_key, tone: primary, size: small).a11y_label("{t.fx_cat_key_special}").tooltip("{t.fx_cat_key_special}") } else { Button("{t.fx_filter_key}", action: effect_cat_key, tone: ghost, size: small).a11y_label("{t.fx_cat_key_special}").tooltip("{t.fx_cat_key_special}") }
+                    If(effect_cat_stylize) { Button("{t.fx_filter_stylize}", action: effect_cat_stylize, tone: primary, size: small).a11y_label("{t.fx_cat_stylize}").tooltip("{t.fx_cat_stylize}") } else { Button("{t.fx_filter_stylize}", action: effect_cat_stylize, tone: ghost, size: small).a11y_label("{t.fx_cat_stylize}").tooltip("{t.fx_cat_stylize}") }
+                    If(effect_cat_texture) { Button("{t.fx_filter_texture}", action: effect_cat_texture, tone: primary, size: small).a11y_label("{t.fx_cat_texture}").tooltip("{t.fx_cat_texture}") } else { Button("{t.fx_filter_texture}", action: effect_cat_texture, tone: ghost, size: small).a11y_label("{t.fx_cat_texture}").tooltip("{t.fx_cat_texture}") }
+                    If(effect_cat_composite) { Button("{t.fx_filter_composite}", action: effect_cat_composite, tone: primary, size: small).a11y_label("{t.fx_cat_composite}").tooltip("{t.fx_cat_composite}") } else { Button("{t.fx_filter_composite}", action: effect_cat_composite, tone: ghost, size: small).a11y_label("{t.fx_cat_composite}").tooltip("{t.fx_cat_composite}") }
+                    If(effect_cat_favorites) { Button("{t.fx_filter_favorites}", action: effect_cat_favorites, tone: primary, size: small).a11y_label("{t.fx_filter_favorites}").tooltip("{t.fx_filter_favorites}") } else { Button("{t.fx_filter_favorites}", action: effect_cat_favorites, tone: ghost, size: small).a11y_label("{t.fx_filter_favorites}").tooltip("{t.fx_filter_favorites}") }
+                  }
+                }
+                Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#11141a") {
+                  If(has_effect_browser_items) {
+                    VStack(spacing: 2) {
+                      ForEach(effect_browser_items, candidate, key: id, height: 352, row_height: 52, overscan: 4) {
+                        Surface(padding: 2, spacing: 0, radius: 4, border: false, background: "#171c25") {
+                          HStack(spacing: 4, align_items: center) {
+                            Grow(1) {
+                              VStack(spacing: 0) {
+                                Button("{candidate.label}", action: add_effect_catalog, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{candidate.label} ({candidate.category})").tooltip("{candidate.label} · {candidate.category}")
+                                Caption("{candidate.category}").tooltip("{candidate.category}")
+                              }
+                            }
+                            If(candidate.favorite) { IconButton("star", action: effect_favorite_toggle, tone: primary, size: regular).a11y_label("{candidate.label} · {t.fx_remove_favorite}").tooltip("{t.fx_remove_favorite}") } else { IconButton("star", action: effect_favorite_toggle, tone: ghost, size: regular).a11y_label("{candidate.label} · {t.fx_add_favorite}").tooltip("{t.fx_add_favorite}") }
+                          }
+                          }
+                        }
+                      }
+                  } else {
+                    Padding(vertical: 10) { Caption("{t.fx_favorites_empty}") }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        If(selected_layer && !effect_search_has_query && !effect_browser_expanded) {
+          Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#12161e") {
+            VStack(spacing: 3) {
+              HStack(spacing: 4, align_items: center) {
+                Text("{t.fx_presets_quick}", size: 12).weight(semibold)
+                Spacer
+              }
+              Wrap(item_spacing: 3, line_spacing: 3) {
+                Button("{t.fx_preset_teal_orange}", action: apply_look_teal_orange, tone: secondary, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_look_teal_orange_tip}").tooltip("{t.fx_look_teal_orange_tip}")
+                Button("{t.fx_preset_halation}", action: apply_look_film_halation, tone: secondary, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_look_halation_tip}").tooltip("{t.fx_look_halation_tip}")
+                Button("{t.fx_preset_cyberpunk}", action: apply_look_cyberpunk, tone: secondary, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_look_cyberpunk_tip}").tooltip("{t.fx_look_cyberpunk_tip}")
+                Button("{t.fx_preset_glow}", action: add_glow_pro, tone: ghost, size: small, disabled: selected_layer_locked).tooltip("{t.fx_glow_pro_tip}")
+                Button("{t.fx_preset_chromatic}", action: add_chromatic_aberration, tone: ghost, size: small, disabled: selected_layer_locked)
+                Button("{t.fx_preset_grain}", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
+              }
+            }
+          }
+        }
+        Accordion("{t.fx_local_ai}") {
+          VStack(spacing: 4) {
+            Wrap(item_spacing: 4, line_spacing: 4) {
+              Button("{t.fx_local_ai_scan}", action: scan_local_ai_models, tone: ghost, size: small).tooltip("{t.fx_local_ai_scan_tip}")
+              Button("{t.fx_local_ai_setup}", action: setup_local_ai_env, tone: ghost, size: small).tooltip("{t.fx_local_ai_setup_tip}")
+              Button("{t.fx_local_ai_run}", action: run_local_ai_model, tone: ghost, size: small, disabled: !selected_layer).tooltip("{t.fx_local_ai_run_tip}")
+            }
+            If(local_ai_status != "") { Caption("{local_ai_status}") }
+          }
+        }
+      }
+  }
+  }
+}
+
+
+component AppliedEffectControls() {
+        If(has_ofx_params) {
+          Caption("{t.fx_openfx_params}")
+          ForEach(ofx_param_items, param, key: id) {
+            HStack(spacing: 4) {
+              Caption("{param.name}")
+              Spacer
+              Caption("{param.param_type}")
+            }
+          }
+        }
+        If(selected_layer) {
+          Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#11141a") {
+            Wrap(item_spacing: 2, line_spacing: 2) {
+            Button("{t.fx_copy}", action: copy_selected_effect, tone: secondary, size: small, disabled: !has_selected_effect)
+            Button("{t.btn_duplicate}", action: duplicate_selected_effect, tone: secondary, size: small, disabled: !has_selected_effect || selected_layer_locked)
+            Button("{t.btn_paste}", action: paste_effect_to_layer, tone: secondary, size: small, disabled: !has_effect_clipboard || selected_layer_locked)
+            IconButton("eye", action: toggle_selected_layer_effects_enabled, tone: ghost, size: small, disabled: !has_effect_items || selected_layer_locked).a11y_label("{t.fx_toggle_all_effects_tip}").tooltip("{t.fx_toggle_all_effects_tip}")
+            IconButton("trash", action: clear_selected_layer_effects, tone: destructive, size: small, disabled: !has_effect_items || selected_layer_locked).a11y_label("{t.fx_clear_all_effects_tip}").tooltip("{t.fx_clear_all_effects_tip}")
+            }
+          }
+          If(has_effect_items) {
+            If(!tiny_height) {
+              HStack(spacing: 4, align_items: center) {
+                Caption("{t.fx_applied_effects}")
+                Spacer
+                Caption("{effect_item_count}")
+              }
+            }
+            If(has_selected_effect) {
+              Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#1a202b") {
+                HStack(spacing: 3, align_items: center) {
+                  Grow(1) { Caption("{selected_effect_name}").tooltip("{selected_effect_name}") }
+                  Caption("{selected_effect_position}")
+                  If(selected_effect_can_move_up) { IconButton("arrow_up", action: move_effect_up, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_move_effect_up_tip}").tooltip("{t.fx_move_effect_up_tip}") }
+                  If(selected_effect_can_move_down) { IconButton("arrow_down", action: move_effect_down, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_move_effect_down_tip}").tooltip("{t.fx_move_effect_down_tip}") }
+                  If(selected_effect_enabled) { IconButton("eye", action: toggle_effect, tone: primary, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_toggle_effect_tip}").tooltip("{t.fx_toggle_effect_tip}") } else { IconButton("eye_off", action: toggle_effect, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_toggle_effect_tip}").tooltip("{t.fx_toggle_effect_tip}") }
+                  IconButton("close", action: remove_effect, tone: destructive, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_remove_effect_tip}").tooltip("{t.fx_remove_effect_tip}")
+                }
+              }
+            }
+            If(!tiny_height) {
+              AppliedEffectRows()
+            }
+          } else {
+            If(!effect_browser_expanded) {
+              Caption("{t.fx_empty_hint}")
+              Button("{t.fx_browse_effects}", action: effect_browser_open, tone: secondary, size: small)
+            }
+          }
+        }
+        If(has_effect_parameters) {
+          Surface(padding: 6, spacing: 0, radius: 6, border: true, background: "#13171f") {
+            VStack(spacing: 6) {
+              ForEach(effect_parameters, parameter, key: id) {
+              VStack(spacing: 2) {
+                HStack(spacing: 4, align_items: center) {
+                  If(parameter.unit != "") { MaxWidth(170) { Caption("{parameter.label} ({parameter.unit})").tooltip("{parameter.label} ({parameter.unit})") } } else { MaxWidth(190) { Caption("{parameter.label}").tooltip("{parameter.label}") } }
+                  Spacer
+                  If(selected_layer_locked || !parameter.is_numeric) {
+                    Caption("{parameter.value_label}").tooltip("{parameter.value_label}")
+                  }
+                  IconButton("diamond", action: effect_parameter_keyframe, tone: ghost, size: small, disabled: selected_layer_locked || parameter.choice_kind == "boolean" || parameter.choice_kind == "matte_choke_mode").a11y_label("{t.tt_add_key}").tooltip("{t.tt_add_key}")
+                }
+                If(!selected_layer_locked) {
+                  If(parameter.is_numeric) {
+                    If(parameter.choice_kind == "colorama_preset") {
+                      MaxWidth(230) {
+                        Select(parameter.value, action: effect_parameter_changed) {
+                          Option("0", "{t.fx_colorama_rainbow}")
+                          Option("1", "{t.fx_colorama_heatmap}")
+                          Option("2", "{t.fx_colorama_sepia}")
+                          Option("3", "{t.fx_colorama_solarize}")
+                        }.a11y_label("{parameter.label}")
+                      }
+                    }
+                    If(parameter.choice_kind == "fractal_type") {
+                      MaxWidth(230) {
+                        Select(parameter.value, action: effect_parameter_changed) {
+                          Option("0", "{t.fx_fractal_basic}")
+                          Option("1", "{t.fx_fractal_turbulence}")
+                          Option("2", "{t.fx_fractal_dynamic}")
+                          Option("3", "{t.fx_fractal_ridged}")
+                        }.a11y_label("{parameter.label}")
+                      }
+                    }
+                    If(parameter.choice_kind == "curves_channel") {
+                      MaxWidth(230) {
+                        Select(parameter.value, action: effect_parameter_changed) {
+                          Option("0", "{t.fx_curves_rgb}")
+                          Option("1", "{t.lbl_red}")
+                          Option("2", "{t.lbl_green}")
+                          Option("3", "{t.lbl_blue}")
+                        }.a11y_label("{parameter.label}")
+                      }
+                    }
+                    If(parameter.choice_kind == "minimax_operation") {
+                      MaxWidth(230) {
+                        Select(parameter.value, action: effect_parameter_changed) {
+                          Option("0", "{t.fx_minimax_erode}")
+                          Option("1", "{t.fx_minimax_dilate}")
+                        }.a11y_label("{parameter.label}")
+                      }
+                    }
+                    If(parameter.choice_kind == "channel_source") {
+                      MaxWidth(230) {
+                        Select(parameter.value, action: effect_parameter_changed) {
+                          Option("0", "{t.lbl_red}")
+                          Option("1", "{t.lbl_green}")
+                          Option("2", "{t.lbl_blue}")
+                          Option("3", "{t.fx_channel_alpha}")
+                          Option("4", "{t.off}")
+                          Option("5", "{t.on}")
+                        }.a11y_label("{parameter.label}")
+                      }
+                    }
+                    If(parameter.choice_kind == "boolean") {
+                      MaxWidth(230) {
+                        Select(parameter.value, action: effect_parameter_changed) {
+                          Option("0", "{t.off}")
+                          Option("1", "{t.on}")
+                        }.a11y_label("{parameter.label}")
+                      }
+                    }
+                    If(parameter.choice_kind == "matte_choke_mode") {
+                      MaxWidth(230) {
+                        Select(parameter.value, action: effect_parameter_changed) {
+                          Option("0", "{t.fx_minimax_erode}")
+                          Option("1", "{t.fx_minimax_dilate}")
+                        }.a11y_label("{parameter.label}")
+                      }
+                    }
+                    If(parameter.choice_kind == "integer") {
+                      HStack(spacing: 6, align_items: center) {
+                        MinWidth(56) { MaxWidth(76) { TextField(parameter.value, "0", action: effect_parameter_changed).a11y_label("{parameter.label}") } }
+                        Grow(1) { Slider(parameter.normalized, min: 0.0, max: 1.0, action: effect_parameter_slider_changed).a11y_label("{parameter.label}") }
+                      }
+                    }
+                    If(parameter.choice_kind == "seed") {
+                      MaxWidth(230) { TextField(parameter.value, "0", action: effect_parameter_changed).a11y_label("{parameter.label}") }
+                    }
+                    If(parameter.choice_kind == "") {
+                      HStack(spacing: 6, align_items: center) {
+                        MinWidth(56) { MaxWidth(76) { TextField(parameter.value, "0", action: effect_parameter_changed).a11y_label("{parameter.label}") } }
+                        Grow(1) { Slider(parameter.normalized, min: 0.0, max: 1.0, action: effect_parameter_slider_changed).a11y_label("{parameter.label}") }
+                      }
+                    }
+                  } else {
+                    MaxWidth(230) { TextField(parameter.value, "0", action: effect_parameter_changed).a11y_label("{parameter.label}") }
+                  }
+                }
+              }.relative_width(width: 0.96, min_width: 220, max_width: 560)
+            }
+            }
+          }.material(GlassCard)
+        }
+        If(tiny_height && has_effect_items) {
+          Accordion("{t.fx_applied_effects}") { AppliedEffectRows() }
+        }
+        If(has_selected_effect_color) {
+          Surface(padding: 6, spacing: 4, radius: 6, border: true, background: "#13171f") {
+            VStack(spacing: 4) {
+              ForEach(selected_effect_colors, color, key: id) {
+                VStack(spacing: 3) {
+                  HStack(spacing: 5, align_items: center) {
+                    Grow(1) { Caption("{color.label}").tooltip("{color.label}") }
+                    IconButton("diamond", action: effect_parameter_keyframe, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.tt_add_key}").tooltip("{t.tt_add_key}")
+                  }
+                  If(selected_layer_locked) {
+                    Caption("{color.value}").tooltip("{color.value}")
+                  } else {
+                    MaxWidth(150) { TextField(color.value, "#RRGGBB", action: effect_color_parameter_changed).a11y_label("{color.label}") }
+                    If(!narrow) {
+                      If(active_effect_color_picker == color.id) {
+                        MaxWidth(180) { ColorPicker(color.value, action: effect_color_parameter_changed).a11y_label("{color.label}") }
+                        Button("{t.fx_color_picker_close}", action: effect_color_picker_toggle, tone: ghost, size: small).a11y_label("{t.fx_color_picker_close} · {color.label}")
+                      } else {
+                        Button("{t.fx_color_picker_open}", action: effect_color_picker_toggle, tone: ghost, size: small).a11y_label("{t.fx_color_picker_open} · {color.label}")
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+}
+
+component AppliedEffectRows() {
+  If(single_effect_item) {
+    ForEach(effect_items, effect, key: id, height: 42, row_height: 42, overscan: 1) {
+      Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#161b24") {
+        HStack(spacing: 3, align_items: center) {
+          Grow(1) { If(effect.selected) { Button("{effect.name}", action: select_effect, tone: primary, size: small).tooltip("{effect.name}") } else { Button("{effect.name}", action: select_effect, tone: ghost, size: small).tooltip("{effect.name}") } }
+          If(!effect.selected && effect.can_move_up) { IconButton("arrow_up", action: move_effect_up, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_move_effect_up_tip}").tooltip("{t.fx_move_effect_up_tip}") }
+          If(!effect.selected && effect.can_move_down) { IconButton("arrow_down", action: move_effect_down, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_move_effect_down_tip}").tooltip("{t.fx_move_effect_down_tip}") }
+          If(!effect.selected && effect.enabled) { IconButton("eye", action: toggle_effect, tone: primary, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_toggle_effect_tip}").tooltip("{t.fx_toggle_effect_tip}") }
+          If(!effect.selected && !effect.enabled) { IconButton("eye_off", action: toggle_effect, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_toggle_effect_tip}").tooltip("{t.fx_toggle_effect_tip}") }
+          If(!effect.selected) { IconButton("close", action: remove_effect, tone: destructive, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_remove_effect_tip}").tooltip("{t.fx_remove_effect_tip}") }
+        }
+      }
+    }
+  } else {
+    ForEach(effect_items, effect, key: id, height: 168, row_height: 42, overscan: 4) {
+      Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#161b24") {
+        HStack(spacing: 3, align_items: center) {
+          Grow(1) { If(effect.selected) { Button("{effect.name}", action: select_effect, tone: primary, size: small).tooltip("{effect.name}") } else { Button("{effect.name}", action: select_effect, tone: ghost, size: small).tooltip("{effect.name}") } }
+          If(!effect.selected && effect.can_move_up) { IconButton("arrow_up", action: move_effect_up, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_move_effect_up_tip}").tooltip("{t.fx_move_effect_up_tip}") }
+          If(!effect.selected && effect.can_move_down) { IconButton("arrow_down", action: move_effect_down, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_move_effect_down_tip}").tooltip("{t.fx_move_effect_down_tip}") }
+          If(!effect.selected && effect.enabled) { IconButton("eye", action: toggle_effect, tone: primary, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_toggle_effect_tip}").tooltip("{t.fx_toggle_effect_tip}") }
+          If(!effect.selected && !effect.enabled) { IconButton("eye_off", action: toggle_effect, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_toggle_effect_tip}").tooltip("{t.fx_toggle_effect_tip}") }
+          If(!effect.selected) { IconButton("close", action: remove_effect, tone: destructive, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_remove_effect_tip}").tooltip("{t.fx_remove_effect_tip}") }
+        }
+      }
+    }
+  }
+}
+
+component ColorScopeButtons(include_reset: Bool) {
+  Button("{t.fx_scope_parade_label}", action: color_scope_parade, tone: ghost, size: small).a11y_label("{t.fx_scope_parade_tip}").tooltip("{t.fx_scope_parade_tip}")
+  Button("{t.fx_scope_waveform_label}", action: color_scope_waveform, tone: ghost, size: small).a11y_label("{t.fx_scope_waveform_tip}").tooltip("{t.fx_scope_waveform_tip}")
+  Button("{t.fx_scope_vectorscope_label}", action: color_scope_vectorscope, tone: ghost, size: small).a11y_label("{t.fx_scope_vectorscope_tip}").tooltip("{t.fx_scope_vectorscope_tip}")
+  Button("{t.fx_scope_histogram_label}", action: color_scope_histogram, tone: ghost, size: small).a11y_label("{t.fx_scope_histogram_tip}").tooltip("{t.fx_scope_histogram_tip}")
+  If(include_reset) { Button("{t.fx_wheel_reset}", action: reset_color_wheels, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked) }
+}
+
+component ColorGradeButtons(include_reset: Bool) {
+  Wrap(item_spacing: 2, line_spacing: 2) {
+    Button("{t.fx_hsl_label}", action: add_hue_saturation, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_hsl_tip}").tooltip("{t.fx_hsl_tip}")
+    Button("{t.fx_levels_label}", action: add_levels, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_levels_tip}").tooltip("{t.fx_levels_tip}")
+    Button("{t.fx_color_tone}", action: add_color_tint, tone: ghost, size: small, disabled: selected_layer_locked)
+    Button("{t.fx_cat_vignette}", action: add_vignette, tone: ghost, size: small, disabled: selected_layer_locked)
+    Button("{t.fx_grain}", action: add_film_grain, tone: ghost, size: small, disabled: selected_layer_locked)
+    Button("{t.fx_white_balance_label}", action: add_white_balance, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_white_balance_tip}").tooltip("{t.fx_white_balance_tip}")
+    Button("{t.fx_tritone_label}", action: add_tritone, tone: ghost, size: small, disabled: selected_layer_locked).a11y_label("{t.fx_tritone_tip}").tooltip("{t.fx_tritone_tip}")
+    If(include_reset) { Button("{t.fx_wheel_reset}", action: reset_color_wheels, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked) }
+  }
+}
+
+component ColorWheelEditor() {
+  VStack(spacing: 5) {
+    If(selected_layer) {
+      Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0c0f15") {
+        ColorGradeButtons(include_reset: true)
+      }
+      Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+        Canvas("kagari.color_wheels").frame(height: 156)
+      }
+      Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#10141b") {
+        HStack(spacing: 6, align_items: center) {
+          Caption("{t.fx_lift_label}: {color_lift_label}")
+          Caption("·")
+          Caption("{t.fx_gamma_label}: {color_gamma_label}")
+          Caption("·")
+          Caption("{t.fx_gain_label}: {color_gain_label}")
+          Spacer
+        }
+      }
+    }
+  }
+}
+
+component ColorScopesCanvases() {
+  If(has_preview_image) {
+    HStack(spacing: 6) {
+      Grow(1) {
+        Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+          Canvas("kagari.scopes").frame(height: 184)
+        }
+      }
+      Grow(1) {
+        Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+          Canvas("kagari.vectorscope").frame(height: 184)
+        }
+      }
+    }.context_menu() {
+      Item("{t.fx_scope_parade_label}", action: color_scope_parade)
+      Item("{t.fx_scope_waveform_label}", action: color_scope_waveform)
+      Item("{t.fx_scope_vectorscope_label}", action: color_scope_vectorscope)
+      Item("{t.fx_scope_histogram_label}", action: color_scope_histogram)
+      Separator
+      Item("{t.fx_wheel_reset}", action: reset_color_wheels)
+    }
+  } else {
+    Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+      Caption("{t.fx_scopes_no_preview}")
+    }
+  }
+}
+
+component CompactColorScopesCanvases() {
+  If(has_preview_image) {
+    HStack(spacing: 6) {
+      Grow(1) {
+        Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+          Canvas("kagari.scopes").frame(height: 112)
+        }
+      }
+      Grow(1) {
+        Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+          Canvas("kagari.vectorscope").frame(height: 112)
+        }
+      }
+    }.context_menu() {
+      Item("{t.fx_scope_parade_label}", action: color_scope_parade)
+      Item("{t.fx_scope_waveform_label}", action: color_scope_waveform)
+      Item("{t.fx_scope_vectorscope_label}", action: color_scope_vectorscope)
+      Item("{t.fx_scope_histogram_label}", action: color_scope_histogram)
+      Separator
+      Item("{t.fx_wheel_reset}", action: reset_color_wheels)
+    }
+  } else {
+    Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+      Caption("{t.fx_scopes_no_preview}")
+    }
+  }
+}
+
+component ColorWorkspacePanel() {
+  If(ui_locale != "") {
+  VStack(spacing: 6) {
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 6) {
+      Surface(padding: 6, spacing: 0, radius: 6, border: false, background: "#11151d") {
+        If(compact) {
+          VStack(spacing: 5) {
+            HStack(spacing: 8, align_items: center) {
+              Text("{t.ws_color}", size: 15).weight(semibold)
+              Spacer
+            }
+            If(selected_layer) { Caption("{layer_name}") } else {
+              HStack(spacing: 5, align_items: center) {
+                Caption("{t.fx_no_layer}")
+                Button("{t.an_open_scene_workspace}", action: workspace_scene, tone: secondary, size: small)
+              }
+            }
+            Wrap(item_spacing: 3, line_spacing: 3) {
+              Button("{t.fx_preset_teal_orange}", action: apply_look_teal_orange, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_look_teal_orange_tip}").tooltip("{t.fx_look_teal_orange_tip}")
+              Button("{t.fx_preset_halation}", action: apply_look_film_halation, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_look_halation_tip}").tooltip("{t.fx_look_halation_tip}")
+              Button("{t.fx_preset_cyberpunk}", action: apply_look_cyberpunk, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_look_cyberpunk_tip}").tooltip("{t.fx_look_cyberpunk_tip}")
+              Button("{t.fx_power_window_short}", action: add_power_window, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_power_window_tip}").tooltip("{t.fx_power_window_tip}")
+              Button("{t.fx_export_cube}", action: export_color_wheel_cube_lut, tone: primary, size: small, disabled: !selected_layer).a11y_label("{t.tt_export_current_colorwheel_grade_as_3d_cube_lut}").tooltip("{t.tt_export_current_colorwheel_grade_as_3d_cube_lut}")
+            }
+          }
+        } else {
+          VStack(spacing: 6) {
+            HStack(spacing: 8, align_items: center) {
+              Text("{t.ws_color}", size: 15).weight(semibold)
+              If(selected_layer) {
+                Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#1a202c") {
+                  Caption("{layer_name}")
+                }
+              } else {
+                Caption("{t.fx_no_layer}")
+              }
+              Spacer
+            }
+            Surface(padding: 3, spacing: 0, radius: 6, border: true, background: "#0b0e14") {
+              Wrap(item_spacing: 3, line_spacing: 3) {
+                Button("{t.fx_preset_teal_orange}", action: apply_look_teal_orange, tone: secondary, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_look_teal_orange_tip}").tooltip("{t.fx_look_teal_orange_tip}")
+                Button("{t.fx_preset_halation}", action: apply_look_film_halation, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_look_halation_tip}").tooltip("{t.fx_look_halation_tip}")
+                Button("{t.fx_preset_cyberpunk}", action: apply_look_cyberpunk, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_look_cyberpunk_tip}").tooltip("{t.fx_look_cyberpunk_tip}")
+                Button("{t.fx_power_window_short}", action: add_power_window, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.fx_power_window_tip}").tooltip("{t.fx_power_window_tip}")
+                Button("{t.fx_export_cube}", action: export_color_wheel_cube_lut, tone: primary, size: small, disabled: !selected_layer).a11y_label("{t.tt_export_current_colorwheel_grade_as_3d_cube_lut}").tooltip("{t.tt_export_current_colorwheel_grade_as_3d_cube_lut}")
+              }
+            }
+          }
+        }
+      }
+      If(!selected_layer && !compact) { Button("{t.an_open_scene_workspace}", action: workspace_scene, tone: secondary, size: small) }
+      If(selected_layer_locked) { LockedLayerGuidance() }
+      If(is_color_workspace) {
+        If(compact) {
+          VStack(spacing: 8) {
+            ColorWheelEditor()
+            VStack(spacing: 5) {
+              Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0c0f15") {
+                Wrap(item_spacing: 2, line_spacing: 2) {
+                  ColorScopeButtons(include_reset: false)
+                  Caption("{t.fx_scopes_label}")
+                }
+              }
+              ColorScopesCanvases()
+            }
+          }
+        } else {
+          HStack(spacing: 8) {
+            Grow(3) { ColorWheelEditor() }
+            Grow(2) {
+              VStack(spacing: 5) {
+                Surface(padding: 2, spacing: 0, radius: 5, border: false, background: "#0c0f15") {
+                  Wrap(item_spacing: 2, line_spacing: 2) {
+                    ColorScopeButtons(include_reset: false)
+                    Caption("{t.fx_scopes_label}")
+                  }
+                }
+                ColorScopesCanvases()
+              }
+            }
+          }
+        }
+      } else {
+        If(selected_layer) {
+          ColorGradeButtons(include_reset: false)
+        }
+        Surface(padding: 3, spacing: 0, radius: 5, border: false, background: "#0e1117") {
+          Wrap(item_spacing: 3, line_spacing: 3) { ColorScopeButtons(include_reset: true) }
+        }
+        CompactColorScopesCanvases()
+        Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#090b0f") {
+          Canvas("kagari.color_wheels").frame(height: 152)
+        }
+        Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+          Caption("{t.fx_lift_label}: {color_lift_label} · {t.fx_gamma_label}: {color_gamma_label} · {t.fx_gain_label}: {color_gain_label}")
+        }
+      }
+    } } }
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(8) { VStack(spacing: 5) {
+      Wrap(item_spacing: 6, line_spacing: 3) {
+        Text("{t.fx_engine_hub}", size: 14).weight(semibold)
+        If(engine_hub_expanded) { Button("{t.fx_close}", action: engine_hub_toggle, tone: ghost, size: small) } else { Button("{t.fx_expand_all}", action: engine_hub_toggle, tone: ghost, size: small) }
+      }
+      If(engine_hub_expanded) {
+        Wrap(item_spacing: 3, line_spacing: 3) {
+          Button("{t.fx_cat_scopes}", action: engine_analyze_color_scopes, tone: ghost, size: small)
+          Button("{t.fx_cat_grain}", action: engine_analyze_film_grain, tone: ghost, size: small)
+          Button("ProKeyer", action: engine_run_pro_keyer, tone: ghost, size: small).a11y_label("{t.engine_pro_keyer_tip}").tooltip("{t.engine_pro_keyer_tip}")
+          Button("DAG/ROI", action: engine_run_deep_and_node_graph, tone: ghost, size: small).a11y_label("{t.engine_deep_node_graph_tip}").tooltip("{t.engine_deep_node_graph_tip}")
+          Button("{t.fx_roto_refine}", action: engine_run_roto_refine, tone: ghost, size: small)
+          Button("MoGraph3D", action: engine_run_mograph_cloner, tone: ghost, size: small).a11y_label("{t.engine_mograph_cloner_tip}").tooltip("{t.engine_mograph_cloner_tip}")
+          Button("{t.fx_cat_3d_distort}", action: engine_run_sfm_and_lens, tone: ghost, size: small)
+          Button("{t.fx_cat_cleanplate}", action: engine_run_temporal_cleanplate, tone: ghost, size: small)
+          Button("Composer", action: engine_apply_composer_preset, tone: ghost, size: small).a11y_label("{t.engine_composer_preset_tip}").tooltip("{t.engine_composer_preset_tip}")
+          Button("Pucker/Twist", action: engine_apply_shape_pucker_twist, tone: ghost, size: small).a11y_label("{t.engine_pucker_twist_tip}").tooltip("{t.engine_pucker_twist_tip}")
+          Button("{t.fx_cat_proxy}", action: engine_auto_proxy_step, tone: ghost, size: small)
+          Button("Cryptomatte", action: engine_run_cryptomatte, tone: ghost, size: small).a11y_label("{t.engine_cryptomatte_tip}").tooltip("{t.engine_cryptomatte_tip}")
+          Button("ACES 1.3", action: engine_run_aces_check, tone: ghost, size: small).a11y_label("{t.engine_aces_check_tip}").tooltip("{t.engine_aces_check_tip}")
+        }
+        Caption("{engine_hub_status}")
+      }
+    } } }
+    EffectPanel(show_guidance: false)
+  }
+
+  }
+}

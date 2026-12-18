@@ -1,0 +1,89 @@
+component ActivityPanel() {
+    HStack(spacing: 0) {
+      Align(stretch) { HomeNavRail() }
+      Grow(1) {
+                If(home_scroll_tier == "tiny") { ScrollView(360) { ActivityScrollContent() } } else {
+          If(home_scroll_tier == "short") { ScrollView(480) { ActivityScrollContent() } } else {
+            If(home_scroll_tier == "medium") { ScrollView(640) { ActivityScrollContent() } } else {
+              If(home_scroll_tier == "tall") { ScrollView(760) { ActivityScrollContent() } } else {
+                ScrollView(920) { ActivityScrollContent() }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+
+component ActivityScrollContent() {
+          Padding(horizontal: 16, vertical: 16) {
+            VStack(spacing: 14) {
+              Card(padding: 14, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
+                HStack(spacing: 12, align_items: center) {
+                  ZStack {
+                    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><rect x='0.5' y='0.5' width='35' height='35' rx='9' fill='#28170d' stroke='#f28b3c' stroke-opacity='0.65'/></svg>", 36, 36)
+                    Center {
+                      Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>", 17, 17)
+                    }
+                  }
+                  VStack(spacing: 3) {
+                    Text("{t.act_history}", size: 22).weight(bold)
+                    Caption("{t.activity_hint}")
+                  }
+                  Spacer
+                  Button("{t.go_home_btn}", action: go_home, tone: secondary, size: small)
+                }
+              }
+              .material(GlassCard)
+              ForEach(recent_project_items, project, key: path) {
+                HitArea("open_recent_project", action: open_recent_project) {
+                  Card(padding: 12, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
+                    HStack(spacing: 12, align_items: center) {
+                      AssetImage("kagari.nav.documents", 1, 16, 16)
+                      If(narrow) {
+                        VStack(spacing: 3) {
+                          Text("{project.name}{t.updated_tpl_post}", size: 14).weight(semibold)
+                          Caption("{project.specs} · {project.info}")
+                          Caption("{project.location}")
+                          Caption("{project.date}")
+                        }
+                      } else {
+                        VStack(spacing: 4) {
+                          Text("{project.name}{t.updated_tpl_post}", size: 14).weight(semibold)
+                          HStack(spacing: 8) {
+                            Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#10151e") { Caption("{project.specs}") }
+                            Caption("{project.info}")
+                          }
+                          Caption("{project.location}")
+                        }
+                      }
+                      Spacer
+                      Surface(padding: 8, spacing: 0, radius: 6, border: true, background: "#1b222d") { Caption("{t.doc_open_arrow}") }
+                    }
+                  }
+                }.a11y_label("{project.name}, {t.open_enter}").tooltip("{t.open_enter}")
+              }
+              If(!has_recents) {
+                Card(padding: 18, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+                  HStack(spacing: 12, align_items: center) {
+                    ZStack {
+                      Svg("<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><rect x='0.5' y='0.5' width='35' height='35' rx='9' fill='#28170d' stroke='#f28b3c' stroke-opacity='0.65'/></svg>", 36, 36)
+                      Center {
+                        Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>", 17, 17)
+                      }
+                    }
+                    VStack(spacing: 4) {
+                      Text("{t.no_activity}", size: 16).weight(semibold)
+                      Caption("{t.activity_empty_hint}")
+                    }
+                    Spacer
+                    Button("{t.open_project_btn}", action: open_project, tone: primary, size: small)
+                  }
+                }
+                .material(GlassCard)
+              }
+            }
+          }
+
+}

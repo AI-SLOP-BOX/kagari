@@ -1,0 +1,55 @@
+// Generated from AmeKit/components by scripts/sync_amekit.py. Edit upstream.
+
+// feedback.ame / ConfirmBar
+component VideoConfirmBar(on_accept: Action, on_dismiss: Action) {
+  Surface(padding: 8, spacing: 0, radius: 6, border: true, background: "#24181a") {
+    Wrap(item_spacing: 12, line_spacing: 6) {
+      Text("{t.export_video_title}", size: 12)
+      HStack(spacing: 8, align_items: center) {
+        Button("{t.export_back_btn}", action: on_dismiss, tone: ghost, size: small)
+        Button("{t.export_overwrite_btn}", action: on_accept, tone: destructive, size: small)
+      }
+    }
+  }
+}
+
+// feedback.ame / ConfirmBar
+component StillConfirmBar(on_accept: Action, on_dismiss: Action) {
+  Surface(padding: 8, spacing: 0, radius: 6, border: true, background: "#24181a") {
+    Wrap(item_spacing: 12, line_spacing: 6) {
+      Text("{t.export_still_title}", size: 12)
+      HStack(spacing: 8, align_items: center) {
+        Button("{t.export_back_btn}", action: on_dismiss, tone: ghost, size: small)
+        Button("{t.export_still_overwrite_btn}", action: on_accept, tone: destructive, size: small)
+      }
+    }
+  }
+}
+
+// inputs.ame / PathPickerRowWithHint
+component VideoPathPicker(path: String, on_change: Action, on_browse: Action) {
+  HStack(spacing: 8, align_items: center) {
+    Grow(1) { TextField(path, "{t.export_video_output_ph}", action: on_change) }
+    Button("{t.browse_btn}", action: on_browse, tone: secondary, size: small)
+  }
+}
+
+// inputs.ame / PathPickerRowWithHint
+component StillPathPicker(path: String, on_change: Action, on_browse: Action) {
+  HStack(spacing: 8, align_items: center) {
+    Grow(1) { TextField(path, "{t.export_image_output_ph}", action: on_change) }
+    Button("{t.browse_btn}", action: on_browse, tone: secondary, size: small)
+  }
+}
+
+// media.ame / TimecodeBadge
+component TimecodeBadge(timecode: String, fps_text: String) {
+  Surface(padding: 4, spacing: 0, radius: 6, border: true, background: "#141820") {
+    Padding(horizontal: 6, vertical: 0) {
+      HStack(spacing: 8, align_items: center) {
+        Text(timecode, size: 12).weight(semibold)
+        If(fps_text != "") { Caption("{fps_text}") }
+      }
+    }
+  }
+}

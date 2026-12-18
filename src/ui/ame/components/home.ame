@@ -1,0 +1,452 @@
+component HomeHeader() {
+  If(ui_locale != "") {
+    If(narrow) {
+      VStack(spacing: 10) {
+        HomeActionNewCard()
+        HomeActionOpenCard()
+      }
+    } else {
+      HStack(spacing: 14) {
+        Grow(1) { HomeActionNewCard() }
+        Grow(1) { HomeActionOpenCard() }
+      }
+    }
+  }
+}
+
+component HomeShowreelHero() {
+    If(ui_locale != "") {
+      Surface(padding: 0, spacing: 0, radius: 12, border: true, background: "#0b101b") {
+        If(narrow) {
+          VStack(spacing: 0) {
+            If(home_hero_xlarge) {
+              Center {
+                If(home_hero_asset_ready) {
+                  AssetImage("kagari.home.vfx_showcase", 1, 720, 405).a11y_label("{t.home_hero_alt}")
+                } else {
+                  Svg("<svg xmlns='http://www.w3.org/2000/svg' width='720' height='405' viewBox='0 0 560 315'><defs><radialGradient id='hb1' cx='62%' cy='48%' r='58%'><stop offset='0%' stop-color='#f97316' stop-opacity='0.34'/><stop offset='52%' stop-color='#38bdf8' stop-opacity='0.14'/><stop offset='100%' stop-color='#090d16' stop-opacity='1'/></radialGradient><linearGradient id='hb2' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#0d1320'/><stop offset='100%' stop-color='#070a12'/></linearGradient></defs><rect width='560' height='315' fill='url(#hb2)'/><rect width='560' height='315' fill='url(#hb1)'/><g stroke='#1e293b' stroke-width='0.7' opacity='0.55'><path d='M0 64h560M0 128h560M0 192h560M0 256h560M112 0v315M224 0v315M336 0v315M448 0v315'/></g><path d='M36 226 C132 108 214 252 314 148 C392 68 456 172 528 96' fill='none' stroke='#fb923c' stroke-width='2.4'/><path d='M36 244 C150 218 228 112 346 184 C422 230 478 134 528 148' fill='none' stroke='#38bdf8' stroke-width='1.6' opacity='0.85'/><circle cx='314' cy='148' r='44' fill='none' stroke='#fb923c' stroke-width='1.1' opacity='0.45'/><circle cx='314' cy='148' r='24' fill='none' stroke='#38bdf8' stroke-width='1.1' opacity='0.55'/><path d='M314 134 L328 148 L314 162 L300 148 Z' fill='#fb923c' opacity='0.92'/><rect x='24' y='268' width='512' height='24' rx='6' fill='#0c111c' stroke='#263145'/><rect x='40' y='276' width='132' height='8' rx='4' fill='#f97316' opacity='0.9'/><rect x='184' y='276' width='190' height='8' rx='4' fill='#38bdf8' opacity='0.75'/><rect x='386' y='276' width='96' height='8' rx='4' fill='#a855f7' opacity='0.7'/></svg>", 720, 405).a11y_label("{t.home_hero_alt}")
+                }
+              }
+            } else {
+              If(home_hero_large) {
+                Center {
+                  If(home_hero_asset_ready) {
+                    AssetImage("kagari.home.vfx_showcase", 1, 488, 275).a11y_label("{t.home_hero_alt}")
+                  } else {
+                    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='488' height='275' viewBox='0 0 560 315'><defs><radialGradient id='hb1' cx='62%' cy='48%' r='58%'><stop offset='0%' stop-color='#f97316' stop-opacity='0.34'/><stop offset='52%' stop-color='#38bdf8' stop-opacity='0.14'/><stop offset='100%' stop-color='#090d16' stop-opacity='1'/></radialGradient><linearGradient id='hb2' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#0d1320'/><stop offset='100%' stop-color='#070a12'/></linearGradient></defs><rect width='560' height='315' fill='url(#hb2)'/><rect width='560' height='315' fill='url(#hb1)'/><g stroke='#1e293b' stroke-width='0.7' opacity='0.55'><path d='M0 64h560M0 128h560M0 192h560M0 256h560M112 0v315M224 0v315M336 0v315M448 0v315'/></g><path d='M36 226 C132 108 214 252 314 148 C392 68 456 172 528 96' fill='none' stroke='#fb923c' stroke-width='2.4'/><path d='M36 244 C150 218 228 112 346 184 C422 230 478 134 528 148' fill='none' stroke='#38bdf8' stroke-width='1.6' opacity='0.85'/><circle cx='314' cy='148' r='44' fill='none' stroke='#fb923c' stroke-width='1.1' opacity='0.45'/><circle cx='314' cy='148' r='24' fill='none' stroke='#38bdf8' stroke-width='1.1' opacity='0.55'/><path d='M314 134 L328 148 L314 162 L300 148 Z' fill='#fb923c' opacity='0.92'/><rect x='24' y='268' width='512' height='24' rx='6' fill='#0c111c' stroke='#263145'/><rect x='40' y='276' width='132' height='8' rx='4' fill='#f97316' opacity='0.9'/><rect x='184' y='276' width='190' height='8' rx='4' fill='#38bdf8' opacity='0.75'/><rect x='386' y='276' width='96' height='8' rx='4' fill='#a855f7' opacity='0.7'/></svg>", 488, 275).a11y_label("{t.home_hero_alt}")
+                  }
+                }
+              } else {
+                Center {
+                  If(home_hero_asset_ready) {
+                    AssetImage("kagari.home.vfx_showcase", 1, 320, 180).a11y_label("{t.home_hero_alt}")
+                  } else {
+                    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='320' height='180' viewBox='0 0 560 315'><defs><radialGradient id='hb1' cx='62%' cy='48%' r='58%'><stop offset='0%' stop-color='#f97316' stop-opacity='0.34'/><stop offset='52%' stop-color='#38bdf8' stop-opacity='0.14'/><stop offset='100%' stop-color='#090d16' stop-opacity='1'/></radialGradient><linearGradient id='hb2' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#0d1320'/><stop offset='100%' stop-color='#070a12'/></linearGradient></defs><rect width='560' height='315' fill='url(#hb2)'/><rect width='560' height='315' fill='url(#hb1)'/><g stroke='#1e293b' stroke-width='0.7' opacity='0.55'><path d='M0 64h560M0 128h560M0 192h560M0 256h560M112 0v315M224 0v315M336 0v315M448 0v315'/></g><path d='M36 226 C132 108 214 252 314 148 C392 68 456 172 528 96' fill='none' stroke='#fb923c' stroke-width='2.4'/><path d='M36 244 C150 218 228 112 346 184 C422 230 478 134 528 148' fill='none' stroke='#38bdf8' stroke-width='1.6' opacity='0.85'/><circle cx='314' cy='148' r='44' fill='none' stroke='#fb923c' stroke-width='1.1' opacity='0.45'/><circle cx='314' cy='148' r='24' fill='none' stroke='#38bdf8' stroke-width='1.1' opacity='0.55'/><path d='M314 134 L328 148 L314 162 L300 148 Z' fill='#fb923c' opacity='0.92'/><rect x='24' y='268' width='512' height='24' rx='6' fill='#0c111c' stroke='#263145'/><rect x='40' y='276' width='132' height='8' rx='4' fill='#f97316' opacity='0.9'/><rect x='184' y='276' width='190' height='8' rx='4' fill='#38bdf8' opacity='0.75'/><rect x='386' y='276' width='96' height='8' rx='4' fill='#a855f7' opacity='0.7'/></svg>", 320, 180).a11y_label("{t.home_hero_alt}")
+                  }
+                }
+              }
+            }
+            HomeShowreelCopy()
+          }
+        } else {
+          HStack(spacing: 0, align_items: center) {
+            Grow(1) { HomeShowreelCopy() }
+            If(home_hero_asset_ready) {
+              AssetImage("kagari.home.vfx_showcase", 1, 560, 315).a11y_label("{t.home_hero_alt}")
+            } else {
+              MinWidth(280) {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' width='280' height='158' viewBox='0 0 560 315'><defs><radialGradient id='hb1' cx='62%' cy='48%' r='58%'><stop offset='0%' stop-color='#f97316' stop-opacity='0.34'/><stop offset='52%' stop-color='#38bdf8' stop-opacity='0.14'/><stop offset='100%' stop-color='#090d16' stop-opacity='1'/></radialGradient><linearGradient id='hb2' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#0d1320'/><stop offset='100%' stop-color='#070a12'/></linearGradient></defs><rect width='560' height='315' fill='url(#hb2)'/><rect width='560' height='315' fill='url(#hb1)'/><g stroke='#1e293b' stroke-width='0.7' opacity='0.55'><path d='M0 64h560M0 128h560M0 192h560M0 256h560M112 0v315M224 0v315M336 0v315M448 0v315'/></g><path d='M36 226 C132 108 214 252 314 148 C392 68 456 172 528 96' fill='none' stroke='#fb923c' stroke-width='2.4'/><path d='M36 244 C150 218 228 112 346 184 C422 230 478 134 528 148' fill='none' stroke='#38bdf8' stroke-width='1.6' opacity='0.85'/><circle cx='314' cy='148' r='44' fill='none' stroke='#fb923c' stroke-width='1.1' opacity='0.45'/><circle cx='314' cy='148' r='24' fill='none' stroke='#38bdf8' stroke-width='1.1' opacity='0.55'/><path d='M314 134 L328 148 L314 162 L300 148 Z' fill='#fb923c' opacity='0.92'/><rect x='24' y='268' width='512' height='24' rx='6' fill='#0c111c' stroke='#263145'/><rect x='40' y='276' width='132' height='8' rx='4' fill='#f97316' opacity='0.9'/><rect x='184' y='276' width='190' height='8' rx='4' fill='#38bdf8' opacity='0.75'/><rect x='386' y='276' width='96' height='8' rx='4' fill='#a855f7' opacity='0.7'/></svg>", 280, 158).a11y_label("{t.home_hero_alt}")
+              }
+            }
+          }
+        }
+      }.material(GlassCard).material(AccentBorder).material(HeroBloom)
+    }
+  }
+
+component HomeShowreelCopy() {
+    If(ui_locale != "") {
+      Padding(horizontal: 20, vertical: 14) {
+        VStack(spacing: 7) {
+          HStack(spacing: 6) {
+            Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#302014") {
+              Caption("KAGARI VFX · SHOWREEL")
+            }
+            Spacer
+          }
+          Text("{t.home_hero_title}", size: 26).weight(bold)
+          MaxWidth(400) { Text("{t.home_hero_subtitle}", size: 14) }
+          Wrap(item_spacing: 6, line_spacing: 5) {
+            Caption("{t.home_hero_tag_particles}")
+            Caption("{t.home_hero_tag_optics}")
+            Caption("{t.home_hero_tag_compositing}")
+          }
+          Button("{t.home_hero_open}", action: load_splash_vfx_showcase, tone: primary, size: small)
+        }
+      }
+    }
+  }
+
+component HomeActionNewCard() {
+    If(ui_locale != "") {
+    HitArea("new_project", action: new_project) { Card(padding: 12, spacing: 6) {
+        If(narrow) {
+          Wrap(item_spacing: 10, line_spacing: 6) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect x='0.5' y='0.5' width='43' height='43' rx='10' fill='#28180e' stroke='#7c3d18'/><path d='M22 15v14M15 22h14' stroke='#fb923c' stroke-width='2.2' stroke-linecap='round'/></svg>", 44, 44)
+            VStack(spacing: 3) {
+              Text("{t.home_new_project}", size: 16).weight(semibold)
+              Text("{t.home_new_project_sub}", size: 13)
+            }
+            Button("{t.home_create_btn}", action: new_project, tone: secondary, size: small)
+          }
+        } else {
+          HStack(spacing: 12, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect x='0.5' y='0.5' width='43' height='43' rx='10' fill='#28180e' stroke='#7c3d18'/><path d='M22 15v14M15 22h14' stroke='#fb923c' stroke-width='2.2' stroke-linecap='round'/></svg>", 44, 44)
+            Grow(1) {
+              VStack(spacing: 3) {
+                Text("{t.home_new_project}", size: 16).weight(semibold)
+                Text("{t.home_new_project_sub}", size: 13)
+              }
+            }
+            Button("{t.home_create_btn}", action: new_project, tone: secondary, size: small)
+          }
+        }
+      } }
+    }
+  }
+
+component HomeActionOpenCard() {
+    If(ui_locale != "") {
+    HitArea("open_project", action: open_project) { Card(padding: 12, spacing: 6) {
+        If(narrow) {
+          Wrap(item_spacing: 10, line_spacing: 6) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect x='0.5' y='0.5' width='43' height='43' rx='10' fill='#0e2030' stroke='#1e4d6b'/><path d='M14 17a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2z' fill='none' stroke='#38bdf8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>", 44, 44)
+            VStack(spacing: 3) {
+              Text("{t.home_open_project}", size: 16).weight(semibold)
+              Text("{t.home_open_project_sub}", size: 13)
+            }
+            Button("{t.home_browse_btn}", action: open_project, tone: secondary, size: small)
+          }
+        } else {
+          HStack(spacing: 12, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><rect x='0.5' y='0.5' width='43' height='43' rx='10' fill='#0e2030' stroke='#1e4d6b'/><path d='M14 17a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2z' fill='none' stroke='#38bdf8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>", 44, 44)
+            Grow(1) {
+              VStack(spacing: 3) {
+                Text("{t.home_open_project}", size: 16).weight(semibold)
+                Text("{t.home_open_project_sub}", size: 13)
+              }
+            }
+            Button("{t.home_browse_btn}", action: open_project, tone: secondary, size: small)
+          }
+        }
+      } }
+    }
+  }
+
+component RecentCardsGrid() {
+    If(ui_locale != "") {
+    VStack(spacing: 8) {
+      Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#14181f") {
+        HStack(spacing: 8, align_items: center) {
+          Text("{t.home_recent_title}", size: 15).weight(semibold)
+          Spacer
+          Button("{t.home_view_all}", action: go_projects, tone: ghost, size: small)
+        }
+      }
+      If(has_recent_1) {
+        Card(padding: 12, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
+          Wrap(item_spacing: 14, line_spacing: 8) {
+            ZStack {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='144' height='81' viewBox='0 0 144 81'><defs><linearGradient id='rg' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#212734'/><stop offset='100%' stop-color='#131720'/></linearGradient></defs><rect x='0.5' y='0.5' width='143' height='80' rx='6' fill='url(#rg)' stroke='#343b48'/><g transform='translate(58,27)' fill='none' stroke='#7c8798' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='4' width='24' height='18' rx='2.5'/><path d='M8 4v18M20 4v18M2 10h6M2 16h6M20 10h6M20 16h6'/></g></svg>", 144, 81)
+              AssetImage("kagari.home.recent.1", 1, 144, 81)
+            }
+            VStack(spacing: 4) {
+              Text("{recent_1_name}", size: 16).weight(semibold)
+              Text("{recent_1_res} · {recent_1_layers}", size: 13)
+              Caption("{t.home_last_updated} {recent_1_date}")
+            }
+            Button("{t.resume_editing}", action: open_recent_1, tone: primary, size: small)
+          }
+        }
+      } else {
+        Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(14) { Wrap(item_spacing: 10, line_spacing: 6) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#646d7a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/></svg>", 16, 16) VStack(spacing: 3) { Text("{t.home_no_recent}", size: 14) Caption("{t.home_no_recent_hint}") } } } }
+      }
+    }
+    }
+  }
+
+component QuickStartTemplates() {
+    If(ui_locale != "") {
+    VStack(spacing: 8) {
+      Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#14181f") {
+        HStack(spacing: 8, align_items: center) {
+          Text("{t.home_presets_title}", size: 15).weight(semibold)
+          Spacer
+          Button("{t.home_custom_setup}", action: new_project, tone: ghost, size: small)
+        }
+      }
+      If(narrow) {
+        Wrap(item_spacing: 12, line_spacing: 12) {
+          QuickStartCard1080()
+          QuickStartCard4K()
+          QuickStartCardVertical()
+          QuickStartCardSquare()
+        }
+      } else {
+        HStack(spacing: 12) {
+          Grow(1) { QuickStartCard1080() }
+          Grow(1) { QuickStartCard4K() }
+          Grow(1) { QuickStartCardVertical() }
+          Grow(1) { QuickStartCardSquare() }
+        }
+      }
+    }
+    }
+  }
+
+component QuickStartCard1080() {
+    If(ui_locale != "") {
+    HitArea("quick_start_1080p60", action: quick_start_1080p60) { Card(padding: 14, spacing: 6) {
+        Padding(vertical: 4) {
+          HStack(spacing: 10, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='26' height='22' viewBox='0 0 26 22'><rect x='1' y='3' width='24' height='16' rx='3' fill='#0d2233' stroke='#38bdf8' stroke-width='1.6'/><polygon points='11 8 17 11 11 14' fill='#38bdf8'/></svg>", 26, 22)
+            Grow(1) {
+              VStack(spacing: 6) {
+                Text("{t.preset_fhd}", size: 15).weight(semibold)
+                Text("1920×1080", size: 13)
+                Caption("{t.preset_60fps_10s}")
+              }
+            }
+          }
+        }
+      } }
+    }
+  }
+
+component QuickStartCard4K() {
+    If(ui_locale != "") {
+    HitArea("quick_start_4k24", action: quick_start_4k24) { Card(padding: 14, spacing: 6) {
+        Padding(vertical: 4) {
+          HStack(spacing: 10, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='26' height='22' viewBox='0 0 26 22'><rect x='1' y='3' width='24' height='16' rx='3' fill='#28180e' stroke='#fb923c' stroke-width='1.6'/><path d='M7 11h12M13 7v8' stroke='#fb923c' stroke-width='1.4' stroke-linecap='round' opacity='0.75'/></svg>", 26, 22)
+            Grow(1) {
+              VStack(spacing: 6) {
+                Text("{t.preset_4k}", size: 15).weight(semibold)
+                Text("3840×2160", size: 13)
+                Caption("{t.preset_24fps_10s}")
+              }
+            }
+          }
+        }
+      } }
+    }
+  }
+
+component QuickStartCardVertical() {
+    If(ui_locale != "") {
+    HitArea("quick_start_vertical", action: quick_start_vertical) { Card(padding: 14, spacing: 6) {
+        Padding(vertical: 4) {
+          HStack(spacing: 10, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='22' height='24' viewBox='0 0 22 24'><rect x='4' y='1' width='14' height='22' rx='3' fill='#1c152e' stroke='#a78bfa' stroke-width='1.6'/><line x1='9' y1='19' x2='13' y2='19' stroke='#a78bfa' stroke-width='1.5' stroke-linecap='round'/></svg>", 22, 24)
+            Grow(1) {
+              VStack(spacing: 6) {
+                Text("{t.preset_vertical}", size: 15).weight(semibold)
+                Text("1080×1920", size: 13)
+                Caption("{t.preset_60fps_10s}")
+              }
+            }
+          }
+        }
+      } }
+    }
+  }
+
+component QuickStartCardSquare() {
+    If(ui_locale != "") {
+    HitArea("quick_start_square", action: quick_start_square) { Card(padding: 14, spacing: 6) {
+        Padding(vertical: 4) {
+          HStack(spacing: 10, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'><rect x='2' y='2' width='18' height='18' rx='3' fill='#0e2620' stroke='#34d399' stroke-width='1.6'/><circle cx='11' cy='11' r='3' fill='#34d399' opacity='0.8'/></svg>", 22, 22)
+            Grow(1) {
+              VStack(spacing: 6) {
+                Text("{t.preset_square}", size: 15).weight(semibold)
+                Text("1080×1080", size: 13)
+                Caption("{t.preset_30fps_10s}")
+              }
+            }
+          }
+        }
+      } }
+    }
+  }
+
+component HomeShowcaseSection() {
+    If(ui_locale != "") {
+    VStack(spacing: 8) {
+      Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#14181f") {
+        HStack(spacing: 8, align_items: center) {
+          Text("{t.home_showcase_title}", size: 15).weight(semibold)
+          Spacer
+          Button("{t.home_open_docs}", action: go_documents, tone: ghost, size: small)
+        }
+      }
+      If(narrow) {
+        VStack(spacing: 12) {
+          ShowcaseCardNodes()
+          ShowcaseCardTimeline()
+          ShowcaseCardDocs()
+        }
+      } else {
+        HStack(spacing: 14) {
+          Grow(1) { ShowcaseCardNodes() }
+          Grow(1) { ShowcaseCardTimeline() }
+          Grow(1) { ShowcaseCardDocs() }
+        }
+      }
+    }
+    }
+  }
+
+component ShowcaseCardNodes() {
+    If(ui_locale != "") {
+    HitArea("ノードグラフ体験", action: load_demo_vfx_scene) {
+      Card(padding: 14, spacing: 8) {
+        If(narrow) { Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='152' height='44' viewBox='0 0 320 108'><defs><linearGradient id='g1' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#1d2330'/><stop offset='100%' stop-color='#12161f'/></linearGradient></defs><rect width='320' height='108' rx='8' fill='url(#g1)' stroke='#2d3442'/><path d='M78 54 C112 54, 118 36, 152 36 M78 54 C112 54, 118 72, 152 72 M212 36 C236 36, 236 54, 260 54 M212 72 C236 72, 236 54, 260 54' fill='none' stroke='#ff8a2a' stroke-width='2' stroke-opacity='0.85'/><rect x='24' y='38' width='54' height='32' rx='6' fill='#262d3b' stroke='#475569'/><rect x='152' y='22' width='60' height='28' rx='6' fill='#282018' stroke='#ff8a2a'/><rect x='152' y='58' width='60' height='28' rx='6' fill='#262d3b' stroke='#38bdf8'/><rect x='260' y='38' width='38' height='32' rx='6' fill='#262d3b' stroke='#94a3b8'/></svg>", 76, 22) } } else { Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='152' height='44' viewBox='0 0 320 108'><defs><linearGradient id='g1' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#1d2330'/><stop offset='100%' stop-color='#12161f'/></linearGradient></defs><rect width='320' height='108' rx='8' fill='url(#g1)' stroke='#2d3442'/><path d='M78 54 C112 54, 118 36, 152 36 M78 54 C112 54, 118 72, 152 72 M212 36 C236 36, 236 54, 260 54 M212 72 C236 72, 236 54, 260 54' fill='none' stroke='#ff8a2a' stroke-width='2' stroke-opacity='0.85'/><rect x='24' y='38' width='54' height='32' rx='6' fill='#262d3b' stroke='#475569'/><rect x='152' y='22' width='60' height='28' rx='6' fill='#282018' stroke='#ff8a2a'/><rect x='152' y='58' width='60' height='28' rx='6' fill='#262d3b' stroke='#38bdf8'/><rect x='260' y='38' width='38' height='32' rx='6' fill='#262d3b' stroke='#94a3b8'/></svg>", 152, 44) } }
+        VStack(spacing: 3) {
+          Text("{t.home_sc_nodes_title}", size: 15).weight(semibold)
+          Text("{t.home_sc_nodes_sub}", size: 12)
+        }
+        HStack(spacing: 8, align_items: center) {
+          Spacer
+          Button("{t.home_sc_nodes_btn}", action: load_demo_vfx_scene, tone: primary, size: small)
+        }
+      }
+    }
+    }
+  }
+
+component ShowcaseCardTimeline() {
+    If(ui_locale != "") {
+    HitArea("FHDタイムライン開始", action: quick_start_1080p60) {
+      Card(padding: 14, spacing: 8) {
+        If(narrow) { Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='152' height='44' viewBox='0 0 320 108'><defs><linearGradient id='g2' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#1b222e'/><stop offset='100%' stop-color='#12161f'/></linearGradient></defs><rect width='320' height='108' rx='8' fill='url(#g2)' stroke='#2d3442'/><rect x='22' y='24' width='170' height='14' rx='4' fill='#293548' stroke='#38bdf8' stroke-width='1.2'/><rect x='64' y='47' width='196' height='14' rx='4' fill='#282018' stroke='#ff8a2a' stroke-width='1.2'/><rect x='42' y='70' width='140' height='14' rx='4' fill='#2a263b' stroke='#a78bfa' stroke-width='1.2'/><line x1='138' y1='14' x2='138' y2='96' stroke='#ff8a2a' stroke-width='1.8'/><polygon points='133,14 143,14 138,21' fill='#ff8a2a'/></svg>", 76, 22) } } else { Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='152' height='44' viewBox='0 0 320 108'><defs><linearGradient id='g2' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#1b222e'/><stop offset='100%' stop-color='#12161f'/></linearGradient></defs><rect width='320' height='108' rx='8' fill='url(#g2)' stroke='#2d3442'/><rect x='22' y='24' width='170' height='14' rx='4' fill='#293548' stroke='#38bdf8' stroke-width='1.2'/><rect x='64' y='47' width='196' height='14' rx='4' fill='#282018' stroke='#ff8a2a' stroke-width='1.2'/><rect x='42' y='70' width='140' height='14' rx='4' fill='#2a263b' stroke='#a78bfa' stroke-width='1.2'/><line x1='138' y1='14' x2='138' y2='96' stroke='#ff8a2a' stroke-width='1.8'/><polygon points='133,14 143,14 138,21' fill='#ff8a2a'/></svg>", 152, 44) } }
+        VStack(spacing: 3) {
+          Text("{t.home_sc_timeline_title}", size: 15).weight(semibold)
+          Text("{t.home_sc_timeline_sub}", size: 12)
+        }
+        HStack(spacing: 8, align_items: center) {
+          Spacer
+          Button("{t.home_sc_timeline_btn}", action: quick_start_1080p60, tone: secondary, size: small)
+        }
+      }
+    }
+    }
+  }
+
+component ShowcaseCardDocs() {
+    If(ui_locale != "") {
+    HitArea("ドキュメントを開く", action: go_documents) {
+      Card(padding: 14, spacing: 8) {
+        If(narrow) { Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='152' height='44' viewBox='0 0 320 108'><defs><linearGradient id='g3' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#1d222b'/><stop offset='100%' stop-color='#12161f'/></linearGradient></defs><rect width='320' height='108' rx='8' fill='url(#g3)' stroke='#2d3442'/><rect x='36' y='22' width='112' height='64' rx='6' fill='#232936' stroke='#475569'/><line x1='52' y1='38' x2='128' y2='38' stroke='#94a3b8' stroke-width='2.5' stroke-linecap='round'/><line x1='52' y1='52' x2='118' y2='52' stroke='#64748b' stroke-width='2' stroke-linecap='round'/><line x1='52' y1='64' x2='104' y2='64' stroke='#64748b' stroke-width='2' stroke-linecap='round'/><rect x='172' y='22' width='112' height='64' rx='6' fill='#232936' stroke='#475569'/><rect x='188' y='36' width='42' height='18' rx='4' fill='#2a303c' stroke='#64748b'/><rect x='236' y='36' width='24' height='18' rx='4' fill='#282018' stroke='#ff8a2a'/><line x1='188' y1='68' x2='266' y2='68' stroke='#64748b' stroke-width='2' stroke-linecap='round'/></svg>", 76, 22) } } else { Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='152' height='44' viewBox='0 0 320 108'><defs><linearGradient id='g3' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#1d222b'/><stop offset='100%' stop-color='#12161f'/></linearGradient></defs><rect width='320' height='108' rx='8' fill='url(#g3)' stroke='#2d3442'/><rect x='36' y='22' width='112' height='64' rx='6' fill='#232936' stroke='#475569'/><line x1='52' y1='38' x2='128' y2='38' stroke='#94a3b8' stroke-width='2.5' stroke-linecap='round'/><line x1='52' y1='52' x2='118' y2='52' stroke='#64748b' stroke-width='2' stroke-linecap='round'/><line x1='52' y1='64' x2='104' y2='64' stroke='#64748b' stroke-width='2' stroke-linecap='round'/><rect x='172' y='22' width='112' height='64' rx='6' fill='#232936' stroke='#475569'/><rect x='188' y='36' width='42' height='18' rx='4' fill='#2a303c' stroke='#64748b'/><rect x='236' y='36' width='24' height='18' rx='4' fill='#282018' stroke='#ff8a2a'/><line x1='188' y1='68' x2='266' y2='68' stroke='#64748b' stroke-width='2' stroke-linecap='round'/></svg>", 152, 44) } }
+        VStack(spacing: 3) {
+          Text("{t.home_sc_docs_title}", size: 15).weight(semibold)
+          Text("{t.home_sc_docs_sub}", size: 12)
+        }
+        HStack(spacing: 8, align_items: center) {
+          Spacer
+          Button("{t.home_sc_docs_btn}", action: go_documents, tone: secondary, size: small)
+        }
+      }
+    }
+    }
+  }
+
+component HomeMainColumn() {
+    Align(stretch) {
+      VStack(spacing: 0) {
+        If(!narrow) {
+          Padding(horizontal: 24, vertical: 10) {
+            HStack(spacing: 8) {
+              Spacer
+              CommandSearchButton()
+            }
+          }
+        }
+        Grow(1) {
+          If(home_scroll_tier == "tiny") {
+            ScrollView(360) { HomeScrollContent() }
+          } else {
+            If(home_scroll_tier == "short") {
+              ScrollView(490) { HomeScrollContent() }
+            } else {
+              If(home_scroll_tier == "medium") {
+                ScrollView(590) { HomeScrollContent() }
+              } else {
+                If(home_scroll_tier == "tall") {
+                  ScrollView(750) { HomeScrollContent() }
+                } else {
+                  ScrollView(880) { HomeScrollContent() }
+                }
+              }
+            }
+          }
+        }
+        If(!narrow) {
+          Padding(horizontal: 24, vertical: 6) {
+            HomeFooter()
+          }
+        }
+      }
+    }
+  }
+
+component HomeScrollContent() {
+    Padding(horizontal: 16, vertical: 10) {
+      VStack(spacing: 12) {
+        If(home_scroll_tier == "tiny") {
+          HomeHeader()
+          RecentCardsGrid()
+        } else {
+          If(narrow) {
+            HomeHeader()
+            HomeShowreelHero()
+          } else {
+            HomeShowreelHero()
+            HomeHeader()
+          }
+          RecentCardsGrid()
+          QuickStartTemplates()
+          HomeShowcaseSection()
+        }
+        Spacer.frame(height: 40)
+      }
+    }
+  }
+
+component HomePanel() {
+    If(narrow) {
+      HStack(spacing: 0, align_items: stretch) {
+        MinWidth(72) { HomeNavRail() }
+        Grow(1) { HomeMainColumn() }
+      }
+    } else {
+      HStack(spacing: 0, align_items: stretch) {
+        MinWidth(208) { HomeNavRail() }
+        Grow(1) { HomeMainColumn() }
+      }
+    }
+  }
+
+component HomeFooter() {
+    If(ui_locale != "") {
+    Card(hover_strength: 0.0, hover_elevation: 0.0) {
+      Padding(horizontal: 12, vertical: 8) {
+        HStack(spacing: 12, align_items: center) {
+          Caption("{t.home_footer_left}")
+          Spacer
+          Caption("{shortcut_primary_k} {t.home_footer_right}")
+        }
+      }
+    }
+    }
+  }

@@ -1,0 +1,416 @@
+component CompositionHeader() {
+  If(ui_locale != "") {
+  Padding(horizontal: 6, vertical: 3) { VStack(spacing: 3) {
+    If(compact) {
+      Wrap(item_spacing: 10, line_spacing: 4) {
+        HStack(spacing: 4, align_items: center) {
+          Caption("{t.vp_comp}")
+          If(has_multiple_compositions) { IconButton("step_prev", action: composition_previous, tone: ghost, size: small).a11y_label("{t.tt_comp_prev}").tooltip("{t.tt_comp_prev}") }
+          If(has_multiple_compositions) { Caption("{composition_position}") }
+          If(has_multiple_compositions) { IconButton("step_next", action: composition_next, tone: ghost, size: small).a11y_label("{t.tt_comp_next}").tooltip("{t.tt_comp_next}") }
+          IconButton("add", action: composition_add, tone: ghost, size: small).a11y_label("{t.tt_comp_new}").tooltip("{t.tt_comp_new}")
+          IconButton("copy", action: composition_duplicate, tone: ghost, size: small).a11y_label("{t.tt_comp_duplicate}").tooltip("{t.tt_comp_duplicate}")
+          If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).a11y_label("{t.tt_comp_delete}").tooltip("{t.tt_comp_delete}") }
+          Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#3a404c") { Spacer }.frame(width: 1, height: 16)
+        }.frame(height: 36)
+        HStack(spacing: 4, align_items: center) {
+          Caption("{t.zoom_lbl}")
+          IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+          MinWidth(64) { MaxWidth(64) { TextField(zoom, "100%", action: zoom_changed) } }
+          IconButton("add", action: composition_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+          IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
+        }.frame(height: 36)
+        Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#3a404c") { Spacer }.frame(width: 1, height: 16)
+        If(viewport_split_wipe_enabled) { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small).tooltip("{t.vp_compare_wipe}") } else { Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small).tooltip("{t.vp_compare_wipe}") }
+      }
+    } else {
+      HStack(spacing: 6, align_items: center) {
+        Surface(padding: 2, spacing: 0, radius: 7, border: true, background: "#10141d") {
+          HStack(spacing: 2, align_items: center) {
+            Padding(horizontal: 4, vertical: 0) { Caption("{t.vp_comp}") }
+            If(has_multiple_compositions) { IconButton("step_prev", action: composition_previous, tone: ghost, size: small).a11y_label("{t.tt_comp_prev}").tooltip("{t.tt_comp_prev}") }
+            If(has_multiple_compositions) { Caption("{composition_position}") }
+            If(has_multiple_compositions) { IconButton("step_next", action: composition_next, tone: ghost, size: small).a11y_label("{t.tt_comp_next}").tooltip("{t.tt_comp_next}") }
+            IconButton("add", action: composition_add, tone: ghost, size: small).a11y_label("{t.tt_comp_new}").tooltip("{t.tt_comp_new}")
+            IconButton("copy", action: composition_duplicate, tone: ghost, size: small).a11y_label("{t.tt_comp_duplicate}").tooltip("{t.tt_comp_duplicate}")
+            If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).a11y_label("{t.tt_comp_delete}").tooltip("{t.tt_comp_delete}") }
+          }
+        }
+        If(wide && status_resolution != "") {
+          Surface(padding: 4, spacing: 0, radius: 6, border: true, background: "#0b1418") {
+            HStack(spacing: 5, align_items: center) {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
+              Caption("LIVE · {status_resolution}")
+            }
+          }
+        }
+        Spacer
+        Surface(padding: 2, spacing: 0, radius: 7, border: true, background: "#10141d") {
+          HStack(spacing: 2, align_items: center) {
+            IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+            MinWidth(60) { MaxWidth(60) { TextField(zoom, "100%", action: zoom_changed) } }
+            IconButton("add", action: composition_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+            If(wide) { Button("50%", action: composition_zoom_50, tone: ghost, size: small).a11y_label("{t.tt_zoom_50}").tooltip("{t.tt_zoom_50}") }
+            IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
+            If(wide) { Button("200%", action: composition_zoom_200, tone: ghost, size: small).a11y_label("{t.tt_zoom_200}").tooltip("{t.tt_zoom_200}") }
+          }
+        }
+        If(viewport_split_wipe_enabled) {
+          Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_split_comparison_wipe}")
+        } else {
+          Button("{t.vp_wipe}", action: toggle_viewport_split_wipe, tone: secondary, size: small).tooltip("{t.tt_toggle_split_comparison_wipe}")
+        }
+      }
+    }
+    If(in_sub_composition) {
+      HStack(spacing: 4, align_items: center) {
+        Button("{t.vp_parent_comp}", action: exit_sub_composition, tone: secondary, size: small)
+        Caption("{composition_breadcrumb}")
+      }
+    }
+    If(has_multiple_compositions) {
+      HorizontalScrollView(420) { HStack(spacing: 4) {
+        ForEach(composition_items, item, key: id) {
+          If(item.selected) { Button("{item.name}", action: composition_select, tone: primary, size: small) } else { Button("{item.name}", action: composition_select, tone: ghost, size: small) }
+        }
+      } }
+    }
+  } }
+
+  }
+}
+
+component PlaybackTransport(is_compact: Bool) {
+  Surface(padding: 2, spacing: 0, radius: 6, border: true, background: "#0b0e14") {
+    HStack(spacing: 2, align_items: center) {
+      IconButton("step_prev", action: step_frame_backward, tone: ghost, size: small).a11y_label("{t.tt_prev_frame}").tooltip("{t.tt_prev_frame}")
+      If(is_playing) { IconButton("pause", action: play_toggle, tone: primary, size: small).a11y_label("{t.tt_pause}").tooltip("{t.tt_pause}") } else { IconButton("play", action: play_toggle, tone: primary, size: small).a11y_label("{t.tt_play}").tooltip("{t.tt_play}") }
+      If(!is_compact) { IconButton("stop", action: play_stop, tone: ghost, size: small).a11y_label("{t.tt_stop}").tooltip("{t.tt_stop}") }
+      IconButton("step_next", action: step_frame_forward, tone: ghost, size: small).a11y_label("{t.tt_next_frame}").tooltip("{t.tt_next_frame}")
+      If(!is_compact) { If(playback_loop) { IconButton("repeat", action: toggle_playback_loop, tone: primary, size: small).a11y_label("{t.tt_loop}").tooltip("{t.tt_loop}") } else { IconButton("repeat", action: toggle_playback_loop, tone: ghost, size: small).a11y_label("{t.tt_loop}").tooltip("{t.tt_loop}") } }
+    }
+  }
+}
+
+component CompositionSelector() {
+  Padding(horizontal: 6, vertical: 3) { VStack(spacing: 3) {
+    HStack(spacing: 8, align_items: center) {
+      Caption("{t.vp_comp}")
+      If(has_multiple_compositions) { IconButton("step_prev", action: composition_previous, tone: ghost, size: small).a11y_label("{t.tt_comp_prev}").tooltip("{t.tt_comp_prev}") }
+      If(has_multiple_compositions) { Caption("{composition_position}") }
+      If(has_multiple_compositions) { IconButton("step_next", action: composition_next, tone: ghost, size: small).a11y_label("{t.tt_comp_next}").tooltip("{t.tt_comp_next}") }
+      IconButton("add", action: composition_add, tone: ghost, size: small).a11y_label("{t.tt_comp_new}").tooltip("{t.tt_comp_new}")
+      IconButton("copy", action: composition_duplicate, tone: ghost, size: small).a11y_label("{t.tt_comp_duplicate}").tooltip("{t.tt_comp_duplicate}")
+      If(has_multiple_compositions) { IconButton("trash", action: composition_remove, tone: ghost, size: small).a11y_label("{t.tt_comp_delete}").tooltip("{t.tt_comp_delete}") }
+      PlaybackTransport(is_compact: true)
+      Spacer
+      IconButton("minus", action: composition_zoom_out, tone: ghost, size: small).a11y_label("{t.tl_zoom_out}").tooltip("{t.tl_zoom_out}")
+      MaxWidth(88) { TextField(zoom, "100%", action: zoom_changed) }
+      IconButton("add", action: composition_zoom_in, tone: ghost, size: small).a11y_label("{t.tl_zoom_in}").tooltip("{t.tl_zoom_in}")
+      IconButton("maximize", action: composition_zoom_fit, tone: ghost, size: small).a11y_label("{t.tt_fit_all}").tooltip("{t.tt_fit_all}")
+      If(viewport_split_wipe_enabled) { Button("{t.vp_compare_wipe}", action: toggle_viewport_split_wipe, tone: primary, size: small) } else { Button("{t.vp_compare_wipe}", action: toggle_viewport_split_wipe, tone: ghost, size: small) }
+    }
+    If(in_sub_composition) {
+      HStack(spacing: 4, align_items: center) {
+        Button("{t.vp_parent_comp}", action: exit_sub_composition, tone: secondary, size: small)
+        Caption("{composition_breadcrumb}")
+      }
+    }
+    If(has_multiple_compositions) {
+      HorizontalScrollView(420) { HStack(spacing: 4) {
+        ForEach(composition_items, item, key: id) {
+          If(item.selected) { Button("{item.name}", action: composition_select, tone: primary, size: small) } else { Button("{item.name}", action: composition_select, tone: ghost, size: small) }
+        }
+      } }
+    }
+  } }
+}
+
+component CompositionBasicSettings() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    Text("{t.comp_basic}", size: 14)
+    TextField(composition_name, "{t.comp_name_ph}", action: composition_name_changed)
+    HStack(spacing: 4, align_items: center) {
+      Caption("{t.size_lbl}")
+      MaxWidth(68) { TextField(composition_width, "1920", action: composition_width_changed) }
+      Caption("×")
+      MaxWidth(68) { TextField(composition_height, "1080", action: composition_height_changed) }
+      Caption("fps")
+      MaxWidth(52) { TextField(composition_fps, "30", action: composition_fps_changed) }
+      Caption("{t.unit_secs}")
+      MaxWidth(58) { TextField(composition_duration, "10", action: composition_duration_changed) }
+    }
+    Wrap(item_spacing: 4, line_spacing: 4) {
+      Caption("{t.size_preset_lbl}")
+      Button("HD 720p", action: composition_preset_hd, tone: ghost, size: small)
+      Button("Full HD", action: composition_preset_full_hd, tone: ghost, size: small)
+      Button("4K UHD", action: composition_preset_4k, tone: ghost, size: small)
+      Button("{t.comp_preset_v}", action: composition_preset_vertical, tone: ghost, size: small)
+      Button("{t.comp_preset_sq}", action: composition_preset_square, tone: ghost, size: small)
+    }
+    Wrap(item_spacing: 4, line_spacing: 4) {
+      Caption("{t.fps_preset_lbl}")
+      Button("24 fps", action: composition_fps_24, tone: ghost, size: small)
+      Button("25 fps", action: composition_fps_25, tone: ghost, size: small)
+      Button("30 fps", action: composition_fps_30, tone: ghost, size: small)
+      Button("50 fps", action: composition_fps_50, tone: ghost, size: small)
+      Button("60 fps", action: composition_fps_60, tone: ghost, size: small)
+      Caption("{t.keep_duration_hint}")
+    }
+    HStack(spacing: 5, align_items: center) {
+      Caption("{t.start_tc_lbl}")
+      MaxWidth(128) { TextField(composition_start_timecode, "00:00:00:00", action: composition_start_timecode_changed) }
+      Caption("{t.tc_format_hint}")
+    }
+  } } }
+}
+
+component CompositionColorSettings() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 6) { Text("{t.color_shutter_title}", size: 13).weight(semibold) Spacer }
+    }
+    Wrap(item_spacing: 6, line_spacing: 4) {
+      Caption("{t.pixel_aspect_lbl}")
+      MaxWidth(58) { TextField(composition_pixel_aspect, "1.0", action: composition_pixel_aspect_changed) }
+      Caption("{t.shutter_angle_lbl}")
+      MaxWidth(58) { TextField(composition_shutter_angle, "180", action: composition_shutter_angle_changed) }
+      Caption("{t.comp_bg}")
+      ColorPicker(composition_background, action: composition_background_changed).a11y_label("{t.comp_bg}")
+      Select(composition_bit_depth, action: select_composition_bit_depth) {
+        Option("8 bpc", "8 bpc")
+        Option("16 bpc", "16 bpc")
+        Option("32 bpc (float)", "32 bpc (float)")
+      }
+      Select(composition_working_space, action: select_composition_working_space) {
+        Option("Rec.709 / sRGB", "Rec.709 / sRGB")
+        Option("Display P3", "Display P3")
+        Option("Rec.2020 (UHDTV)", "Rec.2020 (UHDTV)")
+        Option("Linear sRGB", "Linear sRGB")
+        Option("ACEScg (AP1)", "ACEScg (AP1)")
+      }
+    }
+    HStack(spacing: 4, align_items: center) {
+      Caption("{t.shutter_phase_lbl}")
+      MaxWidth(58) { TextField(composition_shutter_phase, "-90", action: composition_shutter_phase_changed) }
+      Caption("°  ·  -360〜360")
+    }
+  } } }
+}
+
+component CompositionPreviewSettings() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 6) { Text("{t.preview_title}", size: 13).weight(semibold) Spacer }
+    }
+    Wrap(item_spacing: 4, line_spacing: 4) {
+      Caption("{t.preview_res_lbl}")
+      If(composition_proxy_full) { Button("Full", action: composition_proxy_full, tone: primary, size: small).a11y_label("{t.preview_res_lbl}: Full").tooltip("{t.preview_res_lbl}: Full") } else { Button("Full", action: composition_proxy_full, tone: ghost, size: small).a11y_label("{t.preview_res_lbl}: Full").tooltip("{t.preview_res_lbl}: Full") }
+      If(composition_proxy_half) { Button("1/2", action: composition_proxy_half, tone: primary, size: small).a11y_label("{t.preview_res_lbl}: 1/2").tooltip("{t.preview_res_lbl}: 1/2 · {t.proxy_hint}") } else { Button("1/2", action: composition_proxy_half, tone: ghost, size: small).a11y_label("{t.preview_res_lbl}: 1/2").tooltip("{t.preview_res_lbl}: 1/2 · {t.proxy_hint}") }
+      If(composition_proxy_quarter) { Button("1/4", action: composition_proxy_quarter, tone: primary, size: small).a11y_label("{t.preview_res_lbl}: 1/4").tooltip("{t.preview_res_lbl}: 1/4 · {t.proxy_hint}") } else { Button("1/4", action: composition_proxy_quarter, tone: ghost, size: small).a11y_label("{t.preview_res_lbl}: 1/4").tooltip("{t.preview_res_lbl}: 1/4 · {t.proxy_hint}") }
+      If(composition_proxy_eighth) { Button("1/8", action: composition_proxy_eighth, tone: primary, size: small).a11y_label("{t.preview_res_lbl}: 1/8").tooltip("{t.preview_res_lbl}: 1/8 · {t.proxy_hint}") } else { Button("1/8", action: composition_proxy_eighth, tone: ghost, size: small).a11y_label("{t.preview_res_lbl}: 1/8").tooltip("{t.preview_res_lbl}: 1/8 · {t.proxy_hint}") }
+      If(composition_proxy_preview) { Button("{t.preview_on}", action: toggle_composition_proxy_preview, tone: primary, size: small) } else { Button("{t.preview_off}", action: toggle_composition_proxy_preview, tone: ghost, size: small) }
+    }
+  } } }
+}
+
+component CompositionRenderSettings() {
+  Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(6) { VStack(spacing: 5) {
+    Surface(padding: 4, spacing: 0, radius: 4, border: false, background: "#14181f") {
+      HStack(spacing: 6) { Text("{t.render_title}", size: 13).weight(semibold) Spacer }
+    }
+    Wrap(item_spacing: 4, line_spacing: 4) {
+      If(composition_blend_linear) { Button("{t.linear_blend_on}", action: toggle_composition_blend_linear, tone: primary, size: small) } else { Button("{t.linear_blend_off}", action: toggle_composition_blend_linear, tone: ghost, size: small) }
+      If(composition_dither_output) { Button("{t.dither_on}", action: toggle_composition_dither_output, tone: primary, size: small) } else { Button("{t.dither_off}", action: toggle_composition_dither_output, tone: ghost, size: small) }
+      Caption("{t.dither_hint}")
+    }
+  } } }
+}
+
+component CompositionSettingsPanel() {
+  VStack(spacing: 5) {
+    If(composition_settings_status != "") { Caption("{composition_settings_status}") }
+    CompositionBasicSettings()
+    CompositionColorSettings()
+    CompositionPreviewSettings()
+    CompositionRenderSettings()
+  }
+}
+
+component CompositionViewerPanel() {
+  If(ui_locale != "") {
+  Padding(2) { VStack(spacing: 3) {
+    Surface(padding: 2, spacing: 0, radius: 6, border: false, background: "#080a0e") {
+      If(compact) {
+        ZStack {
+          If(narrow) {
+            Canvas("kagari.viewport").frame(height: 64)
+          } else {
+            Canvas("kagari.viewport").frame(height: 220)
+          }
+          If(!has_scene_layers) { CompositionEmptyState() }
+        }
+      } else {
+        Grow(1) {
+          Surface(padding: 0, spacing: 0, radius: 10, border: true, background: "#05060a") {
+            ZStack {
+              Grow(1) { Canvas("kagari.viewport") }
+              If(!has_scene_layers) { CompositionEmptyState() }
+            }
+          }.material(AccentBorder)
+        }
+      }
+    }
+    If(preview_worker_failed) { Caption("{t.preview_failed_hint}") }
+    Surface(padding: 4, spacing: 0, radius: 7, border: true, background: "#0c1018") {
+      If(narrow) {
+        Wrap(item_spacing: 4, line_spacing: 4) {
+          Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#0b0e14") {
+            Wrap(item_spacing: 2, line_spacing: 2) {
+              If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") }
+              If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small).tooltip("{t.safe_area_hint}") } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small).tooltip("{t.safe_area_hint}") }
+              If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") }
+              If(checkerboard_visible) { Button("Alpha", action: toggle_checkerboard, tone: primary, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") } else { Button("Alpha", action: toggle_checkerboard, tone: ghost, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") }
+              Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small).tooltip("{t.tt_cycle_viewport_channel_rgb_r_g_b_alpha}")
+              Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("{t.tt_cycle_preview_exposure}")
+              If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_a_b_wipe}") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_a_b_wipe}") }
+              If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+            }
+          }
+          PlaybackTransport(is_compact: false)
+        }
+      } else {
+        HStack(spacing: 6, align_items: center) {
+          Surface(padding: 2, spacing: 0, radius: 5, border: true, background: "#0b0e14") {
+            HStack(spacing: 1, align_items: center) {
+              If(grid_visible) { IconButton("grid", action: setting_grid_visible_changed, tone: primary, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") } else { IconButton("grid", action: setting_grid_visible_changed, tone: ghost, size: small).a11y_label("{t.tt_grid}").tooltip("{t.tt_grid}") }
+              If(safe_area_visible) { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: primary, size: small).tooltip("{t.safe_area_hint}") } else { Button("{t.btn_safe}", action: setting_safe_area_changed, tone: ghost, size: small).tooltip("{t.safe_area_hint}") }
+              If(thirds_guide_visible) { Button("3×3", action: toggle_thirds_guide, tone: primary, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") } else { Button("3×3", action: toggle_thirds_guide, tone: ghost, size: small).tooltip("{t.tt_toggle_rule_of_thirds_guide}") }
+              If(checkerboard_visible) { Button("Alpha", action: toggle_checkerboard, tone: primary, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") } else { Button("Alpha", action: toggle_checkerboard, tone: ghost, size: small).tooltip("{t.tt_toggle_transparency_checkerboard}") }
+              Button("{viewport_channel_mode}", action: viewport_cycle_channel, tone: ghost, size: small).tooltip("{t.tt_cycle_viewport_channel_rgb_r_g_b_alpha}")
+              Button("{viewport_exposure_label}", action: viewport_cycle_exposure, tone: ghost, size: small).tooltip("{t.tt_cycle_preview_exposure}")
+              If(viewport_wipe_enabled) { Button("A/B", action: viewport_toggle_wipe, tone: primary, size: small).tooltip("{t.tt_toggle_a_b_wipe}") } else { Button("A/B", action: viewport_toggle_wipe, tone: ghost, size: small).tooltip("{t.tt_toggle_a_b_wipe}") }
+              If(clean_feed_enabled) { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: primary, size: small).tooltip("{t.clean_output}") } else { Button("{t.clean_feed_short}", action: toggle_clean_feed, tone: ghost, size: small).tooltip("{t.clean_output}") }
+            }
+          }
+          Spacer
+          PlaybackTransport(is_compact: false)
+          Surface(padding: 4, spacing: 0, radius: 5, border: true, background: "#141821") {
+            Text("{current_time}", size: 12).accent().weight(semibold)
+          }
+          If(fps_label != "") { Caption("{fps_label}") }
+        }
+      }
+    }.material(GlassCard)
+  } }
+
+  }
+}
+
+component CompositionEmptyState() {
+  If(narrow || is_assets_workspace) {
+    Center {
+      Surface(padding: 5, spacing: 4, radius: 8, border: true, background: "#111720") {
+        HStack(spacing: 6, align_items: center) {
+          Icon("particle", 18)
+          Text("{t.timeline_empty}", size: 13).weight(semibold)
+          Button("{t.timeline_add_text}", action: add_text_layer, tone: primary, size: small)
+        }
+      }
+    }
+  } else {
+    Center {
+      Surface(padding: 20, spacing: 10, radius: 14, border: true, background: "#101520") {
+        VStack(spacing: 10) {
+          HStack(spacing: 6) {
+            Surface(padding: 4, spacing: 0, radius: 5, border: true, background: "#24160d") {
+              Caption("KAGARI VFX · COMPOSITOR")
+            }
+            Spacer
+          }
+          HStack(spacing: 8, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24' fill='none'><path d='M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4' stroke='#38bdf8' stroke-width='1.5' stroke-linecap='round'/><path d='M12 4L19 12L12 20L5 12L12 4Z' stroke='#f58c4b' stroke-width='1.8' fill='#2a160c'/><path d='M12 8.5L15.5 12L12 15.5L8.5 12L12 8.5Z' fill='#fbbf24'/></svg>", 26, 26)
+            Text("{t.canvas_empty_title}", size: 15).weight(semibold)
+          }
+          MaxWidth(360) { Caption("{t.canvas_empty_hint}") }
+          Wrap(item_spacing: 6, line_spacing: 6) {
+            Button("{t.home_sc_nodes_btn}", action: load_demo_vfx_scene, tone: primary, size: small)
+            Button("{t.canvas_add_text}", action: add_text_layer, tone: secondary, size: small)
+            Button("{t.canvas_add_particles}", action: add_particle_layer, tone: secondary, size: small)
+            Button("{t.canvas_add_shape}", action: add_shape_layer, tone: secondary, size: small)
+            Button("{t.canvas_import_image}", action: import_image_layer, tone: secondary, size: small)
+          }
+        }
+      }.material(GlassCard).material(AccentBorder).material(HeroBloom)
+    }
+  }
+}
+
+component CompositionPanel() {
+  VStack(spacing: 4) {
+    CompositionHeader()
+    CompositionSettingsPanel()
+    CompositionViewerPanel()
+  }
+}
+
+component CompositionPreview() {
+  VStack(spacing: 4) {
+    CompositionHeader()
+    Grow(1) { CompositionViewerPanel() }
+  }
+}
+
+component CompositionRemoveConfirmModal() {
+  MaxWidth(520) {
+    Card(hover_strength: 0.0, hover_elevation: 0.0) {
+      Padding(16) {
+        VStack(spacing: 10) {
+          Text("{t.comp_delete_title}", size: 17)
+          Caption("{t.delete_q_pre}{composition_name}{t.comp_delete_msg_post}")
+          HStack(spacing: 8, align_items: center) {
+            Spacer
+            Button("{t.btn_cancel}", action: composition_remove_cancel, tone: ghost)
+            Button("{t.delete_lbl}", action: composition_remove_confirm, tone: destructive)
+          }
+        }
+      }
+      .context_menu() {
+        Submenu("{t.props_tab_transform}") {
+          Item("{t.cmd_center_anchor}", action: center_anchor_point, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_center_in_comp}", action: center_selected_layer_in_comp, disabled: !selected_layer || selected_layer_locked)
+          Separator
+          Item("{t.cmd_fit_to_comp}", action: fit_to_comp, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_flip_horizontal}", action: flip_layer_horizontal, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_flip_vertical}", action: flip_layer_vertical, disabled: !selected_layer || selected_layer_locked)
+          Separator
+          Item("{t.cmd_reset_transform}", action: reset_layer_transform, disabled: !selected_layer || selected_layer_locked)
+        }
+        Submenu("{t.align_lbl}") {
+          Item("{t.tt_align_left}", action: align_comp_left, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.tt_center_horizontally}", action: align_comp_center_h, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.tt_align_right}", action: align_comp_right, disabled: !selected_layer || selected_layer_locked)
+          Separator
+          Item("{t.tt_align_top}", action: align_comp_top, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.tt_center_vertically}", action: align_comp_center_v, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.tt_align_bottom}", action: align_comp_bottom, disabled: !selected_layer || selected_layer_locked)
+        }
+        Submenu("{t.menu_time}") {
+          Item("{t.cmd_freeze_frame}", action: freeze_frame_at_playhead, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_time_reverse_layer}", action: time_reverse_selected_layer, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_reset_layer_timing}", action: reset_selected_layer_timing, disabled: !selected_layer || selected_layer_locked)
+        }
+        Submenu("{t.ws_mask}") {
+          Item("{t.cmd_invert_masks}", action: invert_selected_layer_masks, disabled: !selected_layer || selected_layer_locked)
+          Item("{t.cmd_clear_masks}", action: clear_selected_layer_masks, disabled: !selected_layer || selected_layer_locked)
+        }
+        Separator
+        Item("{t.disp_grid}", action: setting_grid_visible_changed, checked: grid_visible)
+        Item("{t.disp_safe_area}", action: setting_safe_area_changed, checked: safe_area_visible)
+        Item("{t.clean_output}", action: toggle_clean_feed, checked: clean_feed_enabled)
+        Separator
+        Item("{t.cmd_palette_item}", action: toggle_command_palette)
+      }
+    }
+  }
+}

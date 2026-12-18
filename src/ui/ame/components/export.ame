@@ -1,0 +1,232 @@
+component ExportCards() {
+  VStack(spacing: 8) {
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(10) { VStack(spacing: 7) {
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.export_video_title}", size: 18).weight(semibold)
+        Spacer
+        If(!previous_render_running && !narrow && status_resolution != "") {
+          Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#162436") { Caption("{status_resolution} · {fps_label}") }
+        }
+        Select(video_export_codec, action: select_video_export_codec, disabled: render_running) { Option("H.264 · MP4", "H.264 · MP4") Option("H.265 · MP4", "H.265 · MP4") Option("H.265 10-bit · MP4", "H.265 10-bit · MP4") Option("ProRes 422 · MOV", "ProRes 422 · MOV") Option("ProRes 4444 · MOV", "ProRes 4444 · MOV") }
+      }
+      If(!previous_render_running && narrow && status_resolution != "") {
+        If(fps_label != "") { Caption("{status_resolution} · {fps_label}") } else { Caption("{status_resolution}") }
+      }
+      If(!previous_render_running && duration_label != "") { Caption("{t.export_duration_label}: {duration_label}") }
+      If(render_running) { Caption("{t.export_destination_label}: {video_output_path}") } else { VideoPathPicker(path: video_output_path, on_change: video_output_changed, on_browse: choose_video_output) }
+      HStack(spacing: 12, align_items: center) {
+        Grow(1) {
+          VStack(spacing: 4) {
+            If(video_export_quality_supported) {
+              If(render_running) {
+                Caption("{t.export_quality_label}: {video_export_quality}%")
+              } else {
+                Caption("{t.export_quality_label}: {video_export_quality}%")
+                HStack(spacing: 0) {
+                  Grow(1) { Slider(video_export_quality, min: 0.0, max: 100.0, action: video_export_quality_changed) }
+                }
+              }
+            } else {
+              Caption("{t.export_prores_note}")
+            }
+          }
+        }
+        If(render_running) { If(video_export_audio_enabled) { Caption("{t.export_audio_on}") } else { Caption("{t.export_audio_off}") } } else { Switch("{t.export_audio_chk}", video_export_audio_enabled, action: video_export_audio_changed) }
+      }
+      If(render_running) {
+        If(batch_progress_label != "") { Caption("{batch_progress_label}") }
+        HStack(spacing: 8, align_items: center) {
+          Grow(1) { ProgressBar(render_progress) }
+          Text("{render_progress}%", size: 12).weight(semibold)
+        }
+      }
+      If(narrow) {
+        If(render_status == "未実行") { Caption("{t.export_status_idle}") } else { Caption("{render_status}") }
+        If(render_running) {
+          HStack(spacing: 8) { Spacer Button("{t.btn_cancel}", action: render_stop, tone: destructive) }
+        } else {
+          If(video_overwrite_pending) {
+            VideoConfirmBar(on_accept: render_overwrite, on_dismiss: render_cancel_overwrite)
+          } else {
+            HStack(spacing: 8, align_items: center) {
+              Spacer
+              Button("{t.export_qc_btn}", action: export_run_qc, tone: secondary)
+              Button("{t.export_start_btn}", action: render_start, tone: primary)
+            }
+          }
+        }
+      }
+      If(!render_running) { Accordion("{t.export_advanced_options}") {
+        Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#11141a") {
+        VStack(spacing: 10) {
+          VStack(spacing: 4) {
+            Caption("{t.export_audio_tools_heading}")
+            Wrap(item_spacing: 8, line_spacing: 6) {
+              Switch("{t.export_lufs_chk}", export_lufs_normalize, action: export_lufs_normalize_changed)
+              Switch("{t.export_ducking_chk}", export_auto_ducking, action: export_auto_ducking_changed)
+            }
+          }
+          VStack(spacing: 4) {
+            Caption("{t.export_presets_heading}")
+            Wrap(item_spacing: 8, line_spacing: 6) {
+              Button("{t.export_preset_youtube}", action: export_preset_youtube_4k, tone: secondary, size: small)
+              Button("{t.export_preset_prores}", action: export_preset_master_prores, tone: secondary, size: small)
+              Button("{t.export_preset_vertical}", action: export_preset_shorts_9x16, tone: secondary, size: small)
+              Button("{t.export_batch_btn}", action: batch_export_presets_run, tone: secondary, size: small)
+            }
+            If(batch_preview_text != "") {
+              Caption("{t.batch_preview_note}")
+              Caption("{batch_preview_text}")
+              Caption("{render_status}")
+              Wrap(item_spacing: 8, line_spacing: 6) {
+                Button("{t.batch_choose_dir_btn}", action: batch_export_choose_directory, tone: secondary, size: small)
+                Button("{t.batch_start_btn}", action: batch_export_start, tone: primary, size: small)
+              }
+            }
+          }
+          VStack(spacing: 4) {
+            Caption("{t.export_reframe_heading}")
+            Wrap(item_spacing: 8, line_spacing: 6) {
+              Button("{t.export_reframe_916}", action: smart_reframe_9x16, tone: secondary, size: small)
+              Button("{t.export_reframe_1x1}", action: smart_reframe_1x1, tone: secondary, size: small)
+              Button("{t.export_reframe_4x5}", action: smart_reframe_4x5, tone: secondary, size: small)
+            }
+          }
+          VStack(spacing: 4) {
+            Caption("{t.export_range_heading}")
+            Wrap(item_spacing: 8, line_spacing: 6) {
+              Button("{t.export_fit_range}", action: fit_work_area_to_all_layers, tone: ghost, size: small).tooltip("{t.export_fit_range_tip}")
+              Button("{t.export_reset_range}", action: reset_work_area, tone: ghost, size: small).tooltip("{t.export_reset_range_tip}")
+            }
+          }
+          Spacer.frame(height: 24)
+        }
+        }
+      }
+      }
+      If(!narrow) {
+        If(render_status == "未実行") { Caption("{t.export_status_idle}") } else { Caption("{render_status}") }
+        If(render_running) {
+          HStack(spacing: 8) { Spacer Button("{t.btn_cancel}", action: render_stop, tone: destructive) }
+        } else {
+          If(video_overwrite_pending) {
+            VideoConfirmBar(on_accept: render_overwrite, on_dismiss: render_cancel_overwrite)
+          } else {
+            HStack(spacing: 8, align_items: center) {
+              Spacer
+              Button("{t.export_qc_btn}", action: export_run_qc, tone: secondary)
+              Button("{t.export_start_btn}", action: render_start, tone: primary)
+            }
+          }
+        }
+      }
+    } } }
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(16) { VStack(spacing: 10) {
+      If(narrow) {
+        VStack(spacing: 4) {
+          Text("{t.export_interchange_title}", size: 17).weight(semibold)
+          Caption("MLT · Kagari Template · Lottie · EXR")
+        }
+      } else {
+        HStack(spacing: 8) { Text("{t.export_interchange_title}", size: 17).weight(semibold) Spacer Caption("MLT · Kagari Template · Lottie · EXR") }
+      }
+      Caption("{t.export_interchange_sub}")
+      Surface(padding: 8, spacing: 0, radius: 6, border: false, background: "#11141a") {
+        Wrap(item_spacing: 8, line_spacing: 8) {
+          Button("{t.export_mlt_btn}", action: export_mlt, tone: secondary, size: small)
+          Button("{t.export_template_btn}", action: export_mogrt, tone: secondary, size: small)
+          Button("{t.export_lottie_btn}", action: export_lottie, tone: secondary, size: small)
+          Button("{t.export_otio_btn}", action: export_otio, tone: secondary, size: small)
+          Button("{t.export_collect_btn}", action: export_collect_project, tone: secondary, size: small)
+          Button("{t.export_gif_btn}", action: export_gif, tone: secondary, size: small)
+          Button("{t.export_png_seq_btn}", action: export_png_sequence, tone: secondary, size: small)
+          Button("{t.export_exr_seq_btn}", action: export_exr_sequence, tone: secondary, size: small)
+          Button("{t.export_subtitles_btn}", action: export_subtitles, tone: secondary, size: small)
+        }
+      }
+      If(status_resolution != "") {
+        If(duration_label != "") { Caption("{status_resolution} · {duration_label}") } else { Caption("{status_resolution}") }
+      }
+    } } }
+    Card(hover_strength: 0.0, hover_elevation: 0.0) { Padding(16) { VStack(spacing: 10) {
+      HStack(spacing: 8) { Text("{t.export_still_title}", size: 17).weight(semibold) Spacer Caption("PNG") }
+      Caption("{t.export_still_sub}")
+      StillPathPicker(path: output_path, on_change: output_changed, on_browse: choose_output_file)
+      If(still_overwrite_pending) {
+        StillConfirmBar(on_accept: render_still_overwrite, on_dismiss: render_still_cancel_overwrite)
+      } else {
+        HStack(spacing: 8, align_items: center) {
+          TimecodeBadge(timecode: current_time, fps_text: fps_label)
+          If(!narrow && status_resolution != "") { Caption("{status_resolution}") }
+          Spacer
+          Button("{t.export_still_btn}", action: render_still, tone: secondary)
+        }
+        If(narrow && status_resolution != "") { Caption("{status_resolution}") }
+      }
+      If(still_status != "") { Caption("{still_status}") }
+    } } }
+  }
+}
+
+component ExportPanel() {
+  If(ui_locale != "") {
+    If(home_scroll_tier == "tiny") { ScrollView(360) { ExportScrollContent() } } else {
+    If(home_scroll_tier == "short") { ScrollView(480) { ExportScrollContent() } } else {
+      If(home_scroll_tier == "medium") { ScrollView(640) { ExportScrollContent() } } else {
+        If(home_scroll_tier == "tall") { ScrollView(760) { ExportScrollContent() } } else {
+          ScrollView(880) { ExportScrollContent() }
+        }
+      }
+    }
+  }
+  }
+}
+
+
+component ExportScrollContent() {
+    Padding(12) {
+      VStack(spacing: 10) {
+        Surface(padding: 8, spacing: 0, radius: 8, border: true, background: "#0f141e") {
+          If(narrow) {
+            VStack(spacing: 4) {
+              Text("{t.export_title}", size: 20).weight(semibold)
+              Caption("{t.export_subtitle}")
+              Wrap(item_spacing: 8, line_spacing: 6) {
+                Button("{t.export_project_save_btn}", action: save_project, tone: secondary, size: small)
+                Button("{t.export_back_to_editor}", action: back_to_editor, tone: ghost, size: small)
+              }
+            }
+          } else {
+            HStack(spacing: 8, align_items: center) {
+              VStack(spacing: 3) {
+                Text("{t.export_title}", size: 22).weight(semibold)
+                Caption("{t.export_subtitle}")
+              }
+              Spacer
+              If(status_resolution != "") {
+                Surface(padding: 4, spacing: 0, radius: 5, border: true, background: "#10151e") {
+                  Caption("{status_resolution} · {fps_label}")
+                }
+              }
+              Button("{t.export_project_save_btn}", action: save_project, tone: secondary, size: small)
+              Button("{t.export_back_to_editor}", action: back_to_editor, tone: ghost, size: small)
+            }
+          }
+        }.material(GlassCard).material(AccentBorder)
+        If(narrow) {
+          ExportCards()
+        } else {
+          HStack(spacing: 0) {
+            Spacer
+            MinWidth(760) {
+              MaxWidth(920) {
+                ExportCards()
+              }
+            }
+            Spacer
+          }
+        }
+      }
+    }
+
+}

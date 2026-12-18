@@ -1,0 +1,98 @@
+component CommandSearchButton() {
+    If(ui_locale != "") {
+    HitArea("検索", action: toggle_command_palette) {
+      Surface(padding: 5, spacing: 0, radius: 16, border: true, background: "#101520") {
+        Padding(horizontal: 8, vertical: 1) {
+          HStack(spacing: 8, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#8d95a2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='7'/><path d='m21 21-4.3-4.3'/></svg>", 14, 14)
+            Text("{t.search_placeholder}", size: 12)
+            Surface(padding: 4, spacing: 0, radius: 5, border: false, background: "#1b2230") {
+              Text("{shortcut_primary_k}", size: 10)
+            }
+
+          }
+        }
+      }
+    }
+    }
+  }
+
+component CommandSearchIconButton() {
+    If(ui_locale != "") {
+      IconButton("search", action: toggle_command_palette, tone: secondary, size: small)
+        .a11y_label("{t.search_placeholder}")
+        .tooltip("{t.search_placeholder} ({shortcut_primary_k})")
+    }
+  }
+
+component AppBar() {
+    If(ui_locale != "") {
+    Padding(horizontal: 12, vertical: 4) {
+      If(narrow) {
+        Wrap(item_spacing: 6, line_spacing: 4) {
+          HStack(spacing: 6, align_items: center) {
+            BrandMark22()
+            Text("Kagari Studio", size: 13).weight(semibold)
+            If(editor_page) {
+              Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#303642") { Spacer }.frame(width: 1, height: 14)
+              MaxWidth(100) { Caption("{project_name}").tooltip("{project_name}") }
+            }
+          }
+          If(!editor_page) {
+            If(home_page) {
+              Button("{t.nav_home}", action: go_home, tone: primary, size: regular)
+            } else {
+              Button("{t.nav_home}", action: go_home, tone: ghost, size: regular)
+            }
+          }
+          If(editor_page || export_page) {
+            If(export_page) {
+              Button("{t.nav_export}", action: go_export, tone: primary, size: regular)
+            } else {
+              Button("{t.nav_export}", action: go_export, tone: ghost, size: regular)
+            }
+          }
+          If(editor_page) {
+            Button("{t.btn_save}", action: save_project, tone: primary, size: regular)
+          }
+          Button("{t.btn_commands}", action: toggle_command_palette, tone: ghost, size: regular)
+          If(settings_page) {
+            IconButton("settings", action: go_settings, tone: primary, size: regular).a11y_label("{t.nav_settings}").tooltip("{t.nav_settings}")
+          } else {
+            IconButton("settings", action: go_settings, tone: ghost, size: regular).a11y_label("{t.nav_settings}").tooltip("{t.nav_settings}")
+          }
+        }
+      } else {
+        HStack(spacing: 8, align_items: center) {
+          HitArea("ホーム", action: go_home) {
+            HStack(spacing: 8, align_items: center) {
+              BrandMark24()
+              Text("Kagari Studio", size: 14).weight(semibold)
+            }
+          }
+          If(editor_page) {
+            Button("{t.nav_home}", action: go_home, tone: ghost, size: small)
+          }
+          Spacer
+          If(export_page) {
+            Surface(padding: 3, spacing: 0, radius: 6, border: true, background: "#12151a") {
+              HStack(spacing: 2, align_items: center) {
+                Button("{t.nav_home}", action: go_home, tone: ghost, size: small)
+                Button("{t.nav_edit}", action: back_to_editor, tone: ghost, size: small)
+                Button("{t.nav_export}", action: go_export, tone: primary, size: small)
+              }
+            }
+          }
+          If(export_page) { Spacer }
+          If(editor_page) {
+            HStack(spacing: 8, align_items: center) {
+              CommandSearchIconButton()
+              Button("{t.btn_save}", action: save_project, tone: secondary, size: small)
+              Button("{t.nav_export}", action: go_export, tone: primary, size: small)
+            }
+          }
+        }
+      }
+    }
+    }
+  }

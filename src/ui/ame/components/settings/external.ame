@@ -1,0 +1,77 @@
+component SettingsExternalPage() {
+  VStack(spacing: 12) {
+    VStack(spacing: 4) { Title("{t.settings_cat_external}") Caption("{t.settings_external_hint}") }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.ofx_title}", size: 13)
+        Spacer
+        Button("{t.rescan_btn}", action: settings_plugins_refresh, tone: secondary, size: small)
+      }
+      If(openfx_status != "") { Caption("{openfx_status}") }
+      If(has_openfx_plugins) {
+        ForEach(openfx_plugins, plugin, key: path) {
+          Card(padding: 10, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) {
+            HStack(spacing: 8, align_items: center) {
+              Grow(1) {
+                VStack(spacing: 2) {
+                  Text("{plugin.name}", size: 13)
+                  Caption("{plugin.path}")
+                  If(plugin.status != "") { Caption("{plugin.status}") }
+                }
+              }
+              Button("{t.load_test}", action: settings_openfx_probe, tone: ghost, size: small)
+              Button("{t.add_node_btn}", action: settings_openfx_add_node, tone: primary, size: small)
+            }
+          }
+        }
+      } else {
+        Caption("{t.no_ofx}")
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.frei0r_title}", size: 13)
+        Spacer
+        Button("{t.rescan_btn}", action: settings_plugins_refresh, tone: secondary, size: small)
+      }
+      If(frei0r_status != "") { Caption("{frei0r_status}") }
+      If(has_frei0r_plugins) {
+        ForEach(frei0r_plugins, plugin, key: path) {
+          Card(padding: 10, spacing: 6, hover_strength: 0.0, hover_elevation: 0.0) {
+            HStack(spacing: 8, align_items: center) {
+              Grow(1) {
+                VStack(spacing: 2) {
+                  Text("{plugin.name}", size: 13)
+                  Caption("{plugin.path}")
+                  If(plugin.status != "") { Caption("{plugin.status}") }
+                }
+              }
+              Button("{t.load_test}", action: settings_frei0r_probe, tone: ghost, size: small)
+              Button("{t.add_node_btn}", action: settings_frei0r_add_node, tone: primary, size: small)
+            }
+          }
+        }
+      } else {
+        Caption("{t.no_frei0r}")
+      }
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      HStack(spacing: 8, align_items: center) {
+        Text("{t.ae_bridge}", size: 13)
+        Spacer
+        Button("{t.run_aegp_test}", action: settings_aegp_self_test, tone: secondary, size: small)
+      }
+      If(aegp_status != "") { Caption("{aegp_status}") }
+      Caption("{t.aegp_hint}")
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.ext_search_loc}", size: 13)
+      If(openfx_search_paths != "") { Caption("OpenFX: {openfx_search_paths}") } else { Caption("{t.no_ofx_dir}") }
+      If(frei0r_search_paths != "") { Caption("Frei0r: {frei0r_search_paths}") } else { Caption("{t.no_frei0r_dir}") }
+    }
+  }
+}

@@ -1,0 +1,218 @@
+component ProjectSortDirectionButton() {
+  HitArea("project_sort_toggle_dir", action: project_sort_toggle_dir) { ZStack {
+    ProjectToolButtonTile()
+    Center {
+      If(project_sort_desc) {
+        Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#d8dee4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='m3 16 4 4 4-4'/><path d='M7 20V4'/><path d='M11 4h10'/><path d='M11 8h7'/><path d='M11 12h4'/></svg>", 15, 15)
+      } else {
+        Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#d8dee4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='m3 8 4-4 4 4'/><path d='M7 4v16'/><path d='M11 12h4'/><path d='M11 16h7'/><path d='M11 20h10'/></svg>", 15, 15)
+      }
+    }
+  } }
+}
+
+component ProjectToolButtonTile() {
+  Svg("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><rect x='0.5' y='0.5' width='31' height='31' rx='8' fill='#1c2129' stroke='#2d3442'/></svg>", 32, 32)
+}
+
+component ProjectSelectionMark(selected: Bool) {
+  If(selected) {
+    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='#f58c4b'/><path d='m4 8 3 3 5-5' fill='none' stroke='#10141a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>", 16, 16)
+  } else {
+    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><rect x='0.5' y='0.5' width='15' height='15' rx='3.5' fill='transparent' stroke='#3d4656'/></svg>", 16, 16)
+  }
+}
+
+component ProjectsPanel() {
+    HStack(spacing: 0) {
+      Align(stretch) { HomeNavRail() }
+      Grow(1) {
+        Align(stretch) {
+          VStack(spacing: 0) {
+            Padding(horizontal: 24, vertical: 14) {
+              VStack(spacing: 12) {
+                HStack(spacing: 10) {
+                  Text("{t.projects_title}", size: 20).weight(bold)
+                  Spacer
+                  HitArea("open_project", action: open_project) { ZStack {
+                      Svg("<svg xmlns='http://www.w3.org/2000/svg' width='82' height='32' viewBox='0 0 82 32'><rect x='0.5' y='0.5' width='81' height='31' rx='8' fill='#1c2129' stroke='#2d3442'/></svg>", 82, 32)
+                      Center {
+                        HStack(spacing: 6, align_items: center) {
+                          Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z'/></svg>", 14, 14)
+                          Text("{t.btn_open}", size: 12).weight(medium)
+                        }
+                      }
+                    } }
+                  HitArea("new_project", action: new_project) { ZStack {
+                      Svg("<svg xmlns='http://www.w3.org/2000/svg' width='104' height='32' viewBox='0 0 104 32'><rect x='0.5' y='0.5' width='103' height='31' rx='8' fill='#28170d' stroke='#f28b3c' stroke-width='1.3'/></svg>", 104, 32)
+                      Center {
+                        HStack(spacing: 5, align_items: center) {
+                          Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg>", 13, 13)
+                          Text("{t.prj_new}", size: 12).weight(semibold)
+                        }
+                      }
+                    } }
+                }
+
+                If(narrow) {
+                  HStack(spacing: 8) {
+                    Grow(1) { TextField(project_search, "{t.prj_search_ph}", action: project_search_changed) }
+                  }
+                  HStack(spacing: 8) {
+                    MinWidth(156) {
+                      MaxWidth(164) {
+                        Select(project_sort, action: project_sort_changed) {
+                          Option("updated", "{t.prj_sort_updated}")
+                          Option("name", "{t.prj_sort_name}")
+                          Option("created", "{t.prj_sort_created}")
+                        }
+                      }
+                    }
+                    ProjectSortDirectionButton()
+                    Spacer
+                  }
+                } else {
+                  HStack(spacing: 8) {
+                    Grow(1) { TextField(project_search, "{t.prj_search_ph}", action: project_search_changed) }
+                    MinWidth(156) {
+                      MaxWidth(164) {
+                        Select(project_sort, action: project_sort_changed) {
+                          Option("updated", "{t.prj_sort_updated}")
+                          Option("name", "{t.prj_sort_name}")
+                          Option("created", "{t.prj_sort_created}")
+                        }
+                      }
+                    }
+                    ProjectSortDirectionButton()
+                  }
+                }
+
+                HStack(spacing: 10) {
+                  If(project_has_selection) {
+                    HStack(spacing: 8) {
+                      Caption("{project_selection_label}")
+                      HitArea("project_open_selected", action: project_open_selected) { Padding(horizontal: 6, vertical: 2) { Text("{t.btn_open}", size: 12).weight(medium) } }
+                      HitArea("project_remove_selected", action: project_remove_selected) { Padding(horizontal: 6, vertical: 2) { Text("{t.remove_from_list}", size: 12).weight(medium) } }
+                      HitArea("project_clear_selection", action: project_clear_selection) { Padding(horizontal: 6, vertical: 2) { Caption("{t.prj_clear}") } }
+                    }
+                  } else {
+                    Caption("{project_count_label}")
+                  }
+                  Spacer
+                  If(!narrow) {
+                    HStack(spacing: 8) {
+                      HitArea("project_sort_by_name", action: project_sort_by_name) { Caption("{t.opt_name}") }
+                      Caption("/")
+                      HitArea("project_sort_by_updated", action: project_sort_by_updated) { Caption("{t.prj_updated_at}") }
+                      Caption("/")
+                      Caption("{t.ap_saved}")
+                    }
+                  }
+                }
+              }
+            }
+
+            Grow(1) {
+              // Keep the stable virtual list until AmeUI #256 fixes grid cell offsets.
+              If(home_scroll_tier == "tiny") {
+                ScrollView(160) { ProjectRecentListContent() }
+              } else {
+                If(home_scroll_tier == "short") {
+                  ScrollView(340) { ProjectRecentListContent() }
+                } else {
+                  If(home_scroll_tier == "medium") {
+                    ScrollView(560) { ProjectRecentListContent() }
+                  } else {
+                    ScrollView(760) { ProjectRecentListContent() }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+component ProjectRecentListContent() {
+  If(ui_locale != "") {
+    Padding(horizontal: 16, vertical: 4) {
+      If(has_recents) {
+        If(has_project_matches) {
+          VStack(spacing: 6) {
+            ForEach(project_items, project, key: path) {
+              ZStack {
+                Card(padding: 10, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
+                  HStack(spacing: 8) {
+                    HitArea("project_toggle_select", action: project_toggle_select) { ProjectSelectionMark(selected: project.selected) }
+                    HitArea("open_recent_project", action: open_recent_project) {
+                      HStack(spacing: 8) {
+                        ProjectListPreview(index: project.preview_index)
+                        VStack(spacing: 2) {
+                          Text("{project.name}", size: 14).weight(semibold)
+                          Caption("{project.specs}")
+                        }
+                        Spacer
+                        VStack(spacing: 2) {
+                          HStack(spacing: 0) { Spacer Caption("{project.date}") }
+                          HStack(spacing: 0) { Spacer Caption("{project.location}") }
+                        }
+                        Icon("chevron_right", 16)
+                      }
+                    }.a11y_label("{project.name}, {t.open_enter}").tooltip("{t.open_enter}")
+                  }
+                }
+              }.context_menu() {
+                Item("{t.open_enter}", action: open_recent_project)
+                Item("{t.switch_selection}", action: project_toggle_select, checked: project.selected)
+                Separator
+                Item("{t.btn_duplicate}", action: project_duplicate_item)
+                Item("{t.reveal_in_finder}", action: project_reveal_item)
+                Separator
+                Item("{t.remove_from_list_k}", action: project_remove_selected)
+              }
+            }
+          }
+        } else {
+          Card(hover_strength: 0.0, hover_elevation: 0.0) {
+            Padding(20) {
+              HStack(spacing: 12, align_items: center) {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><rect x='0.5' y='0.5' width='35' height='35' rx='9' fill='#141a26' stroke='#273145'/><path d='M11 14a2 2 0 0 1 2-2h3l1.5 1.5H23a2 2 0 0 1 2 2V22a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2z' fill='none' stroke='#fb923c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>", 36, 36)
+                Grow(1) {
+                  VStack(spacing: 4) {
+                    Caption("{t.no_prj_match}")
+                    If(project_search != "") {
+                      Button("{t.project_search_clear}", action: project_search_clear, tone: secondary, size: small)
+                    }
+                  }
+                }
+                Button("{t.prj_new}", action: new_project, tone: primary, size: small)
+              }
+            }
+          }
+        }
+      } else {
+        Card(hover_strength: 0.0, hover_elevation: 0.0) {
+          Padding(20) {
+            HStack(spacing: 12, align_items: center) {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><rect x='0.5' y='0.5' width='35' height='35' rx='9' fill='#141a26' stroke='#273145'/><path d='M11 14a2 2 0 0 1 2-2h3l1.5 1.5H23a2 2 0 0 1 2 2V22a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2z' fill='none' stroke='#fb923c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>", 36, 36)
+              Grow(1) { Caption("{t.projects_empty}") }
+              Button("{t.prj_new}", action: new_project, tone: primary, size: small)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+component ProjectListPreview(index: Int) {
+  ZStack {
+    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='36' viewBox='0 0 64 36'><rect x='0.5' y='0.5' width='63' height='35' rx='5' fill='#1b222d' stroke='#343b48'/></svg>", 64, 36)
+    If(index == 0) { AssetImage("kagari.home.recent.1", 1, 64, 36) }
+    If(index == 1) { AssetImage("kagari.home.recent.2", 1, 64, 36) }
+    If(index == 2) { AssetImage("kagari.home.recent.3", 1, 64, 36) }
+    If(index == 3) { AssetImage("kagari.home.recent.4", 1, 64, 36) }
+    If(index >= 4) { Center { Icon("film", 16) } }
+  }
+}

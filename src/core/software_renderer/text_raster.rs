@@ -19,10 +19,11 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
         bw,
         width,
         height,
+        scale,
         cx,
         cy,
-        l_opacity,
-        buffer,
+        cos_r,
+        sin_r,
         layer_buf,
         ..
     } = ctx;
@@ -37,6 +38,7 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
         leading,
         align,
         text_on_path,
+        vertical,
         ..
     } = &layer.layer_type
     else {
@@ -50,6 +52,7 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
     let effective_leading = formatting.map(|tf| tf.leading).unwrap_or(*leading);
     let effective_align = formatting.map(|tf| tf.alignment as usize).unwrap_or(*align);
     let effective_box_width = formatting.map(|tf| tf.box_width).unwrap_or(0.0);
+    let effective_box_height = formatting.map(|tf| tf.box_height).unwrap_or(0.0);
     let effective_stroke_color = formatting
         .map(|tf| tf.stroke_color.unwrap_or([0.0, 0.0, 0.0, 0.0]))
         .unwrap_or(*stroke_color);
@@ -84,38 +87,52 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
     let alignment = match effective_align {
         1 => TextAlign::Center,
         2 => TextAlign::Right,
+        3 => TextAlign::Justify,
         _ => TextAlign::Left,
     };
     let family = effective_family.clone();
 
     with_font_rasterizer(|rasterizer| {
-        let family_name = rasterizer.resolve_family(&family);
+        let family_name = rasterizer.resolve_text_family(&family, &text_str);
 
         // ── Text on Path: lay glyphs out along the first mask path ──
         if *text_on_path && !layer.masks.is_empty() {
             use crate::core::mask::MaskVertex;
-            use crate::core::path_text::{layout_text_along_path, PathTextOptions};
+            use crate::core::path_text::{layout_with_offsets, PathTextOptions};
 
             let mask = &layer.masks[0];
-            let path_points = mask.path.to_polygon(effective_frame, 12);
+            let mut path_points = mask.path.to_polygon(effective_frame, 12);
+            if mask.path.is_closed {
+                path_points.pop(); // layout closes the final segment itself
+            }
             if path_points.len() >= 2 {
                 let verts: Vec<MaskVertex> = path_points
-                    .windows(2)
-                    .map(|w| MaskVertex {
-                        position: w[0],
-                        tangent_in: [0.0; 2],
-                        tangent_out: [w[1][0] - w[0][0], w[1][1] - w[0][1]],
-                    })
+                    .into_iter()
+                    .map(|[x, y]| MaskVertex::new(x, y))
                     .collect();
-
-                let glyphs = layout_text_along_path(
+                use crate::core::path_text::PathTextAlignment;
+                let options = PathTextOptions {
+                    alignment: match effective_align {
+                        1 => PathTextAlignment::Center,
+                        2 => PathTextAlignment::Right,
+                        3 => PathTextAlignment::ForceJustify,
+                        _ => PathTextAlignment::Left,
+                    },
+                    ..Default::default()
+                };
+                let offsets = rasterizer.path_glyph_offsets(&family_name, &text_str, fs, tk);
+                let glyphs = layout_with_offsets(
                     &text_str,
                     fs,
                     &verts,
                     mask.path.is_closed,
-                    &PathTextOptions::default(),
+                    &options,
+                    offsets.as_deref(),
                 );
                 for g in &glyphs {
+                    if super::render_cancelled() {
+                        return;
+                    }
                     let Some(rg) = rasterizer.rasterize_glyph(&family_name, g.char_code, fs) else {
                         continue;
                     };
@@ -128,17 +145,20 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
                     let cos_a = angle.cos();
                     let sin_a = angle.sin();
                     let gcx = g.position[0];
-                    let gcy = g.position[1] + fs * 0.35; // approximate baseline centering
+                    let gcy = g.position[1];
 
                     // Rotated blit over the bounding box of the rotated glyph
                     let half_diag =
                         (rg.width.max(rg.height) as f32 * 0.5 * std::f32::consts::SQRT_2).ceil();
-                    let gx0 = (gcx - half_diag).floor().max(0.0) as u32;
-                    let gy0 = (gcy - half_diag).floor().max(0.0) as u32;
-                    let gx1 = (gcx + half_diag).ceil().min(width as f32) as u32;
-                    let gy1 = (gcy + half_diag).ceil().min(height as f32) as u32;
+                    let gx0 = (gcx - half_diag).floor().max(min_x as f32) as u32;
+                    let gy0 = (gcy - half_diag).floor().max(min_y as f32) as u32;
+                    let gx1 = (gcx + half_diag).ceil().min(max_x as f32) as u32;
+                    let gy1 = (gcy + half_diag).ceil().min(max_y as f32) as u32;
 
                     for py in gy0..gy1 {
+                        if super::render_cancelled() {
+                            return;
+                        }
                         for px in gx0..gx1 {
                             // Inverse-rotate the destination point into glyph space
                             let dx = px as f32 + 0.5 - gcx;
@@ -146,8 +166,8 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
                             let lx = dx * cos_a + dy * sin_a;
                             let ly = -dx * sin_a + dy * cos_a;
                             // Glyph local coords: center the bitmap around the path point
-                            let tx = lx + rg.width as f32 * 0.5 + rg.left as f32;
-                            let ty = ly + rg.height as f32 * 0.5 + rg.top as f32;
+                            let tx = lx + rg.width as f32 * 0.5;
+                            let ty = ly + rg.height as f32 * 0.5;
                             if tx < 0.0
                                 || ty < 0.0
                                 || tx >= rg.width as f32
@@ -164,26 +184,24 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
                                 continue;
                             }
 
-                            let src_a = cov * l_opacity;
-                            if src_a <= 0.001 {
-                                continue;
+                            // The glyph bitmap is already cropped to its ink bounds.
+                            // Keep it in the layer buffer so effects, opacity and blend
+                            // mode apply once, just as they do for straight text.
+                            let mut alpha = cov * text_color[3].clamp(0.0, 1.0);
+                            if !masks.is_empty() {
+                                alpha *= compute_combined_mask_coverage(
+                                    px as f32 + 0.5,
+                                    py as f32 + 0.5,
+                                    masks,
+                                );
                             }
-                            let didx = (((py * width) + px) * 4) as usize;
-                            if didx + 3 >= buffer.len() {
-                                continue;
+                            let idx = (((py - min_y) * bw + (px - min_x)) * 4) as usize;
+                            let dst = &mut layer_buf[idx..idx + 4];
+                            for c in 0..3 {
+                                dst[c] = (text_color[c] * 255.0).round() as u8;
                             }
-                            // Straight-alpha over using glyph coverage tinted with text color
-                            let inv = 1.0 - src_a;
-                            buffer[didx] =
-                                (text_color[0] * 255.0 * src_a + buffer[didx] as f32 * inv) as u8;
-                            buffer[didx + 1] = (text_color[1] * 255.0 * src_a
-                                + buffer[didx + 1] as f32 * inv)
-                                as u8;
-                            buffer[didx + 2] = (text_color[2] * 255.0 * src_a
-                                + buffer[didx + 2] as f32 * inv)
-                                as u8;
-                            buffer[didx + 3] =
-                                ((src_a + buffer[didx + 3] as f32 / 255.0 * inv) * 255.0) as u8;
+                            dst[3] =
+                                (alpha * 255.0 + (1.0 - alpha) * f32::from(dst[3])).round() as u8;
                         }
                     }
                 }
@@ -241,6 +259,16 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
                 frame as f32 / comp.fps.max(1) as f32,
                 faux_style,
             )
+        } else if *vertical {
+            rasterizer.rasterize_text_vertical_styled(
+                &family_name,
+                &text_str,
+                fs,
+                text_color,
+                tk,
+                ld,
+                faux_style,
+            )
         } else {
             rasterizer.rasterize_text_formatted_styled(
                 &family_name,
@@ -254,99 +282,80 @@ pub(crate) fn rasterize_text_layer(ctx: RasterCtx<'_>) {
                 faux_style,
             )
         };
-        if let Some((tw, th, text_pixels)) = maybe_text {
-            let text_w = tw as i32;
-            let text_h = th as i32;
-            let origin_x = (cx - tw as f32 * 0.5) as i32;
-            let origin_y = (cy - th as f32 * 0.5) as i32;
-            let stroke_radius = (stroke_w * 0.5).ceil() as i32;
-            // Tighten the scan to bitmap bounds (+ stroke neighbor
-            // margin): pixels outside cannot receive coverage, so
-            // skipping them is exactly identical output at a fraction
-            // of the cost (also shrinks time spent under the global
-            // font lock during parallel renders).
-            let qx0 = (origin_x - stroke_radius)
-                .max(min_x as i32)
-                .clamp(0, width as i32) as u32;
-            let qy0 = (origin_y - stroke_radius)
-                .max(min_y as i32)
-                .clamp(0, height as i32) as u32;
-            let qx1 = (origin_x + text_w + stroke_radius)
-                .clamp(min_x as i32, max_x as i32)
-                .max(qx0 as i32) as u32;
-            let qy1 = (origin_y + text_h + stroke_radius)
-                .clamp(min_y as i32, max_y as i32)
-                .max(qy0 as i32) as u32;
+        if let Some(rasterized) = maybe_text {
+            let (base_w, base_h, base_pixels) =
+                crate::core::font_rasterizer::clip_text_bitmap_height(
+                    rasterized,
+                    effective_box_height,
+                );
+            let (tw, th, text_pixels) = if stroke_w > 0.1 {
+                crate::core::text_stroke::bake_text_stroke(
+                    &base_pixels,
+                    base_w,
+                    base_h,
+                    stroke_c,
+                    stroke_w,
+                )
+            } else {
+                (base_w, base_h, base_pixels)
+            };
+            let scale_x = scale[0] / 100.0;
+            let scale_y = scale[1] / 100.0;
+            if tw == 0 || th == 0 || scale_x.abs() <= f32::EPSILON || scale_y.abs() <= f32::EPSILON
+            {
+                return;
+            }
 
+            // GPU text quads use the rasterized bitmap's dimensions for their
+            // anchor transform; software layer bounds use composition size.
+            let offset_x = (tw as f32 - comp.width as f32) * 0.5 * scale_x;
+            let offset_y = (th as f32 - comp.height as f32) * 0.5 * scale_y;
+            let text_cx = cx + cos_r * offset_x - sin_r * offset_y;
+            let text_cy = cy + sin_r * offset_x + cos_r * offset_y;
+            let half_x = cos_r.abs() * tw as f32 * scale_x.abs() * 0.5
+                + sin_r.abs() * th as f32 * scale_y.abs() * 0.5;
+            let half_y = sin_r.abs() * tw as f32 * scale_x.abs() * 0.5
+                + cos_r.abs() * th as f32 * scale_y.abs() * 0.5;
+            let qx0 = (text_cx - half_x).floor().max(min_x as f32).max(0.0) as u32;
+            let qy0 = (text_cy - half_y).floor().max(min_y as f32).max(0.0) as u32;
+            let qx1 = (text_cx + half_x)
+                .ceil()
+                .min(max_x as f32)
+                .min(width as f32) as u32;
+            let qy1 = (text_cy + half_y)
+                .ceil()
+                .min(max_y as f32)
+                .min(height as f32) as u32;
             for py in qy0..qy1 {
+                if super::render_cancelled() {
+                    return;
+                }
                 for px in qx0..qx1 {
-                    // Vector mask check
-                    let mut mask_alpha = 1.0;
-                    if !masks.is_empty() {
-                        mask_alpha = compute_combined_mask_coverage(px as f32, py as f32, masks);
-                    }
-                    if mask_alpha <= 0.001 {
+                    let dx = px as f32 + 0.5 - text_cx;
+                    let dy = py as f32 + 0.5 - text_cy;
+                    let local_x = dx * cos_r + dy * sin_r;
+                    let local_y = -dx * sin_r + dy * cos_r;
+                    let u = local_x / (tw as f32 * scale_x) + 0.5;
+                    let v = local_y / (th as f32 * scale_y) + 0.5;
+                    let Some(sample) =
+                        super::sampling::sample_rgba8_linear(&text_pixels, tw, th, u, v)
+                    else {
+                        continue;
+                    };
+                    let mut alpha = (sample[3] / 255.0).clamp(0.0, 1.0);
+                    if alpha <= 0.001 {
                         continue;
                     }
-
-                    let tx = px as i32 - origin_x;
-                    let ty = py as i32 - origin_y;
-
-                    // Sample fill alpha
-                    let fill_alpha = if tx >= 0 && ty >= 0 && tx < text_w && ty < text_h {
-                        let tidx = ((ty as u32 * tw + tx as u32) * 4) as usize;
-                        if tidx + 3 < text_pixels.len() {
-                            text_pixels[tidx + 3] as f32 / 255.0
-                        } else {
-                            0.0
-                        }
-                    } else {
-                        0.0
-                    };
-
-                    // Sample stroke alpha: check if any neighbor within radius has fill
-                    let mut stroke_alpha = 0.0f32;
-                    if stroke_w > 0.1 && fill_alpha < 0.001 {
-                        for dy in -stroke_radius..=stroke_radius {
-                            for dx in -stroke_radius..=stroke_radius {
-                                let nx = tx + dx;
-                                let ny = ty + dy;
-                                if nx >= 0 && ny >= 0 && nx < text_w && ny < text_h {
-                                    let dist = ((dx * dx + dy * dy) as f32).sqrt();
-                                    if dist <= stroke_w * 0.5 {
-                                        let nidx = ((ny as u32 * tw + nx as u32) * 4) as usize;
-                                        if nidx + 3 < text_pixels.len() {
-                                            let n_alpha = text_pixels[nidx + 3] as f32 / 255.0;
-                                            if n_alpha > 0.001 {
-                                                let edge_dist = stroke_w * 0.5 - dist;
-                                                stroke_alpha = stroke_alpha.max(
-                                                    (edge_dist / (stroke_w * 0.25)).clamp(0.0, 1.0),
-                                                );
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    if !masks.is_empty() {
+                        alpha *=
+                            compute_combined_mask_coverage(px as f32 + 0.5, py as f32 + 0.5, masks);
                     }
-
-                    // Composite: stroke behind fill
                     let lidx = (((py - min_y) * bw + (px - min_x)) * 4) as usize;
-                    if lidx + 3 < layer_buf.len() {
-                        if stroke_alpha > 0.001 {
-                            let src_a = stroke_alpha * mask_alpha;
-                            layer_buf[lidx] = (stroke_c[0] * 255.0) as u8;
-                            layer_buf[lidx + 1] = (stroke_c[1] * 255.0) as u8;
-                            layer_buf[lidx + 2] = (stroke_c[2] * 255.0) as u8;
-                            layer_buf[lidx + 3] = (src_a * 255.0) as u8;
-                        }
-                        if fill_alpha > 0.001 {
-                            let src_a = fill_alpha * mask_alpha;
-                            layer_buf[lidx] = (text_color[0] * 255.0) as u8;
-                            layer_buf[lidx + 1] = (text_color[1] * 255.0) as u8;
-                            layer_buf[lidx + 2] = (text_color[2] * 255.0) as u8;
-                            layer_buf[lidx + 3] = (src_a * 255.0) as u8;
-                        }
+                    if lidx + 3 < layer_buf.len() && alpha > 0.001 {
+                        layer_buf[lidx] = sample[0].round().clamp(0.0, 255.0) as u8;
+                        layer_buf[lidx + 1] = sample[1].round().clamp(0.0, 255.0) as u8;
+                        layer_buf[lidx + 2] = sample[2].round().clamp(0.0, 255.0) as u8;
+                        layer_buf[lidx + 3] = (alpha * 255.0).round() as u8;
                     }
                 }
             }
