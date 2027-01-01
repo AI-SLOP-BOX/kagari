@@ -250,30 +250,32 @@ pub(crate) fn draw_viewport_snap_guides(
     width: f64,
     height: f64,
     mapping: (f64, f64, f64, f64),
-    comp_width: u32,
-    comp_height: u32,
-    snap_x: bool,
-    snap_y: bool,
+    snap_x: Option<crate::ame_studio_viewport_gizmos::SnapGuide>,
+    snap_y: Option<crate::ame_studio_viewport_gizmos::SnapGuide>,
 ) {
-    if !snap_x && !snap_y {
+    if snap_x.is_none() && snap_y.is_none() {
         return;
     }
     let (left, top, scale_x, scale_y) = mapping;
-    let cx = x + left + f64::from(comp_width) * 0.5 * scale_x;
-    let cy = y + top + f64::from(comp_height) * 0.5 * scale_y;
     let glow = Color::from_rgba8(64, 196, 255, 70);
     let core = Color::from_rgba8(96, 218, 255, 235);
-    if snap_x && cx >= x && cx <= x + width {
+    let gx = snap_x
+        .map(|g| x + left + f64::from(g.coord) * scale_x)
+        .filter(|&cx| cx >= x && cx <= x + width);
+    let gy = snap_y
+        .map(|g| y + top + f64::from(g.coord) * scale_y)
+        .filter(|&cy| cy >= y && cy <= y + height);
+    if let Some(cx) = gx {
         let line = vello::kurbo::Line::new((cx, y), (cx, y + height));
         scene.stroke(&Stroke::new(3.0), Affine::IDENTITY, glow, None, &line);
         scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, core, None, &line);
     }
-    if snap_y && cy >= y && cy <= y + height {
+    if let Some(cy) = gy {
         let line = vello::kurbo::Line::new((x, cy), (x + width, cy));
         scene.stroke(&Stroke::new(3.0), Affine::IDENTITY, glow, None, &line);
         scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, core, None, &line);
     }
-    if snap_x && snap_y {
+    if let (Some(cx), Some(cy)) = (gx, gy) {
         let ring = vello::kurbo::Circle::new((cx, cy), 5.0);
         scene.stroke(&Stroke::new(1.5), Affine::IDENTITY, core, None, &ring);
     }
@@ -428,27 +430,43 @@ impl KagariStudio {
             )
         } else {
             let p = layer.transform.position.evaluate(self.current_frame);
-            let snap_x = (p[0] - comp.width as f32 * 0.5).abs() < 0.5;
-            let snap_y = (p[1] - comp.height as f32 * 0.5).abs() < 0.5;
+            let guides = crate::ame_studio_viewport_gizmos::viewport_snap_guides(
+                comp,
+                self.current_frame,
+                Some(layer_id),
+            );
+            let snap_x = guides
+                .0
+                .iter()
+                .filter(|g| (p[0] - g.coord).abs() < 0.5)
+                .min_by_key(|g| g.priority)
+                .copied();
+            let snap_y = guides
+                .1
+                .iter()
+                .filter(|g| (p[1] - g.coord).abs() < 0.5)
+                .min_by_key(|g| g.priority)
+                .copied();
             if let Some(mapping) = self.viewport_mapping {
-                draw_viewport_snap_guides(
-                    scene,
-                    x,
-                    y,
-                    width,
-                    height,
-                    mapping,
-                    comp.width,
-                    comp.height,
-                    snap_x,
-                    snap_y,
-                );
+                draw_viewport_snap_guides(scene, x, y, width, height, mapping, snap_x, snap_y);
             }
-            if snap_x || snap_y {
-                format!("X: {:.0}   Y: {:.0}  · SNAP", p[0], p[1])
-            } else {
-                format!("X: {:.0}   Y: {:.0}", p[0], p[1])
+            let mut hud = format!("X: {:.0}   Y: {:.0}", p[0], p[1]);
+            if let Some((gx, gy)) = snap_x.zip(snap_y) {
+                hud.push_str(&format!("  · SNAP {}/{}", gx.label, gy.label));
+            } else if let Some(g) = snap_x.or(snap_y) {
+                hud.push_str(&format!("  · SNAP {}", g.label));
             }
+            if let Some((_, start, _)) = &self.viewport_drag {
+                hud.push_str(&format!(
+                    "  · Δ{:+.0},{:+.0}",
+                    p[0] - start[0],
+                    p[1] - start[1]
+                ));
+            }
+            if self.viewport_drag_fine {
+                hud.push_str("  · FINE 0.2x");
+            }
+            hud
         };
         let hud_w = (hud_label.len() as f64 * 7.2 + 18.0).max(92.0);
         let hud_rect = RoundedRect::new(x + 12.0, y + 12.0, x + 12.0 + hud_w, y + 34.0, 5.0);

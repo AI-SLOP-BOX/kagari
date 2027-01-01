@@ -431,8 +431,15 @@ impl KagariStudio {
                 let duration = self.project_model.active_composition().duration_frames.max(1);
                 let (timeline_start, visible_frames) = self.timeline_window(duration);
                 let fraction = (event.x / self.timeline_width).clamp(0.0, 1.0);
-                self.current_frame = ((timeline_start + fraction * visible_frames).round() as u32)
+                let raw_frame = ((timeline_start + fraction * visible_frames).round() as u32)
                     .min(duration.saturating_sub(1));
+                let snapped = event
+                    .modifiers
+                    .shift
+                    .then(|| self.snap_playhead_frame_to_timeline(raw_frame))
+                    .flatten();
+                self.timeline_snap_frame = snapped;
+                self.current_frame = snapped.unwrap_or(raw_frame);
                 self.current_time = format_timecode(self.current_frame, self.project_fps);
                 if self.current_frame != prior_frame && self.scrub_audio && self.audio_preview {
                     let gain = (self.playback_volume / 100.0).clamp(0.0, 1.0) as f32;

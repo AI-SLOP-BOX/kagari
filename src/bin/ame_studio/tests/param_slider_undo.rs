@@ -48,16 +48,16 @@ fn effect_parameter_slider_drag_is_one_undo_step() {
     let dragged = blur_radius(&app);
     assert!(dragged > 12.0, "slider drag should change radius, got {dragged}");
     // Mid-drag the transaction is still open: no history entry is committed yet.
-    assert_ne!(app.history.undo_action_name(), Some("FX パラメータ"));
+    assert_ne!(app.history.undo_action_name(), Some("FX パラメータ: Gaussian Blur · 半径"));
 
     // Pointer release (or timeout) settles the drag as a single undo step.
     app.settle_param_slider_edit();
-    assert_eq!(app.history.undo_action_name(), Some("FX パラメータ"));
+    assert_eq!(app.history.undo_action_name(), Some("FX パラメータ: Gaussian Blur · 半径"));
 
     app.undo_project();
     assert_eq!(blur_radius(&app), 12.0);
     // Only one step was recorded for the entire drag.
-    assert_ne!(app.history.undo_action_name(), Some("FX パラメータ"));
+    assert_ne!(app.history.undo_action_name(), Some("FX パラメータ: Gaussian Blur · 半径"));
     drop(guard);
 }
 
@@ -74,13 +74,13 @@ fn effect_parameter_slider_drag_english_history_and_settle_noop() {
 
     drag_effect_blur_slider(&mut app, &[0.3, 0.6]);
     app.settle_param_slider_edit();
-    assert_eq!(app.history.undo_action_name(), Some("FX Parameter"));
+    assert_eq!(app.history.undo_action_name(), Some("FX Parameter: Gaussian Blur · Radius"));
 
     // Settling again with nothing pending is a no-op.
     let before = blur_radius(&app);
     app.settle_param_slider_edit();
     assert_eq!(blur_radius(&app), before);
-    assert_eq!(app.history.undo_action_name(), Some("FX Parameter"));
+    assert_eq!(app.history.undo_action_name(), Some("FX Parameter: Gaussian Blur · Radius"));
     drop(guard);
 }
 

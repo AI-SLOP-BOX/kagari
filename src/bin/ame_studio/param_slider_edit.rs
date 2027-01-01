@@ -4,9 +4,9 @@ impl KagariStudio {
     /// Begin (or continue) a slider drag transaction. Every slider tick calls
     /// this before mutating the project so `mark_project_changed()` sees an
     /// active interaction and coalesces the whole drag into one undo step.
-    pub(crate) fn begin_param_slider_edit(&mut self, action_name: &'static str) {
+    pub(crate) fn begin_param_slider_edit(&mut self, action_name: &str) {
         self.param_slider_last_at = Some(std::time::Instant::now());
-        self.param_slider_action = action_name;
+        self.param_slider_action = action_name.to_owned();
     }
 
     /// Finalize a pending slider drag as one named undo step.
@@ -14,7 +14,8 @@ impl KagariStudio {
         if self.param_slider_last_at.take().is_none() {
             return;
         }
-        self.finish_history_interaction(self.param_slider_action);
+        let action = self.param_slider_action.clone();
+        self.finish_history_interaction(&action);
         self.request_ui_redraw();
     }
 

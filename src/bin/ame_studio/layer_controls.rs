@@ -573,7 +573,7 @@ impl KagariStudio {
         self.motion_sketch_recording = false;
         self.motion_sketch_samples.clear();
         self.puppet_pin_drag = None;
-        self.viewport_drag = None;
+        self.viewport_drag = None; self.viewport_drag_fine = false;
         self.viewport_scale_drag = None;
         self.viewport_anchor_drag = None;
         self.viewport_rotation_drag = None;

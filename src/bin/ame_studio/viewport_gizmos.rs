@@ -667,53 +667,112 @@ pub(crate) fn build_timeline_accessibility_items(
     items
 }
 
-/// Snaps a dragged layer position to the composition center when within 6 screen pixels (unless Alt is held).
-pub(crate) fn snap_position_to_comp_center(
-    pos: [f32; 2],
-    comp_width: u32,
-    comp_height: u32,
-    scale_x: f64,
-    scale_y: f64,
-    alt_held: bool,
-) -> [f32; 2] {
-    if alt_held {
-        return pos;
+/// A magnetic alignment line that a dragged layer can click onto.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SnapGuide { pub(crate) coord: f32, pub(crate) label: &'static str, pub(crate) priority: u8 }
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ViewportSnap {
+    pub(crate) position: [f32; 2],
+    pub(crate) x_guide: Option<SnapGuide>,
+    pub(crate) y_guide: Option<SnapGuide>,
+}
+
+/// Candidate magnetic lines: composition center, thirds, edges, and the
+/// centers of other visible unlocked layers. Lower priority wins ties.
+pub(crate) fn viewport_snap_guides(
+    comp: &Composition, frame: u32, exclude_layer_id: Option<&str>,
+) -> (Vec<SnapGuide>, Vec<SnapGuide>) {
+    let w = comp.width.max(1) as f32;
+    let h = comp.height.max(1) as f32;
+    let mut xs = vec![
+        SnapGuide { coord: w * 0.5, label: "CENTER", priority: 0 },
+        SnapGuide { coord: w / 3.0, label: "1/3", priority: 1 },
+        SnapGuide { coord: w * 2.0 / 3.0, label: "2/3", priority: 1 },
+        SnapGuide { coord: 0.0, label: "EDGE", priority: 2 },
+        SnapGuide { coord: w, label: "EDGE", priority: 2 },
+    ];
+    let mut ys = vec![
+        SnapGuide { coord: h * 0.5, label: "CENTER", priority: 0 },
+        SnapGuide { coord: h / 3.0, label: "1/3", priority: 1 },
+        SnapGuide { coord: h * 2.0 / 3.0, label: "2/3", priority: 1 },
+        SnapGuide { coord: 0.0, label: "EDGE", priority: 2 },
+        SnapGuide { coord: h, label: "EDGE", priority: 2 },
+    ];
+    for layer in &comp.layers {
+        if Some(layer.id.as_str()) == exclude_layer_id || layer.locked || !layer.visible || !layer.is_active(frame) {
+            continue;
+        }
+        let pos = layer.transform.position.evaluate(frame);
+        xs.push(SnapGuide { coord: pos[0], label: "LAYER", priority: 3 });
+        ys.push(SnapGuide { coord: pos[1], label: "LAYER", priority: 3 });
     }
-    let center_x = comp_width.max(1) as f32 * 0.5;
-    let center_y = comp_height.max(1) as f32 * 0.5;
-    let thresh_x = (6.0 / scale_x.max(1e-3)) as f32;
-    let thresh_y = (6.0 / scale_y.max(1e-3)) as f32;
-    let x = if (pos[0] - center_x).abs() <= thresh_x {
-        center_x
-    } else {
-        pos[0]
+    (xs, ys)
+}
+
+/// Snaps each axis to the strongest magnetic guide within 6 screen pixels
+/// (unless Alt is held), reporting which guides caught the layer.
+pub(crate) fn snap_position_to_guides(
+    pos: [f32; 2], scale_x: f64, scale_y: f64, alt_held: bool,
+    guides: (&[SnapGuide], &[SnapGuide]),
+) -> ViewportSnap {
+    if alt_held {
+        return ViewportSnap { position: pos, x_guide: None, y_guide: None };
+    }
+    let pick = |value: f32, scale: f64, candidates: &[SnapGuide]| -> (f32, Option<SnapGuide>) {
+        let thresh = (6.0 / scale.max(1e-3)) as f32;
+        let best = candidates.iter()
+            .filter(|g| (value - g.coord).abs() <= thresh)
+            .min_by(|a, b| a.priority.cmp(&b.priority)
+                .then_with(|| (value - a.coord).abs().total_cmp(&(value - b.coord).abs())))
+            .copied();
+        (best.map_or(value, |g| g.coord), best)
     };
-    let y = if (pos[1] - center_y).abs() <= thresh_y {
-        center_y
-    } else {
-        pos[1]
-    };
-    [x, y]
+    let (x, x_guide) = pick(pos[0], scale_x, guides.0);
+    let (y, y_guide) = pick(pos[1], scale_y, guides.1);
+    ViewportSnap { position: [x, y], x_guide, y_guide }
+}
+
+/// Center-snap compatibility wrapper used by legacy callers and tests.
+pub(crate) fn snap_position_to_comp_center(
+    pos: [f32; 2], comp_width: u32, comp_height: u32, scale_x: f64, scale_y: f64, alt_held: bool,
+) -> [f32; 2] {
+    let w = comp_width.max(1) as f32;
+    let h = comp_height.max(1) as f32;
+    snap_position_to_guides(pos, scale_x, scale_y, alt_held, (
+        &[SnapGuide { coord: w * 0.5, label: "CENTER", priority: 0 }],
+        &[SnapGuide { coord: h * 0.5, label: "CENTER", priority: 0 }],
+    )).position
 }
 
 #[cfg(test)]
 mod tests {
-    use super::snap_position_to_comp_center;
+    use super::{snap_position_to_comp_center, snap_position_to_guides, SnapGuide};
 
     #[test]
     fn snap_position_to_comp_center_snaps_within_threshold_and_respects_alt() {
-        assert_eq!(
-            snap_position_to_comp_center([964.0, 537.0], 1920, 1080, 1.0, 1.0, false),
-            [960.0, 540.0]
-        );
-        assert_eq!(
-            snap_position_to_comp_center([964.0, 537.0], 1920, 1080, 1.0, 1.0, true),
-            [964.0, 537.0]
-        );
-        assert_eq!(
-            snap_position_to_comp_center([980.0, 540.0], 1920, 1080, 1.0, 1.0, false),
-            [980.0, 540.0]
-        );
+        assert_eq!(snap_position_to_comp_center([964.0, 537.0], 1920, 1080, 1.0, 1.0, false), [960.0, 540.0]);
+        assert_eq!(snap_position_to_comp_center([964.0, 537.0], 1920, 1080, 1.0, 1.0, true), [964.0, 537.0]);
+        assert_eq!(snap_position_to_comp_center([980.0, 540.0], 1920, 1080, 1.0, 1.0, false), [980.0, 540.0]);
+    }
+
+    #[test]
+    fn snap_position_to_guides_reports_strongest_magnetic_target() {
+        let xs = [
+            SnapGuide { coord: 960.0, label: "CENTER", priority: 0 },
+            SnapGuide { coord: 640.0, label: "1/3", priority: 1 },
+            SnapGuide { coord: 700.0, label: "LAYER", priority: 3 },
+        ];
+        let ys = [SnapGuide { coord: 540.0, label: "CENTER", priority: 0 }];
+        let snap = snap_position_to_guides([697.0, 538.0], 1.0, 1.0, false, (&xs, &ys));
+        assert_eq!(snap.position, [700.0, 540.0]);
+        assert_eq!(snap.x_guide.unwrap().label, "LAYER");
+        assert_eq!(snap.y_guide.unwrap().label, "CENTER");
+        let tie = snap_position_to_guides([959.0, 540.0], 1.0, 1.0, false, (&xs, &ys));
+        assert_eq!(tie.x_guide.unwrap().label, "CENTER");
+        let bypass = snap_position_to_guides([697.0, 538.0], 1.0, 1.0, true, (&xs, &ys));
+        assert_eq!(bypass.position, [697.0, 538.0]);
+        assert!(bypass.x_guide.is_none());
     }
 }
 

@@ -515,8 +515,15 @@ impl KagariStudio {
                         .map(|effect| effect_parameter_range(&effect.effect_type, &parameter_id))
                         .unwrap_or((0.0, 100.0));
                     let actual = range.0 + (norm.clamp(0.0, 1.0) as f32) * (range.1 - range.0);
-                    self.begin_param_slider_edit("FX パラメータ");
-                    self.update_selected_effect_parameter(&parameter_id, &format!("{actual:.3}"));
+                    let label = self.effect_parameter_coach_label(&parameter_id);
+                    self.begin_param_slider_edit(&crate::ame_studio_rust_i18n::trf("FX パラメータ: {}", &[&label]));
+                    if self.update_selected_effect_parameter(&parameter_id, &format!("{actual:.3}")) {
+                        let value = actual.to_string();
+                        self.coach_text(&crate::ame_studio_rust_i18n::trf(
+                            "エフェクトパラメータを変更: {} = {}",
+                            &[&label, &value],
+                        ));
+                    }
                 }
                 true
             }

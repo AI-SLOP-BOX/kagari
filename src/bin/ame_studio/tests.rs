@@ -130,4 +130,6 @@ mod tests {
     mod auto_keyframe;
     #[path = "vfx_frame_qc.rs"]
     mod vfx_frame_qc;
+    #[path = "tactile_feel.rs"]
+    mod tactile_feel;
 }

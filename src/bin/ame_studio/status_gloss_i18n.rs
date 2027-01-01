@@ -122,4 +122,6 @@ pub(crate) const STATUS_GLOSS_TABLE: &[(&str, &str)] = &[
     ("自動キーフレーム: 3D位置", "Auto-Keyframe: 3D Position"),
     ("自動キーフレーム: 3D回転", "Auto-Keyframe: 3D Rotation"),
     ("自動キーフレーム: 3Dスケール", "Auto-Keyframe: 3D Scale"),
+    ("FX パラメータ: {}", "FX Parameter: {}"),
+    ("エフェクトパラメータを変更: {} = {}", "Effect parameter changed: {} = {}"),
 ];

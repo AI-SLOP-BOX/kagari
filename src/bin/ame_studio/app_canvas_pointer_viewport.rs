@@ -410,10 +410,12 @@ impl KagariStudio {
                         } else {
                             self.end_viewport_text_edit();
                             self.viewport_drag = Some((id, position, point));
+                            self.viewport_drag_fine = event.modifiers.shift;
                         }
                     } else {
                         self.end_viewport_text_edit();
                         self.viewport_drag = (!locked).then_some((id, position, point));
+                        self.viewport_drag_fine = event.modifiers.shift;
                     }
                 } else {
                     self.end_viewport_text_edit();
@@ -473,19 +475,41 @@ impl KagariStudio {
                     return true;
                 }
                 if let Some((id, start_position, start_point)) = self.viewport_drag.clone() {
+                    let fine = event.modifiers.shift;
+                    let (base_position, base_point) = if fine != self.viewport_drag_fine {
+                        // Rebase on precision-mode toggle so the layer never jumps.
+                        let current = self
+                            .project_model
+                            .active_composition()
+                            .layers
+                            .iter()
+                            .find(|layer| layer.id == id && !layer.locked)
+                            .map(|layer| layer.transform.position.evaluate(self.current_frame))
+                            .unwrap_or(start_position);
+                        self.viewport_drag = Some((id.clone(), current, point));
+                        (current, point)
+                    } else {
+                        (start_position, start_point)
+                    };
+                    self.viewport_drag_fine = fine;
+                    let factor = if fine { 0.2 } else { 1.0 };
                     let raw_pos = [
-                        start_position[0] + (point[0] - start_point[0]) as f32,
-                        start_position[1] + (point[1] - start_point[1]) as f32,
+                        base_position[0] + ((point[0] - base_point[0]) * factor) as f32,
+                        base_position[1] + ((point[1] - base_point[1]) * factor) as f32,
                     ];
+                    let snap = {
+                        let comp = self.project_model.active_composition();
+                        let guides = viewport_snap_guides(comp, self.current_frame, Some(&id));
+                        snap_position_to_guides(
+                            raw_pos,
+                            scale_x,
+                            scale_y,
+                            event.modifiers.alt,
+                            (&guides.0, &guides.1),
+                        )
+                    };
+                    let position = snap.position;
                     let comp = self.project_model.active_composition_mut();
-                    let position = snap_position_to_comp_center(
-                        raw_pos,
-                        comp.width,
-                        comp.height,
-                        scale_x,
-                        scale_y,
-                        event.modifiers.alt,
-                    );
                     if let Some(layer) = comp
                         .layers
                         .iter_mut()
@@ -539,6 +563,7 @@ impl KagariStudio {
                     || self.viewport_anchor_drag.is_some();
                 let had_snapshot = self.history_interaction_snapshot.is_some();
                 self.viewport_drag = None;
+                self.viewport_drag_fine = false;
                 self.viewport_scale_drag = None;
                 self.viewport_anchor_drag = None;
                 self.viewport_rotation_drag = None;
