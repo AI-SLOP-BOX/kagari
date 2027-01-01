@@ -72,6 +72,7 @@ impl KagariStudio {
             let active = self
                 .color_wheel_drag
                 .is_some_and(|drag| drag.wheel_index == i);
+            let hovered = self.color_wheels_hover == Some(i);
 
             let disk = vello::kurbo::Circle::new((cx, cy), wheel_r);
             scene.fill(
@@ -91,6 +92,15 @@ impl KagariStudio {
                     *color,
                     None,
                     &arc,
+                );
+            }
+            if hovered && !active {
+                scene.stroke(
+                    &vello::kurbo::Stroke::new(1.4),
+                    vello::kurbo::Affine::IDENTITY,
+                    vello::peniko::Color::from_rgba8(150, 210, 255, 190),
+                    None,
+                    &vello::kurbo::Circle::new((cx, cy), wheel_r + 4.0),
                 );
             }
             let hline = vello::kurbo::Line::new((cx - wheel_r + 4.0, cy), (cx + wheel_r - 4.0, cy));
@@ -181,7 +191,11 @@ impl KagariStudio {
                     bar_x,
                     bar_y - 13.0,
                     9.5,
-                    vello::peniko::Color::from_rgb8(216, 224, 236),
+                    if hovered || active {
+                        vello::peniko::Color::from_rgb8(238, 246, 255)
+                    } else {
+                        vello::peniko::Color::from_rgb8(216, 224, 236)
+                    },
                     None,
                 );
             }
@@ -189,6 +203,12 @@ impl KagariStudio {
     }
 
     pub(crate) fn handle_scopes_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
+        let hover = !matches!(
+            event.phase,
+            CanvasPointerPhase::Leave | CanvasPointerPhase::Cancelled
+        );
+        let hover_changed = hover != self.color_scope_hover;
+        self.color_scope_hover = hover;
         if matches!(
             event.phase,
             CanvasPointerPhase::Down | CanvasPointerPhase::Up
@@ -201,24 +221,36 @@ impl KagariStudio {
             }
             return true;
         }
-        false
+        hover_changed
+            && matches!(
+                event.phase,
+                CanvasPointerPhase::Enter | CanvasPointerPhase::Moved
+            )
     }
 
     pub(crate) fn handle_color_wheels_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
+        let hover = if matches!(
+            event.phase,
+            CanvasPointerPhase::Leave | CanvasPointerPhase::Cancelled
+        ) {
+            None
+        } else if let Some((_, _, w, h)) = self.color_wheels_bounds {
+            if event.x >= 0.0 && event.x <= w && event.y >= 0.0 && event.y <= h {
+                Some(((event.x / (w.max(1.0) / 3.0)).floor() as usize).min(2))
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let hover_changed = hover != self.color_wheels_hover;
+        self.color_wheels_hover = hover;
         match event.phase {
             CanvasPointerPhase::Down
                 if event.button == Some(ame_ui::event::PointerButton::Primary) =>
             {
                 let width = self.color_wheels_bounds.map_or(300.0, |b| b.2.max(1.0));
-                let local_x = if let Some(b) = self.color_wheels_bounds {
-                    if event.x >= b.0 && event.x <= b.0 + b.2 {
-                        event.x - b.0
-                    } else {
-                        event.x
-                    }
-                } else {
-                    event.x
-                };
+                let local_x = event.x;
                 let wheel_index = ((local_x / (width / 3.0)).floor() as usize).min(2);
                 let (mut lift, mut gamma, mut gain, hue) = self.current_color_wheel_values();
                 if event.click_count >= 2 {
@@ -252,7 +284,7 @@ impl KagariStudio {
             }
             CanvasPointerPhase::Moved => {
                 let Some(mut drag) = self.color_wheel_drag else {
-                    return false;
+                    return hover_changed;
                 };
                 let (mut lift, mut gamma, mut gain, _) = self.current_color_wheel_values();
                 let dy = drag.start_y - event.y;
@@ -267,7 +299,6 @@ impl KagariStudio {
                     drag.changed = true;
                     self.color_wheel_drag = Some(drag);
                     self.mark_project_changed();
-                    self.sync_bindings_logged();
                     self.request_ui_redraw();
                 }
                 true
@@ -286,7 +317,7 @@ impl KagariStudio {
                 }
                 false
             }
-            _ => false,
+            _ => hover_changed && event.phase == CanvasPointerPhase::Enter,
         }
     }
 }

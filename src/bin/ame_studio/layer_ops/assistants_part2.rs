@@ -169,7 +169,7 @@ impl KagariStudio {
             .map(|l| l.id.clone())
             .collect();
         let count = inverted.len();
-        self.selected_layer_id = inverted.first().cloned();
+        self.select_layer_for_editing(inverted.first().cloned());
         self.align_selected_layer_ids = inverted.into_iter().collect();
         self.sync_selected_layer_controls();
         count
@@ -192,7 +192,7 @@ impl KagariStudio {
             return 0;
         }
         let count = children.len();
-        self.selected_layer_id = children.first().cloned();
+        self.select_layer_for_editing(children.first().cloned());
         self.align_selected_layer_ids = children.into_iter().collect();
         self.sync_selected_layer_controls();
         count

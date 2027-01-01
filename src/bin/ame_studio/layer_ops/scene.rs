@@ -349,15 +349,24 @@ impl KagariStudio {
     /// Move anchor point to content center while preserving visual screen position (AE Ctrl+Alt+Home).
     pub(crate) fn center_anchor_point(&mut self) -> bool {
         let Some(layer_id) = self.selected_layer_id.clone() else {
+            self.asset_status = crate::ame_studio_rust_i18n::tr(
+                "アンカーポイントを中心にするレイヤーを選択してください",
+            );
+            self.sync_bindings_logged();
             return false;
         };
         let frame = self.current_frame;
-        let ((layer_w, layer_h), centered_origin) = {
+        let ((layer_w, layer_h), centered_origin, layer_name) = {
             let comp = self.project_model.active_composition();
             let Some(layer) = comp.layers.iter().find(|l| l.id == layer_id && !l.locked) else {
+                self.asset_status = crate::ame_studio_rust_i18n::tr(
+                    "アンカーポイントを中心にするレイヤーを選択してください",
+                );
+                self.sync_bindings_logged();
                 return false;
             };
-            layer_gizmo_dimensions(comp, layer, frame)
+            let dims = layer_gizmo_dimensions(comp, layer, frame);
+            (dims.0, dims.1, layer.name.clone())
         };
         let target_anc = if centered_origin {
             [0.0_f32, 0.0_f32]
@@ -387,6 +396,11 @@ impl KagariStudio {
         set_vec2_prop(&mut layer.transform.position, frame, new_pos);
         self.mark_project_changed();
         self.sync_selected_layer_controls();
+        self.asset_status = crate::ame_studio_rust_i18n::trf(
+            "アンカーポイントを中心にしました: {layer_name}",
+            &[&layer_name],
+        );
+        self.sync_bindings_logged();
         true
     }
 

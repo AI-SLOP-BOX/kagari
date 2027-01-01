@@ -88,7 +88,7 @@ impl KagariStudio {
                     return true;
                 };
                 let Some(layer_id) = self.selected_layer_id.clone() else {
-                    self.local_ai_status = "Local AI: レイヤーを選択してください".to_owned();
+                    self.local_ai_status = crate::ame_studio_rust_i18n::tr("Local AI: レイヤーを選択してください").to_owned();
                     self.sync_bindings_logged();
                     return true;
                 };
@@ -118,7 +118,7 @@ impl KagariStudio {
                 ) {
                     Ok(rgba_out) => {
                         let Some(img) = image::RgbaImage::from_raw(w, h, rgba_out) else {
-                            self.local_ai_status = "Local AI: 出力バッファ変換に失敗".to_owned();
+                            self.local_ai_status = crate::ame_studio_rust_i18n::tr("Local AI: 出力バッファ変換に失敗").to_owned();
                             self.sync_bindings_logged();
                             return true;
                         };
@@ -234,7 +234,7 @@ impl KagariStudio {
             }
             "auto_sync_audio_layers" => {
                 let Some(target_id) = self.selected_layer_id.clone() else {
-                    self.audio_plugin_status = "同期対象レイヤーを選択してください".to_owned();
+                    self.audio_plugin_status = crate::ame_studio_rust_i18n::tr("同期対象レイヤーを選択してください").to_owned();
                     self.sync_bindings_logged();
                     return true;
                 };

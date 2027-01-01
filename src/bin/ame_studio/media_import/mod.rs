@@ -32,7 +32,7 @@ impl KagariStudio {
             .file_stem()
             .map(|name| name.to_string_lossy().into_owned())
         else {
-            self.asset_status = "3Dモデルのファイル名を読み取れませんでした。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("3Dモデルのファイル名を読み取れませんでした。").to_owned();
             return;
         };
         let source_path = path.display().to_string();
@@ -62,7 +62,7 @@ impl KagariStudio {
             composition.height as f32 * 0.5,
         ]);
         composition.add_layer(layer);
-        self.selected_layer_id = Some(id);
+        self.select_layer_for_editing(Some(id));
         self.sync_selected_layer_controls();
         self.asset_status = format!("3Dモデルを追加しました: {}", path.display());
         self.mark_project_changed();
@@ -95,14 +95,14 @@ impl KagariStudio {
             .file_stem()
             .map(|name| name.to_string_lossy().into_owned())
         else {
-            self.asset_status = "ファイル名を読み取れませんでした。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("ファイル名を読み取れませんでした。").to_owned();
             return;
         };
         let source_path = path.display().to_string();
         let Some((image_width, image_height)) =
             kagari_vfx::core::image_cache::image_dimensions(&source_path)
         else {
-            self.asset_status = "選択した画像を読み込めませんでした。SVGは外部画像の参照を含まない形式で読み込んでください。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("選択した画像を読み込めませんでした。SVGは外部画像の参照を含まない形式で読み込んでください。").to_owned();
             return;
         };
         self.register_project_asset(
@@ -139,7 +139,7 @@ impl KagariStudio {
             false,
         );
         composition.add_layer(layer);
-        self.selected_layer_id = Some(id);
+        self.select_layer_for_editing(Some(id));
         self.sync_selected_layer_controls();
         self.asset_status = format!(
             "追加しました: {}",
@@ -150,7 +150,7 @@ impl KagariStudio {
 
     pub(crate) fn import_psd_file(&mut self, path: &std::path::Path) {
         let Ok(bytes) = std::fs::read(path) else {
-            self.asset_status = "PSD ファイルを読み込めませんでした。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("PSD ファイルを読み込めませんでした。").to_owned();
             return;
         };
         let doc = match kagari_vfx::core::psd_importer::parse_psd(&bytes) {
@@ -161,7 +161,7 @@ impl KagariStudio {
             }
         };
         if doc.layers.is_empty() {
-            self.asset_status = "PSD に読み込めるレイヤーがありませんでした。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("PSD に読み込めるレイヤーがありませんでした。").to_owned();
             return;
         }
 
@@ -223,7 +223,7 @@ impl KagariStudio {
                 psd_layer.top as f32 + psd_layer.height as f32 * 0.5,
             ]);
             composition.add_layer(layer);
-            self.selected_layer_id = Some(id);
+            self.select_layer_for_editing(Some(id));
             imported_count += 1;
         }
 
@@ -254,7 +254,7 @@ impl KagariStudio {
             .file_stem()
             .map(|name| name.to_string_lossy().into_owned())
         else {
-            self.asset_status = "ファイル名を読み取れませんでした。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("ファイル名を読み取れませんでした。").to_owned();
             return;
         };
         let source_path = path.display().to_string();
@@ -287,7 +287,7 @@ impl KagariStudio {
             composition.height as f32 * 0.5,
         ]);
         composition.add_layer(layer);
-        self.selected_layer_id = Some(id);
+        self.select_layer_for_editing(Some(id));
         self.sync_selected_layer_controls();
         self.asset_status = format!(
             "追加しました: {}",
@@ -431,7 +431,7 @@ impl KagariStudio {
             })
             .unwrap_or(false);
         if changed || project_item_updated {
-            self.selected_layer_id = Some(layer_id.to_owned());
+            self.select_layer_for_editing(Some(layer_id.to_owned()));
             self.asset_status = format!("素材を再指定しました: {}", path);
             self.sync_selected_layer_controls();
             self.mark_project_changed();

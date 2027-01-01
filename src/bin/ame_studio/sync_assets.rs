@@ -78,10 +78,6 @@ impl KagariStudio {
             Value::Bool(self.project_assets_missing_only),
         )?;
         self.ui.set_binding(
-            "project_assets_sort_by_type",
-            Value::Bool(self.project_assets_sort_by_type),
-        )?;
-        self.ui.set_binding(
             "project_asset_grid_mode",
             Value::Bool(self.project_asset_grid_mode),
         )?;

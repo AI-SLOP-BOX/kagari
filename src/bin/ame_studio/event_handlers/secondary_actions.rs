@@ -327,7 +327,7 @@ impl KagariStudio {
                                 initial_pos,
                             ));
                         self.selected_tracker_idx = layer.trackers.len().saturating_sub(1);
-                        self.tracker_status = format!("トラッカー {} を作成しました", tracker_num);
+                        self.tracker_status = crate::ame_studio_rust_i18n::trf("トラッカー {} を作成しました", &[&tracker_num.to_string()]);
                         self.mark_project_changed();
                     }
                 }
@@ -347,8 +347,7 @@ impl KagariStudio {
                             start_frame,
                             end_frame,
                         );
-                        self.tracker_status =
-                            format!("フレーム {start_frame}〜{end_frame} を解析完了");
+                        self.tracker_status = crate::ame_studio_rust_i18n::trf("フレーム {}〜{} を解析完了", &[&start_frame.to_string(), &end_frame.to_string()]);
                         self.mark_project_changed();
                     }
                 }
@@ -371,11 +370,11 @@ impl KagariStudio {
                             true,
                             true,
                         );
-                        self.tracker_status = "ターゲットに位置・回転を適用しました".to_owned();
+                        self.tracker_status = crate::ame_studio_rust_i18n::tr("ターゲットに位置・回転を適用しました").to_owned();
                         self.mark_project_changed();
                     }
                 } else {
-                    self.tracker_status = "適用先ターゲットレイヤーを選択してください".to_owned();
+                    self.tracker_status = crate::ame_studio_rust_i18n::tr("適用先ターゲットレイヤーを選択してください").to_owned();
                 }
             }
             ("apply_motion_track_stabilize", _) => {
@@ -411,7 +410,7 @@ impl KagariStudio {
                             true,
                             true,
                         );
-                        self.tracker_status = "自身に手ブレ補正を適用しました".to_owned();
+                        self.tracker_status = crate::ame_studio_rust_i18n::tr("自身に手ブレ補正を適用しました").to_owned();
                         self.mark_project_changed();
                     }
                 }
@@ -458,12 +457,12 @@ impl KagariStudio {
                                     "4点プラナー コーナーピンを適用しました".to_owned();
                                 self.mark_project_changed();
                             } else {
-                                self.tracker_status = "コーナーピンの適用に失敗しました".to_owned();
+                                self.tracker_status = crate::ame_studio_rust_i18n::tr("コーナーピンの適用に失敗しました").to_owned();
                             }
                         }
                     }
                 } else {
-                    self.tracker_status = "適用先ターゲットレイヤーを選択してください".to_owned();
+                    self.tracker_status = crate::ame_studio_rust_i18n::tr("適用先ターゲットレイヤーを選択してください").to_owned();
                 }
             }
             ("select_motion_tracker", ref val) => {
@@ -501,7 +500,7 @@ impl KagariStudio {
                         .iter()
                         .find(|l| l.id == target_id)
                     {
-                        self.tracker_status = format!("適用先ターゲット「{}」を選択", layer.name);
+                        self.tracker_status = crate::ame_studio_rust_i18n::trf("適用先ターゲット「{}」を選択", &[&layer.name]);
                     }
                 }
             }

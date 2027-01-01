@@ -649,6 +649,8 @@ fn graph_speed_mode_toggles_and_computes_easy_ease_velocity_curve() {
         None,
         None,
         &[(0, 0.0), (30, 100.0)],
+        &std::collections::BTreeSet::new(),
+        None,
     );
     assert!(!scene.encoding().is_empty());
 

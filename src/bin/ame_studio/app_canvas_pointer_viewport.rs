@@ -1,6 +1,40 @@
 use super::*;
 
 impl KagariStudio {
+
+    /// Topmost visible/active layer at a composition-space point, using the
+    /// exact geometry of viewport click selection so hover and click agree.
+    pub(crate) fn hit_test_layer_at_point(&self, point: [f64; 2]) -> Option<(String, [f32; 2], bool)> {
+        let (_, _, scale_x, scale_y) = self.viewport_mapping.unwrap_or((0.0, 0.0, 1.0, 1.0));
+        let min_scale = if scale_x > 0.0 && scale_y > 0.0 { scale_x.min(scale_y) } else { 1.0 };
+        let hit_padding = (8.0 / min_scale).clamp(2.0, 48.0);
+        self.project_model
+            .active_composition()
+            .layers
+            .iter()
+            .rev()
+            .filter(|layer| layer.visible && layer.is_active(self.current_frame))
+            .find_map(|layer| {
+                let position = layer.transform.position.evaluate(self.current_frame);
+                let dx = f64::from(position[0]) - point[0];
+                let dy = f64::from(position[1]) - point[1];
+                let rotation =
+                    f64::from(layer.transform.rotation.evaluate(self.current_frame)).to_radians();
+                let (sin, cos) = rotation.sin_cos();
+                let local_x = dx * cos + dy * sin;
+                let local_y = -dx * sin + dy * cos;
+                let size = layer.bounding_size();
+                let transform_scale = layer.transform.scale.evaluate(self.current_frame);
+                let half_width =
+                    (f64::from(size[0]) * f64::from(transform_scale[0].abs()) / 200.0).max(1.0)
+                        + hit_padding;
+                let half_height =
+                    (f64::from(size[1]) * f64::from(transform_scale[1].abs()) / 200.0).max(1.0)
+                        + hit_padding;
+                (local_x.abs() <= half_width && local_y.abs() <= half_height)
+                    .then(|| (layer.id.clone(), position, layer.locked))
+            })
+    }
     pub(crate) fn handle_viewport_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
         match event.phase {
             CanvasPointerPhase::Cancelled | CanvasPointerPhase::Leave => {
@@ -279,7 +313,7 @@ impl KagariStudio {
                 }
                 "Text" => {
                     if let Some((text_id, char_idx)) = self.hit_unlocked_text_layer(point) {
-                        self.selected_layer_id = Some(text_id);
+                        self.select_layer_for_editing(Some(text_id));
                         self.begin_viewport_text_edit_at(Some(char_idx));
                         self.sync_selected_layer_controls();
                         self.sync_bindings_logged();
@@ -362,47 +396,15 @@ impl KagariStudio {
                     return true;
                 }
 
-                let hit_padding = (8.0 / scale_x.min(scale_y)).clamp(2.0, 48.0);
-                let selected = {
-                    self.project_model
-                        .active_composition()
-                        .layers
-                        .iter()
-                        .rev()
-                        .filter(|layer| layer.visible && layer.is_active(self.current_frame))
-                        .find_map(|layer| {
-                            let position = layer.transform.position.evaluate(self.current_frame);
-                            let dx = f64::from(position[0]) - point[0];
-                            let dy = f64::from(position[1]) - point[1];
-                            let rotation =
-                                f64::from(layer.transform.rotation.evaluate(self.current_frame))
-                                    .to_radians();
-                            let (sin, cos) = rotation.sin_cos();
-                            let local_x = dx * cos + dy * sin;
-                            let local_y = -dx * sin + dy * cos;
-                            let size = layer.bounding_size();
-                            let transform_scale =
-                                layer.transform.scale.evaluate(self.current_frame);
-                            let half_width =
-                                (f64::from(size[0]) * f64::from(transform_scale[0].abs()) / 200.0)
-                                    .max(1.0)
-                                    + hit_padding;
-                            let half_height =
-                                (f64::from(size[1]) * f64::from(transform_scale[1].abs()) / 200.0)
-                                    .max(1.0)
-                                    + hit_padding;
-                            (local_x.abs() <= half_width && local_y.abs() <= half_height)
-                                .then(|| (layer.id.clone(), position, layer.locked))
-                        })
-                };
+                let selected = self.hit_test_layer_at_point(point);
                 if let Some((id, position, locked)) = selected {
-                    self.selected_layer_id = Some(id.clone());
+                    self.select_layer_for_editing(Some(id.clone()));
                     if event.click_count >= 2 && !locked {
                         if let Some((hit_id, char_idx)) = self
                             .hit_unlocked_text_layer(point)
                             .filter(|(hid, _)| hid == &id)
                         {
-                            self.selected_layer_id = Some(hit_id);
+                            self.select_layer_for_editing(Some(hit_id));
                             self.viewport_drag = None;
                             self.begin_viewport_text_edit_at(Some(char_idx));
                         } else {
@@ -415,7 +417,7 @@ impl KagariStudio {
                     }
                 } else {
                     self.end_viewport_text_edit();
-                    self.selected_layer_id = None;
+                    self.select_layer_for_editing(None);
                     self.viewport_drag = None;
                 }
                 self.sync_selected_layer_controls();
@@ -435,6 +437,9 @@ impl KagariStudio {
                 }
                 if self.mask_vertex_drag.is_some() {
                     self.update_mask_vertex(point);
+                    return true;
+                }
+                if self.update_layer_anchor_drag(point, event.modifiers.shift) {
                     return true;
                 }
                 if self.update_layer_rotation_drag(point, event.modifiers.shift) {
@@ -464,7 +469,6 @@ impl KagariStudio {
                             .position
                             .set_value_at_frame(self.current_frame, new_pos_3d);
                         self.mark_project_changed();
-                        self.sync_bindings_logged();
                     }
                     return true;
                 }
@@ -487,13 +491,25 @@ impl KagariStudio {
                         .iter_mut()
                         .find(|layer| layer.id == id && !layer.locked)
                     {
-                        layer
-                            .transform
-                            .position
-                            .set_value_at_frame(self.current_frame, position);
+                        if self.auto_keyframe_enabled {
+                            layer.transform.position.set_keyframe(
+                                kagari_vfx::core::keyframe::Keyframe::new(
+                                    self.current_frame,
+                                    position,
+                                    kagari_vfx::core::keyframe::InterpolationType::Linear,
+                                ),
+                            );
+                        } else {
+                            layer
+                                .transform
+                                .position
+                                .set_value_at_frame(self.current_frame, position);
+                        }
                         self.mark_project_changed();
+                        if self.auto_keyframe_enabled {
+                            self.coach_auto_key_recorded("位置", self.current_frame);
+                        }
                         self.sync_selected_layer_controls();
-                        self.sync_bindings_logged();
                     }
                 }
                 if self.handle_pen_pointer_moved(point, scale_x, scale_y) {
@@ -512,13 +528,19 @@ impl KagariStudio {
                         self.finish_roto_stroke(None, None);
                     } else {
                         self.roto_live_stroke = None;
-                        self.roto_status = "ストロークをキャンセルしました".to_owned();
+                        self.roto_status = crate::ame_studio_rust_i18n::tr("ストロークをキャンセルしました").to_owned();
                         self.sync_bindings_logged();
                     }
                     return true;
                 }
+                let was_transform_drag = self.viewport_drag.is_some()
+                    || self.viewport_scale_drag.is_some()
+                    || self.viewport_rotation_drag.is_some()
+                    || self.viewport_anchor_drag.is_some();
+                let had_snapshot = self.history_interaction_snapshot.is_some();
                 self.viewport_drag = None;
                 self.viewport_scale_drag = None;
+                self.viewport_anchor_drag = None;
                 self.viewport_rotation_drag = None;
                 self.light_gizmo_drag = None;
                 self.camera_nav_drag = None;
@@ -526,6 +548,9 @@ impl KagariStudio {
                 self.bezier_shape_vertex_drag = None;
                 self.viewport_pan_drag = None;
                 self.finish_history_interaction("キャンバス上で編集");
+                if was_transform_drag && !had_snapshot {
+                    self.sync_bindings_logged();
+                }
                 match event.phase {
                     CanvasPointerPhase::Up => {
                         let _ = self.handle_pen_pointer_up(point, scale_x, scale_y);

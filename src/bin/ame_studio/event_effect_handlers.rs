@@ -29,6 +29,60 @@ impl KagariStudio {
                 self.effect_catalog_expanded = false;
                 true
             }
+            ("effect_parameter_search_changed", Some(ActionValue::Text(value))) => {
+                self.effect_parameter_search = value;
+                let _ = self.sync_effect_bindings();
+                true
+            }
+            ("effect_parameter_search_clear", _) => {
+                self.effect_parameter_search.clear();
+                let _ = self.sync_effect_bindings();
+                true
+            }
+            ("effect_parameter_animated_filter_toggle", _) => {
+                self.effect_parameter_animated_only = !self.effect_parameter_animated_only;
+                let _ = self.sync_effect_bindings();
+                true
+            }
+            ("effect_parameter_modified_filter_toggle", _) => {
+                self.effect_parameter_modified_only = !self.effect_parameter_modified_only;
+                let _ = self.sync_effect_bindings();
+                true
+            }
+            ("effect_parameter_filters_clear", _) => {
+                self.effect_parameter_search.clear();
+                self.effect_parameter_animated_only = false;
+                self.effect_parameter_modified_only = false;
+                let _ = self.sync_effect_bindings();
+                true
+            }
+            ("effect_name_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("effect_name_changed", "エフェクト名を変更");
+                let name = value.trim().chars().take(128).collect::<String>();
+                if !name.is_empty() {
+                    if let (Some(layer_id), Some(effect_id)) = (
+                        self.selected_layer_id.clone(),
+                        self.selected_effect_id.clone(),
+                    ) {
+                        if let Some(effect) = self
+                            .project_model
+                            .active_composition_mut()
+                            .layers
+                            .iter_mut()
+                            .find(|layer| layer.id == layer_id && !layer.locked)
+                            .and_then(|layer| {
+                                layer.effects.iter_mut().find(|effect| effect.id == effect_id)
+                            })
+                        {
+                            if effect.name != name {
+                                effect.name = name;
+                                self.mark_project_changed();
+                            }
+                        }
+                    }
+                }
+                true
+            }
             ("effect_favorite_toggle", _) => {
                 if let Some(effect_id) = selected_row_id.as_deref() {
                     if self
@@ -244,7 +298,7 @@ impl KagariStudio {
                 if let Some(effect_id) = selected_row_id.or_else(|| self.selected_effect_id.clone())
                 {
                     let layer_id = self.selected_layer_id.clone();
-                    let changed = layer_id
+                    let toggled = layer_id
                         .as_deref()
                         .and_then(|layer_id| {
                             self.project_model
@@ -259,12 +313,40 @@ impl KagariStudio {
                                 .iter_mut()
                                 .find(|effect| effect.id == effect_id)
                         })
-                        .map(|effect| effect.enabled = !effect.enabled)
-                        .is_some();
-                    if changed {
+                        .map(|effect| {
+                            effect.enabled = !effect.enabled;
+                            (effect.name.clone(), effect.enabled)
+                        });
+                    if let Some((effect_name, enabled)) = toggled {
                         self.mark_project_changed();
+                        self.name_last_history_action("FX 切り替え");
+                        self.coach_text(&crate::ame_studio_rust_i18n::trf(
+                            if enabled {
+                                "エフェクトをオンにしました: {}"
+                            } else {
+                                "エフェクトをオフにしました: {}"
+                            },
+                            &[&effect_name],
+                        ));
                     }
                 };
+                true
+            }
+            ("effect_row_drag_started", Some(ActionValue::Text(effect_id))) => {
+                self.selected_effect_id = Some(effect_id);
+                true
+            }
+            ("effect_catalog_drag_started", _) => true,
+            ("effect_copied_to_layer", Some(ActionValue::Drop { payload, .. })) => {
+                self.copy_effect_to_layer(&payload, selected_row_id.as_deref());
+                true
+            }
+            ("effect_row_dropped", Some(ActionValue::Drop { payload, position })) => {
+                if let Some(kind) = payload.strip_prefix("catalog:") {
+                    self.insert_effect_catalog_at(kind, selected_row_id.as_deref(), position);
+                } else {
+                    self.reorder_effect_by_drop(&payload, selected_row_id.as_deref(), position);
+                }
                 true
             }
             ("move_effect_up", _) => {
@@ -296,6 +378,7 @@ impl KagariStudio {
                             .iter()
                             .position(|effect| effect.id == effect_id)
                         {
+                            let removed_name = layer.effects[index].name.clone();
                             layer.effects.remove(index);
                             if self.selected_effect_id.as_deref() == Some(effect_id.as_str()) {
                                 self.selected_effect_id = layer
@@ -304,6 +387,11 @@ impl KagariStudio {
                                     .map(|effect| effect.id.clone());
                             }
                             self.mark_project_changed();
+                            self.name_last_history_action("FX を削除");
+                            self.coach_text(&crate::ame_studio_rust_i18n::trf(
+                                "エフェクトを削除しました: {}",
+                                &[&removed_name],
+                            ));
                         }
                     }
                 };
@@ -323,8 +411,10 @@ impl KagariStudio {
                         .and_then(|layer| layer.effects.iter().find(|e| e.id == effect_id))
                     {
                         self.effect_clipboard = Some(effect.clone());
-                        self.asset_status =
-                            format!("エフェクト「{}」をコピーしました。", effect.name);
+                        self.coach_text(&crate::ame_studio_rust_i18n::trf(
+                            "エフェクトをコピーしました: {}",
+                            &[&effect.name],
+                        ));
                     }
                 }
                 true
@@ -353,7 +443,11 @@ impl KagariStudio {
                         layer.effects.push(cloned);
                         self.selected_effect_id = Some(new_id);
                         self.mark_project_changed();
-                        self.asset_status = format!("エフェクト「{}」を貼り付けました。", name);
+                        self.name_last_history_action("FX を貼り付け");
+                        self.coach_text(&crate::ame_studio_rust_i18n::trf(
+                            "エフェクトを貼り付けました: {}",
+                            &[&name],
+                        ));
                     }
                 }
                 true
@@ -379,9 +473,15 @@ impl KagariStudio {
                                 suffix += 1;
                             }
                             let new_id = cloned.id.clone();
+                            let name = cloned.name.clone();
                             layer.effects.insert(pos + 1, cloned);
                             self.selected_effect_id = Some(new_id);
                             self.mark_project_changed();
+                            self.name_last_history_action("FX を複製");
+                            self.coach_text(&crate::ame_studio_rust_i18n::trf(
+                                "エフェクトを複製しました: {}",
+                                &[&name],
+                            ));
                         }
                     }
                 }
@@ -389,7 +489,9 @@ impl KagariStudio {
             }
             ("effect_parameter_changed", Some(ActionValue::Text(value))) => {
                 if let Some(parameter_id) = selected_row_id {
-                    self.update_selected_effect_parameter(&parameter_id, &value)
+                    if self.update_selected_effect_parameter(&parameter_id, &value) {
+                        self.coach_effect_parameter_edit(&parameter_id);
+                    }
                 };
                 true
             }
@@ -413,6 +515,7 @@ impl KagariStudio {
                         .map(|effect| effect_parameter_range(&effect.effect_type, &parameter_id))
                         .unwrap_or((0.0, 100.0));
                     let actual = range.0 + (norm.clamp(0.0, 1.0) as f32) * (range.1 - range.0);
+                    self.begin_param_slider_edit("FX パラメータ");
                     self.update_selected_effect_parameter(&parameter_id, &format!("{actual:.3}"));
                 }
                 true
@@ -423,13 +526,27 @@ impl KagariStudio {
                 };
                 true
             }
+            ("effect_parameter_reset", _) => {
+                if let Some(parameter_id) = selected_row_id.as_deref() {
+                    self.reset_selected_effect_parameter(parameter_id);
+                };
+                true
+            }
+            ("effect_reset_defaults", _) => {
+                self.reset_selected_effect_defaults();
+                true
+            }
             ("effect_color_changed", Some(ActionValue::Text(value))) => {
-                self.update_selected_effect_color(&value);
+                if self.update_selected_effect_color(&value) {
+                    self.name_last_history_action("FX カラー");
+                }
                 true
             }
             ("effect_color_parameter_changed", Some(ActionValue::Text(value))) => {
                 if let Some(parameter_id) = selected_row_id.as_deref() {
-                    self.update_selected_effect_color_parameter(parameter_id, &value);
+                    if self.update_selected_effect_color_parameter(parameter_id, &value) {
+                        self.name_last_history_action("FX カラー");
+                    }
                 }
                 true
             }

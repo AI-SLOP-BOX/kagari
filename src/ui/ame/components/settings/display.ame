@@ -1,14 +1,5 @@
 component SettingsAccentColorPicker() {
-  ColorSwatches(selected: accent_color) {
-    Swatch("#f39c29")
-    Swatch("#2b82f6")
-    Swatch("#8b5cf6")
-    Swatch("#ec4899")
-    Swatch("#ef4444")
-    Swatch("#eab308")
-    Swatch("#22c55e")
-    Swatch("#06b6d4")
-  }
+  Canvas("kagari.accent_swatches").frame(width: 320, height: 32)
 }
 
 component SettingsDisplayPage() {
@@ -39,7 +30,7 @@ component SettingsDisplayPage() {
       }
       VStack(spacing: 8, align_items: start) {
         Text("{t.disp_accent}", size: 13)
-        SettingsAccentColorPicker().a11y_label("{t.disp_accent}")
+        SettingsAccentColorPicker()
       }
     }
 

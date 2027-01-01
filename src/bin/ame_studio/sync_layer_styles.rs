@@ -335,6 +335,7 @@ impl KagariStudio {
                     ("unit".to_owned(), Value::String(unit)),
                     ("normalized".to_owned(), Value::Float(normalized)),
                     ("is_numeric".to_owned(), Value::Bool(is_numeric)),
+                    ("key_state".to_owned(), Value::Int(0)),
                 ]))
             })
             .collect::<Vec<_>>();
@@ -377,8 +378,8 @@ impl KagariStudio {
                     kagari_vfx::core::timeline::TrackMatteMode::AlphaMatteInverted => {
                         "アルファ反転"
                     }
-                    kagari_vfx::core::timeline::TrackMatteMode::LumaMatte => "輝度",
-                    kagari_vfx::core::timeline::TrackMatteMode::LumaMatteInverted => "輝度反転",
+                    kagari_vfx::core::timeline::TrackMatteMode::LumaMatte => "輝度マット",
+                    kagari_vfx::core::timeline::TrackMatteMode::LumaMatteInverted => "輝度マット反転",
                 })
                 .unwrap_or("なし")
                 .to_owned();

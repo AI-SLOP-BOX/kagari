@@ -380,14 +380,15 @@ fn editor_shortcuts_copy_paste_duplicate_and_bulk_delete_layers() {
         base_count + 2
     );
 
-    // Shift-click on row 0 in timeline to multi-select first_id alongside current selection, then Delete both
+    // Shift-click on row 1 in timeline to extend the range over the two
+    // pasted copies (rows 1..=2) while keeping the original layer, then Delete both.
     let shift = KeyModifiers {
         shift: true,
         ..KeyModifiers::default()
     };
     assert!(app.on_canvas_pointer_event(
         "kagari.timeline",
-        mouse_event(CanvasPointerPhase::Down, 40.0, 36.0, 1, shift),
+        mouse_event(CanvasPointerPhase::Down, 40.0, 64.0, 1, shift),
     ));
     assert!(app.align_selected_layer_ids.len() >= 2);
     send_key(&mut app, "Named(Delete)", KeyModifiers::default());
@@ -494,4 +495,207 @@ fn ram_preview_bar_tracks_cached_frames_and_collect_files_action_packages_media(
     assert!(!scene.encoding().is_empty());
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn anchor_crosshair_drag_moves_pivot_without_moving_layer_and_single_undo() {
+    use ame_ui::app::{CanvasPointerPhase, Viewport};
+    use ame_ui::CursorIcon;
+    use ame_ui::event::KeyModifiers;
+    use ame_ui::testing::UiTestHarness;
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio init");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            app.add_shape_at([960.0, 540.0]);
+            {
+                let layer = &mut app.project_model.active_composition_mut().layers[0];
+                layer.transform.scale =
+                    kagari_vfx::core::timeline::Animatable::new_constant([150.0, 120.0]);
+                layer.transform.rotation =
+                    kagari_vfx::core::timeline::Animatable::new_constant(30.0);
+            }
+            app.mark_project_changed();
+            app.sync_bindings().expect("sync bindings");
+            let mut harness = UiTestHarness::new(app, Viewport { width: 1440, height: 900 })
+                .expect("harness build");
+            let _ = harness.capture_snapshot().expect("initial draw");
+            let mapping = harness.app().viewport_mapping.expect("mapping");
+            let frame = harness.app().current_frame;
+            let before_gizmo = {
+                let comp = harness.app().project_model.active_composition();
+                crate::ame_studio_viewport_gizmos::compute_layer_screen_gizmo(
+                    comp,
+                    &comp.layers[0],
+                    frame,
+                    mapping,
+                )
+            };
+            assert_eq!(
+                harness
+                    .app()
+                    .hovered_viewport_cursor(before_gizmo.anchor.0, before_gizmo.anchor.1),
+                CursorIcon::Move
+            );
+            let before_anc = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .anchor_point
+                .evaluate(frame);
+            let before_pos = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(frame);
+            let a0 = before_gizmo.anchor;
+            let (dx_c, dy_c) = (40.0 * mapping.2, -25.0 * mapping.3);
+            assert!(harness
+                .canvas_pointer("kagari.viewport", CanvasPointerPhase::Down, a0.0, a0.1, KeyModifiers::default())
+                .unwrap());
+            assert!(harness.app().viewport_anchor_drag.is_some());
+            assert!(harness
+                .canvas_pointer("kagari.viewport", CanvasPointerPhase::Moved, a0.0 + dx_c, a0.1 + dy_c, KeyModifiers::default())
+                .unwrap());
+            assert!(harness
+                .canvas_pointer("kagari.viewport", CanvasPointerPhase::Up, a0.0 + dx_c, a0.1 + dy_c, KeyModifiers::default())
+                .unwrap());
+            assert!(harness.app().viewport_anchor_drag.is_none());
+            let after_anc = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .anchor_point
+                .evaluate(frame);
+            let after_pos = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(frame);
+            assert!(
+                (after_anc[0] - before_anc[0]).abs() > 1.0,
+                "anchor_point must change: {before_anc:?} -> {after_anc:?}"
+            );
+            assert!(
+                (after_pos[0] - before_pos[0]).abs() > 1.0,
+                "position must compensate: {before_pos:?} -> {after_pos:?}"
+            );
+            assert!((harness.app().position_x - f64::from(after_pos[0])).abs() < 1e-3);
+            let after_gizmo = {
+                let comp = harness.app().project_model.active_composition();
+                crate::ame_studio_viewport_gizmos::compute_layer_screen_gizmo(
+                    comp,
+                    &comp.layers[0],
+                    frame,
+                    mapping,
+                )
+            };
+            for (b, a) in before_gizmo.corners.iter().zip(after_gizmo.corners.iter()) {
+                assert!(
+                    (a.0 - b.0).abs() < 0.05 && (a.1 - b.1).abs() < 0.05,
+                    "layer screen corners must not drift during anchor move: {b:?} -> {a:?}"
+                );
+            }
+            harness.app_mut().undo_project();
+            let undo_anc = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .anchor_point
+                .evaluate(frame);
+            let undo_pos = harness.app().project_model.active_composition().layers[0]
+                .transform
+                .position
+                .evaluate(frame);
+            assert_eq!(undo_anc, before_anc, "single undo restores anchor");
+            assert_eq!(undo_pos, before_pos, "single undo restores position");
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn viewport_handle_hover_draws_readout_pills_and_respects_clean_feed() {
+    use ame_ui::app::{CanvasPointerPhase, Viewport};
+    use ame_ui::event::KeyModifiers;
+    use ame_ui::testing::{resolve_canvas_bounds_any, UiTestHarness};
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio init");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            app.add_shape_at([960.0, 540.0]);
+            {
+                let layer = &mut app.project_model.active_composition_mut().layers[0];
+                layer.transform.scale =
+                    kagari_vfx::core::timeline::Animatable::new_constant([250.0, 250.0]);
+            }
+            app.mark_project_changed();
+            app.sync_bindings().expect("sync bindings");
+            let mut harness = UiTestHarness::new(app, Viewport { width: 1440, height: 900 })
+                .expect("harness build");
+            let _ = harness.capture_snapshot().expect("initial draw");
+            let mapping = harness.app().viewport_mapping.expect("mapping");
+            let frame = harness.app().current_frame;
+            let g = {
+                let comp = harness.app().project_model.active_composition();
+                crate::ame_studio_viewport_gizmos::compute_layer_screen_gizmo(
+                    comp,
+                    &comp.layers[0],
+                    frame,
+                    mapping,
+                )
+            };
+            let cb = resolve_canvas_bounds_any(&harness, "kagari.viewport").expect("viewport bounds");
+            let (ox, oy) = (f64::from(cb[0]), f64::from(cb[1]));
+            let local_diff = |a: &image::RgbaImage, b: &image::RgbaImage, cx: f64, cy: f64| -> u64 {
+                let (x0, y0) = ((cx - 150.0).max(0.0) as u32, (cy - 50.0).max(0.0) as u32);
+                let (x1, y1) = ((cx + 260.0).min(a.width() as f64) as u32, (cy + 50.0).min(a.height() as f64) as u32);
+                let mut n = 0u64;
+                for yy in y0..y1 {
+                    for xx in x0..x1 {
+                        let pa = a.get_pixel(xx, yy).0;
+                        let pb = b.get_pixel(xx, yy).0;
+                        if (0..4).any(|c| pa[c].abs_diff(pb[c]) > 16) {
+                            n += 1;
+                        }
+                    }
+                }
+                n
+            };
+            let away = (g.anchor.0 - 40.0, g.anchor.1 + 60.0);
+            let targets = [g.anchor, g.rotation_handle, g.corners[0], g.edge_midpoints()[1]];
+            for target in targets {
+                assert!(harness
+                    .canvas_pointer("kagari.viewport", CanvasPointerPhase::Moved, away.0, away.1, KeyModifiers::default())
+                    .unwrap());
+                let base = harness.capture_snapshot().expect("base");
+                assert!(harness
+                    .canvas_pointer("kagari.viewport", CanvasPointerPhase::Moved, target.0, target.1, KeyModifiers::default())
+                    .unwrap());
+                let on = harness.capture_snapshot().expect("hover");
+                let changed = local_diff(&base, &on, ox + target.0, oy + target.1);
+                assert!(
+                    changed > 150,
+                    "handle hover at {target:?} should draw readout pill (local changed={changed})"
+                );
+            }
+            invoke(harness.app_mut(), "toggle_clean_feed", None);
+            harness.invalidate_for_benchmark_frame();
+            for _ in 0..4 {
+                let _ = harness.render_frame_no_readback();
+            }
+            assert!(harness
+                .canvas_pointer("kagari.viewport", CanvasPointerPhase::Moved, away.0, away.1, KeyModifiers::default())
+                .unwrap());
+            let _ = harness.render_frame_no_readback();
+            let clean_away = harness.capture_snapshot().expect("clean away");
+            assert!(harness
+                .canvas_pointer("kagari.viewport", CanvasPointerPhase::Moved, g.anchor.0, g.anchor.1, KeyModifiers::default())
+                .unwrap());
+            let clean_hover = harness.capture_snapshot().expect("clean hover");
+            assert!(
+                local_diff(&clean_away, &clean_hover, ox + g.anchor.0, oy + g.anchor.1) < 20,
+                "clean feed must hide handle hover readouts and cursor overlays"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
 }

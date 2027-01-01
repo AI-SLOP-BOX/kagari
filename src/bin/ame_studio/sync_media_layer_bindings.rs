@@ -101,7 +101,7 @@ impl KagariStudio {
             Value::Bool(self.proxy_generation.is_some()),
         )?;
         self.ui
-            .set_binding("proxy_status", Value::String(self.proxy_status.clone()))?;
+            .set_binding("proxy_status", Value::String(crate::ame_studio_status_i18n::localized_status(&self.proxy_status)))?;
         self.ui
             .set_binding("proxy_progress", Value::Int(self.proxy_progress))?;
         let audio_volume_track = selected_layer.and_then(|layer| match &layer.layer_type {
@@ -213,10 +213,6 @@ impl KagariStudio {
                     .unwrap_or(100.0),
             ),
         )?;
-        self.ui.set_binding(
-            "selected_light_casts_shadows",
-            Value::Bool(light.is_none_or(|light| light.casts_shadows)),
-        )?;
         let (
             light_type_label,
             light_color,
@@ -320,6 +316,10 @@ impl KagariStudio {
             self.ui
                 .set_binding(name, Value::Float(value.map(f64::from).unwrap_or_default()))?;
         }
+        self.ui.set_binding(
+            "material_specular_exponent",
+            Value::Float(material.map_or(32.0, |value| f64::from(value.specular_exponent))),
+        )?;
         for (name, value) in [
             (
                 "material_cast_shadows",

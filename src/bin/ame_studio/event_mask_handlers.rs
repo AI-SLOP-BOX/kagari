@@ -217,6 +217,7 @@ impl KagariStudio {
                 true
             }
             ("mask_name_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("mask_name_changed", "マスク名を変更");
                 if let Some(mask_id) = selected_row_id.as_deref() {
                     self.sync_selected_mask_to_row(mask_id);
                 }
@@ -245,6 +246,7 @@ impl KagariStudio {
                 true
             }
             ("mask_feather_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("mask_feather_changed", "マスク値を変更");
                 self.update_selected_mask_value(&value, MaskValueChannel::Feather);
                 true
             }
@@ -253,6 +255,7 @@ impl KagariStudio {
                 true
             }
             ("mask_opacity_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("mask_opacity_changed", "マスク値を変更");
                 self.update_selected_mask_value(&value, MaskValueChannel::Opacity);
                 true
             }
@@ -261,6 +264,7 @@ impl KagariStudio {
                 true
             }
             ("mask_expansion_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("mask_expansion_changed", "マスク値を変更");
                 self.update_selected_mask_value(&value, MaskValueChannel::Expansion);
                 true
             }

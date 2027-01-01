@@ -414,3 +414,123 @@ impl KagariStudio {
         self.request_ui_redraw();
     }
 }
+
+/// Counts layers and keyframes under a Shift-drag marquee using the same
+/// geometry as `apply_timeline_marquee_selection` so the live HUD matches the
+/// selection that lands on release.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn timeline_marquee_hits(
+    display_rows: &[TimelineDisplayRow],
+    layers: &[kagari_vfx::core::timeline::Layer],
+    timeline_width: f64,
+    timeline_start: f64,
+    visible_frames: f64,
+    vertical_scroll: f64,
+    composition: &kagari_vfx::core::timeline::Composition,
+    mx0: f64,
+    my0: f64,
+    mx1: f64,
+    my1: f64,
+) -> (usize, usize) {
+    let (min_x, max_x) = (mx0.min(mx1), mx0.max(mx1));
+    let (min_y, max_y) = (my0.min(my1), my0.max(my1));
+    let (mut layer_hits, mut key_hits) = (0usize, 0usize);
+    let key_x = |frame: u32| timeline_width * (f64::from(frame) - timeline_start) / visible_frames;
+    for drow in display_rows {
+        match drow {
+            TimelineDisplayRow::Layer {
+                layer_idx, y_top, ..
+            } => {
+                let Some(layer) = layers.get(*layer_idx) else {
+                    continue;
+                };
+                let row_top = 22.0 + y_top - vertical_scroll;
+                if row_top + 28.0 < min_y || row_top > max_y {
+                    continue;
+                }
+                let clip_start = key_x(layer.in_frame);
+                let clip_end = key_x(layer.out_frame);
+                if clip_end >= min_x && clip_start <= max_x {
+                    layer_hits += 1;
+                }
+                let center_y = row_top + 14.0;
+                if center_y >= min_y && center_y <= max_y {
+                    for kf in layer_keyframe_frames_for_composition(composition, layer) {
+                        let kx = key_x(kf);
+                        if kx >= min_x && kx <= max_x {
+                            key_hits += 1;
+                        }
+                    }
+                }
+            }
+            TimelineDisplayRow::Property {
+                keyframes,
+                y_top,
+                height,
+                ..
+            } => {
+                let center_y = 22.0 + y_top + height * 0.5 - vertical_scroll;
+                if center_y >= min_y && center_y <= max_y {
+                    for &kf in keyframes {
+                        let kx = key_x(kf);
+                        if kx >= min_x && kx <= max_x {
+                            key_hits += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    (layer_hits, key_hits)
+}
+
+/// Compact pill beside the marquee rectangle showing how many items will be
+/// selected when the drag is released.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_timeline_marquee_hud(
+    scene: &mut Scene,
+    context: &mut CanvasContext<'_>,
+    bounds: &CanvasBounds,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    marquee_x: f64,
+    marquee_y: f64,
+    layer_hits: usize,
+    key_hits: usize,
+) {
+    let label = if key_hits > 0 {
+        format!("{key_hits} keys")
+    } else {
+        format!("{layer_hits} layers")
+    };
+    let hud_w = (label.chars().count() as f64 * 6.0 + 16.0).max(74.0);
+    let hud_x = (x + marquee_x + 6.0).clamp(x + 4.0, (x + width - hud_w - 4.0).max(x + 4.0));
+    let hud_y = (y + marquee_y + 6.0).clamp(y + 24.0, (y + height - 22.0).max(y + 24.0));
+    let rect = RoundedRect::new(hud_x, hud_y, hud_x + hud_w, hud_y + 18.0, 4.0);
+    scene.fill(
+        Fill::NonZero,
+        Affine::IDENTITY,
+        Color::from_rgba8(12, 20, 28, 232),
+        None,
+        &rect,
+    );
+    scene.stroke(
+        &Stroke::new(1.0),
+        Affine::IDENTITY,
+        Color::from_rgb8(96, 224, 255),
+        None,
+        &rect,
+    );
+    context.draw_text(
+        scene,
+        bounds,
+        &label,
+        hud_x + 8.0,
+        hud_y + 3.0,
+        9.5,
+        Color::from_rgb8(224, 246, 255),
+        None,
+    );
+}

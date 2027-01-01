@@ -80,11 +80,38 @@ impl KagariStudio {
             ],
         );
 
+        // Name the Undo/Redo entries after the pending edit (Photoshop / AE style)
+        // so destructive actions can be reversed with confidence.
+        let named_undo = self
+            .history
+            .undo_action_name()
+            .filter(|name| *name != "編集" && *name != "Edit Project");
+        let named_redo = self
+            .history
+            .redo_action_name()
+            .filter(|name| *name != "編集" && *name != "Edit Project");
+        let en = crate::ame_studio_rust_i18n::active_locale_is_en();
+        let undo_label = match named_undo {
+            Some(name) if en => format!("Undo {name}"),
+            Some(name) => format!("元に戻す: {name}"),
+            None => "Undo".to_owned(),
+        };
+        let redo_label = match named_redo {
+            Some(name) if en => format!("Redo {name}"),
+            Some(name) => format!("やり直す: {name}"),
+            None => "Redo".to_owned(),
+        };
+
         let edit_menu = NativeMenu::new(
             "Edit",
             vec![
-                menu_item("undo_project", "Undo", Some("Primary+Z"), in_editor),
-                menu_item("redo_project", "Redo", Some("Primary+Shift+Z"), in_editor),
+                menu_item("undo_project", &undo_label, Some("Primary+Z"), in_editor),
+                menu_item(
+                    "redo_project",
+                    &redo_label,
+                    Some("Primary+Shift+Z"),
+                    in_editor,
+                ),
                 NativeMenuItem::separator(),
                 menu_item(
                     "menu_copy_selected_layer",
@@ -511,13 +538,13 @@ impl KagariStudio {
                 menu_item(
                     "set_selected_keyframes_ease_in",
                     "Easy Ease In",
-                    None,
+                    Some("Shift+F9"),
                     has_layer,
                 ),
                 menu_item(
                     "set_selected_keyframes_ease_out",
                     "Easy Ease Out",
-                    None,
+                    Some("Ctrl+Shift+F9"),
                     has_layer,
                 ),
             ],

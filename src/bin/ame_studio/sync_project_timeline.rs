@@ -48,8 +48,6 @@ impl KagariStudio {
         self.ui
             .set_binding("export_auto_ducking", Value::Bool(self.export_auto_ducking))?;
         self.ui
-            .set_binding("render_queue", Value::Bool(self.render_queue))?;
-        self.ui
             .set_binding("render_progress", Value::Int(self.render_progress))?;
         self.ui.set_binding(
             "previous_render_running",
@@ -103,24 +101,6 @@ impl KagariStudio {
     pub(crate) fn sync_project_timeline_bindings(
         &mut self,
     ) -> Result<Vec<kagari_vfx::core::timeline::Layer>, Box<dyn std::error::Error>> {
-        let project_summary = self
-            .project_model
-            .compositions
-            .get(self.project_model.active_composition_idx)
-            .map(|composition| {
-                format!(
-                    "{}  ·  {} × {}  ·  {} fps  ·  {} 秒  ·  {} レイヤー",
-                    composition.name,
-                    composition.width,
-                    composition.height,
-                    composition.fps,
-                    format_duration_seconds(composition.duration_frames, composition.fps,),
-                    composition.layers.len(),
-                )
-            })
-            .unwrap_or_else(|| "コンポジションなし".to_owned());
-        self.ui
-            .set_binding("project_summary", Value::String(project_summary))?;
         let active_composition = self.project_model.active_composition();
         let duration_text =
             format_duration_seconds(active_composition.duration_frames, active_composition.fps);
@@ -132,62 +112,6 @@ impl KagariStudio {
         ] {
             self.ui.set_binding(name, Value::String(value))?;
         }
-        self.ui.set_binding(
-            "position_x_min",
-            Value::Float(
-                (-f64::from(active_composition.width))
-                    .min(self.position_x - f64::from(active_composition.width)),
-            ),
-        )?;
-        self.ui.set_binding(
-            "position_x_max",
-            Value::Float(
-                (f64::from(active_composition.width) * 2.0)
-                    .max(self.position_x + f64::from(active_composition.width)),
-            ),
-        )?;
-        self.ui.set_binding(
-            "position_y_min",
-            Value::Float(
-                (-f64::from(active_composition.height))
-                    .min(self.position_y - f64::from(active_composition.height)),
-            ),
-        )?;
-        self.ui.set_binding(
-            "position_y_max",
-            Value::Float(
-                (f64::from(active_composition.height) * 2.0)
-                    .max(self.position_y + f64::from(active_composition.height)),
-            ),
-        )?;
-        self.ui.set_binding(
-            "anchor_x_min",
-            Value::Float(
-                (-f64::from(active_composition.width))
-                    .min(self.anchor_x - f64::from(active_composition.width)),
-            ),
-        )?;
-        self.ui.set_binding(
-            "anchor_x_max",
-            Value::Float(
-                (f64::from(active_composition.width) * 2.0)
-                    .max(self.anchor_x + f64::from(active_composition.width)),
-            ),
-        )?;
-        self.ui.set_binding(
-            "anchor_y_min",
-            Value::Float(
-                (-f64::from(active_composition.height))
-                    .min(self.anchor_y - f64::from(active_composition.height)),
-            ),
-        )?;
-        self.ui.set_binding(
-            "anchor_y_max",
-            Value::Float(
-                (f64::from(active_composition.height) * 2.0)
-                    .max(self.anchor_y + f64::from(active_composition.height)),
-            ),
-        )?;
         self.ui
             .set_binding("asset_importing", Value::Bool(self.video_import.is_some()))?;
         self.ui.set_binding(
@@ -211,7 +135,7 @@ impl KagariStudio {
         )?;
         self.ui.set_binding(
             "composition_settings_status",
-            Value::String(self.composition_settings_status.clone()),
+            Value::String(crate::ame_studio_status_i18n::localized_status(&self.composition_settings_status)),
         )?;
         use kagari_vfx::core::proxy::ProxyResolution;
         for (name, resolution) in [
@@ -345,10 +269,6 @@ impl KagariStudio {
         )?;
         let visible_timeline_layers = self.timeline_layers();
         self.ui.set_binding(
-            "timeline_canvas_height",
-            Value::Float(22.0 + visible_timeline_layers.len().max(1) as f64 * 28.0),
-        )?;
-        self.ui.set_binding(
             "timeline_zoom_label",
             Value::String(format!("{:.0}%", self.timeline_zoom * 100.0)),
         )?;
@@ -360,6 +280,8 @@ impl KagariStudio {
         )?;
         self.ui
             .set_binding("clean_feed_enabled", Value::Bool(self.clean_feed_enabled))?;
+        self.ui
+            .set_binding("auto_keyframe_enabled", Value::Bool(self.auto_keyframe_enabled))?;
         self.ui.set_binding(
             "has_layer_attribute_clipboard",
             Value::Bool(self.layer_attribute_clipboard.is_some()),
@@ -382,19 +304,6 @@ impl KagariStudio {
         let timeline_start = self
             .timeline_start_frame
             .clamp(0.0, (total_frames - visible_frames).max(0.0));
-        let ruler_labels = (0..=5)
-            .map(|tick| {
-                let frame = (timeline_start + visible_frames * tick as f64 / 5.0).round() as u64;
-                format_timeline_seconds(
-                    u64::from(active_composition.start_timecode_frames).saturating_add(frame),
-                    active_composition.fps,
-                )
-            })
-            .collect::<Vec<_>>();
-        for (index, label) in ruler_labels.into_iter().enumerate() {
-            self.ui
-                .set_binding(&format!("timeline_time_{index}"), Value::String(label))?;
-        }
         self.ui.set_binding(
             "workspace_left_ratio",
             Value::Float(self.workspace_left_ratios[self.workspace.index()]),
@@ -428,7 +337,6 @@ impl KagariStudio {
             ("search", self.search.clone()),
             ("zoom", self.zoom.clone()),
             ("effect_search", self.effect_search.clone()),
-            ("asset_status", self.asset_status.clone()),
         ] {
             self.ui.set_binding(name, Value::String(value))?;
         }
@@ -439,8 +347,25 @@ impl KagariStudio {
             && asset_status_display
                 .as_ref()
                 .is_some_and(|status| !status.is_empty());
+        // When a coached rejection names a locked layer, offer a one-click
+        // Unlock right inside the status toast instead of a dead-end message.
+        let status_unlock_offer = matches!(
+            self.asset_status.as_str(),
+            "ロック中のレイヤーは削除できません。"
+                | "ロック中のレイヤーは複製できません。"
+                | "ロック解除済みレイヤーの範囲内に再生位置を置いてください (Q)"
+                | "ロック解除済みレイヤーの範囲内に再生位置を置いてください (W)"
+        );
         self.ui
             .set_binding("asset_status_notice", Value::Bool(asset_status_notice))?;
+        self.ui
+            .set_binding("status_unlock_offer", Value::Bool(status_unlock_offer))?;
+        let status_select_offer =
+            crate::ame_studio_rust_i18n::easing_coaching_i18n::is_selection_coaching(
+                &self.asset_status,
+            );
+        self.ui
+            .set_binding("status_select_offer", Value::Bool(status_select_offer))?;
         self.ui.set_binding(
             "asset_status_display",
             Value::String(asset_status_display.unwrap_or_default()),
@@ -457,6 +382,18 @@ impl KagariStudio {
         ] {
             self.ui.set_binding(name, Value::Float(value))?;
         }
+        self.ui.set_binding(
+            "viewport_drag_active",
+            Value::Bool(self.viewport_overlay_active()),
+        )?;
+        self.ui.set_binding(
+            "timeline_clip_dragging",
+            Value::Bool(self.timeline_clip_drag.is_some()),
+        )?;
+        self.ui.set_binding(
+            "timeline_work_area_dragging",
+            Value::Bool(self.timeline_work_area_drag.is_some()),
+        )?;
         self.ui
             .set_binding("selected_layer", Value::Bool(self.selected_layer))?;
         self.ui.set_binding(
@@ -473,29 +410,6 @@ impl KagariStudio {
             .set_binding("is_playing", Value::Bool(self.is_playing))?;
         self.ui
             .set_binding("playback_loop", Value::Bool(self.playback_loop))?;
-        let work_area_label = self
-            .playback_range
-            .map(|(start, end)| {
-                let last = active_composition.duration_frames.saturating_sub(1);
-                let start = start.min(last);
-                let end = end.min(last).max(start);
-                crate::ame_studio_rust_i18n::trf(
-                    "範囲 {}–{}",
-                    &[
-                        &format_timecode(
-                            start.saturating_add(active_composition.start_timecode_frames),
-                            active_composition.fps,
-                        ),
-                        &format_timecode(
-                            end.saturating_add(active_composition.start_timecode_frames),
-                            active_composition.fps,
-                        ),
-                    ],
-                )
-            })
-            .unwrap_or_else(|| crate::ame_studio_rust_i18n::tr("全体"));
-        self.ui
-            .set_binding("work_area_label", Value::String(work_area_label))?;
         let last_frame = active_composition.duration_frames.saturating_sub(1);
         let (work_area_start, work_area_end) = self
             .playback_range

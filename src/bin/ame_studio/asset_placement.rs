@@ -45,7 +45,7 @@ impl KagariStudio {
             return;
         };
         if item.is_media_missing() {
-            self.asset_status = "素材が見つかりません。再リンクしてください。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("素材が見つかりません。再リンクしてください。").to_owned();
             return;
         }
         if let ProjectItemType::Video { path, .. } = &item.item_type {
@@ -117,7 +117,7 @@ impl KagariStudio {
                 kagari_vfx::core::timeline::Animatable::new_constant([width * 0.5, height * 0.5]);
         }
         self.project_model.active_composition_mut().add_layer(layer);
-        self.selected_layer_id = Some(id);
+        self.select_layer_for_editing(Some(id));
         self.sync_selected_layer_controls();
         self.asset_status = format!("素材をシーンに配置しました: {}", item_name);
         self.mark_project_changed();

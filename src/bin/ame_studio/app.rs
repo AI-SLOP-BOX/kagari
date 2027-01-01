@@ -39,6 +39,7 @@ impl App for KagariStudio {
         match canvas_id {
             "kagari.viewport" => build_viewport_accessibility_items(self),
             "kagari.timeline" => build_timeline_accessibility_items(self),
+            "kagari.accent_swatches" => self.accent_swatches_accessibility_items(),
             _ => Vec::new(),
         }
     }
@@ -148,6 +149,7 @@ impl App for KagariStudio {
             "kagari.scopes" => self.handle_scopes_canvas_pointer(event),
             "kagari.color_wheels" => self.handle_color_wheels_canvas_pointer(event),
             "kagari.audio_console" => self.handle_audio_console_canvas_pointer(event),
+            "kagari.accent_swatches" => self.handle_accent_swatches_canvas_pointer(event),
             _ => false,
         }
     }
@@ -330,9 +332,13 @@ impl App for KagariStudio {
 
     fn canvas_cursor(&self, canvas_id: &str, x: f64, y: f64) -> Option<ame_ui::CursorIcon> {
         use ame_ui::CursorIcon;
+        use crate::ame_studio_asset_grid::{asset_grid_card_at, asset_grid_scrollbar_hit};
         match canvas_id {
             "kagari.viewport" => Some(self.hovered_viewport_cursor(x, y)),
             "kagari.timeline" => {
+                if let Some(c) = self.timeline_scrollbar_cursor(x, y) {
+                    return Some(c);
+                }
                 if self.timeline_pan_drag.is_some() {
                     return Some(CursorIcon::Grabbing);
                 }
@@ -382,24 +388,68 @@ impl App for KagariStudio {
                 }
                 None
             }
-            "kagari.graph" | "kagari.color_wheels" => {
+            "kagari.graph" => {
                 if self.graph_key_drag.is_some() || self.graph_pan_drag.is_some() {
                     Some(CursorIcon::Grabbing)
+                } else if self.graph_key_near(x, y).is_some() {
+                    Some(CursorIcon::Grab)
                 } else {
                     Some(CursorIcon::Crosshair)
                 }
             }
-            "kagari.node_graph" => Some(if self.node_graph_pan_drag.is_some() {
-                CursorIcon::Grabbing
-            } else {
-                CursorIcon::Grab
-            }),
-            "kagari.flowchart" => Some(if self.flowchart_pan_drag.is_some() {
-                CursorIcon::Grabbing
-            } else {
-                CursorIcon::Grab
-            }),
-            "kagari.audio_console" => Some(CursorIcon::NsResize),
+            "kagari.color_wheels" => {
+                if self.color_wheel_drag.is_some() {
+                    Some(CursorIcon::Grabbing)
+                } else if self.color_wheels_hover.is_some() {
+                    Some(CursorIcon::Grab)
+                } else {
+                    Some(CursorIcon::Crosshair)
+                }
+            }
+            "kagari.node_graph" => {
+                if self.node_graph_pan_drag.is_some()
+                    || self.node_graph_drag_node.is_some()
+                    || self.node_graph_drag_wire.is_some()
+                {
+                    Some(CursorIcon::Grabbing)
+                } else {
+                    let region = self.node_graph_bounds.and_then(|(bx, by, _, _)| {
+                        self.node_graph_hit(x + bx, y + by).map(|(_, r)| r)
+                    });
+                    Some(match region {
+                        Some(1) | Some(5) => CursorIcon::Crosshair,
+                        Some(2..=4) => CursorIcon::Pointer,
+                        _ => CursorIcon::Grab,
+                    })
+                }
+            }
+            "kagari.flowchart" => {
+                if self.flowchart_pan_drag.is_some() || self.flowchart_wire_drag.is_some() {
+                    Some(CursorIcon::Grabbing)
+                } else {
+                    Some(match self.flowchart_hit_local(x, y) {
+                        Some((_, 1)) | Some((_, 2)) => CursorIcon::Crosshair,
+                        Some(_) => CursorIcon::Pointer,
+                        None => CursorIcon::Grab,
+                    })
+                }
+            }
+            "kagari.audio_console" => {
+                let over_button = self.audio_console_bounds.is_some_and(|(bx, by, _, _)| {
+                    self.audio_console_hit(x + bx, y + by)
+                        .is_some_and(|(_, region)| region != 0)
+                });
+                Some(if over_button { CursorIcon::Pointer } else { CursorIcon::NsResize })
+            }
+            "kagari.scopes" => Some(CursorIcon::Pointer),
+            "kagari.accent_swatches" => self.accent_swatches_cursor(x, y),
+            "kagari.asset_grid" => {
+                let sb = self.asset_grid_scrollbar_drag.is_some()
+                    || asset_grid_scrollbar_hit(self.asset_grid_width, self.asset_grid_height, self.asset_grid_total_height, self.asset_grid_scroll, x, y);
+                if sb { Some(CursorIcon::NsResize) }
+                else if asset_grid_card_at(self.asset_grid_width, self.asset_grid_scroll, x, y).is_some() { Some(CursorIcon::Pointer) }
+                else { None }
+            }
             _ => None,
         }
     }
@@ -417,7 +467,18 @@ impl App for KagariStudio {
         viewport: Viewport,
         tree: &ViewTree,
     ) {
+        static PROFILE_CANVAS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let profile = *PROFILE_CANVAS
+            .get_or_init(|| std::env::var_os("KAGARI_PROFILE_CANVAS").is_some());
+        let started = std::time::Instant::now();
         self.draw_canvas_inner(canvas_id, scene, bounds, context, viewport, tree);
+        if profile {
+            eprintln!(
+                "CANVAS {} {:.2}ms",
+                canvas_id,
+                started.elapsed().as_secs_f64() * 1000.0
+            );
+        }
     }
 
     fn content_max_width(&self) -> Option<f32> {
@@ -434,11 +495,18 @@ impl App for KagariStudio {
 
     // Cached canvases may not be drawn at all while the editor is idle.
     fn tick_interval(&self) -> Option<std::time::Duration> {
+        if self.timeline_scrubbing && self.scrub_last_move_at.is_some() {
+            return Some(std::time::Duration::from_millis(120));
+        }
+        if self.transform_scrub_last_at.is_some() || self.param_slider_last_at.is_some() || self.text_edit_last_at.is_some() {
+            return Some(std::time::Duration::from_millis(80));
+        }
         // The export page has no active editor canvas. A completed worker
         // must wake the controls even when no frame metrics are delivered.
         if self.background_jobs_pending() {
             return Some(std::time::Duration::from_millis(80));
         }
+        if self.preview_cache.generation() != self.preview_cache_synced_generation { return Some(std::time::Duration::from_millis(80)); }
         if self.screen == Screen::Editor
             && (!self.waveform_requested.is_empty()
                 || !self.asset_render_preview_requested.is_empty()
@@ -455,14 +523,28 @@ impl App for KagariStudio {
     }
 
     fn on_tick(&mut self) {
+        if self.timeline_scrubbing && self.scrub_last_move_at.is_some_and(|at| at.elapsed() >= std::time::Duration::from_millis(150)) {
+            self.scrub_last_move_at = None; self.sync_scrub_bindings(); self.request_ui_redraw();
+        }
+        if self.transform_scrub_last_at.is_some_and(|at| at.elapsed() >= std::time::Duration::from_millis(200)) {
+            self.settle_transform_scrub();
+        }
+        if self.param_slider_last_at.is_some_and(|at| at.elapsed() >= std::time::Duration::from_millis(250)) {
+            self.settle_param_slider_edit();
+        }
+        if self.text_edit_last_at.is_some_and(|at| at.elapsed() >= std::time::Duration::from_millis(900)) {
+            self.settle_text_edit();
+        }
         let old_status = self.save_status.clone();
+        let preview_changed = self.preview_cache.generation() != self.preview_cache_synced_generation;
+        self.preview_cache_synced_generation = self.preview_cache.generation();
         self.maybe_autosave();
         let waves = !self.waveform_requested.is_empty() && self.update_audio_waveforms(&[]);
         let assets = (!self.asset_render_preview_requested.is_empty()
             || !self.asset_render_preview_pending.is_empty())
             && self.update_asset_preview_results();
         let jobs_changed = self.background_jobs_pending() && self.poll_background_jobs();
-        if self.save_status != old_status || waves || assets || jobs_changed {
+        if self.save_status != old_status || waves || assets || jobs_changed || preview_changed {
             self.request_ui_redraw();
             self.sync_bindings_logged();
         }
@@ -627,8 +709,15 @@ impl App for KagariStudio {
                 self.sync_bindings_logged();
             }
         }
+        if matches!(event, AmeEvent::PointerDown { .. }) { self.primary_pointer_down = true; }
+        else if matches!(event, AmeEvent::PointerUp { .. }) { self.primary_pointer_down = false; }
         App::on_event(&mut self.ui, event);
         let drained = self.drain_pending_ui_actions();
+        if matches!(event, AmeEvent::PointerUp { .. }) {
+            self.settle_transform_scrub();
+            self.settle_param_slider_edit();
+            self.settle_text_edit();
+        }
         if !drained
             && (needs_redraw
                 || matches!(

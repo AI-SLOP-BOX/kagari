@@ -111,6 +111,8 @@ fn graph_editor_keyframe_right_click_toggles_easing_and_draws_handles() {
         None,
         None,
         &keys,
+        &std::collections::BTreeSet::new(),
+        None,
     );
     assert!(!graph_scene.encoding().is_empty());
 }

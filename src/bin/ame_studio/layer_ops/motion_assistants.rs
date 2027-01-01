@@ -53,7 +53,7 @@ impl KagariStudio {
         }
         comp.layers
             .insert(top_idx.min(comp.layers.len()), null_layer);
-        self.selected_layer_id = Some(null_id.clone());
+        self.select_layer_for_editing(Some(null_id.clone()));
         self.align_selected_layer_ids = [null_id].into_iter().collect();
         self.mark_project_changed();
         self.sync_selected_layer_controls();
@@ -288,9 +288,16 @@ impl KagariStudio {
         let Some(layer) = comp.layers.iter_mut().find(|l| l.id == layer_id) else {
             return false;
         };
-        layer.locked = !layer.locked;
+        let locked = !layer.locked;
+        let name = layer.name.clone();
+        layer.locked = locked;
         self.mark_project_changed();
         self.sync_selected_layer_controls();
+        if locked {
+            self.coach_action("レイヤーをロックしました: {layer_name}", &[&name]);
+        } else {
+            self.coach_action("レイヤーのロックを解除しました: {layer_name}", &[&name]);
+        }
         true
     }
 
@@ -396,7 +403,7 @@ impl KagariStudio {
             .map(|l| l.id.clone())
             .collect();
         let count = ordered.len();
-        self.selected_layer_id = ordered.first().cloned();
+        self.select_layer_for_editing(ordered.first().cloned());
         self.align_selected_layer_ids = ordered.into_iter().collect();
         self.sync_selected_layer_controls();
         count

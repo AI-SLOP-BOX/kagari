@@ -11,6 +11,45 @@ pub(crate) struct ViewportOverlayContext {
 }
 
 impl KagariStudio {
+    pub(crate) fn mask_vertex_hit_index(&self, sx: f64, sy: f64) -> Option<usize> {
+        let (ml, mt, scx, scy) = self.viewport_mapping?;
+        let (lid, mid) = (self.selected_layer_id.as_deref()?, self.selected_mask_id.as_deref()?);
+        let layer = self.project_model.active_composition().layers.iter().find(|l| l.id == lid && !l.locked)?;
+        let mask = layer.masks.iter().find(|m| m.id == mid && m.enabled)?;
+        mask.path.vertices_at_frame(self.current_frame as u32).iter().enumerate()
+            .map(|(i, v)| (i, (sx - (ml + f64::from(v[0]) * scx)).hypot(sy - (mt + f64::from(v[1]) * scy))))
+            .filter(|(_, d)| *d <= 12.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i)
+    }
+/// Project all 3D light gizmos to canvas-local screen coordinates, matching
+/// the pointer hit test in `app_canvas_pointer_viewport.rs`.
+pub(crate) fn light_gizmo_screen_positions(&self, frame: u32) -> Vec<(String, f64, f64)> {
+    let Some((map_left, map_top, scale_x, scale_y)) = self.viewport_mapping else {
+        return Vec::new();
+    };
+    let comp = self.project_model.active_composition();
+    let cam = comp.resolve_camera();
+    let src_w = comp.width.max(1) as f32;
+    let src_h = comp.height.max(1) as f32;
+    comp.lights
+        .iter()
+        .map(|light| {
+            let pos = light.position.evaluate(frame);
+            let (lx, ly) = if let Some(norm) =
+                kagari_vfx::core::timeline::project_point_to_screen_at_frame(
+                    cam, pos, src_w, src_h, frame,
+                ) {
+                (
+                    f64::from(norm[0]) * f64::from(src_w),
+                    f64::from(norm[1]) * f64::from(src_h),
+                )
+            } else {
+                (f64::from(pos[0]), f64::from(pos[1]))
+            };
+            (light.id.clone(), map_left + lx * scale_x, map_top + ly * scale_y)
+        })
+        .collect()
+}
+
     pub(crate) fn draw_viewport_overlays(
         &self,
         scene: &mut Scene,
@@ -40,7 +79,7 @@ impl KagariStudio {
                     scene.stroke(
                         &Stroke::new(1.0),
                         Affine::IDENTITY,
-                        Color::from_rgba8(245, 95, 195, 165),
+                        Color::from_rgba8(224, 118, 186, 92),
                         None,
                         &Line::new((guide_x, y), (guide_x, y + height)),
                     );
@@ -50,7 +89,7 @@ impl KagariStudio {
                     scene.stroke(
                         &Stroke::new(1.0),
                         Affine::IDENTITY,
-                        Color::from_rgba8(245, 95, 195, 165),
+                        Color::from_rgba8(224, 118, 186, 92),
                         None,
                         &Line::new((x, guide_y), (x + width, guide_y)),
                     );
@@ -177,21 +216,39 @@ impl KagariStudio {
                         &outline,
                     );
                 }
-                for point in mask.path.vertices_at_frame(frame_index) {
+                let hover_idx = if self.selected_tool == "Selection" {
+                    self.viewport_hover_pos
+                        .and_then(|[hx, hy]| self.mask_vertex_hit_index(hx, hy))
+                } else {
+                    None
+                };
+                for (idx, point) in mask.path.vertices_at_frame(frame_index).iter().enumerate() {
                     let px = x + map_left + f64::from(point[0]) * scale_x;
                     let py = y + map_top + f64::from(point[1]) * scale_y;
-                    let handle = RoundedRect::new(px - 4.0, py - 4.0, px + 4.0, py + 4.0, 2.0);
+                    let hot = hover_idx == Some(idx) || self.mask_vertex_drag.as_ref().is_some_and(|d| d.vertex_index == idx);
+                    let half = if hot { 6.0 } else { 4.0 };
+                    let handle = RoundedRect::new(px - half, py - half, px + half, py + half, 2.0);
+                    if hot {
+                        scene.stroke(
+                            &Stroke::new(1.2),
+                            Affine::IDENTITY,
+                            Color::from_rgb8(255, 190, 90),
+                            None,
+                            &vello::kurbo::Circle::new((px, py), half + 3.0),
+                        );
+                    }
                     scene.fill(
                         Fill::NonZero,
                         Affine::IDENTITY,
-                        Color::from_rgb8(255, 221, 194),
+                        if hot { Color::from_rgb8(255, 190, 90) }
+                        else { Color::from_rgb8(255, 221, 194) },
                         None,
                         &handle,
                     );
                     scene.stroke(
-                        &Stroke::new(1.0),
+                        &Stroke::new(if hot { 1.5 } else { 1.0 }),
                         Affine::IDENTITY,
-                        Color::from_rgb8(34, 27, 23),
+                        if hot { Color::WHITE } else { Color::from_rgb8(34, 27, 23) },
                         None,
                         &handle,
                     );
@@ -395,13 +452,25 @@ impl KagariStudio {
                         (lb.clamp(0.0, 1.0) * 255.0) as u8,
                     );
 
+                    let light_hovered = self.viewport_hover_pos.is_some_and(|[hx, hy]| {
+                        (hx - (screen_x - x)).hypot(hy - (screen_y - y)) <= 14.0
+                    });
+                    if light_hovered {
+                        scene.stroke(
+                            &Stroke::new(1.6),
+                            Affine::IDENTITY,
+                            Color::from_rgb8(255, 232, 168),
+                            None,
+                            &Circle::new((screen_x, screen_y), 10.5),
+                        );
+                    }
                     // Central light bulb circle
-                    let bulb = Circle::new((screen_x, screen_y), 5.5);
+                    let bulb = Circle::new((screen_x, screen_y), if light_hovered { 7.5 } else { 5.5 });
                     scene.fill(Fill::NonZero, Affine::IDENTITY, light_color, None, &bulb);
                     scene.stroke(
-                        &Stroke::new(1.5),
+                        &Stroke::new(if light_hovered { 2.0 } else { 1.5 }),
                         Affine::IDENTITY,
-                        Color::from_rgb8(15, 17, 20),
+                        if light_hovered { Color::from_rgb8(255, 240, 200) } else { Color::from_rgb8(15, 17, 20) },
                         None,
                         &bulb,
                     );
@@ -679,6 +748,9 @@ impl KagariStudio {
                 &knob,
             );
         }
+        crate::ame_studio_app_canvas_overlays::draw_motion_path_overlay(
+            self, scene, x, y, width, height, frame_index,
+        );
         self.draw_motion_sketch_overlay(scene);
         self.draw_puppet_pin_overlays(scene);
         self.draw_viewport_status_hud(scene, x, y, width);

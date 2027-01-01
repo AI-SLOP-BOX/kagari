@@ -54,7 +54,7 @@ impl KagariStudio {
             .iter()
             .find(|layer| layer.id == id && layer.locked)
         {
-            self.asset_status = format!("「{}」はロック中のため音量を変更できません。", layer.name);
+            self.asset_status = crate::ame_studio_rust_i18n::trf("「{}」はロック中のため音量を変更できません。", &[&layer.name]);
             return;
         }
         let Some(layer) = self
@@ -87,7 +87,7 @@ impl KagariStudio {
 
     pub(crate) fn convert_selected_audio_to_keyframes(&mut self) {
         let Some(id) = self.selected_layer_id.clone() else {
-            self.asset_status = "変換する音声レイヤーを選択してください。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("変換する音声レイヤーを選択してください。");
             return;
         };
         let source = {
@@ -112,15 +112,15 @@ impl KagariStudio {
                 })
         };
         let Some((locked, source)) = source else {
-            self.asset_status = "選択したレイヤーには音声がありません。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("選択したレイヤーには音声がありません。");
             return;
         };
         if locked {
-            self.asset_status = "ロック中のレイヤーの音声は変換できません。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("ロック中のレイヤーの音声は変換できません。");
             return;
         }
         let Some((path, _name)) = source else {
-            self.asset_status = "選択したレイヤーには音声がありません。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("選択したレイヤーには音声がありません。");
             return;
         };
         let composition = self.project_model.active_composition_mut();
@@ -143,7 +143,7 @@ impl KagariStudio {
             return;
         }
         if value <= 0.0 {
-            self.asset_status = "再生速度は 0 より大きい値を指定してください。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("再生速度は 0 より大きい値を指定してください。");
             return;
         }
         let Some(id) = self.selected_layer_id.clone() else {

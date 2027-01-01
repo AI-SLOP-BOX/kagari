@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn video_frame_blending_action_updates_binding_and_survives_project_roundtrip() {
+    let _guard = crate::ame_studio_rust_i18n::locale_lock();
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {

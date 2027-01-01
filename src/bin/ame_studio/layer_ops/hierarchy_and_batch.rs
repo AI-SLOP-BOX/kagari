@@ -69,7 +69,7 @@ impl KagariStudio {
         }
 
         if let Some(nid) = new_root_id {
-            self.selected_layer_id = Some(nid);
+            self.select_layer_for_editing(Some(nid));
         }
         self.sync_selected_layer_controls();
         self.mark_project_changed();

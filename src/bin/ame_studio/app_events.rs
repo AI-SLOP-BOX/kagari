@@ -27,9 +27,18 @@ impl KagariStudio {
             // Typing in the search overlay must not trigger editor tools.
             return false;
         }
+        if self.layer_rename_open && matches!(key_str, "enter" | "return" | "named(enter)") {
+            let _ = self.handle_action(HostAction {
+                name: "layer_rename_confirm".to_owned(),
+                value: None,
+                target: None,
+            });
+            return true;
+        }
         let can_edit = self.screen == Screen::Editor
             && !self.captures_keyboard_input()
-            && !self.viewport_text_editing;
+            && !self.viewport_text_editing
+            && !self.history_panel_open;
         let custom_action = if !self.captures_keyboard_input() && !self.viewport_text_editing {
             ame_studio_prefs_runtime::match_custom_shortcut_action(
                 key,
@@ -44,7 +53,9 @@ impl KagariStudio {
         let action = if let Some(custom_act) = custom_action {
             Some(custom_act)
         } else if !modifiers.alt && !modifiers.shift && is_escape {
-            if self.settings_open {
+            if self.history_panel_open {
+                Some("close_history_panel")
+            } else if self.settings_open {
                 Some("close_settings")
             } else if self.project_switch_confirm_open {
                 Some("cancel_project_switch")
@@ -52,11 +63,16 @@ impl KagariStudio {
                 Some("composition_remove_cancel")
             } else if self.layer_remove_confirm_open {
                 Some("cancel_remove_selected_layer")
+            } else if self.layer_rename_open {
+                Some("layer_rename_cancel")
             } else if self.exit_confirm_open {
                 Some("cancel_exit_app")
             } else if self.screen == Screen::Projects {
                 Some("project_clear_selection")
             } else if can_edit {
+                if self.cancel_active_drag() {
+                    return true;
+                }
                 self.clear_editor_selection();
                 needs_redraw = true;
                 None
@@ -64,6 +80,17 @@ impl KagariStudio {
                 None
             }
         } else if modifiers.is_primary() {
+            if modifiers.shift && can_edit {
+                let act = match key_str {
+                    "arrowup" | "named(arrowup)" => Some("move_effect_up"),
+                    "arrowdown" | "named(arrowdown)" => Some("move_effect_down"),
+                    _ => None,
+                };
+                if let Some(name) = act {
+                    let _ = self.handle_action(HostAction { name: name.to_owned(), value: None, target: None });
+                    return true;
+                }
+            }
             match key_str {
                 "a" if can_edit => {
                     self.select_all_layers();
@@ -71,6 +98,9 @@ impl KagariStudio {
                     None
                 }
                 "z" if modifiers.shift => Some("redo_project"),
+                "f9" | "named(f9)" if modifiers.shift && can_edit => {
+                    Some("set_selected_keyframes_ease_out")
+                }
                 "z" => Some("undo_project"),
                 "y" => Some("redo_project"),
                 "s" if self.screen == Screen::Editor => Some("save_project"),
@@ -130,6 +160,7 @@ impl KagariStudio {
                         "]" => Some("layer_out_to_playhead"),
                         "i" => Some("jump_to_layer_in"),
                         "o" => Some("jump_to_layer_out"),
+                        "\\" => Some("toggle_selected_layer_effects_enabled"),
                         "v" => Some("tool_select"),
                         "h" => Some("tool_hand"),
                         "z" => Some("tool_zoom"),

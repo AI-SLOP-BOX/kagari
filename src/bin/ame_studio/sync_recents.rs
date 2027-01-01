@@ -165,67 +165,28 @@ impl KagariStudio {
         self.ui
             .set_binding("project_items", Value::List(project_items))?;
 
-        for i in 1..=8 {
-            let active = i <= self.recent_projects.len();
-            let has_key = format!("has_recent_{i}");
-            self.ui.set_binding(&has_key, Value::Bool(active))?;
-
-            if let Some(item) = self.recent_projects.get(i - 1) {
-                self.ui.set_binding(
-                    &format!("recent_{i}_name"),
-                    Value::String(item.name.clone()),
-                )?;
-                self.ui.set_binding(
-                    &format!("recent_{i}_path"),
-                    Value::String(item.path_label.clone()),
-                )?;
-                if i == 1 {
-                    self.ui
-                        .set_binding("recent_1_path", Value::String(item.path_label.clone()))?;
-                    self.ui
-                        .set_binding("recent_1_layers", Value::String(layers(item.layer_count)))?;
-                    self.ui.set_binding(
-                        "recent_1_day",
-                        Value::String(
-                            item.date
-                                .split_whitespace()
-                                .next()
-                                .unwrap_or_default()
-                                .to_owned(),
-                        ),
-                    )?;
-                }
-                self.ui.set_binding(
-                    &format!("recent_{i}_date"),
-                    Value::String(item.date.clone()),
-                )?;
-                self.ui.set_binding(
-                    &format!("recent_{i}_len"),
-                    Value::String(item.duration.clone()),
-                )?;
+        if let Some(item) = self.recent_projects.first() {
+            self.ui
+                .set_binding("has_recent_1", Value::Bool(true))?;
+            self.ui
+                .set_binding("recent_1_name", Value::String(item.name.clone()))?;
+            self.ui
+                .set_binding("recent_1_layers", Value::String(layers(item.layer_count)))?;
+            self.ui
+                .set_binding("recent_1_date", Value::String(item.date.clone()))?;
+            self.ui
+                .set_binding("recent_1_res", Value::String(item.resolution.clone()))?;
+        } else {
+            self.ui
+                .set_binding("has_recent_1", Value::Bool(false))?;
+            for key in [
+                "recent_1_name",
+                "recent_1_layers",
+                "recent_1_date",
+                "recent_1_res",
+            ] {
                 self.ui
-                    .set_binding(&format!("recent_{i}_fps"), Value::String(item.fps.clone()))?;
-                self.ui.set_binding(
-                    &format!("recent_{i}_res"),
-                    Value::String(item.resolution.clone()),
-                )?;
-                self.ui
-                    .set_binding(&format!("recent_{i}_info"), Value::String(info(item)))?;
-            } else {
-                self.ui
-                    .set_binding(&format!("recent_{i}_name"), Value::String(String::new()))?;
-                self.ui
-                    .set_binding(&format!("recent_{i}_path"), Value::String(String::new()))?;
-                self.ui
-                    .set_binding(&format!("recent_{i}_date"), Value::String(String::new()))?;
-                self.ui
-                    .set_binding(&format!("recent_{i}_len"), Value::String(String::new()))?;
-                self.ui
-                    .set_binding(&format!("recent_{i}_fps"), Value::String(String::new()))?;
-                self.ui
-                    .set_binding(&format!("recent_{i}_res"), Value::String(String::new()))?;
-                self.ui
-                    .set_binding(&format!("recent_{i}_info"), Value::String(String::new()))?;
+                    .set_binding(key, Value::String(String::new()))?;
             }
         }
         Ok(())

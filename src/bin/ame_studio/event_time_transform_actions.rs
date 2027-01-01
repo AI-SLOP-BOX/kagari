@@ -41,7 +41,8 @@ impl KagariStudio {
                 let min = (-width).min(self.position_x - width);
                 let max = (width * 2.0).max(self.position_x + width);
                 self.position_x = value.clamp(min, max);
-                self.apply_selected_transform_controls();
+                self.mark_transform_field_scrub();
+                self.apply_selected_transform_controls_for(Some("position_2d"));
                 true
             }
             ("position_y_changed", Some(ActionValue::Number(value))) if value.is_finite() => {
@@ -49,7 +50,8 @@ impl KagariStudio {
                 let min = (-height).min(self.position_y - height);
                 let max = (height * 2.0).max(self.position_y + height);
                 self.position_y = value.clamp(min, max);
-                self.apply_selected_transform_controls();
+                self.mark_transform_field_scrub();
+                self.apply_selected_transform_controls_for(Some("position_2d"));
                 true
             }
             ("anchor_x_changed", Some(ActionValue::Number(value))) if value.is_finite() => {
@@ -57,7 +59,8 @@ impl KagariStudio {
                 let min = (-width).min(self.anchor_x - width);
                 let max = (width * 2.0).max(self.anchor_x + width);
                 self.anchor_x = value.clamp(min, max);
-                self.apply_selected_transform_controls();
+                self.mark_transform_field_scrub();
+                self.apply_selected_transform_controls_for(Some("anchor_point"));
                 true
             }
             ("anchor_y_changed", Some(ActionValue::Number(value))) if value.is_finite() => {
@@ -65,27 +68,32 @@ impl KagariStudio {
                 let min = (-height).min(self.anchor_y - height);
                 let max = (height * 2.0).max(self.anchor_y + height);
                 self.anchor_y = value.clamp(min, max);
-                self.apply_selected_transform_controls();
+                self.mark_transform_field_scrub();
+                self.apply_selected_transform_controls_for(Some("anchor_point"));
                 true
             }
             ("scale_x_changed", Some(ActionValue::Number(value))) if value.is_finite() => {
                 self.scale_x = value.clamp(0.1, 1000.0);
-                self.apply_selected_transform_controls();
+                self.mark_transform_field_scrub();
+                self.apply_selected_transform_controls_for(Some("scale_2d"));
                 true
             }
             ("scale_y_changed", Some(ActionValue::Number(value))) if value.is_finite() => {
                 self.scale_y = value.clamp(0.1, 1000.0);
-                self.apply_selected_transform_controls();
+                self.mark_transform_field_scrub();
+                self.apply_selected_transform_controls_for(Some("scale_2d"));
                 true
             }
             ("rotation_changed", Some(ActionValue::Number(value))) if value.is_finite() => {
                 self.rotation_degrees = value.clamp(-36_000.0, 36_000.0);
-                self.apply_selected_transform_controls();
+                self.mark_transform_field_scrub();
+                self.apply_selected_transform_controls_for(Some("rotation_2d"));
                 true
             }
             ("opacity_changed", Some(ActionValue::Number(value))) if value.is_finite() => {
                 self.opacity = value.clamp(0.0, 100.0);
-                self.apply_selected_transform_controls();
+                self.mark_transform_field_scrub();
+                self.apply_selected_transform_controls_for(Some("opacity"));
                 true
             }
             ("position_3d_x_changed", Some(ActionValue::Number(value))) => {

@@ -76,22 +76,14 @@ component MotionTrackerProperties() {
       Caption("{t.active_tracker}")
       ForEach(tracker_items, item, key: id, height: 150, row_height: 52, overscan: 4) {
         HStack(spacing: 4, align_items: center) {
-          If(item.selected) {
-            Button("{item.name}", action: select_motion_tracker, tone: primary, size: small)
-          } else {
-            Button("{item.name}", action: select_motion_tracker, tone: ghost, size: small)
-          }
+          Button("{item.name}", action: select_motion_tracker, tone: (item.selected) ? primary : ghost, size: small)
           Caption("{item.points_count} pts")
         }
       }
       Caption("{t.apply_to_target}")
       ForEach(tracker_target_layers, target, key: id, height: 180, row_height: 52, overscan: 4) {
         HStack(spacing: 4) {
-          If(target.selected) {
-            Button("{target.name}", action: select_motion_tracker_target, tone: primary, size: small)
-          } else {
-            Button("{target.name}", action: select_motion_tracker_target, tone: ghost, size: small)
-          }
+          Button("{target.name}", action: select_motion_tracker_target, tone: (target.selected) ? primary : ghost, size: small)
         }
       }
       HStack(spacing: 4) {
@@ -123,12 +115,12 @@ component LayerStylesProperties() {
               If(narrow) {
                 Grow(1) {
                   VStack(spacing: 2) {
-                    Slider(parameter.normalized, min: 0.0, max: 1.0, action: layer_style_parameter_slider_changed)
+                    Slider(parameter.normalized, min: 0.0, max: 1.0, action: layer_style_parameter_slider_changed).a11y_label("{parameter.label}")
                     MaxWidth(64) { TextField(parameter.value, "0", action: layer_style_parameter_changed) }
                   }
                 }
               } else {
-                Grow(1) { Slider(parameter.normalized, min: 0.0, max: 1.0, action: layer_style_parameter_slider_changed) }
+                Grow(1) { Slider(parameter.normalized, min: 0.0, max: 1.0, action: layer_style_parameter_slider_changed).a11y_label("{parameter.label}") }
                 MaxWidth(64) { TextField(parameter.value, "0", action: layer_style_parameter_changed) }
               }
             } else {

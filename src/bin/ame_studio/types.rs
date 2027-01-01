@@ -467,6 +467,10 @@ pub(super) struct GraphKeyDrag {
     pub(super) effect_id: Option<String>,
     pub(super) effect_parameter_id: Option<String>,
     pub(super) snap_points: Vec<u32>,
+    /// Original (frame, value) of every key dragged together in this channel.
+    pub(super) selected_keys: Vec<(u32, f32)>,
+    pub(super) anchor_frame: u32,
+    pub(super) anchor_value: f32,
 }
 
 #[derive(Clone)]
@@ -539,6 +543,22 @@ pub(super) struct TimelineClipDrag {
     pub(super) keyframe_current: Option<u32>,
     pub(super) companions: Vec<(String, u32, u32)>,
     pub(super) mode: TimelineClipDragMode,
+}
+
+#[derive(Clone)]
+pub(super) struct TimelineLayerReorderDrag {
+    pub(super) layer_id: String,
+    pub(super) start_y: f64,
+    pub(super) current_y: f64,
+    pub(super) target_index: usize,
+}
+
+#[derive(Clone)]
+pub(super) struct TimelineMarkerDrag {
+    pub(super) layer_id: Option<String>,
+    pub(super) marker_index: usize,
+    pub(super) original_frame: u32,
+    pub(super) current_frame: u32,
 }
 
 pub(super) struct VideoImportJob {
@@ -652,8 +672,8 @@ pub(super) const WORKSPACE_LEFT_DEFAULTS: [f64; 16] = [
 pub(super) const WORKSPACE_CENTER_DEFAULTS: [f64; 16] = [
     0.70, 0.62, 0.72, 0.70, 0.70, 0.70, 0.62, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70, 0.70,
 ];
-pub(super) const WORKSPACE_VERTICAL_DEFAULT: f64 = 0.54;
-pub(super) const DEFAULT_DOCK_WORKSPACE_LAYOUT: &str = r#"{"root":{"type":"split","id":"root","axis":"horizontal","ratio":0.22,"first":{"type":"tabs","id":"left_dock","panels":["project","assets","scene"],"active":"project"},"second":{"type":"split","id":"main_split","axis":"horizontal","ratio":0.72,"first":{"type":"split","id":"center_split","axis":"vertical","ratio":0.56,"first":{"type":"tabs","id":"viewer_dock","panels":["viewer"],"active":"viewer"},"second":{"type":"tabs","id":"timeline_dock","panels":["timeline","graph"],"active":"timeline"}},"second":{"type":"tabs","id":"right_dock","panels":["properties","effects","color"],"active":"properties"}}}}"#;
+pub(super) const WORKSPACE_VERTICAL_DEFAULT: f64 = 0.46;
+pub(super) const DEFAULT_DOCK_WORKSPACE_LAYOUT: &str = r#"{"root":{"type":"split","id":"root","axis":"horizontal","ratio":0.28,"first":{"type":"tabs","id":"left_dock","panels":["project","assets","scene"],"active":"project"},"second":{"type":"split","id":"main_split","axis":"horizontal","ratio":0.72,"first":{"type":"split","id":"center_split","axis":"vertical","ratio":0.56,"first":{"type":"tabs","id":"viewer_dock","panels":["viewer"],"active":"viewer"},"second":{"type":"tabs","id":"timeline_dock","panels":["timeline","graph"],"active":"timeline"}},"second":{"type":"tabs","id":"right_dock","panels":["properties","effects","color"],"active":"properties"}}}}"#;
 
 impl Workspace {
     pub(super) fn index(self) -> usize {

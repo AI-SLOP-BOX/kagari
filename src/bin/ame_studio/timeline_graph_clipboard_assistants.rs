@@ -9,6 +9,54 @@ impl KagariStudio {
                     if let Some(layer) = comp.layers.iter().find(|l| l.id == layer_id) {
                         let camera = camera_for_layer(comp, layer);
                         let light = light_for_layer(comp, layer);
+                        let keys = graph_channel_keys(
+                            layer,
+                            camera,
+                            light,
+                            self.selected_mask_id.as_deref(),
+                            self.selected_effect_id.as_deref(),
+                            self.graph_effect_parameter_id.as_deref(),
+                            self.graph_channel,
+                        );
+                        let selected: Vec<u32> = keys
+                            .iter()
+                            .map(|(f, _)| *f)
+                            .filter(|f| {
+                                self.selected_keyframe_frames
+                                    .contains(&(layer_id.to_owned(), *f))
+                            })
+                            .collect();
+                        if selected.len() >= 2 {
+                            let base_frame = selected[0];
+                            let mut entries = Vec::new();
+                            for frame in selected {
+                                if let Some(copied) = copy_graph_keyframe_at(
+                                    layer,
+                                    camera,
+                                    light,
+                                    self.selected_mask_id.as_deref(),
+                                    self.selected_effect_id.as_deref(),
+                                    self.graph_effect_parameter_id.as_deref(),
+                                    self.graph_channel,
+                                    frame,
+                                ) {
+                                    entries.push((frame - base_frame, copied));
+                                }
+                            }
+                            if !entries.is_empty() {
+                                self.copied_graph_keyframe = None;
+                                self.copied_graph_keys = Some(CopiedGraphKeySet { entries });
+                                let count = self
+                                    .copied_graph_keys
+                                    .as_ref()
+                                    .map_or(0, |set| set.entries.len());
+                                self.asset_status = crate::ame_studio_rust_i18n::trf(
+                                    "{} 個のグラフキーをコピーしました",
+                                    &[&count.to_string()],
+                                );
+                                return true;
+                            }
+                        }
                         if let Some(copied) = copy_graph_keyframe_at(
                             layer,
                             camera,
@@ -19,6 +67,9 @@ impl KagariStudio {
                             self.graph_channel,
                             self.current_frame,
                         ) {
+                            self.copied_graph_keys = Some(CopiedGraphKeySet {
+                                entries: vec![(0, copied.clone())],
+                            });
                             self.copied_graph_keyframe = Some(copied);
                         }
                     }
@@ -26,25 +77,74 @@ impl KagariStudio {
                 true
             }
             "graph_paste_keyframe" => {
-                if let (Some(layer_id), Some(copied)) = (
-                    self.selected_layer_id.as_deref(),
-                    self.copied_graph_keyframe.clone(),
-                ) {
-                    if let Some((layer, camera, light)) =
-                        graph_targets_mut(self.project_model.active_composition_mut(), layer_id)
-                    {
-                        if paste_graph_keyframe_at(
-                            layer,
-                            camera,
-                            light,
-                            self.selected_mask_id.as_deref(),
-                            self.selected_effect_id.as_deref(),
-                            self.graph_effect_parameter_id.as_deref(),
-                            self.graph_channel,
-                            self.current_frame,
-                            &copied,
-                        ) {
-                            self.mark_project_changed();
+                if let Some(layer_id) = self.selected_layer_id.clone() {
+                    let duration = self
+                        .project_model
+                        .active_composition()
+                        .duration_frames
+                        .max(1);
+                    let multi = self
+                        .copied_graph_keys
+                        .as_ref()
+                        .filter(|set| set.entries.len() >= 2)
+                        .cloned();
+                    if let Some(set) = multi {
+                        if let Some((layer, mut camera, mut light)) =
+                            graph_targets_mut(self.project_model.active_composition_mut(), &layer_id)
+                        {
+                            let mut pasted = Vec::new();
+                            for (offset, copied) in &set.entries {
+                                let frame = self
+                                    .current_frame
+                                    .saturating_add(*offset)
+                                    .min(duration.saturating_sub(1));
+                                if paste_graph_keyframe_at(
+                                    layer,
+                                    camera.as_deref_mut(),
+                                    light.as_deref_mut(),
+                                    self.selected_mask_id.as_deref(),
+                                    self.selected_effect_id.as_deref(),
+                                    self.graph_effect_parameter_id.as_deref(),
+                                    self.graph_channel,
+                                    frame,
+                                    copied,
+                                ) {
+                                    pasted.push(frame);
+                                }
+                            }
+                            if !pasted.is_empty() {
+                                self.selected_keyframe_frames.retain(|(id, _)| id != &layer_id);
+                                for frame in pasted {
+                                    self.selected_keyframe_frames.insert((layer_id.clone(), frame));
+                                }
+                                self.mark_project_changed();
+                                self.name_last_history_action("グラフキーを貼り付け");
+                                let count = self.selected_keyframe_frames.len().to_string();
+                                self.coach_action(
+                                    "{} 個のグラフキーを貼り付けました",
+                                    &[&count],
+                                );
+                            }
+                        }
+                        return true;
+                    }
+                    if let Some(copied) = self.copied_graph_keyframe.clone() {
+                        if let Some((layer, camera, light)) =
+                            graph_targets_mut(self.project_model.active_composition_mut(), &layer_id)
+                        {
+                            if paste_graph_keyframe_at(
+                                layer,
+                                camera,
+                                light,
+                                self.selected_mask_id.as_deref(),
+                                self.selected_effect_id.as_deref(),
+                                self.graph_effect_parameter_id.as_deref(),
+                                self.graph_channel,
+                                self.current_frame,
+                                &copied,
+                            ) {
+                                self.mark_project_changed();
+                            }
                         }
                     }
                 }

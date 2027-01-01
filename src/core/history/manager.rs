@@ -196,6 +196,22 @@ impl ProjectHistory {
         }
     }
 
+    /// Replace a generic placeholder label on the current history entry with a
+    /// descriptive action name so Undo / Redo menus can name the edit. Never
+    /// overwrites a name already supplied by a drag interaction.
+    pub fn rename_current_action(&mut self, action_name: &str) {
+        let current = &mut self.stack[self.current_idx].action_name;
+        if current == "編集" || current == "Edit Project" {
+            *current = action_name.to_owned();
+        }
+    }
+
+    /// Replace the current history entry's label unconditionally. Use when a
+    /// composite operation renames a commit already named by a helper step.
+    pub fn set_current_action_name(&mut self, action_name: &str) {
+        self.stack[self.current_idx].action_name = action_name.to_owned();
+    }
+
     /// Retrieve the live current project state.
     pub fn current(&self) -> &Project {
         &self.current_project

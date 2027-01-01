@@ -25,6 +25,7 @@ impl KagariStudio {
                 Ok(Some(false))
             }
             ("time_remap_value_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("time_remap_value_changed", "タイムリマップを変更");
                 self.set_selected_time_remap_keyframe(&value);
                 Ok(Some(false))
             }
@@ -459,6 +460,7 @@ impl KagariStudio {
                 Ok(Some(false))
             }
             ("graph_cycle_interpolation", _) => {
+                let fps = self.project_fps.max(1);
                 if let Some(layer_id) = self.selected_layer_id.as_deref() {
                     if let Some((layer, camera, light)) =
                         graph_targets_mut(self.project_model.active_composition_mut(), layer_id)
@@ -472,6 +474,7 @@ impl KagariStudio {
                             self.graph_effect_parameter_id.as_deref(),
                             self.graph_channel,
                             self.current_frame,
+                            fps,
                         ) {
                             self.mark_project_changed();
                         }
@@ -499,7 +502,13 @@ impl KagariStudio {
                     "graph_set_hold" => "hold",
                     _ => "easy_ease",
                 };
-                if let Some(layer_id) = self.selected_layer_id.as_deref() {
+                if !self.selected_keyframe_frames.is_empty() {
+                    // Match After Effects: when keys are selected, preset
+                    // actions (including the graph editor's "Easy Ease (F9)"
+                    // button) apply to every selected key, not only to the
+                    // currently displayed channel/frame.
+                    self.apply_selected_keyframe_preset(preset);
+                } else if let Some(layer_id) = self.selected_layer_id.as_deref() {
                     if let Some((layer, camera, light)) =
                         graph_targets_mut(self.project_model.active_composition_mut(), layer_id)
                     {
@@ -513,12 +522,13 @@ impl KagariStudio {
                             self.graph_channel,
                             self.current_frame,
                             preset,
+                            self.project_fps.max(1),
                         ) {
                             self.mark_project_changed();
                         }
                     }
-                    self.timeline_view = TimelineView::Graph;
-                };
+                }
+                self.timeline_view = TimelineView::Graph;
                 Ok(Some(false))
             }
             ("graph_smoother_tolerance_changed", Some(ActionValue::Number(value))) => {

@@ -183,11 +183,20 @@ fn open_recent_loads_project_file_and_updates_editor_state() {
         app.sync_recent_projects_bindings().unwrap();
         for (key, expected) in [
             ("project_count_label", projects),
-            ("recent_1_info", info),
             ("recent_1_layers", layers),
         ] {
             assert_eq!(app.ui.state(key), Some(&Value::String(expected.to_owned())));
         }
+        // `recent_1_info` is no longer a binding (home composes res + layers);
+        // the localized summary now lives on recent_project_items[0].info.
+        let info_value = match app.ui.binding("recent_project_items") {
+            Some(Value::List(items)) => match items.first() {
+                Some(Value::Record(fields)) => fields.get("info").cloned(),
+                _ => None,
+            },
+            _ => None,
+        };
+        assert_eq!(info_value, Some(Value::String(info.to_owned())));
     }
 
     // Invoke open_recent_1

@@ -1,5 +1,5 @@
 use super::*;
-use kagari_vfx::core::keyframe::InterpolationType;
+use kagari_vfx::core::keyframe::{AutoBezierValue, InterpolationType};
 use kagari_vfx::core::property::Animatable;
 
 impl KagariStudio {
@@ -16,8 +16,19 @@ impl KagariStudio {
         else {
             return false;
         };
-        layer.effects_enabled = !layer.effects_enabled;
+        let enabled = layer.effects_enabled;
+        let name = layer.name.clone();
+        layer.effects_enabled = !enabled;
         self.mark_project_changed();
+        self.name_last_history_action("FX スイッチ");
+        self.coach_text(&crate::ame_studio_rust_i18n::trf(
+            if enabled {
+                "エフェクトを無効化しました: {}"
+            } else {
+                "エフェクトを有効化しました: {}"
+            },
+            &[&name],
+        ));
         self.sync_selected_layer_controls();
         true
     }
@@ -60,21 +71,18 @@ impl KagariStudio {
         true
     }
 
-    /// Convert all keyframes on the active graph channel to Hold, Linear, or Easy Ease Bezier.
+    /// Convert all keyframes on the active graph channel to Hold, Linear, or Auto Bezier.
     pub(crate) fn set_selected_channel_interpolation(&mut self, mode: &str) -> bool {
         let Some(layer_id) = self.selected_layer_id.as_deref() else {
             return false;
         };
         let interp = match mode {
-            "hold" => InterpolationType::Hold,
-            "linear" => InterpolationType::Linear,
-            "bezier" => InterpolationType::Bezier {
-                outgoing: Default::default(),
-                incoming: Default::default(),
-                custom_bezier: Some([0.22, 1.0, 0.36, 1.0]),
-            },
+            "hold" => Some(InterpolationType::Hold),
+            "linear" => Some(InterpolationType::Linear),
+            "bezier" => None,
             _ => return false,
         };
+        let fps = self.project_fps.max(1);
         let channel = self.graph_channel;
         let comp = self.project_model.active_composition_mut();
         let Some(layer) = comp
@@ -84,30 +92,35 @@ impl KagariStudio {
         else {
             return false;
         };
+        macro_rules! apply_mode {
+            ($track:expr) => {
+                match &interp {
+                    Some(interp) => apply_interp($track, interp),
+                    None => apply_auto_bezier($track, fps),
+                }
+            };
+        }
         let changed = match channel {
             GraphChannel::PositionX | GraphChannel::PositionY => {
-                apply_interp(&mut layer.transform.position, &interp)
+                apply_mode!(&mut layer.transform.position)
             }
             GraphChannel::AnchorX | GraphChannel::AnchorY => {
-                apply_interp(&mut layer.transform.anchor_point, &interp)
+                apply_mode!(&mut layer.transform.anchor_point)
             }
             GraphChannel::ScaleX | GraphChannel::ScaleY => {
-                apply_interp(&mut layer.transform.scale, &interp)
+                apply_mode!(&mut layer.transform.scale)
             }
-            GraphChannel::Rotation => apply_interp(&mut layer.transform.rotation, &interp),
-            GraphChannel::Opacity => apply_interp(&mut layer.transform.opacity, &interp),
-            GraphChannel::TimeRemap => layer
-                .time_remap
-                .as_mut()
-                .is_some_and(|t| apply_interp(t, &interp)),
+            GraphChannel::Rotation => apply_mode!(&mut layer.transform.rotation),
+            GraphChannel::Opacity => apply_mode!(&mut layer.transform.opacity),
+            GraphChannel::TimeRemap => layer.time_remap.as_mut().is_some_and(|t| apply_mode!(t)),
             GraphChannel::Position3DX | GraphChannel::Position3DY | GraphChannel::Position3DZ => {
-                apply_interp(&mut layer.transform_3d.position, &interp)
+                apply_mode!(&mut layer.transform_3d.position)
             }
             GraphChannel::Rotation3DX | GraphChannel::Rotation3DY | GraphChannel::Rotation3DZ => {
-                apply_interp(&mut layer.transform_3d.rotation, &interp)
+                apply_mode!(&mut layer.transform_3d.rotation)
             }
             GraphChannel::Scale3DX | GraphChannel::Scale3DY | GraphChannel::Scale3DZ => {
-                apply_interp(&mut layer.transform_3d.scale, &interp)
+                apply_mode!(&mut layer.transform_3d.scale)
             }
             _ => false,
         };
@@ -151,7 +164,7 @@ impl KagariStudio {
             return 0;
         }
         let count = animated.len();
-        self.selected_layer_id = animated.first().cloned();
+        self.select_layer_for_editing(animated.first().cloned());
         self.align_selected_layer_ids = animated.into_iter().collect();
         self.sync_selected_layer_controls();
         count
@@ -171,7 +184,7 @@ impl KagariStudio {
             return 0;
         }
         let count = roots.len();
-        self.selected_layer_id = roots.first().cloned();
+        self.select_layer_for_editing(roots.first().cloned());
         self.align_selected_layer_ids = roots.into_iter().collect();
         self.sync_selected_layer_controls();
         count
@@ -292,7 +305,7 @@ impl KagariStudio {
         let Some(pid) = parent_id else {
             return false;
         };
-        self.selected_layer_id = Some(pid.clone());
+        self.select_layer_for_editing(Some(pid.clone()));
         self.align_selected_layer_ids = [pid].into_iter().collect();
         self.sync_selected_layer_controls();
         true
@@ -529,6 +542,21 @@ fn layer_has_animation(layer: &kagari_vfx::core::timeline::Layer) -> bool {
         || is_anim3(&layer.transform_3d.rotation)
         || is_anim3(&layer.transform_3d.scale)
         || layer.time_remap.as_ref().is_some_and(is_anim)
+}
+
+fn apply_auto_bezier<T: Clone + AutoBezierValue>(prop: &mut Animatable<T>, fps: u32) -> bool {
+    let Animatable::Animated(kfs) = prop else {
+        return false;
+    };
+    if kfs.is_empty() {
+        return false;
+    }
+    let frames: Vec<u32> = kfs.iter().map(|key| key.frame).collect();
+    let mut changed = false;
+    for frame in frames {
+        changed |= kagari_vfx::core::keyframe::set_keyframe_auto_bezier(kfs, frame, fps);
+    }
+    changed
 }
 
 fn apply_interp<T>(prop: &mut Animatable<T>, interp: &InterpolationType) -> bool {

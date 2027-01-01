@@ -90,7 +90,9 @@ impl KagariStudio {
             changed = true;
         }
         if changed {
-            self.mark_project_changed();
+            // Derived composition items are repaired during binding sync.
+            // Committing history here would truncate the redo stack after Undo.
+            self.mark_project_changed_without_history();
         }
     }
 
@@ -283,7 +285,7 @@ impl KagariStudio {
         self.playback_volume = 100.0;
         self.playback_cache = true;
         self.scrub_audio = false;
-        self.show_audio_peaks = false;
+        self.show_audio_peaks = true;
         self.project_dir = default_project_dir();
         self.preview_cache_dir = default_preview_cache_dir();
         self.temp_dir = default_temp_dir();
@@ -432,6 +434,7 @@ impl KagariStudio {
                 serde_json::Value::String(self.media_color_space.clone()),
             ),
             ("grid_visible", serde_json::Value::Bool(self.grid_visible)),
+            ("motion_path_visible", serde_json::Value::Bool(self.motion_path_visible)),
             ("grid_spacing", serde_json::json!(self.grid_spacing)),
             (
                 "safe_area_visible",

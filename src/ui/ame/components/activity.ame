@@ -6,7 +6,7 @@ component ActivityPanel() {
           If(home_scroll_tier == "short") { ScrollView(480) { ActivityScrollContent() } } else {
             If(home_scroll_tier == "medium") { ScrollView(640) { ActivityScrollContent() } } else {
               If(home_scroll_tier == "tall") { ScrollView(760) { ActivityScrollContent() } } else {
-                ScrollView(920) { ActivityScrollContent() }
+                ScrollView(760) { ActivityScrollContent() }
               }
             }
           }
@@ -62,7 +62,7 @@ component ActivityScrollContent() {
                       Surface(padding: 8, spacing: 0, radius: 6, border: true, background: "#1b222d") { Caption("{t.doc_open_arrow}") }
                     }
                   }
-                }.a11y_label("{project.name}, {t.open_enter}").tooltip("{t.open_enter}")
+                }.a11y_label("{project.name}, {t.open_enter}")
               }
               If(!has_recents) {
                 Card(padding: 18, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {

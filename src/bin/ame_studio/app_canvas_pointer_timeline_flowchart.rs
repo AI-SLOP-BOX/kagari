@@ -16,10 +16,15 @@ impl KagariStudio {
         if self.timeline_width <= 0.0 {
             return false;
         }
+        if let Some(consumed) = self.handle_timeline_scrollbar_pointer(&event) {
+            return consumed;
+        }
         match event.phase {
             CanvasPointerPhase::Down => {
                 self.stop_playback();
                 self.timeline_clip_drag = None;
+                self.timeline_layer_reorder = None;
+                self.timeline_marker_drag = None;
                 self.timeline_work_area_drag = None;
                 self.timeline_snap_frame = None;
                 self.timeline_prop_drag = None;
@@ -34,13 +39,12 @@ impl KagariStudio {
                     ));
                     return true;
                 }
+                if event.y <= 12.0 && self.begin_timeline_marker_drag(event.x) {
+                    return true;
+                }
                 if event.y <= 12.0 {
                     if let Some((start_frame, end_frame)) = self.playback_range {
-                        let duration = self
-                            .project_model
-                            .active_composition()
-                            .duration_frames
-                            .max(1);
+                        let duration = self.project_model.active_composition().duration_frames.max(1);
                         let (timeline_start, visible_frames) = self.timeline_window(duration);
                         let start_x = self.timeline_width
                             * (f64::from(start_frame) - timeline_start)
@@ -51,6 +55,10 @@ impl KagariStudio {
                         let start_distance = (event.x - start_x).abs();
                         let end_distance = (event.x - end_x).abs();
                         if start_distance.min(end_distance) <= 10.0 {
+                            self.gesture_start_range = Some(match self.playback_range {
+                                Some((s, e)) => (true, s, e),
+                                None => (false, 0, 0),
+                            });
                             self.timeline_work_area_drag =
                                 Some(if start_distance <= end_distance {
                                     TimelineWorkAreaDragMode::Start
@@ -58,19 +66,33 @@ impl KagariStudio {
                                     TimelineWorkAreaDragMode::End
                                 });
                             self.timeline_scrubbing = false;
+                            let _ = self.ui.set_binding(
+                                "timeline_work_area_dragging",
+                                Value::Bool(true),
+                            );
                             return true;
                         }
                     }
+                }
+                if event.y <= 12.0 && event.click_count >= 2 {
+                    let duration = self.project_model.active_composition().duration_frames.max(1);
+                    let (timeline_start, visible_frames) = self.timeline_window(duration);
+                    let fraction = (event.x / self.timeline_width).clamp(0.0, 1.0);
+                    let frame = ((timeline_start + fraction * visible_frames).round() as u32)
+                        .min(duration.saturating_sub(1));
+                    self.current_frame = frame;
+                    self.current_time = format_timecode(frame, self.project_fps);
+                    self.timeline_scrubbing = false;
+                    self.handle_timeline_marker_action("add_timeline_marker", None, None);
+                    self.sync_selected_layer_controls();
+                    self.sync_bindings_logged();
+                    return true;
                 }
                 // Select from the same row geometry used by the timeline display rows.
                 let content_y = event.y - 22.0 + self.timeline_vertical_scroll;
                 let layers_snapshot = self.timeline_layers();
                 if self.timeline_nle_mode && content_y >= 0.0 {
-                    let duration = self
-                        .project_model
-                        .active_composition()
-                        .duration_frames
-                        .max(1);
+                    let duration = self.project_model.active_composition().duration_frames.max(1);
                     let (timeline_start, visible_frames) = self.timeline_window(duration);
                     let frame_at_x =
                         timeline_start + (event.x / self.timeline_width.max(1.0)) * visible_frames;
@@ -79,7 +101,7 @@ impl KagariStudio {
                         hit_test_nle_track_clip(&layers_snapshot, &lanes, content_y, frame_at_x)
                     {
                         if let Some(layer) = layers_snapshot.get(layer_idx) {
-                            self.selected_layer_id = Some(layer.id.clone());
+                            self.select_layer_for_editing(Some(layer.id.clone()));
                             if !layer.locked {
                                 let clip_start = self.timeline_width
                                     * (f64::from(layer.in_frame) - timeline_start)
@@ -138,13 +160,39 @@ impl KagariStudio {
                     ..
                 }) = matched_row
                 {
-                    let duration = self
-                        .project_model
-                        .active_composition()
-                        .duration_frames
-                        .max(1);
+                    let duration = self.project_model.active_composition().duration_frames.max(1);
                     let (timeline_start, visible_frames) = self.timeline_window(duration);
-                    self.selected_layer_id = Some(layer_id.clone());
+                    if event.modifiers.shift {
+                        self.selected_layer_id = Some(layer_id.clone());
+                    } else {
+                        self.select_layer_for_editing(Some(layer_id.clone()));
+                    }
+                    if event.button == Some(ame_ui::event::PointerButton::Secondary) {
+                        if let Some(kf) = keyframes.iter().copied().find(|kf| {
+                            let kx = self.timeline_width * (f64::from(*kf) - timeline_start)
+                                / visible_frames;
+                            (event.x - kx).abs() <= 9.0
+                        }) {
+                            let locked = layers_snapshot
+                                .iter()
+                                .find(|l| l.id == layer_id)
+                                .is_some_and(|l| l.locked);
+                            if !locked
+                                && crate::ame_studio_timeline_key_hover::cycle_timeline_prop_interpolation(
+                                    self.project_model.active_composition_mut(),
+                                    &layer_id,
+                                    prop,
+                                    kf,
+                                    self.project_fps.max(1),
+                                )
+                            {
+                                self.mark_project_changed();
+                                self.sync_selected_layer_controls();
+                                self.sync_bindings_logged();
+                            }
+                        }
+                        return true;
+                    }
                     if let Some(kf) = keyframes.into_iter().find(|kf| {
                         let kx = self.timeline_width * (f64::from(*kf) - timeline_start)
                             / visible_frames;
@@ -160,6 +208,7 @@ impl KagariStudio {
                             self.selected_keyframe_frames.insert(key);
                         }
                         self.timeline_scrubbing = false;
+                        self.gesture_start_frame = Some(self.current_frame);
                         self.current_frame = kf.min(duration.saturating_sub(1));
                         self.current_time = format_timecode(self.current_frame, self.project_fps);
                         self.timeline_prop_drag = Some((layer_id, prop, kf));
@@ -207,19 +256,15 @@ impl KagariStudio {
                     if let Some((layer_id, in_frame, out_frame, locked, keyframes, marker_frames)) =
                         layer_data
                     {
-                        if event.modifiers.shift {
-                            if let Some(prev) = self.selected_layer_id.clone() {
-                                if prev != layer_id {
-                                    self.align_selected_layer_ids.insert(prev);
-                                }
-                            }
-                            if !self.align_selected_layer_ids.remove(&layer_id) {
-                                self.align_selected_layer_ids.insert(layer_id.clone());
-                            }
-                        } else if !self.align_selected_layer_ids.contains(&layer_id) {
-                            self.align_selected_layer_ids.clear();
+                        if event.modifiers.alt && !locked {
+                            self.begin_timeline_layer_reorder(&layer_id, event.y);
+                            return true;
                         }
-                        self.selected_layer_id = Some(layer_id.clone());
+                        self.select_timeline_layer_row(
+                            &layer_id,
+                            event.modifiers.shift,
+                            event.modifiers.is_primary(),
+                        );
                         if event.x <= 16.0 {
                             self.toggle_timeline_layer_expanded(&layer_id);
                             self.timeline_scrubbing = false;
@@ -228,29 +273,32 @@ impl KagariStudio {
                             return true;
                         }
                         if event.click_count >= 2 && !event.modifiers.shift {
-                            let is_precomp = self
+                            let kind = self
                                 .project_model
                                 .active_composition()
                                 .layers
                                 .iter()
-                                .any(|l| {
-                                    l.id == layer_id
-                                        && matches!(
+                                .find(|l| l.id == layer_id)
+                                .map(|l| {
+                                    (
+                                        matches!(
                                             l.layer_type,
                                             kagari_vfx::core::timeline::LayerType::PreComp { .. }
-                                        )
+                                        ),
+                                        l.locked,
+                                    )
                                 });
-                            if is_precomp {
+                            if let Some((true, _)) = kind {
                                 self.open_selected_precomp();
+                                return true;
+                            }
+                            if let Some((false, false)) = kind {
+                                self.open_layer_rename_modal(&layer_id);
                                 return true;
                             }
                         }
                         self.sync_selected_layer_controls();
-                        let duration = self
-                            .project_model
-                            .active_composition()
-                            .duration_frames
-                            .max(1);
+                        let duration = self.project_model.active_composition().duration_frames.max(1);
                         let (timeline_start, visible_frames) = self.timeline_window(duration);
                         let clip_start = self.timeline_width
                             * (f64::from(in_frame) - timeline_start)
@@ -271,6 +319,9 @@ impl KagariStudio {
                                 None
                             };
                         if let Some(marker_frame) = clicked_layer_marker {
+                            if self.begin_timeline_layer_marker_drag(&layer_id, event.x, marker_frame) {
+                                return true;
+                            }
                             self.timeline_scrubbing = false;
                             self.selected_layer_marker_frame = Some(marker_frame);
                             self.current_frame = marker_frame.min(duration.saturating_sub(1));
@@ -373,12 +424,11 @@ impl KagariStudio {
                     return true;
                 }
                 self.timeline_scrubbing = true;
+                self.gesture_start_frame = Some(self.current_frame);
+                let _ = self.ui.set_binding("scrub_active", Value::Bool(true));
+                self.scrub_last_move_at = None;
                 let prior_frame = self.current_frame;
-                let duration = self
-                    .project_model
-                    .active_composition()
-                    .duration_frames
-                    .max(1);
+                let duration = self.project_model.active_composition().duration_frames.max(1);
                 let (timeline_start, visible_frames) = self.timeline_window(duration);
                 let fraction = (event.x / self.timeline_width).clamp(0.0, 1.0);
                 self.current_frame = ((timeline_start + fraction * visible_frames).round() as u32)
@@ -397,6 +447,14 @@ impl KagariStudio {
                 self.sync_bindings_logged();
                 true
             }
+            CanvasPointerPhase::Moved if self.timeline_layer_reorder.is_some() => {
+                self.update_timeline_layer_reorder_drag(event.y);
+                true
+            }
+            CanvasPointerPhase::Moved if self.timeline_marker_drag.is_some() => {
+                self.update_timeline_marker_drag(event.x);
+                true
+            }
             CanvasPointerPhase::Moved if self.timeline_marquee.is_some() => {
                 if let Some((sx, sy, _, _)) = self.timeline_marquee {
                     self.timeline_marquee = Some((sx, sy, event.x, event.y));
@@ -406,11 +464,7 @@ impl KagariStudio {
             CanvasPointerPhase::Moved if self.timeline_pan_drag.is_some() => {
                 if let Some((start_frame, start_vscroll, start_x, start_y)) = self.timeline_pan_drag
                 {
-                    let duration = self
-                        .project_model
-                        .active_composition()
-                        .duration_frames
-                        .max(1);
+                    let duration = self.project_model.active_composition().duration_frames.max(1);
                     let total = f64::from(duration);
                     let (_, visible_frames) = self.timeline_window(duration);
                     let max_start = (total - visible_frames).max(0.0);
@@ -430,11 +484,7 @@ impl KagariStudio {
             }
             CanvasPointerPhase::Moved if self.timeline_prop_drag.is_some() => {
                 if let Some((layer_id, prop, from_frame)) = self.timeline_prop_drag.clone() {
-                    let duration = self
-                        .project_model
-                        .active_composition()
-                        .duration_frames
-                        .max(1);
+                    let duration = self.project_model.active_composition().duration_frames.max(1);
                     let (timeline_start, visible_frames) = self.timeline_window(duration);
                     let fraction = (event.x / self.timeline_width).clamp(0.0, 1.0);
                     let target_frame = ((timeline_start + fraction * visible_frames).round()
@@ -498,11 +548,7 @@ impl KagariStudio {
             CanvasPointerPhase::Moved if self.timeline_scrubbing => {
                 self.stop_playback();
                 let prior_frame = self.current_frame;
-                let duration = self
-                    .project_model
-                    .active_composition()
-                    .duration_frames
-                    .max(1);
+                let duration = self.project_model.active_composition().duration_frames.max(1);
                 let (timeline_start, visible_frames) = self.timeline_window(duration);
                 let fraction = (event.x / self.timeline_width).clamp(0.0, 1.0);
                 let raw_frame = ((timeline_start + fraction * visible_frames).round() as u32)
@@ -525,7 +571,11 @@ impl KagariStudio {
                     );
                 }
                 self.sync_selected_layer_controls();
-                self.sync_bindings_logged();
+                // Leaf binding writes rebuild the whole .ame view tree (~5ms),
+                // so a drag never writes them per move. The timecode fields
+                // stay live through the cached scrub canvas; the host tick
+                // catches the bindings up once the pointer rests.
+                self.scrub_last_move_at = Some(std::time::Instant::now());
                 true
             }
             CanvasPointerPhase::Moved => false,
@@ -534,23 +584,47 @@ impl KagariStudio {
                     self.apply_timeline_marquee_selection(mx0, my0, mx1, my1);
                 }
                 self.timeline_scrubbing = false;
+                self.scrub_last_move_at = None;
+                self.gesture_start_frame = None;
+                self.gesture_start_range = None;
+                self.sync_scrub_bindings();
+                let reorder_layer_id = self.timeline_layer_reorder.take().map(|d| d.layer_id);
+                let had_marker_drag = self.timeline_marker_drag.is_some();
+                let had_clip_drag = self.timeline_clip_drag.is_some();
+                let had_work_area_drag = self.timeline_work_area_drag.is_some();
+                let had_clip_snapshot = self.history_interaction_snapshot.is_some();
                 self.timeline_clip_drag = None;
                 self.timeline_work_area_drag = None;
                 self.timeline_snap_frame = None;
                 self.timeline_prop_drag = None;
                 self.timeline_pan_drag = None;
-                self.finish_history_interaction("タイムラインで編集");
+                self.finish_timeline_marker_drag();
+                self.finish_timeline_layer_reorder(reorder_layer_id.clone(), had_clip_snapshot);
+                let _ = self.ui.set_binding("timeline_work_area_dragging", Value::Bool(false));
+                if (had_clip_drag || had_work_area_drag || reorder_layer_id.is_some() || had_marker_drag) && !had_clip_snapshot { self.sync_bindings_logged(); }
                 true
             }
             CanvasPointerPhase::Cancelled => {
                 self.timeline_marquee = None;
                 self.timeline_scrubbing = false;
+                self.scrub_last_move_at = None;
+                self.gesture_start_frame = None;
+                self.gesture_start_range = None;
+                self.sync_scrub_bindings();
+                let reorder_layer_id = self.timeline_layer_reorder.take().map(|d| d.layer_id);
+                let had_marker_drag = self.timeline_marker_drag.is_some();
+                let had_clip_drag = self.timeline_clip_drag.is_some();
+                let had_work_area_drag = self.timeline_work_area_drag.is_some();
+                let had_clip_snapshot = self.history_interaction_snapshot.is_some();
                 self.timeline_clip_drag = None;
                 self.timeline_work_area_drag = None;
                 self.timeline_snap_frame = None;
                 self.timeline_prop_drag = None;
                 self.timeline_pan_drag = None;
-                self.finish_history_interaction("タイムラインで編集");
+                self.finish_timeline_marker_drag();
+                self.finish_timeline_layer_reorder(reorder_layer_id.clone(), had_clip_snapshot);
+                let _ = self.ui.set_binding("timeline_work_area_dragging", Value::Bool(false));
+                if (had_clip_drag || had_work_area_drag || reorder_layer_id.is_some() || had_marker_drag) && !had_clip_snapshot { self.sync_bindings_logged(); }
                 false
             }
             // Enter/Leave only update hover tracking above; they never start or end a drag.
@@ -570,6 +644,15 @@ impl KagariStudio {
         let origin_x = 24.0 + self.flowchart_pan[0];
         let origin_y = 20.0 + self.flowchart_pan[1];
         let positions = graph.positions_f64(origin_x, origin_y, col_spacing, row_spacing);
+        let hover = if matches!(
+            event.phase,
+            CanvasPointerPhase::Leave | CanvasPointerPhase::Cancelled
+        ) {
+            None
+        } else {
+            self.flowchart_hit_local(event.x, event.y)
+        };
+        self.flowchart_hover = hover;
 
         match event.phase {
             CanvasPointerPhase::Down => {
@@ -620,10 +703,7 @@ impl KagariStudio {
                         && event.y <= ny + node_h
                     {
                         if let Some(layer) = composition.layers.get(idx) {
-                            if self.selected_layer_id.as_deref() != Some(layer.id.as_str()) {
-                                self.selected_layer_marker_frame = None;
-                            }
-                            self.selected_layer_id = Some(layer.id.clone());
+                            self.select_layer_for_editing(Some(layer.id.clone()));
                             self.sync_selected_layer_controls();
                             self.sync_bindings_logged();
                             return true;

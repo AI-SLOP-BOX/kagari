@@ -340,6 +340,13 @@ impl KagariStudio {
                     self.clean_feed_enabled,
                 ),
                 check_item(
+                    "toggle_auto_keyframe",
+                    "Auto-Keyframe",
+                    None,
+                    in_editor,
+                    self.auto_keyframe_enabled,
+                ),
+                check_item(
                     "toggle_viewport_split_wipe",
                     "Split-Screen Wipe",
                     None,

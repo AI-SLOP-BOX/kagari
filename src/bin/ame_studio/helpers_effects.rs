@@ -551,7 +551,16 @@ pub(crate) fn set_animatable_at_frame<T: Clone>(
     frame: u32,
     value: T,
 ) -> bool {
-    if track.keyframes().is_some() {
+    set_animatable_at_frame_auto_key(track, frame, value, false)
+}
+
+pub(crate) fn set_animatable_at_frame_auto_key<T: Clone>(
+    track: &mut kagari_vfx::core::timeline::Animatable<T>,
+    frame: u32,
+    value: T,
+    auto_key: bool,
+) -> bool {
+    if auto_key || track.keyframes().is_some() {
         track.set_keyframe(kagari_vfx::core::keyframe::Keyframe::new(
             frame,
             value,

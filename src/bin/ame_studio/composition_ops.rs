@@ -335,12 +335,13 @@ impl KagariStudio {
         self.collapsed_scene_layers.clear();
         self.align_selected_layer_ids.clear();
         self.reset_active_composition_view_state();
-        self.selected_layer_id = self
-            .project_model
-            .active_composition()
-            .layers
-            .first()
-            .map(|layer| layer.id.clone());
+        self.select_layer_for_editing(
+            self.project_model
+                .active_composition()
+                .layers
+                .first()
+                .map(|layer| layer.id.clone()),
+        );
         self.selected_effect_id = None;
         self.preview_revision = self.preview_revision.wrapping_add(1);
         self.sync_selected_layer_controls();
@@ -357,6 +358,7 @@ impl KagariStudio {
         self.timeline_clip_drag = None;
         self.graph_key_drag = None;
         self.timeline_scrubbing = false;
+        let _ = self.ui.set_binding("scrub_active", Value::Bool(false));
         self.selected_marker_frame = None;
         self.selected_layer_marker_frame = None;
         self.is_playing = false;
@@ -424,7 +426,7 @@ impl KagariStudio {
         self.project_model.assets.push(composition_asset);
         self.project_model.active_composition_idx = self.project_model.compositions.len() - 1;
         self.reset_active_composition_view_state();
-        self.selected_layer_id = None;
+        self.select_layer_for_editing(None);
         self.selected_effect_id = None;
         self.preview_revision = self.preview_revision.wrapping_add(1);
         self.sync_selected_layer_controls();
@@ -488,12 +490,13 @@ impl KagariStudio {
         self.project_model.assets.push(composition_asset);
         self.project_model.active_composition_idx = root_index;
         self.reset_active_composition_view_state();
-        self.selected_layer_id = self
-            .project_model
-            .active_composition()
-            .layers
-            .first()
-            .map(|layer| layer.id.clone());
+        self.select_layer_for_editing(
+            self.project_model
+                .active_composition()
+                .layers
+                .first()
+                .map(|layer| layer.id.clone()),
+        );
         self.selected_effect_id = None;
         self.preview_revision = self.preview_revision.wrapping_add(1);
         self.sync_selected_layer_controls();
@@ -536,12 +539,13 @@ impl KagariStudio {
             crate::ame_studio_rust_i18n::tr("コンポジションを削除しました。")
         };
         self.reset_active_composition_view_state();
-        self.selected_layer_id = self
-            .project_model
-            .active_composition()
-            .layers
-            .first()
-            .map(|layer| layer.id.clone());
+        self.select_layer_for_editing(
+            self.project_model
+                .active_composition()
+                .layers
+                .first()
+                .map(|layer| layer.id.clone()),
+        );
         self.selected_effect_id = None;
         self.preview_revision = self.preview_revision.wrapping_add(1);
         self.sync_selected_layer_controls();
@@ -623,7 +627,7 @@ impl KagariStudio {
             .sub_compositions
             .append(&mut nested_compositions);
         composition.add_layer(layer);
-        self.selected_layer_id = Some(layer_id);
+        self.select_layer_for_editing(Some(layer_id));
         self.sync_selected_layer_controls();
         self.asset_status = crate::ame_studio_rust_i18n::trf(
             "コンポジションをプリコンポーズとして配置しました: {}",

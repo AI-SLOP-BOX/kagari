@@ -33,14 +33,15 @@ impl KagariStudio {
         self.history = kagari_vfx::core::history::ProjectHistory::new(self.project_model.clone());
         self.history.set_max_history_entries(self.undo_steps);
         self.history_interaction_snapshot = None;
+        self.history_interaction_cancel_state = None;
         self.reset_project_asset_browser();
         self.collapsed_scene_layers.clear();
         self.align_selected_layer_ids.clear();
         self.preview_revision = self.preview_revision.wrapping_add(1);
         self.project_file_path = None;
         self.project_is_dirty = true;
-        self.save_status = "未保存の変更があります".to_owned();
-        self.selected_layer_id = None;
+        self.save_status = crate::ame_studio_rust_i18n::tr("未保存の変更があります").to_owned();
+        self.select_layer_for_editing(None);
         let composition = self.project_model.active_composition_mut();
         composition.width = width;
         composition.height = height;
@@ -84,9 +85,28 @@ impl KagariStudio {
             }
             other => other,
         };
+        self.settle_text_edit_before(action.name.as_str());
+        // Coalesce continuous pointer scrubs of any numeric property slider or
+        // DragValue (shape, mask, camera, light, opacity, etc.) into one undo
+        // entry. Canvas drags and programmatic actions bypass this path.
+        if self.primary_pointer_down
+            && matches!(&action.value, Some(ActionValue::Number(v)) if v.is_finite())
+            && !action.name.starts_with("setting_")
+            && !action.name.starts_with("workspace_")
+            && !action.name.starts_with("video_export_")
+        {
+            self.mark_transform_field_scrub();
+        }
+        // Coalesce continuous ColorPicker drags into one undo transaction.
+        if self.primary_pointer_down {
+            if let Some(ActionValue::Text(value)) = &action.value {
+                self.begin_color_picker_edit(action.name.as_str(), value);
+            }
+        }
         let prior_frame = self.current_frame;
         let prior_workspace = self.workspace;
         let prior_timeline_view = self.timeline_view;
+        let prior_history_generation = self.history.generation();
         if action.name.starts_with("setting_") {
             self.settings_feedback.clear();
         }
@@ -127,6 +147,24 @@ impl KagariStudio {
         match (action.name.as_str(), action_val.clone()) {
             ("dismiss_active_modal", _) => {
                 self.dismiss_active_modal();
+            }
+            ("layer_rename_draft_changed", Some(ActionValue::Text(value))) => {
+                self.layer_rename_draft = value.chars().take(128).collect();
+            }
+            ("layer_rename_confirm", _) => {
+                self.confirm_layer_rename_modal();
+            }
+            ("layer_rename_cancel", _) => {
+                self.cancel_layer_rename_modal();
+            }
+            ("open_history_panel", _) => {
+                self.open_history_panel();
+            }
+            ("close_history_panel", _) => {
+                self.close_history_panel();
+            }
+            ("jump_to_history", _) => {
+                self.jump_to_history_entry(selected_row_id.as_deref());
             }
             ("go_home", _) => {
                 self.screen = Screen::Home;
@@ -441,6 +479,7 @@ impl KagariStudio {
                         (0.0_f32, 100.0_f32)
                     };
                     let actual = min_v + (norm.clamp(0.0, 1.0) as f32) * (max_v - min_v);
+                    self.begin_param_slider_edit("レイヤースタイル");
                     self.update_selected_layer_style_parameter(
                         parameter_id,
                         &format!("{actual:.2}"),
@@ -449,12 +488,12 @@ impl KagariStudio {
             }
             (name, _) if name.starts_with("select_layer_id:") => {
                 if let Some(id) = name.strip_prefix("select_layer_id:") {
-                    if self.selected_layer_id.as_deref() != Some(id) {
-                        self.selected_layer_marker_frame = None;
-                    }
-                    self.selected_layer_id = Some(id.to_owned());
+                    self.select_layer_for_editing(Some(id.to_owned()));
                     self.sync_selected_layer_controls();
                 }
+            }
+            ("select_first_unlocked_layer", _) => {
+                self.select_first_unlocked_layer();
             }
             ("select_layer", ref val) => {
                 let id_opt = match val {
@@ -462,10 +501,7 @@ impl KagariStudio {
                     _ => selected_row_id,
                 };
                 if let Some(id) = id_opt {
-                    if self.selected_layer_id.as_deref() != Some(id.as_str()) {
-                        self.selected_layer_marker_frame = None;
-                    }
-                    self.selected_layer_id = Some(id);
+                    self.select_layer_for_editing(Some(id));
                     self.sync_selected_layer_controls();
                 }
             }
@@ -618,6 +654,14 @@ impl KagariStudio {
         if self.current_frame != prior_frame {
             self.sync_selected_layer_controls();
         }
+        // Handlers that commit through the generic `mark_project_changed()`
+        // path leave the history entry named "編集". Name it from the action
+        // that produced the commit so Undo / Redo read like a real edit log.
+        if self.history.generation() != prior_history_generation {
+            if let Some(label) = crate::ame_studio_undo_action_labels::undo_action_label(action.name.as_str()) {
+                self.name_last_history_action(label);
+            }
+        }
         // Action-driven progression for VFX Guide Tour: performing the
         // highlighted action automatically advances to the next step.
         match (self.tutorial_step, action.name.as_str()) {
@@ -651,6 +695,10 @@ impl KagariStudio {
             self.composition_remove_confirm_open = false;
         } else if self.layer_remove_confirm_open {
             self.layer_remove_confirm_open = false;
+        } else if self.layer_rename_open {
+            self.cancel_layer_rename_modal();
+        } else if self.history_panel_open {
+            self.history_panel_open = false;
         } else if self.exit_confirm_open {
             self.exit_confirm_open = false;
         }

@@ -19,6 +19,8 @@ pub(crate) fn draw_value_graph(
     effect_id: Option<&str>,
     effect_parameter_id: Option<&str>,
     keys: &[(u32, f32)],
+    selected_frames: &std::collections::BTreeSet<(String, u32)>,
+    layer_id: Option<&str>,
 ) {
     let bounds = Rect::new(x, y, x + width, y + height);
     scene.fill(
@@ -269,11 +271,26 @@ pub(crate) fn draw_value_graph(
             None,
             &diamond,
         );
-        let diamond_color = if is_bezier {
+        let is_selected = layer_id.is_some_and(|id| {
+            selected_frames.contains(&(id.to_owned(), *key_frame))
+        });
+        let diamond_color = if is_selected {
+            Color::from_rgb8(105, 240, 220)
+        } else if is_bezier {
             Color::from_rgb8(255, 215, 140)
         } else {
             Color::from_rgb8(210, 225, 240)
         };
+        if is_selected {
+            let halo = Circle::new((px, py), 8.0);
+            scene.fill(
+                Fill::NonZero,
+                Affine::IDENTITY,
+                Color::from_rgba8(105, 240, 220, 55),
+                None,
+                &halo,
+            );
+        }
         scene.fill(
             Fill::NonZero,
             Affine::IDENTITY,
@@ -494,54 +511,6 @@ pub(crate) fn draw_graph_axis_labels(
     );
 }
 
-pub(crate) fn draw_graph_hover_crosshair(
-    scene: &mut Scene,
-    context: &mut CanvasContext<'_>,
-    bounds: &CanvasBounds,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-    hx: f64,
-    hy: f64,
-    timeline_start: f64,
-    visible_frames: f64,
-) {
-    scene.stroke(
-        &Stroke::new(1.0),
-        Affine::IDENTITY,
-        Color::from_rgba8(148, 163, 184, 38),
-        None,
-        &Line::new((hx, y), (hx, y + height)),
-    );
-    scene.stroke(
-        &Stroke::new(1.0),
-        Affine::IDENTITY,
-        Color::from_rgba8(148, 163, 184, 30),
-        None,
-        &Line::new((x, hy), (x + width, hy)),
-    );
-    let hover_frame = (timeline_start + ((hx - x) / width.max(1.0)) * visible_frames)
-        .round()
-        .max(0.0) as u32;
-    let lx = if hx + 46.0 <= x + width {
-        hx + 6.0
-    } else {
-        (hx - 44.0).max(x + 2.0)
-    };
-    let ly = (hy - 14.0).max(y + 4.0);
-    context.draw_text(
-        scene,
-        bounds,
-        &format!("F{hover_frame}"),
-        lx,
-        ly,
-        9.5,
-        Color::from_rgb8(186, 206, 232),
-        None,
-    );
-}
-
 pub(crate) fn draw_speed_graph(
     scene: &mut Scene,
     x: f64,
@@ -561,6 +530,8 @@ pub(crate) fn draw_speed_graph(
     effect_id: Option<&str>,
     effect_parameter_id: Option<&str>,
     keys: &[(u32, f32)],
+    selected_frames: &std::collections::BTreeSet<(String, u32)>,
+    layer_id: Option<&str>,
 ) {
     let bounds = Rect::new(x, y, x + width, y + height);
     scene.fill(
@@ -683,10 +654,27 @@ pub(crate) fn draw_speed_graph(
         diamond.line_to((kx, ky + 4.5));
         diamond.line_to((kx - 4.5, ky));
         diamond.close_path();
+        let is_selected = layer_id.is_some_and(|id| {
+            selected_frames.contains(&(id.to_owned(), kf_frame))
+        });
+        if is_selected {
+            let halo = Circle::new((kx, ky), 7.5);
+            scene.fill(
+                Fill::NonZero,
+                Affine::IDENTITY,
+                Color::from_rgba8(105, 240, 220, 55),
+                None,
+                &halo,
+            );
+        }
         scene.fill(
             Fill::NonZero,
             Affine::IDENTITY,
-            Color::from_rgb8(140, 236, 255),
+            if is_selected {
+                Color::from_rgb8(105, 240, 220)
+            } else {
+                Color::from_rgb8(140, 236, 255)
+            },
             None,
             &diamond,
         );

@@ -66,8 +66,10 @@ impl KagariStudio {
                 ProjectItemType::Audio { path, .. } => {
                     self.asset_preview_image = None;
                     self.asset_preview_failed_asset_id = None;
-                    if let Some(waveform) = self.waveform_cache.get(&path) {
-                        draw_asset_waveform(scene, x, y, width, height, waveform);
+                    if self.show_audio_peaks {
+                        if let Some(waveform) = self.waveform_cache.get(&path) {
+                            draw_asset_waveform(scene, x, y, width, height, waveform);
+                        }
                     }
                 }
                 ProjectItemType::Model3D { path } => {

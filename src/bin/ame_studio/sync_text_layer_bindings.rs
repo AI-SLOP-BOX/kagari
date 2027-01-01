@@ -285,75 +285,43 @@ impl KagariStudio {
         let text_animator_parameters = text_animator
             .filter(|animator| animator.enabled)
             .map(|animator| {
+                let defaults = kagari_vfx::core::text_animator::TextAnimatorSettings::default();
                 [
-                    ("selector.start", "範囲開始", animator.selector.start, "%"),
-                    ("selector.end", "範囲終了", animator.selector.end, "%"),
-                    (
-                        "selector.offset",
-                        "範囲オフセット",
-                        animator.selector.offset,
-                        "%",
-                    ),
-                    (
-                        "selector.ease_high",
-                        "上側イージング",
-                        animator.selector.ease_high,
-                        "%",
-                    ),
-                    (
-                        "selector.ease_low",
-                        "下側イージング",
-                        animator.selector.ease_low,
-                        "%",
-                    ),
-                    (
-                        "selector.char_start",
-                        "文字番号開始",
-                        animator.selector.char_start as f32,
-                        "(-1 = 全て)",
-                    ),
-                    (
-                        "selector.char_end",
-                        "文字番号終了",
-                        animator.selector.char_end as f32,
-                        "(-1 = 全て)",
-                    ),
-                    (
-                        "position_offset.x",
-                        "位置 X",
-                        animator.position_offset[0],
-                        "px",
-                    ),
-                    (
-                        "position_offset.y",
-                        "位置 Y",
-                        animator.position_offset[1],
-                        "px",
-                    ),
-                    ("scale.x", "倍率 X", animator.scale[0], "×"),
-                    ("scale.y", "倍率 Y", animator.scale[1], "×"),
-                    ("opacity", "不透明度変化", animator.opacity, "%"),
-                    ("tracking", "文字間隔変化", animator.tracking, "px"),
-                    ("rotation", "回転", animator.rotation, "°"),
-                    ("blur_amount", "ぼかし", animator.blur_amount, "px"),
+                    ("selector.start", "範囲開始", animator.selector.start, "%", defaults.selector.start),
+                    ("selector.end", "範囲終了", animator.selector.end, "%", defaults.selector.end),
+                    ("selector.offset", "範囲オフセット", animator.selector.offset, "%", defaults.selector.offset),
+                    ("selector.ease_high", "上側イージング", animator.selector.ease_high, "%", defaults.selector.ease_high),
+                    ("selector.ease_low", "下側イージング", animator.selector.ease_low, "%", defaults.selector.ease_low),
+                    ("selector.char_start", "文字番号開始", animator.selector.char_start as f32, "(-1 = 全て)", defaults.selector.char_start as f32),
+                    ("selector.char_end", "文字番号終了", animator.selector.char_end as f32, "(-1 = 全て)", defaults.selector.char_end as f32),
+                    ("position_offset.x", "位置 X", animator.position_offset[0], "px", defaults.position_offset[0]),
+                    ("position_offset.y", "位置 Y", animator.position_offset[1], "px", defaults.position_offset[1]),
+                    ("scale.x", "倍率 X", animator.scale[0], "×", defaults.scale[0]),
+                    ("scale.y", "倍率 Y", animator.scale[1], "×", defaults.scale[1]),
+                    ("opacity", "不透明度変化", animator.opacity, "%", defaults.opacity),
+                    ("tracking", "文字間隔変化", animator.tracking, "px", defaults.tracking),
+                    ("rotation", "回転", animator.rotation, "°", defaults.rotation),
+                    ("blur_amount", "ぼかし", animator.blur_amount, "px", defaults.blur_amount),
                 ]
                 .into_iter()
-                .map(|(id, label, value, unit)| {
+                .map(|(id, label, value, unit, default)| {
                     let (min, max) = crate::ame_studio_text_ops::text_animator_parameter_range(id);
                     let span = (max - min).max(f32::EPSILON);
                     let normalized = f64::from(((value - min) / span).clamp(0.0, 1.0));
+                    let is_default = (value - default).abs() <= 1e-3 * default.abs().max(1.0);
                     Value::Record(std::collections::BTreeMap::from([
                         ("id".to_owned(), Value::String(id.to_owned())),
                         ("choice_kind".to_owned(), Value::String(String::new())),
                         ("label".to_owned(), Value::String(label.to_owned())),
                         ("value".to_owned(), Value::String(format!("{value:.2}"))),
-                        (
-                            "value_label".to_owned(),
-                            Value::String(format!("{value:.2}")),
-                        ),
+                        ("value_label".to_owned(), Value::String(format!("{value:.2}"))),
                         ("unit".to_owned(), Value::String(unit.to_owned())),
                         ("normalized".to_owned(), Value::Float(normalized)),
                         ("is_numeric".to_owned(), Value::Bool(true)),
+                        ("is_default".to_owned(), Value::Bool(is_default)),
+                        ("default_value".to_owned(), Value::String(format!("{default:.2}"))),
+                        ("key_count".to_owned(), Value::Int(0)),
+                        ("key_state".to_owned(), Value::Int(0)),
                     ]))
                 })
                 .collect::<Vec<_>>()

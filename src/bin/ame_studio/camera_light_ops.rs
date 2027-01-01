@@ -28,7 +28,7 @@ impl KagariStudio {
         layer.scene_object = Some(SceneObjectRef::Camera { id: camera_id });
         let layer_id = layer.id.clone();
         composition.add_layer(layer);
-        self.selected_layer_id = Some(layer_id);
+        self.select_layer_for_editing(Some(layer_id));
         self.sync_selected_layer_controls();
         self.asset_status = format!("3Dカメラを追加し、アクティブにしました: {camera_name}");
         self.mark_project_changed();
@@ -58,7 +58,7 @@ impl KagariStudio {
         layer.scene_object = Some(SceneObjectRef::Light { id: light_id });
         let layer_id = layer.id.clone();
         composition.add_layer(layer);
-        self.selected_layer_id = Some(layer_id);
+        self.select_layer_for_editing(Some(layer_id));
         self.sync_selected_layer_controls();
         self.asset_status = format!("3Dライトを追加しました: {light_name}");
         self.mark_project_changed();

@@ -22,7 +22,7 @@
 2. **Mac ローカルで重い `target/` ビルドを走らせない**: ビルド・テストは Linux リモートビルダー（`aislopbox@192.168.0.21`）で行う。
    - Linux 側もSSD容量を節約するため、Cargo検証は `CARGO_INCREMENTAL=0` を付ける。`target/` 自体はLinux上に残し、Macへ複製しない。
 3. **UI 多言語対応**: 新言語の追加は `src/ui/locales/<locale>.json` を 1 ファイル増やすだけ（Rust や `.ame` 編集不要）。新しい翻訳キーを使うコンポーネントには原則 `If(ui_locale != "")` を確認し、`HitArea("固定ID", ...)` の第 1 引数は既存テスト互換のため変更しない。
-4. **AmeUI のバグ／機能要望**: `../AmeUI/リクエスト.md` へ `AmeUI` 単体で再現可能な最小 `.ame`（`amec check` 通過確認済み）付きで記録する。
+4. **AmeUI のバグ／機能要望**: **`AI-SLOP-BOX/ameui` に GitHub Issue（`gh issue create`）で起票する**ことを優先する（最小 `.ame` または再現コマンド・ログ付き）。必要時のみ補助メモとして `../AmeUI/リクエスト.md` へ Issue 番号付きで追記する。
 
 ## 3. 必読スキル (`.agents/skills/`)
 

@@ -90,14 +90,14 @@ impl KagariStudio {
         let mut file = match std::fs::File::open(&path) {
             Ok(file) => file,
             Err(_) => {
-                self.asset_status = "字幕ファイルを読み込めませんでした。".to_owned();
+                self.asset_status = crate::ame_studio_rust_i18n::tr("字幕ファイルを読み込めませんでした。");
                 return;
             }
         };
         let file_size = match file.metadata() {
             Ok(metadata) => metadata.len(),
             Err(_) => {
-                self.asset_status = "字幕ファイルのサイズを確認できませんでした。".to_owned();
+                self.asset_status = crate::ame_studio_rust_i18n::tr("字幕ファイルのサイズを確認できませんでした。");
                 return;
             }
         };
@@ -123,7 +123,7 @@ impl KagariStudio {
         let fps = self.project_model.active_composition().fps;
         let cues = kagari_vfx::core::subtitles::parse_srt(&content, fps.max(1));
         if cues.is_empty() {
-            self.asset_status = "字幕キューが見つかりませんでした。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("字幕キューが見つかりませんでした。");
             return;
         }
         if cues.len() > MAX_SUBTITLE_CUES {
@@ -288,15 +288,15 @@ impl KagariStudio {
         }
     }
 
-    pub(crate) fn update_selected_text_animator_parameter(&mut self, field: &str, input: &str) {
+    pub(crate) fn update_selected_text_animator_parameter(&mut self, field: &str, input: &str) -> bool {
         let Ok(value) = input.trim().parse::<f32>() else {
-            return;
+            return false;
         };
         if !value.is_finite() {
-            return;
+            return false;
         }
         let Some(layer_id) = self.selected_layer_id.as_deref() else {
-            return;
+            return false;
         };
         let Some(layer) = self
             .project_model
@@ -305,14 +305,14 @@ impl KagariStudio {
             .iter_mut()
             .find(|layer| layer.id == layer_id && !layer.locked)
         else {
-            return;
+            return false;
         };
         let Some(animator) = layer
             .text_animator
             .as_mut()
             .filter(|animator| animator.enabled)
         else {
-            return;
+            return false;
         };
         let changed = match field {
             "selector.start" => {
@@ -366,7 +366,70 @@ impl KagariStudio {
         };
         if changed {
             self.mark_project_changed();
+            self.name_last_history_action("テキストアニメーターを変更");
         }
+        changed
+    }
+}
+
+pub(crate) fn text_animator_parameter_value(
+    animator: &kagari_vfx::core::text_animator::TextAnimatorSettings,
+    field: &str,
+) -> Option<f32> {
+    match field {
+        "selector.start" => Some(animator.selector.start),
+        "selector.end" => Some(animator.selector.end),
+        "selector.offset" => Some(animator.selector.offset),
+        "selector.ease_high" => Some(animator.selector.ease_high),
+        "selector.ease_low" => Some(animator.selector.ease_low),
+        "selector.char_start" => Some(animator.selector.char_start as f32),
+        "selector.char_end" => Some(animator.selector.char_end as f32),
+        "position_offset.x" => Some(animator.position_offset[0]),
+        "position_offset.y" => Some(animator.position_offset[1]),
+        "scale.x" => Some(animator.scale[0]),
+        "scale.y" => Some(animator.scale[1]),
+        "opacity" => Some(animator.opacity),
+        "tracking" => Some(animator.tracking),
+        "rotation" => Some(animator.rotation),
+        "blur_amount" => Some(animator.blur_amount),
+        _ => None,
+    }
+}
+
+pub(crate) fn text_animator_parameter_default(field: &str) -> Option<f32> {
+    text_animator_parameter_value(
+        &kagari_vfx::core::text_animator::TextAnimatorSettings::default(),
+        field,
+    )
+}
+
+impl KagariStudio {
+    pub(crate) fn reset_selected_text_animator_parameter(&mut self, field: &str) -> bool {
+        let Some(default) = text_animator_parameter_default(field) else {
+            return false;
+        };
+        let already_default = self
+            .selected_layer_id
+            .as_deref()
+            .and_then(|id| {
+                self.project_model
+                    .active_composition()
+                    .layers
+                    .iter()
+                    .find(|layer| layer.id == id)
+                    .and_then(|layer| layer.text_animator.as_ref())
+                    .map(|animator| text_animator_parameter_value(animator, field) == Some(default))
+            })
+            .unwrap_or(true);
+        if already_default {
+            return false;
+        }
+        if !self.update_selected_text_animator_parameter(field, &format!("{default}")) {
+            return false;
+        }
+        self.set_last_history_action("テキストアニメーターをリセット");
+        self.coach_text("テキストアニメーターのパラメータをリセットしました");
+        true
     }
 }
 
@@ -614,7 +677,7 @@ impl KagariStudio {
         let new_id = shape_layer.id.clone();
         comp.layers[text_idx].visible = false;
         comp.add_layer(shape_layer);
-        self.selected_layer_id = Some(new_id);
+        self.select_layer_for_editing(Some(new_id));
         self.mark_project_changed();
         true
     }

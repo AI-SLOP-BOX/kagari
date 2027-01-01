@@ -23,10 +23,16 @@ pub(crate) fn draw_timeline_ruler_labels(
         .min(duration_frames.saturating_add(major_step));
     let mut last_label_x = f64::NEG_INFINITY;
     let mut tick = start_tick;
+    let use_seconds = major_step >= fps.max(1) && px_per_frame * f64::from(major_step) < 110.0;
     while tick <= end_tick {
         let tick_x = x + (f64::from(tick) - timeline_start) * px_per_frame;
-        if tick_x >= x - 0.5 && tick_x + 48.0 <= x + width && tick_x - last_label_x >= 54.0 {
-            let label = format_timecode(tick, fps);
+        let label = if use_seconds && tick.is_multiple_of(fps.max(1)) {
+            format!("{}s", tick / fps.max(1))
+        } else {
+            format_timecode(tick, fps)
+        };
+        let min_gap = (label.len() as f64 * 6.2 + 10.0).max(44.0);
+        if tick_x >= x - 0.5 && tick_x + min_gap <= x + width && tick_x - last_label_x >= min_gap {
             context.draw_text(
                 scene,
                 bounds,
@@ -34,7 +40,7 @@ pub(crate) fn draw_timeline_ruler_labels(
                 tick_x + 4.0,
                 y + 3.0,
                 10.0,
-                Color::from_rgb8(172, 186, 206),
+                Color::from_rgb8(160, 176, 198),
                 None,
             );
             last_label_x = tick_x;
@@ -54,40 +60,46 @@ pub(crate) fn draw_playback_range_labels(
     timeline_start: f64,
     visible_frames: f64,
     fps: u32,
+    hide: [bool; 2],
 ) {
-    let Some((in_frame, out_frame)) = playback_range else {
-        return;
+    let boxes = playback_range_chip_boxes(x, width, playback_range, timeline_start, visible_frames, fps);
+    let labels = [
+        playback_range.map_or_else(String::new, |(i, _)| format!("In {}", format_timecode(i, fps))),
+        playback_range.map_or_else(String::new, |(_, o)| format!("Out {}", format_timecode(o, fps))),
+    ];
+    for (idx, (cx, w, visible)) in boxes.into_iter().enumerate() {
+        if !visible || hide[idx] {
+            continue;
+        }
+        let rect = RoundedRect::new(cx, y + 1.0, cx + w, y + 14.0, 3.0);
+        scene.fill(Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(17, 21, 28), None, &rect);
+        scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, Color::from_rgba8(116, 224, 255, 110), None, &rect);
+        context.draw_text(scene, bounds, &labels[idx], cx + 5.0, y + 2.5, 9.0, Color::from_rgb8(130, 230, 255), None);
+    }
+}
+
+/// (left, width, visible) for the In / Out chips just inside the work area.
+pub(crate) fn playback_range_chip_boxes(
+    x: f64,
+    width: f64,
+    playback_range: Option<(u32, u32)>,
+    timeline_start: f64,
+    visible_frames: f64,
+    fps: u32,
+) -> [(f64, f64, bool); 2] {
+    let Some((in_f, out_f)) = playback_range else {
+        return [(0.0, 0.0, false); 2];
     };
-    let px_per_frame = width / visible_frames.max(1.0);
-    let in_x = x + (f64::from(in_frame) - timeline_start) * px_per_frame;
-    let out_x = x + (f64::from(out_frame) - timeline_start) * px_per_frame;
-    let tc_col = Color::from_rgb8(116, 224, 255);
-    if in_x >= x && in_x + 56.0 <= x + width {
-        let label = format!("In {}", format_timecode(in_frame, fps));
-        context.draw_text(
-            scene,
-            bounds,
-            &label,
-            in_x + 3.0,
-            y + 12.0,
-            9.0,
-            tc_col,
-            None,
-        );
-    }
-    if out_x >= x + 64.0 && out_x <= x + width && (out_x - in_x).abs() >= 76.0 {
-        let label = format!("Out {}", format_timecode(out_frame, fps));
-        context.draw_text(
-            scene,
-            bounds,
-            &label,
-            (out_x - 62.0).max(x + 2.0),
-            y + 12.0,
-            9.0,
-            tc_col,
-            None,
-        );
-    }
+    let ppf = width / visible_frames.max(1.0);
+    let in_x = x + (f64::from(in_f) - timeline_start) * ppf;
+    let out_x = x + (f64::from(out_f.saturating_add(1)) - timeline_start) * ppf;
+    let in_w = (format!("In {}", format_timecode(in_f, fps)).chars().count() as f64 * 5.6 + 12.0).clamp(64.0, 100.0);
+    let out_w = (format!("Out {}", format_timecode(out_f, fps)).chars().count() as f64 * 5.6 + 12.0).clamp(64.0, 100.0);
+    let in_cx = (in_x + 3.0).clamp(x + 1.0, x + width - in_w - 1.0);
+    let in_vis = width >= 220.0 && in_x >= x - 4.0 && in_x <= x + width;
+    let out_cx = if out_x + 3.0 + out_w <= x + width - 1.0 { out_x + 3.0 } else { (out_x - out_w - 3.0).max(x + 1.0) };
+    let out_vis = width >= 220.0 && out_x >= x && out_x <= x + width + 4.0 && !(in_vis && out_cx < in_cx + in_w + 6.0);
+    [(in_cx, in_w, in_vis), (out_cx, out_w, out_vis)]
 }
 
 pub(crate) fn draw_playhead_timecode_badge(
@@ -169,6 +181,7 @@ pub(crate) fn draw_timeline(
     let empty_kfs = std::collections::BTreeSet::new();
     draw_timeline_with_expanded(
         scene,
+        None,
         x,
         y,
         width,
@@ -191,8 +204,10 @@ pub(crate) fn draw_timeline(
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_timeline_with_expanded(
     scene: &mut Scene,
+    mut label_target: Option<(&mut CanvasContext<'_>, &CanvasBounds, &mut Scene)>,
     x: f64,
     y: f64,
     width: f64,
@@ -217,7 +232,7 @@ pub(crate) fn draw_timeline_with_expanded(
     scene.fill(
         Fill::NonZero,
         Affine::IDENTITY,
-        Color::from_rgb8(11, 12, 14),
+        Color::from_rgb8(9, 13, 20),
         None,
         &bounds,
     );
@@ -227,7 +242,7 @@ pub(crate) fn draw_timeline_with_expanded(
     scene.fill(
         Fill::NonZero,
         Affine::IDENTITY,
-        Color::from_rgb8(19, 21, 25),
+        Color::from_rgb8(16, 22, 33),
         None,
         &ruler_rect,
     );
@@ -297,6 +312,7 @@ pub(crate) fn draw_timeline_with_expanded(
     }
     let rows = build_timeline_display_rows_filtered(layers, expanded_layers, prop_filter);
     let visible_bottom = y + height;
+    let has_solo = crate::ame_studio_timeline_solo_visuals::any_layer_soloed(layers);
     for row in &rows {
         let (y_top, row_height) = match row {
             TimelineDisplayRow::Layer { y_top, height, .. }
@@ -306,10 +322,14 @@ pub(crate) fn draw_timeline_with_expanded(
         if row_y + row_height < tracks_top || row_y > visible_bottom {
             continue;
         }
+        if let TimelineDisplayRow::Layer { layer_idx, .. } = row {
+            let sel = selected_layer_id == Some(layers[*layer_idx].id.as_str());
+            draw_timeline_row_backdrop(scene, sel, *layer_idx % 2 == 1, x, row_y, row_height, width, visible_bottom);
+        }
         scene.stroke(
             &grid,
             Affine::IDENTITY,
-            Color::from_rgb8(32, 36, 40),
+            Color::from_rgba8(44, 54, 70, 165),
             None,
             &Line::new((x, row_y), (x + width, row_y)),
         );
@@ -375,6 +395,10 @@ pub(crate) fn draw_timeline_with_expanded(
             TimelineDisplayRow::Layer { layer_idx, .. } => {
                 let layer = &layers[*layer_idx];
                 let is_expanded = expanded_layers.contains(&layer.id);
+                if !is_expanded {
+                    crate::ame_studio_timeline_key_hover::draw_collapsed_layer_key_ticks(
+                        scene, layer, x, width, timeline_start, visible_frames, duration_frames, row_y, track_height);
+                }
                 let mut tri = BezPath::new();
                 if is_expanded {
                     tri.move_to((x + 6.0, row_y + 11.0));
@@ -415,28 +439,48 @@ pub(crate) fn draw_timeline_with_expanded(
                     3.0,
                 );
                 let selected = selected_layer_id == Some(layer.id.as_str());
-                let (color, accent_color) = if selected {
-                    (
-                        Color::from_rgba8(196, 92, 42, 195),
-                        Color::from_rgb8(245, 140, 75),
-                    )
-                } else if layer.label == kagari_vfx::core::timeline::LabelColor::None {
-                    let alpha = if layer.visible { 145 } else { 65 };
-                    (
-                        Color::from_rgba8(72, 82, 92, alpha),
-                        Color::from_rgb8(118, 134, 150),
-                    )
+                let alpha = if has_solo && !layer.solo { (if layer.visible { 232 } else { 112 } as f64 * 0.42) as u8 } else if layer.visible { 232 } else { 112 };
+                let [lr, lg, lb] = layer.label.to_rgb();
+                let (r, g, b) = if layer.label == kagari_vfx::core::timeline::LabelColor::None {
+                    (66u8, 80u8, 102u8)
                 } else {
-                    let [red, green, blue] = layer.label.to_rgb();
-                    let r = (red.clamp(0.0, 1.0) * 255.0) as u8;
-                    let g = (green.clamp(0.0, 1.0) * 255.0) as u8;
-                    let b = (blue.clamp(0.0, 1.0) * 255.0) as u8;
+                    // Mute the vivid label swatch toward the dark stage slate (AE-style bars).
+                    let rr = (lr.clamp(0.0, 1.0) * 255.0) as f64;
+                    let gg = (lg.clamp(0.0, 1.0) * 255.0) as f64;
+                    let bb = (lb.clamp(0.0, 1.0) * 255.0) as f64;
+                    let mix = if selected { 0.64 } else { 0.50 };
                     (
-                        Color::from_rgba8(r, g, b, if layer.visible { 145 } else { 65 }),
-                        Color::from_rgb8(r, g, b),
+                        (rr * mix + 34.0 * (1.0 - mix)) as u8,
+                        (gg * mix + 40.0 * (1.0 - mix)) as u8,
+                        (bb * mix + 50.0 * (1.0 - mix)) as u8,
                     )
                 };
-                scene.fill(Fill::NonZero, Affine::IDENTITY, color, None, &clip);
+                let (br, bg, bb) = if selected {
+                    (
+                        (r as f64 * 1.18).min(255.0) as u8,
+                        (g as f64 * 1.18).min(255.0) as u8,
+                        (b as f64 * 1.18).min(255.0) as u8,
+                    )
+                } else {
+                    (r, g, b)
+                };
+                let (br, bg, bb) = if has_solo && !layer.solo { crate::ame_studio_timeline_solo_visuals::solo_dim_rgb((br, bg, bb)) } else { (br, bg, bb) };
+                let accent_color = if layer.label == kagari_vfx::core::timeline::LabelColor::None {
+                    Color::from_rgb8(128, 146, 170)
+                } else {
+                    Color::from_rgb8(
+                        (lr.clamp(0.0, 1.0) * 255.0) as u8,
+                        (lg.clamp(0.0, 1.0) * 255.0) as u8,
+                        (lb.clamp(0.0, 1.0) * 255.0) as u8,
+                    )
+                };
+                scene.fill(
+                    Fill::NonZero,
+                    Affine::IDENTITY,
+                    Color::from_rgba8(br, bg, bb, alpha),
+                    None,
+                    &clip,
+                );
                 if let kagari_vfx::core::property::Animatable::Animated(ref kfs) =
                     layer.transform.opacity
                 {
@@ -484,21 +528,16 @@ pub(crate) fn draw_timeline_with_expanded(
                     None,
                     &accent_strip,
                 );
-                scene.stroke(
-                    &Stroke::new(1.0),
-                    Affine::IDENTITY,
-                    Color::from_rgba8(255, 255, 255, if selected { 52 } else { 26 }),
-                    None,
-                    &Line::new(
-                        (clip_start_x + 2.0, row_y + 3.5),
-                        (clip_end_x - 2.0, row_y + 3.5),
-                    ),
-                );
+                if layer.solo { crate::ame_studio_timeline_solo_visuals::stroke_solo_clip(scene, &clip); }
+                draw_timeline_bar_bevel(scene, clip_start_x, clip_end_x, row_y, track_height, visible_bottom, selected);
+                if let Some((context, bounds, labels)) = label_target.as_mut() {
+                    draw_timeline_bar_label(context, bounds, labels, &layer.name, !layer.effects.is_empty(), !layer.masks.is_empty(), layer.is_3d, clip_start_x, clip_end_x, row_y, (br, bg, bb), layer.solo);
+                }
                 if selected {
                     scene.stroke(
-                        &Stroke::new(1.3),
+                        &Stroke::new(1.2),
                         Affine::IDENTITY,
-                        Color::from_rgba8(255, 195, 130, 220),
+                        Color::from_rgba8(245, 158, 92, 215),
                         None,
                         &clip,
                     );
@@ -506,7 +545,7 @@ pub(crate) fn draw_timeline_with_expanded(
                     scene.stroke(
                         &Stroke::new(1.0),
                         Affine::IDENTITY,
-                        Color::from_rgba8(175, 185, 190, if layer.visible { 95 } else { 45 }),
+                        Color::from_rgba8(150, 166, 186, if layer.visible { 58 } else { 34 }),
                         None,
                         &clip,
                     );
@@ -621,13 +660,11 @@ pub(crate) fn draw_timeline_with_expanded(
                     pin.line_to((marker_x + 4.0, marker_y + 3.5));
                     pin.line_to((marker_x - 4.0, marker_y + 3.5));
                     pin.close_path();
-                    let color = if selected_layer_id == Some(layer.id.as_str())
-                        && selected_layer_marker_frame == Some(marker.frame)
-                    {
-                        Color::from_rgb8(228, 255, 246)
-                    } else {
-                        Color::from_rgb8(87, 224, 190)
-                    };
+                    let selected = selected_layer_id == Some(layer.id.as_str())
+                        && selected_layer_marker_frame == Some(marker.frame);
+                    let rgb = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+                    let alpha = if selected { 255 } else { 190 };
+                    let color = Color::from_rgba8(rgb(marker.color[0]), rgb(marker.color[1]), rgb(marker.color[2]), alpha);
                     scene.fill(Fill::NonZero, Affine::IDENTITY, color, None, &pin);
                 }
             }
@@ -747,4 +784,11 @@ pub(crate) fn draw_timeline_with_expanded(
 
 #[path = "timeline_drawing_hud.rs"]
 mod timeline_drawing_hud;
-use timeline_drawing_hud::{build_keyframe_glyph, draw_timeline_vu_meter_hud};
+use timeline_drawing_hud::{
+    build_keyframe_glyph, draw_timeline_bar_bevel, draw_timeline_row_backdrop,
+    draw_timeline_vu_meter_hud,
+};
+pub(crate) use timeline_drawing_hud::{
+    bar_label_key, draw_cached_playhead_timecode_badge, draw_cached_timeline_ruler,
+    draw_scrub_timecode_canvas, draw_timeline_bar_label, BarLabelKey,
+};

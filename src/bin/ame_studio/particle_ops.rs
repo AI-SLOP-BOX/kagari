@@ -35,7 +35,7 @@ impl KagariStudio {
             composition.height as f32 * 0.5,
         ]);
         composition.add_layer(layer);
-        self.selected_layer_id = Some(id);
+        self.select_layer_for_editing(Some(id));
         self.sync_selected_layer_controls();
         self.mark_project_changed();
     }

@@ -86,7 +86,7 @@ component SettingsPlaybackPage() {
         Text("{t.pb_volume}", size: 13).frame(width: 180)
         HStack(spacing: 8) {
           HStack(spacing: 8, align_items: center) {
-            Grow(1) { Slider(playback_volume, min: 0.0, max: 100.0, action: setting_volume_changed) }
+            Grow(1) { Slider(playback_volume, min: 0.0, max: 100.0, action: setting_volume_changed).a11y_label("{t.pb_volume}") }
             Card(padding: 4, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) { Text("{playback_volume:.0f} %", size: 12) }
           }
         }.grow(1).a11y_label("{t.pb_volume}")

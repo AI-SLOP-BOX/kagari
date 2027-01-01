@@ -60,8 +60,19 @@ impl KagariStudio {
             return;
         }
         next[axis] = next_value;
-        set_animatable_at_frame(track, frame, next);
+        set_animatable_at_frame_auto_key(track, frame, next, self.auto_keyframe_enabled);
         self.mark_project_changed();
+        if self.auto_keyframe_enabled {
+            let property = match field {
+                "position_x" | "position_y" | "position_z" => "position_3d",
+                "rotation_x" | "rotation_y" | "rotation_z" => "rotation_3d",
+                _ => "scale_3d",
+            };
+            self.coach_auto_key_recorded(
+                Self::auto_key_property_ja(property),
+                frame,
+            );
+        }
     }
 
     pub(crate) fn update_selected_3d_material(&mut self, field: &str, input: f64) {

@@ -585,3 +585,25 @@ pub(crate) fn effect_parameter_specs(
     }
     specs
 }
+
+pub(crate) fn effect_parameter_keyframe_count(
+    effect_type: &kagari_vfx::core::timeline::EffectType,
+    parameter_id: &str,
+) -> usize {
+    use kagari_vfx::core::effect_params::ParamRefRef;
+    effect_type
+        .animatable_params_ref()
+        .into_iter()
+        .find_map(|(id, param_ref)| {
+            if !crate::effect_param_id_matches(id, parameter_id) {
+                return None;
+            }
+            Some(match param_ref {
+                ParamRefRef::Scalar(track) => track.keyframes().map_or(0, |k| k.len()),
+                ParamRefRef::Vec2(track) => track.keyframes().map_or(0, |k| k.len()),
+                ParamRefRef::Vec3(track) => track.keyframes().map_or(0, |k| k.len()),
+                ParamRefRef::Vec4Color(track) => track.keyframes().map_or(0, |k| k.len()),
+            })
+        })
+        .unwrap_or(0)
+}

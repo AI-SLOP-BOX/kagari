@@ -9,10 +9,12 @@ impl KagariStudio {
     ) -> bool {
         match (name, value) {
             ("composition_width_changed", Some(ActionValue::Text(val))) => {
+                self.begin_text_edit("composition_width_changed", "コンポジション設定を変更");
                 self.update_composition_setting("width", val);
                 true
             }
             ("composition_height_changed", Some(ActionValue::Text(val))) => {
+                self.begin_text_edit("composition_height_changed", "コンポジション設定を変更");
                 self.update_composition_setting("height", val);
                 true
             }
@@ -37,6 +39,7 @@ impl KagariStudio {
                 true
             }
             ("composition_fps_changed", Some(ActionValue::Text(val))) => {
+                self.begin_text_edit("composition_fps_changed", "コンポジション設定を変更");
                 self.update_composition_setting("fps", val);
                 true
             }
@@ -61,26 +64,32 @@ impl KagariStudio {
                 true
             }
             ("composition_duration_changed", Some(ActionValue::Text(val))) => {
+                self.begin_text_edit("composition_duration_changed", "コンポジション設定を変更");
                 self.update_composition_setting("duration", val);
                 true
             }
             ("composition_start_timecode_changed", Some(ActionValue::Text(val))) => {
+                self.begin_text_edit("composition_start_timecode_changed", "コンポジション設定を変更");
                 self.update_composition_start_timecode(val);
                 true
             }
             ("composition_pixel_aspect_changed", Some(ActionValue::Text(val))) => {
+                self.begin_text_edit("composition_pixel_aspect_changed", "コンポジション設定を変更");
                 self.update_composition_float_setting("pixel_aspect", val);
                 true
             }
             ("composition_shutter_angle_changed", Some(ActionValue::Text(val))) => {
+                self.begin_text_edit("composition_shutter_angle_changed", "コンポジション設定を変更");
                 self.update_composition_float_setting("shutter_angle", val);
                 true
             }
             ("composition_shutter_phase_changed", Some(ActionValue::Text(val))) => {
+                self.begin_text_edit("composition_shutter_phase_changed", "コンポジション設定を変更");
                 self.update_composition_float_setting("shutter_phase", val);
                 true
             }
             ("composition_background_changed", Some(ActionValue::Text(val))) => {
+                self.begin_text_edit("composition_background_changed", "コンポジション設定を変更");
                 self.update_composition_background(val);
                 true
             }
@@ -137,6 +146,7 @@ impl KagariStudio {
                 true
             }
             ("composition_name_changed", Some(ActionValue::Text(val))) => {
+                self.begin_text_edit("composition_name_changed", "コンポジション名を変更");
                 self.rename_active_composition(val);
                 true
             }

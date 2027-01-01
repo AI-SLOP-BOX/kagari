@@ -3,7 +3,7 @@
   action quick_start_4k24;
   action quick_start_vertical;
   action quick_start_square;
-  action toggle_command_palette; action toggle_workspace_picker;
+  action toggle_command_palette; action toggle_workspace_picker; action toggle_auto_keyframe;
   action execute_command;
   action tool_hand;
   action tool_zoom;
@@ -107,7 +107,7 @@
   action go_timeline_marker;
   action remove_timeline_marker;
   action timeline_marker_label_changed;
-  action timeline_marker_frame_changed;
+  action timeline_marker_frame_changed; action cycle_timeline_marker_color; action cycle_layer_marker_color;
   action add_layer_marker;
   action go_layer_marker;
   action remove_layer_marker;
@@ -235,7 +235,7 @@
   action select_text_animator_shape;
   action toggle_text_animator_random_order;
   action text_animator_expression_changed;
-  action text_animator_parameter_changed;
+  action text_animator_parameter_changed; action text_animator_parameter_reset;
   action text_animator_parameter_slider_changed;
   action shape_width_changed;
   action shape_height_changed;
@@ -314,7 +314,7 @@
   action toggle_selected_light_shadows;
   action solid_color_changed;
   action effect_search_changed; action effect_search_clear; action effect_catalog_toggle_expand; action effect_favorite_toggle; action animation_preset_search_changed; action animation_preset_search_clear;
-  action apply_animation_preset;
+  action apply_animation_preset; action effect_parameter_reset; action effect_reset_defaults; action effect_parameter_animated_filter_toggle;
   action add_effect_catalog;
   action add_gaussian_blur;
   action add_color_tint;
@@ -357,7 +357,7 @@
   action layer_style_parameter_changed;
   action effect_color_changed;
   action effect_color_parameter_changed; action effect_color_picker_toggle;
-  action select_layer;
+  action select_layer; action select_first_unlocked_layer; action open_history_panel; action close_history_panel; action jump_to_history;
   action layer_in_frame_changed;
   action layer_out_frame_changed;
   action layer_in_to_playhead;
@@ -797,4 +797,4 @@
   action git_branch_input_changed;
   action git_switch_branch;
   action git_restore_commit;
-  action collect_project_files;
+  action collect_project_files; action toggle_motion_path_visible; action add_generator_light_leak; action add_generator_film_grain; action add_generator_anamorphic_flare; action accent_swatch_0; action accent_swatch_1; action accent_swatch_2; action accent_swatch_3; action accent_swatch_4; action accent_swatch_5; action accent_swatch_6; action accent_swatch_7; action effect_row_drag_started; action effect_row_dropped; action effect_catalog_drag_started; action effect_parameter_search_changed; action effect_parameter_search_clear; action effect_copied_to_layer; action effect_parameter_modified_filter_toggle; action effect_parameter_filters_clear; action layer_rename_draft_changed; action layer_rename_confirm; action layer_rename_cancel; action effect_name_changed;

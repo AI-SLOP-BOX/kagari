@@ -273,13 +273,23 @@ fn copy_paste_layer_effects_before_after_keys_and_ease_in_out_work() {
         else {
             panic!("opacity should be animated");
         };
+        // Easy Ease In edits the segment arriving at key 25, which in
+        // Kagari's segment model is stored on the previous key (frame 10).
+        // Its outgoing side stays linear and only the incoming side eases.
         assert!(matches!(
             kfs[0].interpolation,
             InterpolationType::Bezier {
-                custom_bezier: Some([x1, _, x2, _]),
+                incoming,
+                custom_bezier: Some([x1, y1, x2, y2]),
                 ..
-            } if (x1 - 0.42).abs() < 1e-4 && (x2 - 1.0).abs() < 1e-4
+            } if (incoming.influence - 1.0 / 3.0).abs() < 1e-4
+                && incoming.speed.abs() < 1e-4
+                && (x1 - 1.0 / 3.0).abs() < 1e-4
+                && (y1 - 1.0 / 3.0).abs() < 1e-4
+                && (x2 - 2.0 / 3.0).abs() < 1e-4
+                && (y2 - 1.0).abs() < 1e-4
         ));
+        assert_eq!(kfs[1].interpolation, InterpolationType::Linear);
     }
 
     // Select keyframes after playhead (frame 25 -> 25, 40) and apply Easy Ease Out
@@ -295,13 +305,22 @@ fn copy_paste_layer_effects_before_after_keys_and_ease_in_out_work() {
     else {
         panic!("opacity should be animated");
     };
-    assert!(matches!(
-        kfs[2].interpolation,
-        InterpolationType::Bezier {
-            custom_bezier: Some([x1, _, x2, _]),
-            ..
-        } if x1.abs() < 1e-4 && (x2 - 0.58).abs() < 1e-4
-    ));
+    // Easy Ease Out edits only the segment leaving each selected key.
+    for key in &kfs[1..] {
+        assert!(matches!(
+            &key.interpolation,
+            InterpolationType::Bezier {
+                outgoing,
+                custom_bezier: Some([x1, y1, x2, y2]),
+                ..
+            } if (outgoing.influence - 1.0 / 3.0).abs() < 1e-4
+                && outgoing.speed.abs() < 1e-4
+                && (x1 - 1.0 / 3.0).abs() < 1e-4
+                && y1.abs() < 1e-4
+                && (x2 - 2.0 / 3.0).abs() < 1e-4
+                && (y2 - 2.0 / 3.0).abs() < 1e-4
+        ));
+    }
 }
 
 #[test]

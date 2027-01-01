@@ -153,6 +153,10 @@ impl KagariStudio {
         } else {
             "ja".to_owned()
         };
+        // In test builds, process-global locale is owned by tests holding
+        // `locale_lock()`. Applying the persisted preference here would let any
+        // parallel `KagariStudio::new()` clobber an explicit test locale.
+        #[cfg(not(test))]
         crate::ame_studio_rust_i18n::set_active_locale(&ui_locale);
         let auto_project_names = saved_bool("auto_project_names", true);
         let renderer = saved_select(
@@ -184,6 +188,7 @@ impl KagariStudio {
             &["project", "srgb", "rec709"],
         );
         let grid_visible = saved_bool("grid_visible", false);
+        let motion_path_visible = saved_bool("motion_path_visible", true);
         let grid_spacing = saved_f64("grid_spacing", 100.0).clamp(8.0, 512.0);
         let safe_area_visible = saved_bool("safe_area_visible", false);
         let color_management = saved_select(
@@ -205,7 +210,7 @@ impl KagariStudio {
         let playback_volume = saved_f64("playback_volume", 100.0).clamp(0.0, 100.0);
         let playback_cache = saved_bool("playback_cache", true);
         let scrub_audio = saved_bool("scrub_audio", false);
-        let show_audio_peaks = saved_bool("show_audio_peaks", false);
+        let show_audio_peaks = saved_bool("show_audio_peaks", true);
         let project_dir = saved_string("project_dir", default_project_dir());
         let preview_cache_dir = saved_string("preview_cache_dir", default_preview_cache_dir());
         let temp_dir = saved_string("temp_dir", default_temp_dir());
@@ -284,8 +289,8 @@ impl KagariStudio {
         assets.insert(
             AssetKey::new("kagari.logo", 1)?,
             Ok(AssetData::new(
-                AssetMime::Webp,
-                include_bytes!("../../../assets/kagari_logo.webp").as_slice(),
+                AssetMime::Png,
+                include_bytes!("../../../assets/kagari_logo_transparent.png").as_slice(),
             )?),
         );
         assets.insert(
@@ -350,6 +355,7 @@ impl KagariStudio {
             project_switch_confirm_open: false,
             composition_remove_confirm_open: false,
             layer_remove_confirm_open: false,
+            history_panel_open: false,
             pending_project_path: None,
             pending_new_project: false,
             composition_settings_status: String::new(),
@@ -448,6 +454,8 @@ impl KagariStudio {
             timeline_zoom: 1.0,
             timeline_start_frame: 0.0,
             timeline_vertical_scroll: 0.0,
+            timeline_scrollbar_hover: false,
+            timeline_scrollbar_drag: None,
             virtual_list_ranges: std::collections::HashMap::new(),
             workspace_left_ratios,
             workspace_center_ratios,
@@ -488,13 +496,13 @@ impl KagariStudio {
             graph_speed_mode: false,
             mask_auto_trace_threshold: 0.5,
             mask_caf_mode: "オブジェクト".to_owned(),
-            viewport_scale_drag: None,
+            viewport_scale_drag: None, viewport_anchor_drag: None, key_nav_feedback: None,
             viewport_scale_axis: ScaleGizmoAxis::Both,
             viewport_rotation_drag: None,
             viewport_hover_pos: None,
             timeline_hover_pos: None,
             preview_revision: 0,
-            preview_cache: Default::default(),
+            preview_cache: Default::default(), preview_cache_synced_generation: 0,
             viewport_mapping: None,
             viewport_drag: None,
             mask_vertex_drag: None,
@@ -511,7 +519,11 @@ impl KagariStudio {
             light_gizmo_drag: None,
             camera_nav_drag: None,
             timeline_scrubbing: false,
+            scrub_last_move_at: None, gesture_start_frame: None, gesture_start_range: None, primary_pointer_down: false, transform_scrub_last_at: None, param_slider_last_at: None, param_slider_action: "", text_edit_last_at: None, text_edit_action: "", text_edit_source: String::new(),
             timeline_clip_drag: None,
+            timeline_layer_reorder: None,
+            timeline_marker_drag: None,
+            layer_range_anchor: None,
             timeline_work_area_drag: None,
             timeline_snap_frame: None,
             expanded_timeline_layers: std::collections::HashSet::new(),
@@ -529,14 +541,15 @@ impl KagariStudio {
             properties_section: PropertiesSection::Transform,
             timeline_snap_enabled: true,
             graph_channel: GraphChannel::PositionX,
-            graph_key_drag: None,
+            graph_key_drag: None, graph_marquee: None, graph_marquee_additive: false, graph_marquee_selection_before: None,
             graph_bezier_drag: None,
-            copied_graph_keyframe: None,
+            copied_graph_keyframe: None, copied_graph_keys: None,
             copied_layer_transform: None,
             copied_layer_effects: Vec::new(),
             copied_layer_masks: Vec::new(),
             flowchart_wire_drag: None,
             color_scope_mode: ColorScopeMode::Parade,
+            color_scope_hover: false,
             engine_hub_status: "エンジン統合ハブ待機中".to_owned(),
             compositor_graph: {
                 let mut g = kagari_vfx::core::compositor_node_graph::CompositorNodeGraph::new();
@@ -562,6 +575,7 @@ impl KagariStudio {
                 g
             },
             node_graph_selected_id: Some(2),
+            node_graph_hover: None,
             node_graph_next_id: 3,
             node_graph_status: "DAG準備完了 (3ノード: MediaIn → ColorWheel → MediaOut)".to_owned(),
             node_graph_bounds: None,
@@ -573,6 +587,7 @@ impl KagariStudio {
             timeline_pan_drag: None,
             flowchart_pan_drag: None,
             flowchart_pan: [0.0, 0.0],
+            flowchart_hover: None,
             flowchart_zoom: 1.0,
             node_graph_pan: [0.0, 0.0],
             node_graph_zoom: 1.0,
@@ -583,6 +598,7 @@ impl KagariStudio {
             node_graph_bypassed_ids: std::collections::HashSet::new(),
             node_graph_groups: Vec::new(),
             audio_console_bounds: None,
+            audio_console_hover: None,
             audio_console_drag_layer_id: None,
             audio_console_scroll: 0.0,
             audio_plugin_status: String::new(),
@@ -595,6 +611,7 @@ impl KagariStudio {
             effect_category: "all",
             color_wheel_drag: None,
             color_wheels_bounds: None,
+            color_wheels_hover: None, accent_swatches_hover: None, accent_swatches_size: (0.0, 0.0),
             hide_shy_layers: false,
             waveform_cache: std::collections::HashMap::new(),
             waveform_cache_revisions: std::collections::HashMap::new(),
@@ -619,6 +636,7 @@ impl KagariStudio {
             scale_y: 20.0,
             opacity: 100.0,
             effect_search: String::new(),
+            effect_parameter_search: String::new(), effect_parameter_animated_only: false, effect_parameter_modified_only: false, layer_rename_open: false, layer_rename_draft: String::new(),
             recent_effect_ids,
             favorite_effect_ids,
             effect_catalog_expanded: false,
@@ -637,11 +655,16 @@ impl KagariStudio {
             timeline_height_expanded: false,
             project_asset_grid_mode: false,
             asset_grid_scroll: 0.0,
+            asset_grid_total_height: 0.0,
             asset_grid_width: 0.0,
             asset_grid_height: 0.0,
+            asset_grid_hover: None,
+            asset_grid_scrollbar_hover: false,
+            asset_grid_scrollbar_drag: None,
             shuttle_speed: 0.0,
             layer_attribute_clipboard: None,
-            clean_feed_enabled: false,
+            clean_feed_enabled: false, motion_path_visible, auto_keyframe_enabled: false,
+            auto_key_last_property: None,
             viewport_split_wipe_enabled: false,
             viewport_split_wipe_pos: 0.5,
             export_lufs_normalize: true,
@@ -701,7 +724,7 @@ impl KagariStudio {
             history: kagari_vfx::core::history::ProjectHistory::new(
                 kagari_vfx::core::timeline::Project::empty_for_new_project(),
             ),
-            history_interaction_snapshot: None,
+            history_interaction_snapshot: None, history_interaction_cancel_state: None,
             is_playing: false,
             playback_loop: false,
             playback_range: None,

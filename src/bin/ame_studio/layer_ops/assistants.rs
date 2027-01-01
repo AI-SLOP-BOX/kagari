@@ -43,7 +43,7 @@ impl KagariStudio {
 
     /// Deselect all layers and keyframes (AE F2).
     pub(crate) fn deselect_all_layers(&mut self) {
-        self.selected_layer_id = None;
+        self.select_layer_for_editing(None);
         self.clear_editor_selection();
         self.sync_selected_layer_controls();
     }
@@ -112,7 +112,7 @@ impl KagariStudio {
             }
         };
         let next_id = comp.layers[next_idx].id.clone();
-        self.selected_layer_id = Some(next_id.clone());
+        self.select_layer_for_editing(Some(next_id.clone()));
         self.align_selected_layer_ids.clear();
         self.align_selected_layer_ids.insert(next_id);
         self.sync_selected_layer_controls();
@@ -392,9 +392,15 @@ impl KagariStudio {
         if layer.effects.is_empty() {
             return false;
         }
+        let count = layer.effects.len();
         layer.effects.clear();
         self.selected_effect_id = None;
         self.mark_project_changed();
+        self.name_last_history_action("FX を全削除");
+        self.coach_text(&crate::ame_studio_rust_i18n::trf(
+            "レイヤーのエフェクトを{}件削除しました",
+            &[&count.to_string()],
+        ));
         self.sync_selected_layer_controls();
         true
     }

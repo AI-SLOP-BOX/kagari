@@ -9,6 +9,7 @@ impl KagariStudio {
     ) -> bool {
         match (action_name, action_value) {
             ("text_content_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("text_content_changed", "テキストを編集");
                 self.update_selected_text_property("content", &value);
                 true
             }
@@ -37,18 +38,22 @@ impl KagariStudio {
                 true
             }
             ("text_font_size_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("text_font_size_changed", "テキストプロパティを変更");
                 self.update_selected_text_property("font_size", &value);
                 true
             }
             ("text_color_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("text_color_changed", "テキストプロパティを変更");
                 self.update_selected_text_property("color", &value);
                 true
             }
             ("text_tracking_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("text_tracking_changed", "テキストプロパティを変更");
                 self.update_selected_text_property("tracking", &value);
                 true
             }
             ("text_leading_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("text_leading_changed", "テキストプロパティを変更");
                 self.update_selected_text_property("leading", &value);
                 true
             }
@@ -65,10 +70,12 @@ impl KagariStudio {
                 true
             }
             ("text_stroke_width_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("text_stroke_width_changed", "テキストプロパティを変更");
                 self.update_selected_text_property("stroke_width", &value);
                 true
             }
             ("text_stroke_color_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("text_stroke_color_changed", "テキストプロパティを変更");
                 self.update_selected_text_property("stroke_color", &value);
                 true
             }
@@ -168,6 +175,12 @@ impl KagariStudio {
                 self.update_selected_text_animator_expression(&value);
                 true
             }
+            ("text_animator_parameter_reset", _) => {
+                if let Some(parameter) = selected_row_id.as_deref() {
+                    self.reset_selected_text_animator_parameter(parameter);
+                };
+                true
+            }
             ("text_animator_parameter_changed", Some(ActionValue::Text(value))) => {
                 if let Some(parameter) = selected_row_id.as_deref() {
                     self.update_selected_text_animator_parameter(parameter, &value);
@@ -185,6 +198,7 @@ impl KagariStudio {
                         } else {
                             format!("{actual:.2}")
                         };
+                    self.begin_param_slider_edit("テキストアニメーター");
                     self.update_selected_text_animator_parameter(parameter, &formatted);
                 };
                 true

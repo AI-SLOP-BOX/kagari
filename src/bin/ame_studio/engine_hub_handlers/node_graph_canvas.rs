@@ -572,15 +572,26 @@ impl KagariStudio {
                 &Rect::new(vx0, vy0, vx1, vy1),
             );
         }
+        self.draw_node_graph_feedback(scene, context, bounds, x, y, width, height);
     }
 
     pub(crate) fn handle_node_graph_canvas_pointer(&mut self, event: CanvasPointerEvent) -> bool {
         let Some((x, y, width, height)) = self.node_graph_bounds else {
             return false;
         };
-        let px = event.x;
-        let py = event.y;
+        let px = event.x + x;
+        let py = event.y + y;
         let rects = self.node_graph_layout_rects(x, y, width, height);
+        let hover = if matches!(
+            event.phase,
+            CanvasPointerPhase::Leave | CanvasPointerPhase::Cancelled
+        ) {
+            None
+        } else {
+            self.node_graph_hit(px, py)
+        };
+        let hover_changed = hover != self.node_graph_hover;
+        self.node_graph_hover = hover;
 
         match event.phase {
             CanvasPointerPhase::Down => {
@@ -703,7 +714,7 @@ impl KagariStudio {
                     self.node_graph_positions.insert(drag_id, (snap_x, snap_y));
                     return true;
                 }
-                false
+                hover_changed
             }
             CanvasPointerPhase::Up => {
                 if let Some((from_id, _, _)) = self.node_graph_drag_wire.take() {
@@ -729,7 +740,7 @@ impl KagariStudio {
                             return true;
                         }
                     }
-                    self.node_graph_status = "結線をキャンセルしました".to_owned();
+                    self.node_graph_status = crate::ame_studio_rust_i18n::tr("結線をキャンセルしました").to_owned();
                     let _ = self.sync_bindings();
                     return true;
                 }
@@ -742,7 +753,8 @@ impl KagariStudio {
                 self.node_graph_pan_drag = None;
                 false
             }
-            CanvasPointerPhase::Enter | CanvasPointerPhase::Leave => false,
+            CanvasPointerPhase::Enter => hover_changed,
+            CanvasPointerPhase::Leave => false,
         }
     }
 }

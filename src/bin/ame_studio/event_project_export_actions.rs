@@ -8,6 +8,7 @@ impl KagariStudio {
     ) -> bool {
         match (action_name, action_value) {
             ("layer_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("layer_changed", "レイヤー名を変更");
                 self.layer_name = value.clone();
                 if let Some(id) = self.selected_layer_id.clone() {
                     if let Some(layer) = self

@@ -9,21 +9,24 @@ app KagariStudio {
     panel_radius: 10;
     control_radius: 7;
     input_radius: 7;
-    background: "#07090e";
-    surface: "#0d111a";
-    surface_border: "#222a3a";
-    input_background: "#0a0e16";
-    input_border: "#252f42";
+    background: "#06090f";
+    surface: "#0e1520";
+    surface_border: "#1c2738";
+    text: "#f2f5fa";
+    secondary_text: "#b9c5d8";
+    placeholder_text: "#8492a8";
+    input_background: "#090d15";
+    input_border: "#243147";
     accent: "#F28B3C";
     accent_hover: "#FFA85E";
     accent_pressed: "#D46D22";
     accent_text: "#0B0D12";
-    selection: "#264F78";
-    focus_ring: "#5B8DEF";
+    selection: "#2a4a73";
+    focus_ring: "#F28B3C";
   }
   accessibility {
-    exit_retention: true
-    layout_motion: true
+    exit_retention: false
+    layout_motion: false
   }
 
   menu "Kagari Studio" {
@@ -119,6 +122,7 @@ app KagariStudio {
   import "components/topbar.ame";
   import "components/toolbar.ame";
   import "components/status_bar.ame";
+  import "components/history_panel.ame";
   import "components/workspace_layout.ame";
 
   component CommandPaletteList() {
@@ -126,6 +130,7 @@ app KagariStudio {
       Command("go_home", "{t.cmd_go_home}", category: "{t.palette_category_navigation}")
       Command("go_projects", "{t.cmd_go_projects}", category: "{t.palette_category_navigation}")
       Command("go_settings", "{t.cmd_go_settings}", hint: "⌘,", category: "{t.palette_category_file}")
+      Command("open_history_panel", "{t.cmd_open_history_panel}", category: "{t.palette_category_file}")
       // <generated-locale-commands>
       Command("switch_locale_ja", "言語 / Language: 日本語 (Japanese)")
       Command("switch_locale_en", "言語 / Language: English (英語)")
@@ -273,6 +278,10 @@ app KagariStudio {
       Command("apply_look_teal_orange", "{t.palette_apply_look_teal_orange}", disabled: !selected_layer, category: "{t.palette_category_effect}")
       Command("apply_look_film_halation", "{t.palette_apply_look_film_halation}", disabled: !selected_layer, category: "{t.palette_category_effect}")
       Command("apply_look_cyberpunk", "{t.palette_apply_look_cyberpunk}", disabled: !selected_layer, category: "{t.palette_category_effect}")
+      Command("apply_look_clean_commercial", "{t.palette_apply_look_clean_commercial}", disabled: !selected_layer, category: "{t.palette_category_effect}")
+      Command("apply_look_electric_arc", "{t.palette_apply_look_electric_arc}", disabled: !selected_layer, category: "{t.palette_category_effect}")
+      Command("apply_look_analog_glitch", "{t.palette_apply_look_analog_glitch}", disabled: !selected_layer, category: "{t.palette_category_effect}")
+      Command("apply_look_dream_bloom", "{t.palette_apply_look_dream_bloom}", disabled: !selected_layer, category: "{t.palette_category_effect}")
       Command("collapse_all_timeline_layers", "{t.cmd_collapse_all_timeline}", category: "{t.palette_category_timeline}")
       Command("reveal_animated_timeline_layers", "{t.cmd_reveal_animated_layers}", category: "{t.palette_category_timeline}")
       Command("shift_layer_keyframes_left_1f", "{t.cmd_shift_keys_left_1f}", disabled: !selected_layer, category: "{t.palette_category_animation}")
@@ -482,50 +491,16 @@ app KagariStudio {
     If(narrow) {
       Padding(horizontal: 12, vertical: 0) {
         MinWidth(360) {
-          Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#0f141e", border_color: "#2f3b52") {
-            VStack(spacing: 8) {
-              Grow(1) {
-                ScrollView(210) {
-                  CommandPaletteList()
-                }.frame(height: 210)
-              }
-              Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#232a36") { Spacer }.frame(height: 1)
-              HStack(spacing: 8, align_items: center) {
-                Caption("↑↓  Enter")
-                Spacer
-                Caption("⌘K")
-                Button("Esc", action: toggle_command_palette, tone: ghost, size: small)
-              }
-            }
-            .padding(12)
+          MaxWidth(480) {
+            CommandPaletteList().material(GlassCard)
           }
-          .frame(height: 310)
         }
       }
     } else {
       Padding(horizontal: 24, vertical: 0) {
-        MinWidth(560) {
-          MaxWidth(620) {
-            Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#0f141e", border_color: "#2f3b52") {
-              VStack(spacing: 10) {
-                Grow(1) {
-                  ScrollView(330) {
-                    CommandPaletteList()
-                  }.frame(height: 330)
-                }
-                Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#232a36") { Spacer }.frame(height: 1)
-                HStack(spacing: 10, align_items: center) {
-                  Caption("↑↓  Enter")
-                  Spacer
-                  Caption("⌘K")
-                  Button("Esc", action: toggle_command_palette, tone: ghost, size: small)
-                }
-              }
-              .padding(12)
-            }
-            .material(AccentBorder)
-            .material(HeroBloom)
-            .frame(height: 440)
+        MinWidth(580) {
+          MaxWidth(640) {
+            CommandPaletteList().material(GlassCard)
           }
         }
       }
@@ -572,31 +547,28 @@ app KagariStudio {
   }
 
   view {
-    If(modal_open) {
-      Modal(
-        is_open: modal_open,
-        on_close: dismiss_active_modal
-      ) {
-        base: VStack(spacing: 0) {
-          If(narrow && tiny_height) {
-            ScrollView(440) { MainContent() }
-          } else {
-            MainContent()
+    Modal(
+      is_open: modal_open,
+      on_close: dismiss_active_modal
+    ) {
+      base: If(narrow && tiny_height) {
+        ScrollView(440) { MainContent() }
+      } else {
+        MainContent()
+      },
+      content: If(settings_page) {
+          Align(stretch) { SettingsPanel() }
+        } else {
+          Center {
+            If(!settings_page && command_palette_open) { CommandPaletteModal() }
+            If(!settings_page && !command_palette_open && project_switch_confirm_open) { ProjectSwitchConfirmModal() }
+            If(!settings_page && !command_palette_open && !project_switch_confirm_open && composition_remove_confirm_open) { CompositionRemoveConfirmModal() }
+            If(!settings_page && !command_palette_open && !project_switch_confirm_open && !composition_remove_confirm_open && layer_remove_confirm_open) { LayerRemoveConfirmModal() }
+            If(!settings_page && !command_palette_open && !project_switch_confirm_open && !composition_remove_confirm_open && !layer_remove_confirm_open && layer_rename_open) { LayerRenameModal() }
+            If(!settings_page && !command_palette_open && !project_switch_confirm_open && !composition_remove_confirm_open && !layer_remove_confirm_open && !layer_rename_open && !history_panel_open) { ExitConfirmModal() }
+            If(!settings_page && !command_palette_open && !project_switch_confirm_open && !composition_remove_confirm_open && !layer_remove_confirm_open && !layer_rename_open && history_panel_open) { HistoryPanelModal() }
           }
         }
-        content: Center {
-          If(settings_page) {
-            SettingsPanel()
-          }
-          If(!settings_page && command_palette_open) { CommandPaletteModal() }
-          If(!settings_page && !command_palette_open && project_switch_confirm_open) { ProjectSwitchConfirmModal() }
-          If(!settings_page && !command_palette_open && !project_switch_confirm_open && composition_remove_confirm_open) { CompositionRemoveConfirmModal() }
-          If(!settings_page && !command_palette_open && !project_switch_confirm_open && !composition_remove_confirm_open && layer_remove_confirm_open) { LayerRemoveConfirmModal() }
-          If(!settings_page && !command_palette_open && !project_switch_confirm_open && !composition_remove_confirm_open && !layer_remove_confirm_open) { ExitConfirmModal() }
-        }
-      }
-    } else {
-      MainContent()
-      }
+    }
   }
 }

@@ -1,19 +1,40 @@
+component SceneLayerRow(indent: String, has_children: Bool, collapsed: Bool, name: String, kind_label: String, align_selected: Bool, locked: Bool, label: String, visible: Bool, solo: Bool, has_audio: Bool, audio_muted: Bool, motion_blur: Bool, selected: Bool) {
+            VStack(spacing: 2) {
+              HStack(spacing: 4, align_items: center) {
+                Caption("{indent}")
+                If(has_children) { If(collapsed) { IconButton("chevron_right", action: toggle_scene_group, tone: ghost, size: small).a11y_label("{t.tt_expand_group}") } else { IconButton("chevron_down", action: toggle_scene_group, tone: ghost, size: small).a11y_label("{t.tt_collapse_group}") } } else { Spacer.frame(width: 14, height: 14) }
+                Grow(1) { MaxWidth(124) { Button("{name}", action: select_layer, tone: selected ? primary : ghost, size: small).a11y_label("{name}") } }
+                Caption("{kind_label}")
+              }
+              Wrap(item_spacing: 3, line_spacing: 3) {
+                Button("{t.layer_align_badge}", action: toggle_alignment_layer_selection, tone: align_selected ? primary : ghost, size: small, disabled: locked)
+                Button("{label}", action: cycle_layer_label_color, tone: ghost, size: small, disabled: locked)
+                IconButton(visible ? "eye" : "eye_off", action: toggle_layer_visibility, tone: visible ? primary : ghost, size: small).a11y_label("{t.cmd_toggle_visible}")
+                IconButton(locked ? "lock" : "unlock", action: toggle_layer_lock, tone: locked ? primary : ghost, size: small).a11y_label("{t.cmd_toggle_locked}")
+                Button("S", action: toggle_layer_solo, tone: solo ? primary : ghost, size: small).a11y_label("{t.cmd_toggle_solo}")
+                If(has_audio) { Button("M", action: toggle_audio_mute, tone: (audio_muted) ? primary : ghost, size: small).a11y_label("{t.cmd_toggle_audio_mute}") }
+                Button("MB", action: toggle_layer_motion_blur, tone: motion_blur ? primary : ghost, size: small, disabled: locked).a11y_label("{t.cmd_toggle_motion_blur}")
+              }
+              HStack(spacing: 3, align_items: center) {
+                Caption("{t.sort_order}")
+                Button("{t.sp_up1}", action: move_timeline_layer_up, tone: ghost, size: small, disabled: locked).a11y_label("{t.tt_move_layer_up}")
+                Button("{t.sp_down1}", action: move_timeline_layer_down, tone: ghost, size: small, disabled: locked).a11y_label("{t.tt_move_layer_down}")
+      }
+        }
+}
+
 component SceneAssetPanel() {
   Padding(4) { VStack(spacing: 5) {
     Surface(padding: 6, spacing: 0, radius: 4, border: false, background: "#14181f") {
       HStack(spacing: 6) { Text("{t.scene_assets_title}", size: 14).weight(semibold) Spacer }
     }
     If(has_scene_assets) {
-      ForEach(scene_assets, asset, key: id, height: 260, row_height: 84, overscan: 4) {
+      ForEach(scene_assets, asset, key: id, height: 260, row_height: 84, overscan: 1) {
         Surface(padding: 2, spacing: 0, radius: 4, border: false, background: "#171c25") {
           VStack(spacing: 2) {
             HStack(spacing: 5, align_items: center) {
-              If(asset.kind == "動画" || asset.kind == "画像") { Icon("film", 13) } else {
-                If(asset.kind == "音声") { Icon("music", 13) } else {
-                  If(asset.kind == "3Dモデル") { Icon("environment", 13) } else { Icon("folder", 13) }
-                }
-              }
-              If(asset.selected) { Button("{asset.name}", action: select_layer, tone: primary, size: small).tooltip("{asset.name} · {asset.kind_label}") } else { Button("{asset.name}", action: select_layer, tone: ghost, size: small).tooltip("{asset.name} · {asset.kind_label}") }
+              Icon((asset.kind == "動画" || asset.kind == "画像") ? "film" : ((asset.kind == "音声") ? "music" : ((asset.kind == "3Dモデル") ? "environment" : "folder")), 13)
+              Button("{asset.name}", action: select_layer, tone: asset.selected ? primary : ghost, size: small)
               Spacer
               Caption("{asset.kind_label}")
             }
@@ -24,11 +45,11 @@ component SceneAssetPanel() {
                   Spacer
                   If(asset.locked) { Caption("{t.locked_lbl}") } else { Button("{t.relink}", action: relink_scene_asset, tone: primary, size: small) }
                 }
-                Caption("{asset.source_path}").tooltip("{asset.source_path}")
+                Caption("{asset.source_path}")
               }
             } else {
               HStack(spacing: 5) {
-                Grow(1) { Caption("{asset.source}").tooltip("{asset.source_path}") }
+                Grow(1) { Caption("{asset.source}") }
                 If(asset.locked) { Caption("{t.locked_lbl}") }
               }
             }
@@ -108,8 +129,8 @@ component SceneHierarchyPanel() {
     }
     Wrap(item_spacing: 3, line_spacing: 3) {
       If(narrow) {
-        IconButton("chevron_right", action: collapse_all_scene_groups, tone: ghost, size: small).a11y_label("{t.collapse_all}").tooltip("{t.collapse_all}")
-        IconButton("chevron_down", action: expand_all_scene_groups, tone: ghost, size: small).a11y_label("{t.expand_all}").tooltip("{t.expand_all}")
+        IconButton("chevron_right", action: collapse_all_scene_groups, tone: ghost, size: small).a11y_label("{t.collapse_all}")
+        IconButton("chevron_down", action: expand_all_scene_groups, tone: ghost, size: small).a11y_label("{t.expand_all}")
       } else {
         Button("{t.collapse_all}", action: collapse_all_scene_groups, tone: ghost, size: small)
         Button("{t.expand_all}", action: expand_all_scene_groups, tone: ghost, size: small)
@@ -119,34 +140,32 @@ component SceneHierarchyPanel() {
     }
     HStack(spacing: 4) {
       Grow(1) { TextField(search, "{t.scene_search_ph}", action: search_changed) }
-      If(search != "") { IconButton("close", action: clear_scene_search, tone: ghost, size: small).a11y_label("{t.sp_clear_search}").tooltip("{t.sp_clear_search}") }
+      If(search != "") { IconButton("close", action: clear_scene_search, tone: ghost, size: small).a11y_label("{t.sp_clear_search}") }
     }
     If(has_scene_layers) {
-      ForEach(scene_layers, layer, key: id, height: 360, row_height: 160, overscan: 5) {
-            VStack(spacing: 2) {
-              HStack(spacing: 4, align_items: center) {
-                Caption("{layer.indent}")
-                If(layer.has_children) { If(layer.collapsed) { IconButton("chevron_right", action: toggle_scene_group, tone: ghost, size: small).a11y_label("{t.tt_expand_group}").tooltip("{t.tt_expand_group}") } else { IconButton("chevron_down", action: toggle_scene_group, tone: ghost, size: small).a11y_label("{t.tt_collapse_group}").tooltip("{t.tt_collapse_group}") } } else { Icon("tree_branch", 14) }
-                Grow(1) { MaxWidth(124) { If(layer.selected) { Button("{layer.name}", action: select_layer, tone: primary, size: small).a11y_label("{layer.name}").tooltip("{layer.name}") } else { Button("{layer.name}", action: select_layer, tone: ghost, size: small).a11y_label("{layer.name}").tooltip("{layer.name}") } } }
-                Caption("{layer.kind_label}")
-              }
-              Wrap(item_spacing: 3, line_spacing: 3) {
-                If(layer.align_selected) { Button("{t.layer_align_badge}", action: toggle_alignment_layer_selection, tone: primary, size: small, disabled: layer.locked) } else { Button("{t.layer_align_badge}", action: toggle_alignment_layer_selection, tone: ghost, size: small, disabled: layer.locked) }
-                Button("{layer.label}", action: cycle_layer_label_color, tone: ghost, size: small, disabled: layer.locked)
-                If(layer.visible) { IconButton("eye", action: toggle_layer_visibility, tone: primary, size: small).a11y_label("{t.cmd_toggle_visible}").tooltip("{t.cmd_toggle_visible}") } else { IconButton("eye_off", action: toggle_layer_visibility, tone: ghost, size: small).a11y_label("{t.cmd_toggle_visible}").tooltip("{t.cmd_toggle_visible}") }
-                If(layer.locked) { IconButton("lock", action: toggle_layer_lock, tone: primary, size: small).a11y_label("{t.cmd_toggle_locked}").tooltip("{t.cmd_toggle_locked}") } else { IconButton("unlock", action: toggle_layer_lock, tone: ghost, size: small).a11y_label("{t.cmd_toggle_locked}").tooltip("{t.cmd_toggle_locked}") }
-                If(layer.solo) { Button("S", action: toggle_layer_solo, tone: primary, size: small).a11y_label("{t.cmd_toggle_solo}").tooltip("{t.cmd_toggle_solo}") } else { Button("S", action: toggle_layer_solo, tone: ghost, size: small).a11y_label("{t.cmd_toggle_solo}").tooltip("{t.cmd_toggle_solo}") }
-                If(layer.has_audio) { If(layer.audio_muted) { Button("M", action: toggle_audio_mute, tone: primary, size: small).a11y_label("{t.cmd_toggle_audio_mute}").tooltip("{t.cmd_toggle_audio_mute}") } else { Button("M", action: toggle_audio_mute, tone: ghost, size: small).a11y_label("{t.cmd_toggle_audio_mute}").tooltip("{t.cmd_toggle_audio_mute}") } }
-                If(layer.motion_blur) { Button("MB", action: toggle_layer_motion_blur, tone: primary, size: small, disabled: layer.locked).a11y_label("{t.cmd_toggle_motion_blur}").tooltip("{t.cmd_toggle_motion_blur}") } else { Button("MB", action: toggle_layer_motion_blur, tone: ghost, size: small, disabled: layer.locked).a11y_label("{t.cmd_toggle_motion_blur}").tooltip("{t.cmd_toggle_motion_blur}") }
-              }
-              HStack(spacing: 3, align_items: center) {
-                Caption("{t.sort_order}")
-                Button("{t.sp_up1}", action: move_timeline_layer_up, tone: ghost, size: small, disabled: layer.locked).a11y_label("{t.tt_move_layer_up}").tooltip("{t.tt_move_layer_up}")
-                Button("{t.sp_down1}", action: move_timeline_layer_down, tone: ghost, size: small, disabled: layer.locked).a11y_label("{t.tt_move_layer_down}").tooltip("{t.tt_move_layer_down}")
-      }
-          If(!has_scene_layer_matches) { Caption("{t.no_layer_matches}") }
+      // SceneLayerRow renders at 107px (3 lines + spacing); 112px pitch leaves 5px gap.
+      If(tiny_height) {
+        ForEach(scene_layers, layer, key: id, height: 240, row_height: 112, overscan: 0) {
+          ReorderTarget(action: effect_copied_to_layer, key: layer.id, group: scene_layers, selected: layer.selected, insertion: inside) {
+            SceneLayerRow(indent: layer.indent, has_children: layer.has_children, collapsed: layer.collapsed, name: layer.name, kind_label: layer.kind_label, align_selected: layer.align_selected, locked: layer.locked, label: layer.label, visible: layer.visible, solo: layer.solo, has_audio: layer.has_audio, audio_muted: layer.audio_muted, motion_blur: layer.motion_blur, selected: layer.selected)
+          }
+        }
+      } else {
+        If(compact) {
+          ForEach(scene_layers, layer, key: id, height: 460, row_height: 112, overscan: 0) {
+            ReorderTarget(action: effect_copied_to_layer, key: layer.id, group: scene_layers, selected: layer.selected, insertion: inside) {
+              SceneLayerRow(indent: layer.indent, has_children: layer.has_children, collapsed: layer.collapsed, name: layer.name, kind_label: layer.kind_label, align_selected: layer.align_selected, locked: layer.locked, label: layer.label, visible: layer.visible, solo: layer.solo, has_audio: layer.has_audio, audio_muted: layer.audio_muted, motion_blur: layer.motion_blur, selected: layer.selected)
+            }
+          }
+        } else {
+          ForEach(scene_layers, layer, key: id, height: 620, row_height: 112, overscan: 0) {
+            ReorderTarget(action: effect_copied_to_layer, key: layer.id, group: scene_layers, selected: layer.selected, insertion: inside) {
+              SceneLayerRow(indent: layer.indent, has_children: layer.has_children, collapsed: layer.collapsed, name: layer.name, kind_label: layer.kind_label, align_selected: layer.align_selected, locked: layer.locked, label: layer.label, visible: layer.visible, solo: layer.solo, has_audio: layer.has_audio, audio_muted: layer.audio_muted, motion_blur: layer.motion_blur, selected: layer.selected)
+            }
+          }
         }
       }
+      If(!has_scene_layer_matches) { Caption("{t.no_layer_matches}") }
     } else {
       Surface(padding: 10, spacing: 6, radius: 6, border: true, background: "#0f131b") {
         VStack(spacing: 6) {
@@ -187,8 +206,8 @@ component SceneLayerOperationsPanel() {
     }
     HStack(spacing: 5, align_items: center) {
       Grow(1) { If(selected_layer) { If(selected_layer_locked) { Caption("{layer_name} · {t.locked_lbl}") } else { TextField(layer_name, "{t.layer_name_ph}", action: layer_changed) } } else { Caption("{t.pick_layer_hint2}") } }
-      IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_move_layer_up}").tooltip("{t.tt_move_layer_up}")
-      IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_move_layer_down}").tooltip("{t.tt_move_layer_down}")
+      IconButton("arrow_up", action: move_layer_up, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_move_layer_up}")
+      IconButton("arrow_down", action: move_layer_down, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked).a11y_label("{t.tt_move_layer_down}")
     }
     Wrap(item_spacing: 5, line_spacing: 4) {
       Button("{t.to_start}", action: move_layer_to_start, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
@@ -203,7 +222,7 @@ component SceneLayerOperationsPanel() {
         Button("{t.parent_prev}", action: parent_selected_layer, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked)
       }
       If(has_parent_candidates) {
-        HorizontalVirtualList(parent_candidates, parent, key: id, width: 170, height: 32, item_width: auto, overscan: 4) { If(parent.selected) { Button("{parent.name}", action: set_layer_parent, tone: primary, size: small, disabled: !selected_layer || selected_layer_locked) } else { Button("{parent.name}", action: set_layer_parent, tone: ghost, size: small, disabled: !selected_layer || selected_layer_locked) } }
+        HorizontalVirtualList(parent_candidates, parent, key: id, width: 170, height: 32, item_width: auto, overscan: 0) { Button("{parent.name}", action: set_layer_parent, tone: parent.selected ? primary : ghost, size: small, disabled: !selected_layer || selected_layer_locked) }
       } else { Caption("{t.no_parent_candidates}") }
     }
   } } }
@@ -231,15 +250,27 @@ component CameraLightWorkspacePanel() {
 }
 
 component LayerRemoveConfirmModal() {
-  MaxWidth(520) {
-    Card(hover_strength: 0.0, hover_elevation: 0.0) {
-      Padding(16) {
-        VStack(spacing: 10) {
-          Text("{t.delete_layer_title}", size: 17)
-          Caption("{t.delete_q_pre}{layer_name}{t.delete_q_post}")
+  MaxWidth(480) {
+    Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#101520", border_color: "#2b3548") {
+      Padding(22) {
+        VStack(spacing: 16) {
+          HStack(spacing: 14, align_items: start) {
+            Surface(padding: 0, spacing: 0, radius: 10, border: true, background: "#2a1215") {
+              Center {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#f87171' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg>", 17, 17)
+              }
+            }.frame(width: 38, height: 38)
+            Grow(1) {
+              VStack(spacing: 5) {
+                Text("{t.delete_layer_title}", size: 16).weight(semibold)
+                Caption("{t.delete_q_pre}{layer_name}{t.delete_q_post}")
+              }
+            }
+          }
+          Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#263042") { Spacer }.frame(height: 1)
           HStack(spacing: 8, align_items: center) {
             Spacer
-            Button("{t.btn_cancel}", action: cancel_remove_selected_layer, tone: ghost)
+            Button("{t.btn_cancel}", action: cancel_remove_selected_layer, tone: secondary)
             Button("{t.delete_lbl}", action: confirm_remove_selected_layer, tone: destructive)
           }
         }
@@ -248,3 +279,23 @@ component LayerRemoveConfirmModal() {
   }
 }
 
+component LayerRenameModal() {
+  MaxWidth(420) {
+    Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#101520", border_color: "#2b3548") {
+      Padding(18) {
+        VStack(spacing: 12) {
+          HStack(spacing: 8, align_items: center) {
+            Text("{t.rename_layer_title}", size: 16).weight(semibold)
+            Spacer
+          }
+          TextField(layer_rename_draft, "{t.layer_name_ph}", action: layer_rename_draft_changed, submit_action: layer_rename_confirm, select_stem: true)
+          HStack(spacing: 8, align_items: center) {
+            Spacer
+            Button("{t.btn_cancel}", action: layer_rename_cancel, tone: secondary)
+            Button("{t.btn_rename}", action: layer_rename_confirm, tone: primary)
+          }
+        }
+      }
+    }
+  }
+}

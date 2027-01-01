@@ -1,7 +1,5 @@
 use super::*;
-
 const EFFECT_SEARCH_RESULTS_LIMIT: usize = 8;
-
 fn normalize_effect_search(value: &str) -> String {
     value
         .chars()
@@ -9,7 +7,6 @@ fn normalize_effect_search(value: &str) -> String {
         .flat_map(char::to_lowercase)
         .collect()
 }
-
 fn effect_catalog_category_label(category: &str) -> &'static str {
     match category {
         "color" => "色補正",
@@ -21,7 +18,6 @@ fn effect_catalog_category_label(category: &str) -> &'static str {
         _ => "合成・ユーティリティ",
     }
 }
-
 fn effect_catalog_aliases(id: &str) -> &'static [&'static str] {
     let normalized_id = normalize_effect_search(id);
     match normalized_id.as_str() {
@@ -126,7 +122,6 @@ fn effect_catalog_aliases(id: &str) -> &'static [&'static str] {
         _ => super::ame_studio_effect_search_aliases::aliases(normalized_id.as_str()),
     }
 }
-
 impl KagariStudio {
     pub(crate) fn sync_effect_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let source_layer_max = self
@@ -204,98 +199,7 @@ impl KagariStudio {
             "effect_browser_expanded",
             Value::Bool(self.effect_browser_expanded),
         )?;
-        let effect_catalog = [
-            ("blur", "ぼかし"),
-            ("tint", "色調"),
-            ("shadow", "影"),
-            ("glow", "Glow"),
-            ("film_emulation", "フィルムエミュレーション"),
-            ("vignette", "ビネット"),
-            ("hue_saturation", "HSL"),
-            ("levels", "Levels"),
-            ("motion_blur", "モーションブラー"),
-            ("film_grain", "フィルムグレイン"),
-            ("posterize", "ポスタライズ"),
-            ("solarize", "ソラライズ"),
-            ("directional_blur", "方向ぼかし"),
-            ("radial_blur", "放射状ぼかし"),
-            ("bilateral_filter", "バイラテラルフィルター"),
-            ("night_vision", "ナイトビジョン"),
-            ("halftone", "ハーフトーン"),
-            ("pixel_sort", "ピクセルソート"),
-            ("cross_hatch", "クロスハッチ"),
-            ("cmyk_halftone", "CMYKハーフトーン"),
-            ("heat_distortion", "熱気ゆらぎ"),
-            ("rain_ripples", "雨の波紋"),
-            ("cc_kaleida", "万華鏡"),
-            ("sharpen", "シャープ"),
-            ("twirl", "渦巻き"),
-            ("bulge", "膨張・収縮"),
-            ("invert", "反転"),
-            ("offset", "オフセット"),
-            ("threshold", "しきい値"),
-            ("linear_wipe", "リニアワイプ"),
-            ("spherize", "球面化"),
-            ("vibrance", "自然な彩度"),
-            ("white_balance", "ホワイトバランス"),
-            ("chromatic_aberration", "色収差"),
-            ("chroma_key", "クロマキー"),
-            ("alpha_feather", "アルファフェザー"),
-            ("simple_choker", "シンプルチョーカー"),
-            ("matte_choker", "マットチョーカー"),
-            ("alpha_from_luminance", "輝度からアルファ"),
-            ("matte_choke_spread", "マット収縮・拡張"),
-            ("turbulent_displace", "タービュレントディスプレイス"),
-            ("mesh_warp", "メッシュワープ (4隅ワープ)"),
-            ("cc_lens", "CC Lens"),
-            ("corner_pin", "コーナーピン (8-DOF)"),
-            ("polar_coordinates", "極座標"),
-            ("wave_warp", "波形ワープ"),
-            ("vortex", "渦"),
-            ("fisheye", "魚眼レンズ"),
-            ("lens_correction", "レンズ補正"),
-            ("glitch_displacement", "グリッチディスプレイス"),
-            ("tiler", "タイル"),
-            ("hsl_adjust", "HSL 調整"),
-            ("crt_scanlines", "CRT スキャンライン"),
-            ("shift_channels", "チャンネルシフト"),
-            ("minimax", "ミニマックス"),
-            ("fractal_noise", "フラクタルノイズ"),
-            ("curves", "トーンカーブ"),
-            ("compound_blur", "コンパウンドブラー"),
-            ("displacement_map", "ディスプレイスメントマップ"),
-            ("mosaic", "モザイク"),
-            ("flicker", "フリッカー"),
-            ("directional_sharpen", "方向シャープ"),
-            ("emboss", "エンボス"),
-            ("bevel_alpha", "アルファベベル"),
-            ("letterbox", "レターボックス"),
-            ("luma_key_range", "輝度キー"),
-            ("tritone", "トライトーン"),
-            ("gradient_map", "グラデーションマップ"),
-            ("light_sweep", "ライトスイープ"),
-            ("radial_fast_blur", "ラジアル高速ぼかし"),
-            ("bend_it", "曲げ"),
-            ("venetian_blinds", "ベネチアンブラインド"),
-            ("glow_pro", "Glow Pro"),
-            ("colorama", "Colorama (カラーサイクル)"),
-            ("sobel_edges", "Sobel Edges"),
-            ("find_edges", "Find Edges"),
-            ("median_filter", "メディアンフィルター"),
-            ("fire_automaton", "セルオートマトン火炎"),
-            ("star_field", "星空"),
-            ("pinch_punch", "ピンチ・パンチ"),
-            ("glass_edge_bevel", "ガラスエッジ"),
-            ("refraction_lens", "屈折レンズ"),
-            ("light_leak", "ライトリーク"),
-            ("perlin_flow", "パーリンフロー"),
-            ("fbm_turbulence", "FBMタービュランス"),
-            ("reflection_map", "反射"),
-            ("scanline_glitch", "走査線グリッチ"),
-            ("gradient_ramp", "グラデーションランプ"),
-            ("checkerboard", "チェッカーボード"),
-            ("strobe_light", "ストロボ"),
-        ];
+        let effect_catalog = crate::ame_studio_effect_catalog::EFFECT_CATALOG;
         let mut browser_effects = effect_catalog
             .iter()
             .filter(|(id, _)| {
@@ -536,6 +440,13 @@ impl KagariStudio {
                     ),
                     ("kind".to_owned(), Value::String(kind.to_owned())),
                     ("enabled".to_owned(), Value::Bool(effect.enabled)),
+                    (
+                        "modified".to_owned(),
+                        Value::Bool(crate::ame_studio_effect_reset::effect_is_modified(
+                            &effect.effect_type,
+                            self.current_frame,
+                        )),
+                    ),
                     ("can_move_up".to_owned(), Value::Bool(index > 0)),
                     (
                         "can_move_down".to_owned(),
@@ -571,6 +482,15 @@ impl KagariStudio {
             Value::Bool(selected_effect.is_some_and(|effect| effect.enabled)),
         )?;
         self.ui.set_binding(
+            "selected_effect_modified",
+            Value::Bool(selected_effect.is_some_and(|effect| {
+                crate::ame_studio_effect_reset::effect_is_modified(
+                    &effect.effect_type,
+                    self.current_frame,
+                )
+            })),
+        )?;
+        self.ui.set_binding(
             "selected_effect_position",
             Value::String(selected_effect_index.map_or_else(String::new, |index| {
                 format!("{} / {}", index + 1, effect_count)
@@ -594,10 +514,39 @@ impl KagariStudio {
         )?;
         self.ui
             .set_binding("effect_items", Value::List(effect_items))?;
+        let param_query = self.effect_parameter_search.trim().to_lowercase();
         let effect_parameters = selected_effect
             .map(|effect| {
+                let default_specs =
+                    crate::ame_studio_effect_reset::default_effect_type_for(&effect.effect_type)
+                        .map(|default| effect_parameter_specs(&default, self.current_frame))
+                        .unwrap_or_default();
                 effect_parameter_specs(&effect.effect_type, self.current_frame)
                     .into_iter()
+                    .filter(|(id, _, _, _)| {
+                        !self.effect_parameter_animated_only
+                            || effect_parameter_keyframe_count(&effect.effect_type, id) > 0
+                    })
+                    .filter(|(id, _, value, _)| {
+                        if !self.effect_parameter_modified_only {
+                            return true;
+                        }
+                        default_specs
+                            .iter()
+                            .find(|(default_id, _, _, _)| effect_param_id_matches(default_id, id))
+                            .map(|(_, _, default, _)| {
+                                (*value - default).abs() > 1e-3 * default.abs().max(1.0)
+                            })
+                            .unwrap_or(false)
+                    })
+                    .filter(|(id, label, _, _)| {
+                        param_query.is_empty()
+                            || id.to_lowercase().contains(&param_query)
+                            || label.to_lowercase().contains(&param_query)
+                            || crate::ame_studio_rust_i18n::tr(label)
+                                .to_lowercase()
+                                .contains(&param_query)
+                    })
                     .map(|(id, label, value, unit)| {
                         let (min_v, max_v) = if id == "source_layer_idx" {
                             (0.0, source_layer_max)
@@ -622,6 +571,24 @@ impl KagariStudio {
                             .and_then(|kind| effect_parameter_choice_label_key(kind, value))
                             .map(crate::ame_studio_rust_i18n::tr)
                             .unwrap_or_else(|| formatted.clone());
+                        let default_value = default_specs
+                            .iter()
+                            .find(|(default_id, _, _, _)| effect_param_id_matches(default_id, id))
+                            .map(|(_, _, value, _)| *value);
+                        let is_default = default_value.is_some_and(|default| {
+                            (value - default).abs() <= 1e-3 * default.abs().max(1.0)
+                        });
+                        let default_value_label = default_value
+                            .map(|default| {
+                                if choice_kind.is_some() {
+                                    default.round().clamp(min_v, max_v).to_string()
+                                } else if default.abs() >= 10.0 {
+                                    format!("{default:.1}")
+                                } else {
+                                    format!("{default:.2}")
+                                }
+                            })
+                            .unwrap_or_default();
                         Value::Record(std::collections::BTreeMap::from([
                             ("id".to_owned(), Value::String(id.to_owned())),
                             (
@@ -637,6 +604,26 @@ impl KagariStudio {
                             ("unit".to_owned(), Value::String(unit.to_owned())),
                             ("normalized".to_owned(), Value::Float(normalized)),
                             ("is_numeric".to_owned(), Value::Bool(true)),
+                            ("is_default".to_owned(), Value::Bool(is_default)),
+                            (
+                                "key_count".to_owned(),
+                                Value::Int(effect_parameter_keyframe_count(
+                                    &effect.effect_type,
+                                    id,
+                                ) as i64),
+                            ),
+                            (
+                                "default_value".to_owned(),
+                                Value::String(default_value_label),
+                            ),
+                            (
+                                "key_state".to_owned(),
+                                Value::Int(effect_param_key_state(
+                                    &effect.effect_type,
+                                    id,
+                                    self.current_frame,
+                                )),
+                            ),
                         ]))
                     })
                     .collect::<Vec<_>>()
@@ -646,6 +633,24 @@ impl KagariStudio {
             "has_effect_parameters",
             Value::Bool(!effect_parameters.is_empty()),
         )?;
+        self.ui.set_binding(
+            "selected_effect_has_parameters",
+            Value::Bool(selected_effect.is_some_and(|effect| {
+                !effect_parameter_specs(&effect.effect_type, self.current_frame).is_empty()
+            })),
+        )?;
+        self.ui.set_binding(
+            "effect_parameter_animated_only",
+            Value::Bool(self.effect_parameter_animated_only),
+        )?;
+        self.ui.set_binding(
+            "effect_parameter_modified_only",
+            Value::Bool(self.effect_parameter_modified_only),
+        )?;
+        self.ui.set_binding(
+            "effect_parameter_search",
+            Value::String(self.effect_parameter_search.clone()),
+        )?;
         self.ui
             .set_binding("effect_parameters", Value::List(effect_parameters))?;
         self.sync_color_grading_bindings()?;
@@ -653,7 +658,6 @@ impl KagariStudio {
         self.sync_animation_preset_bindings()?;
         Ok(())
     }
-
     pub(crate) fn sync_animation_preset_bindings(
         &mut self,
     ) -> Result<(), Box<dyn std::error::Error>> {
@@ -695,11 +699,10 @@ impl KagariStudio {
         )?;
         self.ui.set_binding(
             "animation_preset_status",
-            Value::String(self.animation_preset_status.clone()),
+            Value::String(crate::ame_studio_status_i18n::localized_status(&self.animation_preset_status)),
         )?;
         Ok(())
     }
-
     pub(crate) fn sync_tracker_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let selected_layer = self.selected_layer_id.as_deref().and_then(|id| {
             self.project_model
@@ -708,7 +711,6 @@ impl KagariStudio {
                 .iter()
                 .find(|layer| layer.id == id)
         });
-
         let tracker_items = selected_layer
             .map(|layer| {
                 layer
@@ -736,13 +738,11 @@ impl KagariStudio {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-
         let has_tracker_items = !tracker_items.is_empty();
         self.ui
             .set_binding("has_tracker_items", Value::Bool(has_tracker_items))?;
         self.ui
             .set_binding("tracker_items", Value::List(tracker_items))?;
-
         let current_layer_id = self.selected_layer_id.clone();
         let tracker_target_layers = if has_tracker_items {
             self.project_model
@@ -766,11 +766,24 @@ impl KagariStudio {
         } else {
             Vec::new()
         };
-
         self.ui
             .set_binding("tracker_target_layers", Value::List(tracker_target_layers))?;
         self.ui
-            .set_binding("tracker_status", Value::String(self.tracker_status.clone()))?;
+            .set_binding("tracker_status", Value::String(crate::ame_studio_status_i18n::localized_status(&self.tracker_status)))?;
+        let ofx_params = kagari_vfx::core::openfx_bridge::plugin::list_defined_ofx_params();
+        let ofx_param_items = ofx_params
+            .iter()
+            .enumerate()
+            .map(|(index, param)| {
+                Value::Record(std::collections::BTreeMap::from([
+                    ("id".to_owned(), Value::String(format!("ofx:{index}:{}", param.name))),
+                    ("name".to_owned(), Value::String(param.name.clone())),
+                    ("param_type".to_owned(), Value::String(param.param_type.clone())),
+                ]))
+            })
+            .collect::<Vec<_>>();
+        self.ui.set_binding("has_ofx_params", Value::Bool(!ofx_param_items.is_empty()))?;
+        self.ui.set_binding("ofx_param_items", Value::List(ofx_param_items))?;
         Ok(())
     }
 }

@@ -26,3 +26,4 @@ showcase_product_promo.mp4/
 .commandcode/
 vendor/
 *.dmg
+__pycache__/

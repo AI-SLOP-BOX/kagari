@@ -238,3 +238,188 @@ fn primary_shortcuts_do_not_hijack_viewport_text_editing() {
         "Ctrl+A during viewport text editing must not select all layers"
     );
 }
+
+fn ime_ja_locale() -> std::sync::MutexGuard<'static, ()> {
+    let guard = crate::ame_studio_rust_i18n::locale_lock();
+    crate::ame_studio_rust_i18n::set_active_locale("ja");
+    guard
+}
+
+#[test]
+fn settings_search_japanese_ime_commit_navigates_category_and_edits() {
+    let _locale = ime_ja_locale();
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            invoke(&mut app, "go_settings", None);
+            app.sync_bindings().expect("sync bindings");
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1600,
+                    height: 1000,
+                },
+            )
+            .expect("UiTestHarness should build for settings modal");
+
+            assert!(
+                harness.find_text_field("設定を検索...").is_some(),
+                "settings modal must expose the Japanese settings search field"
+            );
+            assert!(
+                harness
+                    .type_text_in_field("設定を検索...", "x")
+                    .unwrap_or(false),
+                "settings search field must accept text input"
+            );
+            assert!(harness
+                .press_key("Named(Backspace)", KeyModifiers::default())
+                .unwrap_or(false));
+            assert_eq!(
+                harness.app().ui.state("settings_search"),
+                Some(&Value::String(String::new())),
+                "field is focused and empty before IME composition"
+            );
+
+            assert!(harness
+                .ime_preedit(
+                    "パフォーマンス".to_owned(),
+                    Some((0, "パフォーマンス".len()))
+                )
+                .unwrap_or(false));
+            assert!(harness.ime_cursor_area().is_some());
+
+            assert!(harness.ime_commit("").unwrap_or(false));
+            assert_eq!(
+                harness.app().ui.state("settings_search"),
+                Some(&Value::String(String::new())),
+                "cancelling preedit must restore the empty controlled value"
+            );
+
+            assert!(harness
+                .ime_preedit(
+                    "パフォーマンス".to_owned(),
+                    Some((0, "パフォーマンス".len()))
+                )
+                .unwrap_or(false));
+            assert!(harness.ime_commit("パフォーマンス").unwrap_or(false));
+            assert_eq!(
+                harness.app().ui.state("settings_search"),
+                Some(&Value::String("パフォーマンス".to_owned())),
+                "IME commit must write the Japanese string into settings_search"
+            );
+            assert_eq!(harness.app().settings_category, 1);
+            assert_eq!(
+                harness.app().ui.state("settings_search_no_results"),
+                Some(&Value::Bool(false))
+            );
+
+            assert!(harness
+                .press_key("Named(Backspace)", KeyModifiers::default())
+                .unwrap_or(false));
+            assert_eq!(
+                harness.app().ui.state("settings_search"),
+                Some(&Value::String("パフォーマン".to_owned())),
+                "Backspace must delete one Japanese character from the controlled field"
+            );
+            assert_eq!(
+                harness.app().ui.state("settings_search_no_results"),
+                Some(&Value::Bool(false)),
+                "partial Japanese prefix still matches the performance keywords"
+            );
+
+            assert!(harness.ime_commit("XYZ").unwrap_or(false));
+            assert_eq!(
+                harness.app().ui.state("settings_search"),
+                Some(&Value::String("パフォーマンXYZ".to_owned()))
+            );
+            assert_eq!(
+                harness.app().ui.state("settings_search_no_results"),
+                Some(&Value::Bool(true)),
+                "non-matching Japanese IME query must trigger the empty-results state"
+            );
+
+            invoke(harness.app_mut(), "settings_search_clear", None);
+            harness.app_mut().sync_bindings().expect("sync after clear");
+            assert_eq!(
+                harness.app().ui.state("settings_search_no_results"),
+                Some(&Value::Bool(false)),
+                "clearing search must recover from the empty-results state"
+            );
+        })
+        .unwrap()
+        .join()
+        .expect("settings IME test thread");
+}
+
+#[test]
+fn shortcut_search_ime_preedit_and_commit_filter_shortcut_list() {
+    let _locale = ime_ja_locale();
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio should initialize");
+            invoke(&mut app, "go_settings", None);
+            invoke(&mut app, "settings_shortcuts_select", None);
+            invoke(&mut app, "setting_shortcut_filter_changed", Some(ActionValue::Text("all".to_owned())));
+            app.sync_bindings().expect("sync bindings");
+
+            let all_count = match app.ui.state("shortcut_items") {
+                Some(Value::List(items)) => items.len(),
+                other => panic!("expected shortcut_items List, got {other:?}"),
+            };
+            assert!(all_count > 10);
+
+            let mut harness = UiTestHarness::new(
+                app,
+                Viewport {
+                    width: 1600,
+                    height: 1000,
+                },
+            )
+            .expect("UiTestHarness should build for shortcuts settings");
+
+            assert!(
+                harness.find_text_field("操作名・カテゴリ・キーで検索…").is_some(),
+                "shortcut search field must be visible on the shortcuts settings page"
+            );
+            let _ = harness.type_text_in_field("操作名・カテゴリ・キーで検索…", "");
+            assert_eq!(
+                harness.focused_text_value().as_deref(),
+                Some(""),
+                "shortcut search field must be focused and empty before IME"
+            );
+
+            assert!(harness
+                .ime_preedit("アンドゥ".to_owned(), Some((0, "アンドゥ".len())))
+                .unwrap_or(false));
+            assert!(harness.ime_commit("undo").unwrap_or(false));
+            assert_eq!(
+                harness.app().ui.state("shortcut_search"),
+                Some(&Value::String("undo".to_owned()))
+            );
+            let filtered_count = match harness.app().ui.state("shortcut_items") {
+                Some(Value::List(items)) => items.len(),
+                other => panic!("expected shortcut_items List after IME, got {other:?}"),
+            };
+            assert!(
+                filtered_count > 0 && filtered_count < all_count,
+                "IME commit 'undo' should narrow {all_count} shortcuts to a non-empty subset, got {filtered_count}"
+            );
+
+            assert!(harness
+                .ime_preedit("けんさく".to_owned(), Some((0, "けんさく".len())))
+                .unwrap_or(false));
+            assert!(harness.ime_commit("検索").unwrap_or(false));
+            assert_eq!(
+                harness.app().ui.state("shortcut_search"),
+                Some(&Value::String("検索".to_owned())),
+                "second Japanese IME commit must update the controlled value through host binding"
+            );
+        })
+        .unwrap()
+        .join()
+        .expect("shortcut search IME test thread");
+}

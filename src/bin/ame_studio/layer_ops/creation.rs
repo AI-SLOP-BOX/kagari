@@ -29,7 +29,7 @@ impl KagariStudio {
             kagari_vfx::core::timeline::LayerType::AdjustmentLayer
         );
         composition.add_layer(layer);
-        self.selected_layer_id = Some(id);
+        self.select_layer_for_editing(Some(id));
         self.sync_selected_layer_controls();
         self.mark_project_changed();
     }
@@ -54,7 +54,13 @@ impl KagariStudio {
             layer_type,
             composition.duration_frames,
         );
-        use kagari_vfx::core::timeline::{LayerType, ShapeType};
+        use kagari_vfx::core::timeline::{LabelColor, LayerType, ShapeType};
+        layer.label = match layer.layer_type {
+            LayerType::Solid { .. } => LabelColor::Blue,
+            LayerType::Text { .. } => LabelColor::Peach,
+            LayerType::Shape { .. } => LabelColor::Aqua,
+            _ => LabelColor::None,
+        };
         if matches!(layer.layer_type, LayerType::Solid { .. }) {
             layer.transform.anchor_point = kagari_vfx::core::timeline::Animatable::new_constant([
                 composition.width as f32 * 0.5,
@@ -76,7 +82,7 @@ impl KagariStudio {
             position[1] as f32,
         ]);
         composition.add_layer(layer);
-        self.selected_layer_id = Some(id);
+        self.select_layer_for_editing(Some(id));
         self.sync_selected_layer_controls();
         self.mark_project_changed();
     }
@@ -147,6 +153,7 @@ impl KagariStudio {
             },
             position,
         );
+        self.name_last_history_action("テキストレイヤーを追加");
         self.begin_viewport_text_edit();
         self.sync_bindings_logged();
     }

@@ -726,3 +726,61 @@ fn text_path_toggle_creates_one_editable_non_clipping_guide() {
     invoke(&mut app, "toggle_text_on_path", None);
     assert_eq!(app.preview_revision, revision);
 }
+
+#[test]
+fn switching_layers_by_pointer_drops_hidden_keyframe_selection() {
+    use kagari_vfx::core::keyframe::{InterpolationType, Keyframe};
+    use kagari_vfx::core::property::Animatable;
+
+    let mut app = KagariStudio::new().unwrap();
+    app.screen = Screen::Editor;
+    app.timeline_width = 600.0;
+    app.timeline_vertical_scroll = 0.0;
+    app.timeline_zoom = 1.0;
+    let comp = app.project_model.active_composition_mut();
+    comp.duration_frames = 300;
+    comp.layers.clear();
+    let mut first = kagari_vfx::core::timeline::Layer::new(
+        "s1".to_owned(),
+        "A".to_owned(),
+        LayerType::Solid { color: [1.0; 4] },
+        300,
+    );
+    first.transform.opacity = Animatable::new_animated(vec![
+        Keyframe::new(30, 0.0, InterpolationType::Linear),
+        Keyframe::new(60, 100.0, InterpolationType::Linear),
+    ]);
+    comp.layers.push(first);
+    comp.layers.push(kagari_vfx::core::timeline::Layer::new(
+        "s2".to_owned(),
+        "B".to_owned(),
+        LayerType::Solid { color: [0.5; 4] },
+        300,
+    ));
+
+    app.selected_layer_id = Some("s1".to_owned());
+    // Frame 30 on the first layer row (row center y = 22 + 14).
+    assert!(app.handle_timeline_canvas_pointer(mouse_event(CanvasPointerPhase::Down, 60.0, 36.0)));
+    app.handle_timeline_canvas_pointer(mouse_event(CanvasPointerPhase::Up, 60.0, 36.0));
+    assert_eq!(
+        app.selected_keyframe_frames,
+        [("s1".to_owned(), 30)].into_iter().collect()
+    );
+
+    // Plain click on the second layer row, away from any key. It must not leave
+    // the first layer's key selected for F9/Delete/graph-preview edits.
+    assert!(app.handle_timeline_canvas_pointer(mouse_event(CanvasPointerPhase::Down, 300.0, 64.0)));
+    app.handle_timeline_canvas_pointer(mouse_event(CanvasPointerPhase::Up, 300.0, 64.0));
+    assert_eq!(app.selected_layer_id.as_deref(), Some("s2"));
+    assert!(app.selected_keyframe_frames.is_empty());
+
+    invoke(&mut app, "ease_selected_layer", None);
+    let keys = app.project_model.active_composition().layers[0]
+        .transform
+        .opacity
+        .keyframes()
+        .unwrap();
+    assert!(keys
+        .iter()
+        .all(|key| key.interpolation == InterpolationType::Linear));
+}

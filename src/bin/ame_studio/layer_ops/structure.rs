@@ -1,142 +1,32 @@
 use super::*;
 
+#[path = "structure_coaching.rs"]
+mod structure_coaching;
+
 impl KagariStudio {
-    pub(crate) fn remove_selected_layer(&mut self) {
-        let Some(id) = self.selected_layer_id.clone() else {
-            return;
-        };
-        let Some(layer) = self
-            .project_model
-            .active_composition()
-            .layers
-            .iter()
-            .find(|layer| layer.id == id)
-        else {
-            self.selected_layer_id = None;
-            return;
-        };
-        if layer.locked {
-            self.asset_status = "ロック中のレイヤーは削除できません。".to_owned();
-            return;
-        }
-        self.align_selected_layer_ids.remove(&id);
-        self.selected_layer_id = None;
-        let composition = self.project_model.active_composition_mut();
-        let Some(index) = composition.layers.iter().position(|layer| layer.id == id) else {
-            self.selected_layer_id = None;
-            return;
-        };
-        composition.remove_layer_at(index);
-        for layer in &mut composition.layers {
-            if layer.parent_id.as_deref() == Some(id.as_str()) {
-                layer.parent_id = None;
-            }
-            if layer.track_matte_layer_id.as_deref() == Some(id.as_str()) {
-                layer.track_matte_layer_id = None;
-                layer.track_matte = kagari_vfx::core::timeline::TrackMatteMode::None;
-            }
-        }
-        self.collapsed_scene_layers.remove(&id);
-        self.selected_layer_id = self
-            .project_model
-            .active_composition()
-            .layers
-            .last()
-            .map(|layer| layer.id.clone());
-        self.sync_selected_layer_controls();
-        self.mark_project_changed();
-    }
-
-    pub(crate) fn copy_selected_layer(&mut self) -> bool {
-        if self.align_selected_layer_ids.len() > 1 {
-            let layers: Vec<_> = self
-                .project_model
-                .active_composition()
-                .layers
-                .iter()
-                .filter(|l| self.align_selected_layer_ids.contains(&l.id))
-                .cloned()
-                .collect();
-            if layers.is_empty() {
-                return false;
-            }
-            self.copied_layer = layers.first().cloned();
-            self.copied_layers = layers;
-            return true;
-        }
-        let Some(id) = self.selected_layer_id.as_deref() else {
-            return false;
-        };
-        let Some(layer) = self
-            .project_model
-            .active_composition()
-            .layers
-            .iter()
-            .find(|l| l.id == id)
-            .cloned()
-        else {
-            return false;
-        };
-        self.copied_layer = Some(layer.clone());
-        self.copied_layers = vec![layer];
-        true
-    }
-
-    pub(crate) fn paste_copied_layer(&mut self) -> bool {
-        let sources = if !self.copied_layers.is_empty() {
-            self.copied_layers.clone()
-        } else if let Some(single) = self.copied_layer.clone() {
-            vec![single]
-        } else {
-            return false;
-        };
-        let composition = self.project_model.active_composition_mut();
-        let insert_idx = self
-            .selected_layer_id
-            .as_deref()
-            .and_then(|sel| composition.layers.iter().position(|l| l.id == sel))
-            .map(|i| i + 1)
-            .unwrap_or(composition.layers.len());
-        let mut new_ids = Vec::with_capacity(sources.len());
-        for (offset, mut cloned) in sources.into_iter().enumerate() {
-            let new_id = composition.next_layer_id("layer_paste");
-            cloned.id = new_id.clone();
-            cloned.name = format!("{} copy", cloned.name);
-            cloned.parent_id = None;
-            cloned.track_matte_layer_id = None;
-            cloned.track_matte = kagari_vfx::core::timeline::TrackMatteMode::None;
-            composition.layers.insert(insert_idx + offset, cloned);
-            new_ids.push(new_id);
-        }
-        self.selected_layer_id = new_ids.last().cloned();
-        if new_ids.len() > 1 {
-            self.align_selected_layer_ids = new_ids.into_iter().collect();
-        } else {
-            self.align_selected_layer_ids.clear();
-        }
-        self.selected_effect_id = None;
-        self.sync_selected_layer_controls();
-        self.mark_project_changed();
-        true
-    }
-
     pub(crate) fn remove_selected_layers_or_current(&mut self) {
         if self.align_selected_layer_ids.len() > 1 {
             let targets: Vec<String> = self.align_selected_layer_ids.drain().collect();
             let composition = self.project_model.active_composition_mut();
-            let mut removed_any = false;
+            let mut removed = 0usize;
             composition.layers.retain(|l| {
                 if !l.locked && targets.contains(&l.id) {
-                    removed_any = true;
+                    removed += 1;
                     false
                 } else {
                     true
                 }
             });
-            if removed_any {
-                self.selected_layer_id = composition.layers.last().map(|l| l.id.clone());
+            if removed > 0 {
+                let next_id = composition.layers.last().map(|l| l.id.clone());
+                self.select_layer_for_editing(next_id);
                 self.sync_selected_layer_controls();
                 self.mark_project_changed();
+                self.name_last_history_action("レイヤーを削除");
+                let count = removed.to_string();
+                self.coach_action("{count} レイヤーを削除しました", &[&count]);
+            } else {
+                self.coach_text("削除できるレイヤーを選択してください");
             }
             return;
         }
@@ -146,6 +36,7 @@ impl KagariStudio {
     pub(crate) fn remove_selected_keyframes_or_layers(&mut self) {
         if !self.selected_keyframe_frames.is_empty() {
             let targets = std::mem::take(&mut self.selected_keyframe_frames);
+            let target_count = targets.len();
             let composition = self.project_model.active_composition_mut();
             let mut changed = false;
             for (layer_id, frame) in targets {
@@ -184,7 +75,11 @@ impl KagariStudio {
             if changed {
                 self.sync_selected_layer_controls();
                 self.mark_project_changed();
-                self.sync_bindings_logged();
+                self.name_last_history_action("キーフレームを削除");
+                let count = target_count.to_string();
+                self.coach_action("{count} 件のキーフレームを削除しました", &[&count]);
+            } else {
+                self.coach_text("削除できるキーフレームを選択してください");
             }
             return;
         }
@@ -221,7 +116,7 @@ impl KagariStudio {
             .iter()
             .any(|layer| layer.id == id && layer.locked)
         {
-            self.asset_status = "ロック中のレイヤーは並べ替えできません。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("ロック中のレイヤーは並べ替えできません。");
             return;
         }
 
@@ -248,7 +143,7 @@ impl KagariStudio {
         };
 
         if moved {
-            self.selected_layer_id = Some(id);
+            self.select_layer_for_editing(Some(id));
             self.sync_selected_layer_controls();
             self.mark_project_changed();
             self.sync_bindings_logged();
@@ -263,7 +158,7 @@ impl KagariStudio {
             .iter()
             .any(|layer| layer.id == id && layer.locked)
         {
-            self.asset_status = "ロック中のレイヤーは並べ替えできません。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("ロック中のレイヤーは並べ替えできません。");
             return;
         }
         let layers = &mut self.project_model.active_composition_mut().layers;
@@ -272,79 +167,16 @@ impl KagariStudio {
         };
         let next = (index as isize + direction).clamp(0, layers.len() as isize - 1) as usize;
         if index != next && layers[next].locked {
-            self.asset_status = "ロック中のレイヤーをまたいで並べ替えできません。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("ロック中のレイヤーをまたいで並べ替えできません。");
             return;
         }
         if index != next {
             layers.swap(index, next);
-            self.selected_layer_id = Some(id.to_owned());
+            self.select_layer_for_editing(Some(id.to_owned()));
             self.sync_selected_layer_controls();
             self.mark_project_changed();
             self.sync_bindings_logged();
         }
-    }
-
-    pub(crate) fn duplicate_selected_layer(&mut self) {
-        if self.align_selected_layer_ids.len() > 1 {
-            let selected = self.align_selected_layer_ids.clone();
-            let composition = self.project_model.active_composition_mut();
-            let mut new_ids = Vec::new();
-            let mut idx = 0;
-            while idx < composition.layers.len() {
-                let layer = &composition.layers[idx];
-                if selected.contains(&layer.id) && !layer.locked {
-                    let mut duplicate = layer.clone();
-                    let new_id = composition.next_layer_id("layer_copy");
-                    duplicate.id = new_id.clone();
-                    duplicate.name = format!("{} copy", duplicate.name);
-                    duplicate.parent_id = None;
-                    duplicate.track_matte_layer_id = None;
-                    duplicate.track_matte = kagari_vfx::core::timeline::TrackMatteMode::None;
-                    composition.layers.insert(idx + 1, duplicate);
-                    new_ids.push(new_id);
-                    idx += 2;
-                } else {
-                    idx += 1;
-                }
-            }
-            if !new_ids.is_empty() {
-                self.selected_layer_id = new_ids.last().cloned();
-                self.align_selected_layer_ids = new_ids.into_iter().collect();
-                self.selected_effect_id = None;
-                self.sync_selected_layer_controls();
-                self.mark_project_changed();
-            }
-            return;
-        }
-        let Some(id) = self.selected_layer_id.clone() else {
-            return;
-        };
-        if self
-            .project_model
-            .active_composition()
-            .layers
-            .iter()
-            .any(|layer| layer.id == id && layer.locked)
-        {
-            self.asset_status = "ロック中のレイヤーは複製できません。".to_owned();
-            return;
-        }
-        let composition = self.project_model.active_composition_mut();
-        let Some(index) = composition.layers.iter().position(|layer| layer.id == id) else {
-            return;
-        };
-        let new_id = composition.next_layer_id("layer_copy");
-        let mut duplicate = composition.layers[index].clone();
-        duplicate.id = new_id.clone();
-        duplicate.name = format!("{} copy", duplicate.name);
-        duplicate.parent_id = None;
-        duplicate.track_matte_layer_id = None;
-        duplicate.track_matte = kagari_vfx::core::timeline::TrackMatteMode::None;
-        composition.layers.insert(index + 1, duplicate);
-        self.selected_layer_id = Some(new_id);
-        self.selected_effect_id = None;
-        self.sync_selected_layer_controls();
-        self.mark_project_changed();
     }
 
     pub(crate) fn split_selected_layer_at_playhead(&mut self) {
@@ -379,10 +211,10 @@ impl KagariStudio {
             }
             if !new_ids.is_empty() {
                 let count = new_ids.len();
-                self.selected_layer_id = new_ids.last().cloned();
+                self.select_layer_for_editing(new_ids.last().cloned());
                 self.align_selected_layer_ids = new_ids.into_iter().collect();
                 self.sync_selected_layer_controls();
-                self.asset_status = format!("{count} レイヤーを {frame} フレームで分割しました。");
+                self.asset_status = crate::ame_studio_rust_i18n::trf("{count} レイヤーを {frame} フレームで分割しました。", &[&count.to_string(), &frame.to_string()]);
                 self.mark_project_changed();
                 self.sync_bindings_logged();
             } else {
@@ -392,7 +224,7 @@ impl KagariStudio {
             return;
         }
         let Some(layer_id) = self.selected_layer_id.clone() else {
-            self.asset_status = "分割するレイヤーを選択してください。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("分割するレイヤーを選択してください。");
             return;
         };
         let frame = self.current_frame;
@@ -406,15 +238,15 @@ impl KagariStudio {
         };
         let original = composition.layers[index].clone();
         if original.locked {
-            self.asset_status = "ロック中のレイヤーは分割できません。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("ロック中のレイヤーは分割できません。");
             return;
         }
         if original.scene_object.is_some() {
-            self.asset_status = "カメラ・ライトレイヤーは分割できません。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("カメラ・ライトレイヤーは分割できません。");
             return;
         }
         if frame <= original.in_frame || frame > original.out_frame {
-            self.asset_status = "再生位置をレイヤーの範囲内に置いてください。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("再生位置をレイヤーの範囲内に置いてください。");
             return;
         }
         let new_id = composition.next_layer_id("split");
@@ -427,9 +259,9 @@ impl KagariStudio {
         second.in_frame = frame;
         second.out_frame = original_out;
         composition.layers.insert(index + 1, second);
-        self.selected_layer_id = Some(new_id);
+        self.select_layer_for_editing(Some(new_id));
         self.sync_selected_layer_controls();
-        self.asset_status = format!("{original_name} を {frame} フレームで分割しました。");
+        self.asset_status = crate::ame_studio_rust_i18n::trf("{original_name} を {frame} フレームで分割しました。", &[&original_name, &frame.to_string()]);
         self.mark_project_changed();
         self.sync_bindings_logged();
     }
@@ -448,11 +280,20 @@ impl KagariStudio {
             if changed {
                 self.preview_revision = self.preview_revision.wrapping_add(1);
                 self.mark_project_changed();
-                self.sync_bindings_logged();
+                self.name_last_history_action("レイヤー開始点を設定");
+                let frame_text = frame.to_string();
+                let count = selected.len().to_string();
+                self.coach_action(
+                    "{count} レイヤーの開始点を {frame}f に設定しました",
+                    &[&count, &frame_text],
+                );
+            } else {
+                self.coach_text("開始点を設定できるレイヤーを選択してください");
             }
             return;
         }
         let Some(layer_id) = self.selected_layer_id.clone() else {
+            self.coach_text("開始点を設定するレイヤーを選択してください");
             return;
         };
         let composition = self.project_model.active_composition_mut();
@@ -461,13 +302,22 @@ impl KagariStudio {
             .iter_mut()
             .find(|l| l.id == layer_id && !l.locked)
         else {
+            self.coach_text("開始点を設定するレイヤーを選択してください");
             return;
         };
+        let name = layer.name.clone();
         if frame < layer.out_frame {
             layer.in_frame = frame;
             self.preview_revision = self.preview_revision.wrapping_add(1);
             self.mark_project_changed();
-            self.sync_bindings_logged();
+            self.name_last_history_action("レイヤー開始点を設定");
+            let frame_text = frame.to_string();
+            self.coach_action(
+                "レイヤーの開始点を {frame}f に設定しました: {layer_name}",
+                &[&frame_text, &name],
+            );
+        } else {
+            self.coach_text("開始点はレイヤーの終了点より前に置いてください");
         }
     }
 
@@ -485,11 +335,20 @@ impl KagariStudio {
             if changed {
                 self.preview_revision = self.preview_revision.wrapping_add(1);
                 self.mark_project_changed();
-                self.sync_bindings_logged();
+                self.name_last_history_action("レイヤー終了点を設定");
+                let frame_text = frame.to_string();
+                let count = selected.len().to_string();
+                self.coach_action(
+                    "{count} レイヤーの終了点を {frame}f に設定しました",
+                    &[&count, &frame_text],
+                );
+            } else {
+                self.coach_text("終了点を設定できるレイヤーを選択してください");
             }
             return;
         }
         let Some(layer_id) = self.selected_layer_id.clone() else {
+            self.coach_text("終了点を設定するレイヤーを選択してください");
             return;
         };
         let composition = self.project_model.active_composition_mut();
@@ -498,13 +357,22 @@ impl KagariStudio {
             .iter_mut()
             .find(|l| l.id == layer_id && !l.locked)
         else {
+            self.coach_text("終了点を設定するレイヤーを選択してください");
             return;
         };
+        let name = layer.name.clone();
         if frame > layer.in_frame {
             layer.out_frame = frame;
             self.preview_revision = self.preview_revision.wrapping_add(1);
             self.mark_project_changed();
-            self.sync_bindings_logged();
+            self.name_last_history_action("レイヤー終了点を設定");
+            let frame_text = frame.to_string();
+            self.coach_action(
+                "レイヤーの終了点を {frame}f に設定しました: {layer_name}",
+                &[&frame_text, &name],
+            );
+        } else {
+            self.coach_text("終了点はレイヤーの開始点より後に置いてください");
         }
     }
 
@@ -537,6 +405,11 @@ impl KagariStudio {
             });
         if changed {
             self.mark_project_changed();
+        }
+        if visible {
+            self.coach_text("全レイヤーを表示しました");
+        } else {
+            self.coach_text("全レイヤーを非表示にしました");
         }
     }
 
@@ -699,7 +572,7 @@ impl KagariStudio {
             );
         if created.is_some() {
             self.align_selected_layer_ids.clear();
-            self.selected_layer_id = Some(format!("layer_precomp_{new_comp_id}"));
+            self.select_layer_for_editing(Some(format!("layer_precomp_{new_comp_id}")));
             self.selected_effect_id = None;
             self.asset_status =
                 format!("{count} レイヤーを「{new_comp_name}」にプリコンポしました。");
@@ -724,17 +597,18 @@ impl KagariStudio {
                 _ => None,
             });
         let Some(comp_id) = comp_id else {
-            self.asset_status = "プリコンポレイヤーを選択してください。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("プリコンポレイヤーを選択してください。");
             return;
         };
         if self.project_model.enter_sub_composition(&comp_id) {
             self.align_selected_layer_ids.clear();
-            self.selected_layer_id = self
-                .project_model
-                .active_composition()
-                .layers
-                .first()
-                .map(|l| l.id.clone());
+            self.select_layer_for_editing(
+                self.project_model
+                    .active_composition()
+                    .layers
+                    .first()
+                    .map(|l| l.id.clone()),
+            );
             self.selected_effect_id = None;
             self.preview_revision = self.preview_revision.wrapping_add(1);
             self.reset_active_composition_view_state();
@@ -746,12 +620,13 @@ impl KagariStudio {
     pub(crate) fn exit_sub_composition(&mut self) {
         if self.project_model.exit_sub_composition() {
             self.align_selected_layer_ids.clear();
-            self.selected_layer_id = self
-                .project_model
-                .active_composition()
-                .layers
-                .first()
-                .map(|l| l.id.clone());
+            self.select_layer_for_editing(
+                self.project_model
+                    .active_composition()
+                    .layers
+                    .first()
+                    .map(|l| l.id.clone()),
+            );
             self.selected_effect_id = None;
             self.preview_revision = self.preview_revision.wrapping_add(1);
             self.reset_active_composition_view_state();
@@ -769,10 +644,13 @@ impl KagariStudio {
             .map(|l| l.id.clone())
             .collect();
         if let Some(first) = ids.first().cloned() {
-            self.selected_layer_id = Some(first);
+            let count = ids.len().to_string();
+            self.select_layer_for_editing(Some(first));
             self.align_selected_layer_ids = ids.into_iter().collect();
             self.sync_selected_layer_controls();
-            self.sync_bindings_logged();
+            self.coach_action("{count} レイヤーを選択しました", &[&count]);
+        } else {
+            self.coach_text("選択できるレイヤーがありません");
         }
     }
 
@@ -783,7 +661,26 @@ impl KagariStudio {
         self.align_selected_layer_ids.clear();
         self.selected_keyframe_frames.clear();
         self.timeline_marquee = None;
+        self.layer_range_anchor = None;
         if had {
+            self.coach_text("選択を解除しました");
+        }
+    }
+
+    /// One-click recovery from a "select a layer first" coaching rejection:
+    /// select the topmost unlocked layer so the interrupted action can be retried.
+    pub(crate) fn select_first_unlocked_layer(&mut self) {
+        let candidate = self
+            .project_model
+            .active_composition()
+            .layers
+            .iter()
+            .rev()
+            .find(|l| !l.locked)
+            .map(|l| l.id.clone());
+        if let Some(id) = candidate {
+            self.select_layer_for_editing(Some(id));
+            self.sync_selected_layer_controls();
             self.sync_bindings_logged();
         }
     }

@@ -2,9 +2,59 @@
 
 use crate::ame_studio_rust_i18n::{active_locale_is_en, tr};
 
+pub(crate) fn localized_status(status: &str) -> String {
+    translate_status(status).unwrap_or_else(|| status.to_owned())
+}
+
+/// Match a formatted status string against a `{}`-placeholder template and
+/// return its English counterpart with the captured parts substituted.
+fn translate_template(status: &str) -> Option<String> {
+    use crate::ame_studio_rust_i18n::status_template_i18n::STATUS_TEMPLATE_TABLE;
+    let mut best: Option<(usize, &str, Vec<String>)> = None;
+    for (ja, en) in STATUS_TEMPLATE_TABLE {
+        let mut parts = ja.split("{}");
+        let Some(prefix) = parts.next() else { continue };
+        if !status.starts_with(prefix) {
+            continue;
+        }
+        let mut cursor = prefix.len();
+        let mut captures = Vec::new();
+        let mut ok = true;
+        for segment in parts {
+            let Some(pos) = status[cursor..].find(segment) else {
+                ok = false;
+                break;
+            };
+            captures.push(status[cursor..cursor + pos].to_owned());
+            cursor += pos + segment.len();
+        }
+        if ok && cursor == status.len() {
+            let score = prefix.len() + captures.len();
+            if best.as_ref().is_none_or(|(prev, _, _)| score > *prev) {
+                best = Some((score, en, captures));
+            }
+        }
+    }
+    let (_, en, captures) = best?;
+    let mut out = en.to_owned();
+    let mut cursor = 0;
+    for part in captures {
+        let Some(offset) = out[cursor..].find("{}") else {
+            break;
+        };
+        let start = cursor + offset;
+        out.replace_range(start..start + 2, &part);
+        cursor = start + part.len();
+    }
+    Some(out)
+}
+
 pub(crate) fn translate_status(status: &str) -> Option<String> {
     if !active_locale_is_en() {
         return Some(status.to_owned());
+    }
+    if let Some(translated) = translate_template(status) {
+        return Some(translated);
     }
     let exact = tr(status);
     if exact != status {
@@ -65,6 +115,12 @@ pub(crate) fn translate_status(status: &str) -> Option<String> {
         ("Viewer 1 割り当て: ", "Viewer 1 assignment: "),
         ("Viewer 2 割り当て: ", "Viewer 2 assignment: "),
         ("結線接続: #", "Connected nodes #"),
+        ("3Dカメラを追加し、アクティブにしました: ", "Added and activated 3D camera: "),
+        ("3Dライトを追加しました: ", "Added 3D light: "),
+        ("Audio Amplitude レイヤーを作成しました: ", "Created Audio Amplitude layer: "),
+        ("音声をキーフレームへ変換できませんでした: ", "Could not convert audio to keyframes: "),
+        ("ファイルが見つかりません: ", "File not found: "),
+        ("字幕を読み込みました: ", "Loaded subtitles: "),
     ];
     for (japanese, english) in PREFIXES {
         if let Some(detail) = status.strip_prefix(japanese) {
@@ -79,6 +135,7 @@ pub(crate) fn translate_status(status: &str) -> Option<String> {
                 .replace("のグループを解除しました", " ungrouped")
                 .replace("を削除", " removed")
                 .replace("を作成しました", " created")
+                .replace(" 件", " cues")
                 .replace("更新:", " updated:")
                 .replace("から結線ドラッグ中...", " wire drag from")
                 .replace(
@@ -94,9 +151,7 @@ pub(crate) fn translate_status(status: &str) -> Option<String> {
             return Some(format!("{english}{detail}"));
         }
     }
-    if status.is_ascii() {
-        Some(status.to_owned())
-    } else {
-        None
-    }
+    // Never hide user-facing feedback just because a layer name or detail is
+    // non-ASCII; show the original text when no English gloss applies.
+    Some(status.to_owned())
 }

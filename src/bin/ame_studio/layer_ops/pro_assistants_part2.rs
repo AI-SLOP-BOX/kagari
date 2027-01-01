@@ -64,7 +64,7 @@ impl KagariStudio {
             return 0;
         }
         let count = hits.len();
-        self.selected_layer_id = hits.first().cloned();
+        self.select_layer_for_editing(hits.first().cloned());
         self.align_selected_layer_ids = hits.into_iter().collect();
         self.sync_selected_layer_controls();
         count
@@ -86,7 +86,7 @@ impl KagariStudio {
             return 0;
         }
         let count = hits.len();
-        self.selected_layer_id = hits.first().cloned();
+        self.select_layer_for_editing(hits.first().cloned());
         self.align_selected_layer_ids = hits.into_iter().collect();
         self.sync_selected_layer_controls();
         count

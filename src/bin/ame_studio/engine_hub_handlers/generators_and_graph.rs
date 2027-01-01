@@ -513,11 +513,11 @@ impl KagariStudio {
 
     pub(super) fn node_graph_remove_selected(&mut self) {
         let Some(target_id) = self.node_graph_selected_id else {
-            self.node_graph_status = "削除する中間ノードを選択してください。".to_owned();
+            self.node_graph_status = crate::ame_studio_rust_i18n::tr("削除する中間ノードを選択してください。").to_owned();
             return;
         };
         if target_id == 1 || target_id == 999 {
-            self.node_graph_status = "MediaIn / MediaOut ノードは削除できません。".to_owned();
+            self.node_graph_status = crate::ame_studio_rust_i18n::tr("MediaIn / MediaOut ノードは削除できません。").to_owned();
             return;
         }
         let upstream = self
@@ -601,7 +601,7 @@ impl KagariStudio {
         };
     }
 
-    pub(super) fn node_graph_layout_rects(
+    pub(crate) fn node_graph_layout_rects(
         &self,
         x: f64,
         y: f64,

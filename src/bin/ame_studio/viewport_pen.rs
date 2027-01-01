@@ -237,6 +237,7 @@ impl KagariStudio {
             },
             origin,
         );
+        self.name_last_history_action("ベジェシェイプを追加");
         self.clear_viewport_pen();
         let _ = self.sync_bindings();
     }
@@ -326,6 +327,50 @@ impl KagariStudio {
         }
     }
 
+    /// Returns `(vertex_index, part)` for a canvas-local point near a bezier
+    /// shape handle. `part`: 0 = anchor, 1 = in_tangent, 2 = out_tangent.
+    /// Uses the same 10px threshold as `try_begin_bezier_handle_drag`.
+    pub(crate) fn bezier_handle_hit_kind(&self, sx: f64, sy: f64) -> Option<(usize, u8)> {
+        let (map_left, map_top, scale_x, scale_y) = self.viewport_mapping?;
+        let id = self.selected_layer_id.as_deref()?;
+        let comp = self.project_model.active_composition();
+        let layer = comp.layers.iter().find(|l| l.id == id && !l.locked && l.visible)?;
+        let LayerType::Shape {
+            shape_type: ShapeType::FreeformBezier { points, tangents, .. },
+            ..
+        } = &layer.layer_type else {
+            return None;
+        };
+        let pos = layer.transform.position.evaluate(self.current_frame);
+        let anc = layer.transform.anchor_point.evaluate(self.current_frame);
+        let scale = layer.transform.scale.evaluate(self.current_frame);
+        let rot = layer.transform.rotation.evaluate(self.current_frame);
+        let hit_dist = |lx: f64, ly: f64| {
+            let cp = layer_local_to_comp(lx, ly, pos, anc, scale, rot);
+            let px = map_left + cp[0] * scale_x;
+            let py = map_top + cp[1] * scale_y;
+            (sx - px).hypot(sy - py)
+        };
+        for (idx, pt) in points.iter().enumerate() {
+            if let Some((tin, tout)) = tangents.get(idx) {
+                if tin[0].hypot(tin[1]) > 0.5
+                    && hit_dist(f64::from(pt[0] + tin[0]), f64::from(pt[1] + tin[1])) <= 10.0
+                {
+                    return Some((idx, 1));
+                }
+                if tout[0].hypot(tout[1]) > 0.5
+                    && hit_dist(f64::from(pt[0] + tout[0]), f64::from(pt[1] + tout[1])) <= 10.0
+                {
+                    return Some((idx, 2));
+                }
+            }
+            if hit_dist(f64::from(pt[0]), f64::from(pt[1])) <= 10.0 {
+                return Some((idx, 0));
+            }
+        }
+        None
+    }
+
     pub(crate) fn draw_selected_bezier_shape_handles(&self, scene: &mut Scene, x: f64, y: f64) {
         let (Some((map_left, map_top, scale_x, scale_y)), Some(id)) =
             (self.viewport_mapping, self.selected_layer_id.as_deref())
@@ -357,38 +402,50 @@ impl KagariStudio {
                 y + map_top + cp[1] * scale_y,
             )
         };
+        let hover = self
+            .viewport_hover_pos
+            .and_then(|[hx, hy]| self.bezier_handle_hit_kind(hx, hy));
         for (idx, pt) in points.iter().enumerate() {
             let s = to_screen(f64::from(pt[0]), f64::from(pt[1]));
             if let Some((tin, tout)) = tangents.get(idx) {
-                for t in [tin, tout] {
+                for (part, t) in [(1u8, tin), (2u8, tout)] {
                     if t[0].hypot(t[1]) > 0.5 {
                         let h = to_screen(f64::from(pt[0] + t[0]), f64::from(pt[1] + t[1]));
+                        let hot = hover == Some((idx, part));
                         scene.stroke(
-                            &Stroke::new(1.0),
+                            &Stroke::new(if hot { 1.6 } else { 1.0 }),
                             Affine::IDENTITY,
-                            Color::from_rgba8(96, 224, 255, 200),
+                            if hot { Color::from_rgb8(255, 226, 120) }
+                            else { Color::from_rgba8(96, 224, 255, 200) },
                             None,
                             &Line::new(s, h),
                         );
                         scene.fill(
                             Fill::NonZero,
                             Affine::IDENTITY,
-                            Color::from_rgb8(96, 224, 255),
+                            if hot { Color::from_rgb8(255, 226, 120) }
+                            else { Color::from_rgb8(96, 224, 255) },
                             None,
-                            &Circle::new(h, 3.5),
+                            &Circle::new(h, if hot { 5.0 } else { 3.5 }),
                         );
+                        if hot {
+                            scene.stroke(&Stroke::new(1.2), Affine::IDENTITY, Color::WHITE, None, &Circle::new(h, 5.0));
+                        }
                     }
                 }
             }
-            let sq = Rect::new(s.0 - 4.0, s.1 - 4.0, s.0 + 4.0, s.1 + 4.0);
+            let hot = hover == Some((idx, 0));
+            let half = if hot { 6.0 } else { 4.0 };
+            let sq = Rect::new(s.0 - half, s.1 - half, s.0 + half, s.1 + half);
             scene.fill(
                 Fill::NonZero,
                 Affine::IDENTITY,
-                Color::from_rgb8(255, 190, 90),
+                if hot { Color::from_rgb8(255, 224, 130) }
+                else { Color::from_rgb8(255, 190, 90) },
                 None,
                 &sq,
             );
-            scene.stroke(&Stroke::new(1.0), Affine::IDENTITY, Color::WHITE, None, &sq);
+            scene.stroke(&Stroke::new(if hot { 1.6 } else { 1.0 }), Affine::IDENTITY, Color::WHITE, None, &sq);
         }
     }
 

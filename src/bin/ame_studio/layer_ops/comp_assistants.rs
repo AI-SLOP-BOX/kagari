@@ -309,7 +309,7 @@ impl KagariStudio {
         true
     }
 
-    /// Set interpolation (`hold`, `linear`, `bezier`) on all selected timeline keyframes.
+    /// Set interpolation (`hold`, `linear`, `ease_in`, `ease_out`) on all selected timeline keyframes.
     pub(crate) fn set_selected_keyframes_interpolation(&mut self, mode: &str) -> usize {
         if self.selected_keyframe_frames.is_empty() {
             return 0;
@@ -317,11 +317,6 @@ impl KagariStudio {
         let interp = match mode {
             "hold" => InterpolationType::Hold,
             "linear" => InterpolationType::Linear,
-            "bezier" => InterpolationType::Bezier {
-                outgoing: Default::default(),
-                incoming: Default::default(),
-                custom_bezier: Some([0.22, 1.0, 0.36, 1.0]),
-            },
             "ease_in" => InterpolationType::Bezier {
                 outgoing: Default::default(),
                 incoming: Default::default(),

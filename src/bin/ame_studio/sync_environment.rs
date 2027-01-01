@@ -93,11 +93,12 @@ impl KagariStudio {
                     || self.project_switch_confirm_open
                     || self.composition_remove_confirm_open
                     || self.layer_remove_confirm_open
+                    || self.layer_rename_open
+                    || self.history_panel_open
                     || self.exit_confirm_open,
             ),
         )?;
-        self.ui
-            .set_binding("exit_confirm_open", Value::Bool(self.exit_confirm_open))?;
+        self.ui.set_binding("modal_scrim_opacity", Value::Float(0.78))?;
         self.ui
             .set_binding("layer_name", Value::String(self.layer_name.clone()))?;
         self.ui.set_binding(
@@ -113,14 +114,18 @@ impl KagariStudio {
             Value::Bool(self.layer_remove_confirm_open),
         )?;
         self.ui
+            .set_binding("layer_rename_open", Value::Bool(self.layer_rename_open))?;
+        self.ui.set_binding(
+            "layer_rename_draft",
+            Value::String(self.layer_rename_draft.clone()),
+        )?;
+        self.ui
+            .set_binding("history_panel_open", Value::Bool(self.history_panel_open))?;
+        self.ui
             .set_binding("settings_nav_active", Value::Bool(self.settings_open))?;
         self.ui.set_binding(
             "restore_previous_state",
             Value::Bool(self.restore_previous_state),
-        )?;
-        self.ui.set_binding(
-            "confirm_close_project",
-            Value::Bool(self.confirm_close_project),
         )?;
         self.ui
             .set_binding("confirm_exit", Value::Bool(self.confirm_exit))?;
@@ -225,7 +230,7 @@ impl KagariStudio {
             Value::String(self.openfx_search_paths.clone()),
         )?;
         self.ui
-            .set_binding("openfx_status", Value::String(self.openfx_status.clone()))?;
+            .set_binding("openfx_status", Value::String(crate::ame_studio_status_i18n::localized_status(&self.openfx_status)))?;
         let frei0r_plugins = self
             .frei0r_plugins
             .iter()
@@ -250,7 +255,7 @@ impl KagariStudio {
         self.ui
             .set_binding("frei0r_status", Value::String(self.frei0r_status.clone()))?;
         self.ui
-            .set_binding("aegp_status", Value::String(self.aegp_status.clone()))?;
+            .set_binding("aegp_status", Value::String(crate::ame_studio_status_i18n::localized_status(&self.aegp_status)))?;
         self.ui.set_binding(
             "show_home_on_startup",
             Value::Bool(self.show_home_on_startup),
@@ -271,7 +276,7 @@ impl KagariStudio {
             .set_binding("cache_path", Value::String(self.cache_path.clone()))?;
         self.ui.set_binding(
             "cache_path_status",
-            Value::String(self.cache_path_status.clone()),
+            Value::String(crate::ame_studio_status_i18n::localized_status(&self.cache_path_status)),
         )?;
         self.ui.set_binding(
             "settings_feedback",
@@ -295,12 +300,6 @@ impl KagariStudio {
             .set_binding("auto_project_names", Value::Bool(self.auto_project_names))?;
         self.ui
             .set_binding("renderer", Value::String(self.renderer.clone()))?;
-        self.ui
-            .set_binding("background_render", Value::Bool(self.background_render))?;
-        self.ui.set_binding(
-            "preview_quality",
-            Value::String(self.preview_quality.clone()),
-        )?;
         self.ui.set_binding(
             "high_quality_preview",
             Value::Bool(self.high_quality_preview),
@@ -331,6 +330,7 @@ impl KagariStudio {
         )?;
         self.ui
             .set_binding("grid_visible", Value::Bool(self.grid_visible))?;
+        self.ui.set_binding("motion_path_visible", Value::Bool(self.motion_path_visible))?;
         self.ui
             .set_binding("grid_spacing", Value::Float(self.grid_spacing))?;
         self.ui
@@ -343,6 +343,30 @@ impl KagariStudio {
             "checkerboard_visible",
             Value::Bool(self.checkerboard_visible),
         )?;
+        self.ui.set_binding(
+            "viewport_channel_mode",
+            Value::String(self.viewport_channel_mode.clone()),
+        )?;
+        let ev = self.viewport_exposure_ev.round() as i32;
+        let exposure_label = if ev == 0 {
+            "0EV".to_owned()
+        } else {
+            format!("{ev:+}EV")
+        };
+        self.ui.set_binding("viewport_exposure_label", Value::String(exposure_label))?;
+        self.ui.set_binding(
+            "viewport_wipe_enabled",
+            Value::Bool(self.viewport_wipe_enabled),
+        )?;
+        let left = self.dock_left_panel.as_str();
+        self.ui.set_binding("dock_left_is_project", Value::Bool(left == "project"))?;
+        self.ui.set_binding("dock_left_is_scene", Value::Bool(left == "scene"))?;
+        self.ui.set_binding("dock_left_is_assets", Value::Bool(left == "assets"))?;
+        let right = self.dock_right_panel.as_str();
+        self.ui.set_binding("dock_right_is_properties", Value::Bool(right == "properties"))?;
+        self.ui.set_binding("dock_right_is_effects", Value::Bool(right == "effects"))?;
+        self.ui.set_binding("dock_right_is_color", Value::Bool(right == "color"))?;
+        self.ui.set_binding("dock_right_is_scene", Value::Bool(right == "scene"))?;
         self.ui.set_binding(
             "color_management",
             Value::String(self.color_management.clone()),
@@ -456,7 +480,7 @@ impl KagariStudio {
         self.ui
             .set_binding("project_name", Value::String(self.project_name.clone()))?;
         self.ui
-            .set_binding("save_status", Value::String(self.save_status.clone()))?;
+            .set_binding("save_status", Value::String(crate::ame_studio_status_i18n::localized_status(&self.save_status)))?;
         self.ui
             .set_binding("project_is_dirty", Value::Bool(self.project_is_dirty))?;
 
@@ -500,124 +524,6 @@ impl KagariStudio {
         )?;
         self.ui
             .set_binding("setup_error", Value::String(self.setup_error.clone()))?;
-        self.ui.set_binding(
-            "setup_hd_selected",
-            Value::Bool(self.setup_width == "1280" && self.setup_height == "720"),
-        )?;
-        self.ui.set_binding(
-            "setup_full_hd_selected",
-            Value::Bool(self.setup_width == "1920" && self.setup_height == "1080"),
-        )?;
-        self.ui.set_binding(
-            "setup_uhd_selected",
-            Value::Bool(self.setup_width == "3840" && self.setup_height == "2160"),
-        )?;
-        self.ui.set_binding(
-            "setup_qhd_selected",
-            Value::Bool(self.setup_width == "2560" && self.setup_height == "1440"),
-        )?;
-        self.ui.set_binding(
-            "setup_vertical_selected",
-            Value::Bool(self.setup_width == "1080" && self.setup_height == "1920"),
-        )?;
-        self.ui.set_binding(
-            "setup_square_selected",
-            Value::Bool(self.setup_width == "1080" && self.setup_height == "1080"),
-        )?;
-        self.ui.set_binding(
-            "setup_portrait_4_5_selected",
-            Value::Bool(self.setup_width == "1080" && self.setup_height == "1350"),
-        )?;
-        for (name, rate) in [
-            ("setup_fps_24_selected", "24"),
-            ("setup_fps_25_selected", "25"),
-            ("setup_fps_30_selected", "30"),
-            ("setup_fps_50_selected", "50"),
-            ("setup_fps_60_selected", "60"),
-        ] {
-            self.ui
-                .set_binding(name, Value::Bool(self.setup_fps.trim() == rate))?;
-        }
-
-        // Workspace layouts and tab views
-        self.ui.set_binding(
-            "workspace_left_ratio",
-            Value::Float(self.workspace_left_ratios[self.workspace.index()]),
-        )?;
-        self.ui.set_binding(
-            "workspace_center_ratio",
-            Value::Float(self.workspace_center_ratios[self.workspace.index()]),
-        )?;
-        self.ui.set_binding(
-            "workspace_vertical_ratio",
-            Value::Float(self.workspace_vertical_ratios[self.workspace.index()]),
-        )?;
-        self.ui
-            .set_binding("dock_swap_sides", Value::Bool(self.dock_swap_sides))?;
-        self.ui
-            .set_binding("dock_timeline_top", Value::Bool(self.dock_timeline_top))?;
-        self.ui.set_binding(
-            "dock_left_is_project",
-            Value::Bool(self.dock_left_panel == "project"),
-        )?;
-        self.ui.set_binding(
-            "dock_left_is_scene",
-            Value::Bool(self.dock_left_panel == "scene"),
-        )?;
-        self.ui.set_binding(
-            "dock_left_is_assets",
-            Value::Bool(self.dock_left_panel == "assets"),
-        )?;
-        self.ui.set_binding(
-            "dock_right_is_properties",
-            Value::Bool(self.dock_right_panel == "properties"),
-        )?;
-        self.ui.set_binding(
-            "dock_right_is_effects",
-            Value::Bool(self.dock_right_panel == "effects"),
-        )?;
-        self.ui.set_binding(
-            "dock_right_is_color",
-            Value::Bool(self.dock_right_panel == "color"),
-        )?;
-        self.ui.set_binding(
-            "dock_right_is_scene",
-            Value::Bool(self.dock_right_panel == "scene"),
-        )?;
-        self.ui.set_binding(
-            "viewport_channel_mode",
-            Value::String(self.viewport_channel_mode.clone()),
-        )?;
-        let ev_label = match self.viewport_exposure_ev as i32 {
-            1 => "+1EV",
-            2 => "+2EV",
-            -1 => "-1EV",
-            -2 => "-2EV",
-            _ => "0EV",
-        };
-        self.ui.set_binding(
-            "viewport_exposure_label",
-            Value::String(ev_label.to_string()),
-        )?;
-        self.ui.set_binding(
-            "viewport_wipe_enabled",
-            Value::Bool(self.viewport_wipe_enabled),
-        )?;
-        let ofx_params = kagari_vfx::core::openfx_bridge::list_defined_ofx_params();
-        self.ui
-            .set_binding("has_ofx_params", Value::Bool(!ofx_params.is_empty()))?;
-        let ofx_items = ofx_params
-            .into_iter()
-            .map(|p| {
-                let mut m = std::collections::BTreeMap::new();
-                m.insert("id".to_string(), Value::String(p.name.clone()));
-                m.insert("name".to_string(), Value::String(p.name));
-                m.insert("param_type".to_string(), Value::String(p.param_type));
-                Value::Record(m)
-            })
-            .collect();
-        self.ui
-            .set_binding("ofx_param_items", Value::List(ofx_items))?;
         for (name, workspace) in [
             ("is_default_workspace", Workspace::Default),
             ("is_composition_workspace", Workspace::Composition),
@@ -720,6 +626,28 @@ impl KagariStudio {
             .set_binding("can_undo", Value::Bool(self.history.can_undo()))?;
         self.ui
             .set_binding("can_redo", Value::Bool(self.history.can_redo()))?;
+        let history_items: Vec<Value> = (0..self.history.len())
+            .filter_map(|index| {
+                let label = self.history.action_name_at(index)?;
+                Some(Value::Record(std::collections::BTreeMap::from([
+                    ("id".to_owned(), Value::String(index.to_string())),
+                    (
+                        "label".to_owned(),
+                        Value::String(super::ame_studio_layer_controls::localized_history_label(
+                            label,
+                        )),
+                    ),
+                    (
+                        "current".to_owned(),
+                        Value::Bool(index == self.history.current_index()),
+                    ),
+                ])))
+            })
+            .collect();
+        self.ui
+            .set_binding("has_history_items", Value::Bool(!history_items.is_empty()))?;
+        self.ui
+            .set_binding("history_items", Value::List(history_items))?;
         self.ui.set_binding(
             "timeline_snap_enabled",
             Value::Bool(self.timeline_snap_enabled),
@@ -755,7 +683,7 @@ impl KagariStudio {
             Value::Bool(self.roto_analysis_job.is_some() || self.roto_propagation_job.is_some()),
         )?;
         self.ui
-            .set_binding("roto_status", Value::String(self.roto_status.clone()))?;
+            .set_binding("roto_status", Value::String(crate::ame_studio_status_i18n::localized_status(&self.roto_status)))?;
         self.ui.set_binding(
             "ram_cache_status",
             Value::String(self.ram_cache_status_label()),

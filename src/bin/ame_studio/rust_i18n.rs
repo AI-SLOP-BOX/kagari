@@ -6,66 +6,52 @@
 //! English gloss below. Unknown strings pass through unchanged.
 
 use std::collections::HashMap;
-use std::sync::{OnceLock, RwLock};
+use std::sync::OnceLock;
+#[cfg(not(test))] use std::sync::RwLock;
+#[path = "easing_coaching_i18n.rs"] pub(crate) mod easing_coaching_i18n;
+#[path = "status_gloss_i18n.rs"] pub(crate) mod status_gloss_i18n; #[path = "status_template_i18n.rs"] pub(crate) mod status_template_i18n;
 
-static UI_LOCALE: RwLock<String> = RwLock::new(String::new());
+// Test builds scope the locale per thread so parallel ja/en tests cannot race;
+// production uses a single process-wide locale.
+#[cfg(not(test))] static UI_LOCALE: RwLock<String> = RwLock::new(String::new());
+#[cfg(test)] std::thread_local! { static UI_LOCALE: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) }; }
 
 /// Mirrors the app's `ui_locale` preference into the glossary.
 pub(crate) fn set_active_locale(locale: &str) {
-    if let Ok(mut active) = UI_LOCALE.write() {
-        *active = locale.to_ascii_lowercase();
-    }
+    let value = locale.to_ascii_lowercase();
+    #[cfg(not(test))] { if let Ok(mut active) = UI_LOCALE.write() { *active = value; } }
+    #[cfg(test)] UI_LOCALE.with(|active| *active.borrow_mut() = value);
 }
 
 pub(crate) fn active_locale_is_en() -> bool {
-    UI_LOCALE
-        .read()
-        .map(|l| l.as_str() == "en")
-        .unwrap_or(false)
+    #[cfg(not(test))] { UI_LOCALE.read().map(|l| l.as_str() == "en").unwrap_or(false) }
+    #[cfg(test)] { UI_LOCALE.with(|l| l.borrow().as_str() == "en") }
 }
 
 const GLOSS_TABLE: &[(&str, &str)] = &[
+    ("ティール＆オレンジ", "Teal & Orange"), ("フィルムハレーション", "Film Halation"), ("サイバーパンク", "Cyberpunk"), ("クリーン商用", "Clean Commercial"), ("エレクトリックアーク", "Electric Arc"), ("アナロググリッチ", "Analog Glitch"), ("ドリームブルーム", "Dream Bloom"),
+    ("ルック適用: {}", "Applied Look: {}"), ("「{}」ルックを適用しました (+{} エフェクト)", "Applied \"{}\" look (+{} effects)"), ("ルックを適用するレイヤーを選択してください", "Select a layer to apply a look to"),
     ("素材が見つかりません。再リンクしてください。", "Media is missing. Relink it before placing it."),
-    ("バッチ停止（完了 {}/{}）: {}", "Batch stopped ({} of {} completed): {}"),
-    ("バッチ書き出し {}/{}", "Batch export {}/{}"),
-    ("バッチ出力を確認してください。", "Review the batch destinations."),
-    ("コンポジションが変更されました。バッチを再プレビューしてください。", "The composition changed. Preview the batch again."),
-    ("出力先が存在するか、保存先が無効です: {}", "The output exists or its directory is invalid: {}"),
-    ("バッチ書き出しが完了しました。", "Batch export completed."),
-    ("黒フレーム警告", "Black frame warning"),
-    ("QC合格", "QC passed"),
-    ("{}: DataWindow={}x{} / 平均Luma={}", "{}: Data window={}x{} / Mean luma={}"),
-    ("書き出しプリセットを適用しました。", "Export preset applied."),
-    ("バッチ出力プレビュー: {}", "Batch output preview: {}"),
-    ("画角変換 {}（{} キーフレーム）", "Reframe {} ({} keyframes)"),
-    ("位置だけ表示", "Show Position Only"),
-    ("アンカーポイントだけ表示", "Show Anchor Point Only"),
-    ("スケールだけ表示", "Show Scale Only"),
-    ("回転だけ表示", "Show Rotation Only"),
-    ("不透明度だけ表示", "Show Opacity Only"),
-    ("アニメーション済みのみ表示", "Show Animated Only"),
-    ("シャトル：逆再生", "Shuttle Backward"),
-    ("シャトル：停止", "Shuttle Stop"),
-    ("シャトル：再生", "Shuttle Forward"),
-    ("再生位置までリップルトリム（開始）", "Ripple Trim Start to Playhead"),
-    ("再生位置までリップルトリム（終了）", "Ripple Trim End to Playhead"),
-    ("作業領域の開始へ移動", "Go to Work Area Start"),
-    ("作業領域の終了へ移動", "Go to Work Area End"),
-    ("次のコンポジションマーカーへ", "Next Composition Marker"),
-    ("前のコンポジションマーカーへ", "Previous Composition Marker"),
-    ("選択キーフレームを1フレーム左へ", "Nudge Selected Keyframes Left 1 Frame"),
-    ("選択キーフレームを1フレーム右へ", "Nudge Selected Keyframes Right 1 Frame"),
-    ("アンカーポイントを中央へ", "Center Anchor Point"),
-    ("レイヤー属性をコピー", "Copy Layer Attributes"),
-    ("レイヤー属性をペースト", "Paste Layer Attributes"),
-    ("レイヤーをリップル削除", "Ripple Delete Layer"),
-    ("デフォルトワークスペース", "Default Workspace"),
-    ("タイムラインワークスペース", "Timeline Workspace"),
-    ("グラフエディターワークスペース", "Graph Editor Workspace"),
-    ("エフェクトワークスペース", "Effects Workspace"),
-    ("カラー ワークスペース", "Color Workspace"),
-    ("オーディオワークスペース", "Audio Workspace"),
-    ("フリードックワークスペース", "Free DockSpace Workspace"),
+    ("バッチ停止（完了 {}/{}）: {}", "Batch stopped ({} of {} completed): {}"), ("バッチ書き出し {}/{}", "Batch export {}/{}"),
+("バッチ出力を確認してください。", "Review the batch destinations."), ("コンポジションが変更されました。バッチを再プレビューしてください。", "The composition changed. Preview the batch again."),
+("出力先が存在するか、保存先が無効です: {}", "The output exists or its directory is invalid: {}"), ("バッチ書き出しが完了しました。", "Batch export completed."),
+("黒フレーム警告", "Black frame warning"), ("QC合格", "QC passed"),
+("{}: DataWindow={}x{} / 平均Luma={}", "{}: Data window={}x{} / Mean luma={}"), ("書き出しプリセットを適用しました。", "Export preset applied."),
+("バッチ出力プレビュー: {}", "Batch output preview: {}"), ("画角変換 {}（{} キーフレーム）", "Reframe {} ({} keyframes)"),
+("位置だけ表示", "Show Position Only"), ("アンカーポイントだけ表示", "Show Anchor Point Only"),
+("スケールだけ表示", "Show Scale Only"), ("回転だけ表示", "Show Rotation Only"),
+("不透明度だけ表示", "Show Opacity Only"), ("アニメーション済みのみ表示", "Show Animated Only"),
+("シャトル：逆再生", "Shuttle Backward"), ("シャトル：停止", "Shuttle Stop"),
+("シャトル：再生", "Shuttle Forward"), ("再生位置までリップルトリム（開始）", "Ripple Trim Start to Playhead"),
+("再生位置までリップルトリム（終了）", "Ripple Trim End to Playhead"), ("作業領域の開始へ移動", "Go to Work Area Start"),
+("作業領域の終了へ移動", "Go to Work Area End"), ("次のコンポジションマーカーへ", "Next Composition Marker"),
+("前のコンポジションマーカーへ", "Previous Composition Marker"), ("選択キーフレームを1フレーム左へ", "Nudge Selected Keyframes Left 1 Frame"),
+("選択キーフレームを1フレーム右へ", "Nudge Selected Keyframes Right 1 Frame"), ("アンカーポイントを中央へ", "Center Anchor Point"),
+("レイヤー属性をコピー", "Copy Layer Attributes"), ("レイヤー属性をペースト", "Paste Layer Attributes"),
+("レイヤーをリップル削除", "Ripple Delete Layer"), ("デフォルトワークスペース", "Default Workspace"),
+("タイムラインワークスペース", "Timeline Workspace"), ("グラフエディターワークスペース", "Graph Editor Workspace"),
+("エフェクトワークスペース", "Effects Workspace"), ("カラー ワークスペース", "Color Workspace"),
+("オーディオワークスペース", "Audio Workspace"), ("フリードックワークスペース", "Free DockSpace Workspace"),
     ("10フレーム前へ移動", "Step 10 Frames Backward"),
     ("10フレーム先へ移動", "Step 10 Frames Forward"),
     ("グラフのキーフレームを左へ", "Nudge Graph Keyframe Left"),
@@ -226,7 +212,6 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("自然な彩度", "Vibrance"),
     ("複雑さ", "Complexity"),
     ("赤シフト", "Red Shift"),
-    ("輝度", "Luma"),
     ("輝度キー", "Luma Key"),
     ("輝度反転", "Luma Inverted"),
     ("通常", "Normal"),
@@ -419,7 +404,6 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("プロジェクトを収集できませんでした: {}", "Could not collect the project: {}"),
     ("GIF の拡張子は .gif にしてください。", "Use a .gif extension for GIF exports."),
     ("同名ファイルがあります: {}。別の保存先を選んでください。", "A file with the same name exists: {}. Choose another destination."),
-    ("1フレームが256 MiBを超えるため書き出せません。コンポジションの解像度を下げてください。", "A frame exceeds 256 MiB, so it cannot be exported. Reduce the composition resolution."),
     ("GIF書き出しworkerが異常終了しました。出力を確認してください。", "The GIF export worker crashed unexpectedly. Check the output."),
     ("GIF 書き出しを開始できませんでした: {}", "Could not start the GIF export: {}"),
     ("GIF を書き出しています…", "Exporting GIF…"),
@@ -441,7 +425,6 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("fpsは1〜240の整数で入力してください。", "Enter an integer between 1 and 240 for fps."),
     ("数値を確認してください。", "Check the number."),
     ("幅", "Width"),
-    ("高さ", "Height"),
     ("{label}は{minimum}〜{maximum}の範囲で入力してください。", "Enter {label} between {minimum} and {maximum}."),
     ("このサイズは1フレームの上限（{} MiB）を超えます。幅と高さを小さくしてください。", "This size exceeds the per-frame limit ({} MiB). Reduce the width and height."),
     ("このサイズは1フレームの上限（{} MiB）を超えます。", "This size exceeds the per-frame limit ({} MiB)."),
@@ -461,7 +444,6 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("適用しました: {}", "Applied: {}"),
     ("プリセットを適用できませんでした。", "Could not apply the preset."),
     ("位置", "Position"),
-    ("スケール", "Scale"),
     ("回転", "Rotation"),
     ("不透明度", "Opacity"),
     ("コンボ", "Combo"),
@@ -496,7 +478,6 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("明るく", "Lighten"),
     ("暗く", "Darken"),
     ("差分", "Difference"),
-    ("通常", "Normal"),
     ("乗算", "Multiply"),
     ("スクリーン", "Screen"),
     ("オーバーレイ", "Overlay"),
@@ -599,7 +580,6 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("レイヤーの先頭を再生位置へ", "Layer In to Playhead"),
     ("レイヤーの末尾を再生位置へ", "Layer Out to Playhead"),
     ("UI / プレビューを再読み込み", "Reload UI / Preview"),
-    ("イージングを適用", "Apply Easing"),
     ("AEGP C-ABI セルフテスト成功 (PF_Cmd_RENDER 4x4 ARGB32 OK)", "AEGP C-ABI self-test passed (PF_Cmd_RENDER 4x4 ARGB32 OK)"),
     ("HSL 調整", "HSL Adjust"),
     ("反転", "Invert"),
@@ -646,7 +626,6 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("ロト解析ワーカーが停止しました", "Roto analysis worker stopped"),
     ("α", "Alpha"),
     ("α反転", "Alpha Inverted"),
-    ("輝度反転", "Luma Inverted"),
     ("ファイルが見つかりません", "File not found"),
     ("「{}」はロック中のためラベル色を変更できません。", "Cannot change the label color: “{}” is locked."),
     ("素材を読み込むとシーンに追加されます。", "Imported assets are added to the scene."),
@@ -666,23 +645,33 @@ const GLOSS_TABLE: &[(&str, &str)] = &[
     ("PSD 解析エラー: ", "PSD parse error: "),
     ("DAG準備完了 (3ノード: MediaIn → ColorWheel → MediaOut)", "DAG ready (3 nodes: MediaIn → ColorWheel → MediaOut)"),
     ("DAGリセット完了 (3ノード: MediaIn → ColorWheel → MediaOut)", "DAG reset (3 nodes: MediaIn → ColorWheel → MediaOut)"),
-    ("DAGベイク失敗: 評価エラー", "DAG bake failed: evaluation error"),
-    ("DAGビューを全体フィットしました", "Fit the entire DAG in view"),
     ("DAGライブ合成モード: OFF", "DAG live compositing: OFF"),
     ("DAGライブ合成モード: ON (ビューポート/QCへリアルタイム適用)", "DAG live compositing: ON (applied to the viewer and QC in real time)"),
-    ("移動する中間ノードを選択してください。", "Select an intermediate node to move."),
-    ("MediaIn / MediaOut は移動できません。", "MediaIn / MediaOut nodes cannot be moved."),
-    ("これ以上右へ移動できません。", "Cannot move any farther right."),
-    ("これ以上左へ移動できません。", "Cannot move any farther left."),
-    ("調整するノードを選択してください。", "Select a node to adjust."),
-    ("削除する中間ノードを選択してください。", "Select an intermediate node to delete."),
-    ("MediaIn / MediaOut ノードは削除できません。", "MediaIn / MediaOut nodes cannot be deleted."),
     ("循環接続は禁止されているためキャンセルしました", "Cancelled because cyclic connections are not allowed."),
     ("結線をキャンセルしました", "Cancelled the connection."),
-    ("Key & Grade チェーンを追加しました", "Added the Key & Grade chain."),
-    ("Cinematic Glow チェーンを追加しました", "Added the Cinematic Glow chain."),
-    ("SapphireOptical は wgpu ビルドで有効になります。", "SapphireOptical is available in wgpu builds."),
-    ("SaberBeam は wgpu ビルドで有効になります。", "SaberBeam is available in wgpu builds."),
+    ("SapphireOptical は wgpu ビルドで有効になります。", "SapphireOptical is available in wgpu builds."), ("SaberBeam は wgpu ビルドで有効になります。", "SaberBeam is available in wgpu builds."), ("FX スイッチ", "FX Switch"), ("エフェクト順を変更", "Reorder Effects"), ("エフェクトを無効化しました: {}", "Bypassed effects on {}"), ("エフェクトを有効化しました: {}", "Enabled effects on {}"),
+    ("エフェクトを上へ移動: {}", "Moved effect up: {}"), ("エフェクトを下へ移動: {}", "Moved effect down: {}"), ("FX キーフレーム", "FX Keyframe"), ("エフェクトにキーフレームを追加: {}", "Added effect keyframe: {}"),
+    ("FX を追加", "Add Effect"), ("エフェクトを追加しました: {}", "Added effect: {}"), ("FX を削除", "Remove Effect"), ("エフェクトを削除しました: {}", "Removed effect: {}"),
+    ("FX パラメータ", "FX Parameter"), ("エフェクトパラメータを変更: {}", "Changed effect parameter: {}"), ("FX 切り替え", "FX Toggle"), ("エフェクトをオンにしました: {}", "Enabled effect: {}"),
+    ("エフェクトをオフにしました: {}", "Disabled effect: {}"), ("FX を複製", "Duplicate Effect"), ("エフェクトを複製しました: {}", "Duplicated effect: {}"),
+    ("FX を貼り付け", "Paste Effect"), ("エフェクトを貼り付けました: {}", "Pasted effect: {}"),
+    ("エフェクトをコピーしました: {}", "Copied effect: {}"), ("FX を全削除", "Clear Effects"), ("レイヤーのエフェクトを{}件削除しました", "Removed {} effects from layer"),
+    ("FX カラー", "FX Color"), ("カラーホイールをリセット", "Reset Color Wheels"), ("カラーホイールをリセットしました", "Reset color wheels to neutral"),
+    ("コマンドパレットを開く", "Open Command Palette"), ("選択レイヤーをプリコンポーズ", "Pre-compose Selected Layers"), ("選択レイヤーを最背面へ", "Send Layer to Back"),
+    ("選択レイヤーを最前面へ", "Bring Layer to Front"), ("直前のレイヤーを選択", "Select Previous Layer"), ("次のレイヤーを選択", "Select Next Layer"),
+    ("レイヤー選択を解除", "Deselect All Layers"), ("タイムラインにマーカーを追加", "Add Timeline Marker"), ("コンポジション先頭へ", "Go to Comp Start"),
+    ("コンポジション末尾へ", "Go to Comp End"), ("1フレーム戻る", "Step Frame Backward"), ("1フレーム進む", "Step Frame Forward"),
+    ("レイヤー開始を再生ヘッドへ", "Slide Layer In to Playhead"), ("レイヤー終了を再生ヘッドへ", "Slide Layer Out to Playhead"), ("選択ツール", "Selection Tool"),
+    ("ハンドツール", "Hand Tool"), ("ズームツール", "Zoom Tool"), ("テキストツール", "Text Tool"),
+    ("シェイプツール", "Shape Tool"), ("ペンツール", "Pen Tool"), ("ロトスコープツール", "Roto Scope Tool"),
+    ("パペットツール", "Puppet Tool"),
+    ("アクセントカラー", "Accent Color"),     ("変換する音声レイヤーを選択してください。", "Select an audio layer to convert."),
+    ("選択したレイヤーには音声がありません。", "The selected layer has no audio."), ("ロック中のレイヤーの音声は変換できません。", "Cannot convert audio from a locked layer."), ("再生速度は 0 より大きい値を指定してください。", "Speed must be greater than 0."),
+    ("ロック中のレイヤーは並べ替えできません。", "Cannot reorder a locked layer."), ("ロック中のレイヤーをまたいで並べ替えできません。", "Cannot reorder across a locked layer."), ("分割するレイヤーを選択してください。", "Select a layer to split."),
+    ("ロック中のレイヤーは分割できません。", "Cannot split a locked layer."), ("カメラ・ライトレイヤーは分割できません。", "Cannot split a camera or light layer."), ("再生位置をレイヤーの範囲内に置いてください。", "Move the playhead inside the layer range."),
+    ("プリコンポレイヤーを選択してください。", "Select a precomp layer."), ("連番画像のファイル名を読み取れませんでした。", "Could not read the image sequence filename."), ("AmeUI ホットリロード成功", "AmeUI hot reload succeeded"),
+    ("字幕ファイルを読み込めませんでした。", "Could not load the subtitle file."), ("字幕ファイルのサイズを確認できませんでした。", "Could not determine the subtitle file size."),     ("字幕キューが見つかりませんでした。", "No subtitle cues were found."),
+    ("「{}」はロック中のため音量を変更できません。", "Cannot change volume of locked layer \"{}\"."), ("{count} レイヤーを {frame} フレームで分割しました。", "Split {} layers at frame {}."), ("{original_name} を {frame} フレームで分割しました。", "Split \"{}\" at frame {}."), ("{group_name} を作成しました", "Created {}"), ("ドラッグをキャンセルしました", "Cancelled the drag"),
 ];
 
 fn gloss() -> &'static HashMap<&'static str, &'static str> {
@@ -691,6 +680,9 @@ fn gloss() -> &'static HashMap<&'static str, &'static str> {
         GLOSS_TABLE
             .iter()
             .chain(crate::ame_studio_effect_i18n::EFFECT_GLOSS_TABLE.iter())
+            .chain(easing_coaching_i18n::EASING_COACHING_GLOSS_TABLE.iter())
+            .chain(status_gloss_i18n::STATUS_GLOSS_TABLE.iter())
+            .chain(crate::ame_studio_undo_action_labels::UNDO_ACTION_GLOSS_TABLE.iter())
             .copied()
             .collect()
     })
@@ -743,6 +735,16 @@ fn substitute(mut out: String, parts: &[&str]) -> String {
     out
 }
 
+/// `set_active_locale` mutates process-global state; serialize the tests
+/// that touch it so parallel `cargo test` threads cannot race.
+#[cfg(test)]
+pub(crate) fn locale_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    LOCK.get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -763,15 +765,6 @@ mod tests {
 
     use super::*;
 
-    /// `set_active_locale` mutates process-global state; serialize the tests
-    /// that touch it so parallel `cargo test` threads cannot race.
-    fn locale_lock() -> std::sync::MutexGuard<'static, ()> {
-        static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
-        LOCK.get_or_init(|| std::sync::Mutex::new(()))
-            .lock()
-            .unwrap()
-    }
-
     #[test]
     fn ja_locale_passes_through_and_en_glosses() {
         let _guard = locale_lock();
@@ -785,5 +778,23 @@ mod tests {
         }
         assert_eq!(tr("存在しない文字列"), "存在しない文字列");
         set_active_locale("ja");
+    }
+
+    #[test]
+    fn gloss_tables_have_no_duplicate_keys() {
+        let mut seen = std::collections::HashSet::new();
+        let all = GLOSS_TABLE.iter().chain(crate::ame_studio_effect_i18n::EFFECT_GLOSS_TABLE.iter())
+            .chain(easing_coaching_i18n::EASING_COACHING_GLOSS_TABLE.iter())
+            .chain(status_gloss_i18n::STATUS_GLOSS_TABLE.iter())
+            .chain(crate::ame_studio_undo_action_labels::UNDO_ACTION_GLOSS_TABLE.iter());
+        for (ja, _) in all { assert!(seen.insert(*ja), "duplicate gloss key: {ja}"); }
+        let _guard = locale_lock();
+        set_active_locale("en");
+        assert_eq!(tr("輝度"), "Luminosity");
+        assert_eq!(tr("輝度マット"), "Luma Matte");
+        assert_eq!(tr("輝度マット反転"), "Luma Matte Inverted");
+        set_active_locale("ja");
+        assert_eq!(tr("輝度マット"), "輝度マット");
+        set_active_locale("");
     }
 }

@@ -50,6 +50,23 @@ impl KagariStudio {
             .clamp(0.0, (total - visible).max(0.0));
     }
 
+    /// Horizontally pan the timeline window so `frame` sits inside the visible
+    /// span (centered when currently off-screen), used by J/K key jumps.
+    pub(crate) fn reveal_frame_in_timeline(&mut self, frame: u32) {
+        let duration = self
+            .project_model
+            .active_composition()
+            .duration_frames
+            .max(1);
+        let (start, visible) = self.timeline_window(duration);
+        let f = f64::from(frame);
+        let margin = visible * 0.08;
+        if f < start + margin || f > start + visible - margin {
+            let max_start = (f64::from(duration) - visible).max(0.0);
+            self.timeline_start_frame = (f - visible * 0.5).clamp(0.0, max_start);
+        }
+    }
+
     pub(crate) fn fit_timeline(&mut self) {
         self.timeline_zoom = 1.0;
         self.timeline_start_frame = 0.0;
@@ -184,28 +201,22 @@ impl KagariStudio {
                 let snap_distance =
                     (8.0 * visible_frames / self.timeline_width).ceil().max(1.0) as u32;
                 let composition = self.project_model.active_composition();
-                let mut candidates = composition.markers.iter().map(|marker| marker.frame);
-                let mut snap_points = candidates.by_ref().collect::<Vec<_>>();
-                snap_points.push(self.current_frame);
-                for layer in composition
-                    .layers
-                    .iter()
-                    .filter(|layer| layer.id != drag.layer_id)
-                {
-                    snap_points.push(layer.in_frame);
-                    snap_points.push(layer.out_frame);
-                    snap_points.extend(layer_keyframe_frames_for_composition(composition, layer));
-                }
-                for camera in &composition.cameras {
-                    snap_points.extend(camera_keyframe_frames(camera));
-                }
-                if let Some((snap_frame, _)) = snap_points
-                    .into_iter()
-                    .filter(|candidate| *candidate >= minimum && *candidate <= maximum)
-                    .map(|candidate| (candidate, target.abs_diff(candidate)))
-                    .filter(|(_, distance)| *distance <= snap_distance)
-                    .min_by_key(|(_, distance)| *distance)
-                {
+                let snap_points = timeline_snap_points(
+                    composition,
+                    TimelineSnapOptions {
+                        current_frame: Some(self.current_frame),
+                        playback_range: self.playback_range,
+                        exclude_layer_edges: Some(drag.layer_id.as_str()),
+                        exclude_layer_keys: Some(drag.layer_id.as_str()),
+                        ..TimelineSnapOptions::default()
+                    },
+                );
+                if let Some(snap_frame) = nearest_timeline_snap(
+                    &snap_points,
+                    target,
+                    snap_distance,
+                    maximum,
+                ).filter(|frame| *frame >= minimum) {
                     target = snap_frame;
                     self.timeline_snap_frame = Some(snap_frame);
                 }
@@ -295,7 +306,6 @@ impl KagariStudio {
                 self.current_time = format_timecode(target, self.project_fps);
                 self.sync_selected_layer_controls();
                 self.mark_project_changed();
-                self.sync_bindings_logged();
             }
             return;
         }
@@ -330,31 +340,18 @@ impl KagariStudio {
         if self.timeline_snap_enabled && self.timeline_width > 0.0 {
             let snap_distance = (8.0 * visible_frames / self.timeline_width).ceil().max(1.0) as u32;
             let composition = self.project_model.active_composition();
-            let mut candidates = composition
-                .markers
-                .iter()
-                .map(|marker| marker.frame.min(duration))
-                .chain(std::iter::once(self.current_frame.min(duration)))
-                .collect::<Vec<_>>();
-            for layer in composition
-                .layers
-                .iter()
-                .filter(|layer| layer.id != drag.layer_id)
-            {
-                candidates.extend([layer.in_frame.min(duration), layer.out_frame.min(duration)]);
-                candidates.extend(
-                    layer_keyframe_frames_for_composition(composition, layer)
-                        .into_iter()
-                        .map(|frame| frame.min(duration)),
-                );
-            }
+            let snap_points = timeline_snap_points(
+                composition,
+                TimelineSnapOptions {
+                    current_frame: Some(self.current_frame),
+                    playback_range: self.playback_range,
+                    exclude_layer_edges: Some(drag.layer_id.as_str()),
+                    exclude_layer_keys: Some(drag.layer_id.as_str()),
+                    ..TimelineSnapOptions::default()
+                },
+            );
             let nearest_snap = |frame: u32| {
-                candidates
-                    .iter()
-                    .map(|candidate| (*candidate, frame.abs_diff(*candidate)))
-                    .filter(|(_, distance)| *distance <= snap_distance)
-                    .min_by_key(|(_, distance)| *distance)
-                    .map(|(candidate, _)| candidate)
+                nearest_timeline_snap(&snap_points, frame, snap_distance, duration)
             };
             match drag.mode {
                 TimelineClipDragMode::Move => {
@@ -506,8 +503,10 @@ impl KagariStudio {
             }
         }
         if changed {
+            // In/out TextFields are replaced by live canvases while
+            // timeline_clip_dragging is true, so per-move binding writes only
+            // rebuild the whole view tree and slow the drag down.
             self.mark_project_changed();
-            self.sync_bindings_logged();
         }
     }
 
@@ -590,7 +589,7 @@ impl KagariStudio {
                 self.selected_keyframe_frames.insert(k);
             }
         } else if !hit_layers.is_empty() {
-            self.selected_layer_id = hit_layers.first().cloned();
+            self.select_layer_for_editing(hit_layers.first().cloned());
             self.align_selected_layer_ids = hit_layers.into_iter().collect();
             self.sync_selected_layer_controls();
         }
@@ -639,26 +638,14 @@ impl KagariStudio {
         let snap_distance = (8.0 * visible_frames / self.timeline_width.max(1.0))
             .ceil()
             .max(1.0) as u32;
-        let mut snap_points: Vec<u32> = composition.markers.iter().map(|m| m.frame).collect();
-        if let Some((wa_start, wa_end)) = self.playback_range {
-            snap_points.push(wa_start);
-            snap_points.push(wa_end);
-        }
-        for layer in &composition.layers {
-            snap_points.push(layer.in_frame);
-            snap_points.push(layer.out_frame);
-            snap_points.extend(layer_keyframe_frames_for_composition(composition, layer));
-        }
-        for camera in &composition.cameras {
-            snap_points.extend(camera_keyframe_frames(camera));
-        }
-        snap_points
-            .into_iter()
-            .filter(|candidate| *candidate < duration)
-            .map(|candidate| (candidate, raw_frame.abs_diff(candidate)))
-            .filter(|(_, distance)| *distance <= snap_distance)
-            .min_by_key(|(_, distance)| *distance)
-            .map(|(candidate, _)| candidate)
+        let snap_points = timeline_snap_points(
+            composition,
+            TimelineSnapOptions {
+                playback_range: self.playback_range,
+                ..TimelineSnapOptions::default()
+            },
+        );
+        nearest_timeline_snap(&snap_points, raw_frame, snap_distance, duration.saturating_sub(1))
     }
 }
 

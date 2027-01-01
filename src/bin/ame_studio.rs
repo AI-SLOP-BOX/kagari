@@ -7,7 +7,7 @@ use ame_ui::{
         CanvasScrollEvent, Viewport, WindowConfig,
     },
     asset::{AssetData, AssetKey, AssetMime, AssetStore},
-    event::{ActionValue, AmeEvent},
+    event::{ActionValue, AmeEvent, DropPosition},
     lang::{compile_with_sources, AmeRuntime, HostAction, Value},
     theme::Theme,
     view::{NodePathSegment, StableKey, ViewTree},
@@ -32,8 +32,7 @@ mod ame_studio_parallel_preview;
 pub(crate) use ame_studio_parallel_preview::*;
 #[path = "ame_studio/effect_edit_ops.rs"]
 mod ame_studio_effect_edit_ops;
-#[path = "ame_studio/effect_ops.rs"]
-mod ame_studio_effect_ops;
+#[path = "ame_studio/effect_ops.rs"] mod ame_studio_effect_ops; #[path = "ame_studio/effect_defaults.rs"] mod ame_studio_effect_defaults; #[path = "ame_studio/effect_catalog.rs"] mod ame_studio_effect_catalog; #[path = "ame_studio/effect_reset.rs"] mod ame_studio_effect_reset;
 #[path = "ame_studio/effect_parameter_specs.rs"]
 mod ame_studio_effect_parameter_specs;
 pub(crate) use ame_studio_effect_parameter_specs::*;
@@ -139,8 +138,8 @@ mod ame_studio_viewport_gizmos;
 pub(crate) use ame_studio_viewport_gizmos::*;
 #[path = "ame_studio/viewport_hud.rs"]
 mod ame_studio_viewport_hud;
-#[path = "ame_studio/viewport_overlays.rs"]
-mod ame_studio_viewport_overlays;
+#[path = "ame_studio/viewport_overlays.rs"] mod ame_studio_viewport_overlays;
+#[path = "ame_studio/timeline_layer_reorder.rs"] mod ame_studio_timeline_layer_reorder; #[path = "ame_studio/timeline_marker_drag.rs"] mod ame_studio_timeline_marker_drag; #[path = "ame_studio/param_slider_edit.rs"] mod ame_studio_param_slider_edit; #[path = "ame_studio/text_edit_commit.rs"] mod ame_studio_text_edit_commit; #[path = "ame_studio/layer_rename.rs"] mod ame_studio_layer_rename; #[path = "ame_studio/marker_colors.rs"] mod ame_studio_marker_colors; #[path = "ame_studio/timeline_snap_points.rs"] mod ame_studio_timeline_snap_points; pub(crate) use ame_studio_timeline_snap_points::*;
 
 pub struct KagariStudio {
     ui: AmeRuntime,
@@ -161,7 +160,7 @@ pub struct KagariStudio {
     docs_body: String,
     engine_hub_status: String,
     compositor_graph: kagari_vfx::core::compositor_node_graph::CompositorNodeGraph,
-    node_graph_selected_id: Option<u64>,
+    node_graph_selected_id: Option<u64>, node_graph_hover: Option<(u64, u8)>,
     node_graph_next_id: u64,
     node_graph_status: String,
     node_graph_bounds: Option<(f64, f64, f64, f64)>,
@@ -172,7 +171,7 @@ pub struct KagariStudio {
     graph_scrubbing: bool,
     timeline_pan_drag: Option<(f64, f64, f64, f64)>,
     flowchart_pan_drag: Option<([f64; 2], [f64; 2])>,
-    flowchart_pan: [f64; 2],
+    flowchart_pan: [f64; 2], flowchart_hover: Option<(usize, u8)>,
     flowchart_zoom: f64,
     node_graph_pan: [f64; 2],
     node_graph_zoom: f64,
@@ -183,7 +182,7 @@ pub struct KagariStudio {
     node_graph_viewer_2: Option<u64>,
     node_graph_bypassed_ids: std::collections::HashSet<u64>,
     node_graph_groups: Vec<(String, Vec<u64>)>,
-    audio_console_bounds: Option<(f64, f64, f64, f64)>,
+    audio_console_bounds: Option<(f64, f64, f64, f64)>, audio_console_hover: Option<(usize, u8)>,
     audio_console_drag_layer_id: Option<String>,
     audio_console_scroll: f64,
     audio_plugin_status: String,
@@ -210,6 +209,7 @@ pub struct KagariStudio {
     project_switch_confirm_open: bool,
     composition_remove_confirm_open: bool,
     layer_remove_confirm_open: bool,
+    history_panel_open: bool,
     pending_project_path: Option<std::path::PathBuf>,
     pending_new_project: bool,
     composition_settings_status: String,
@@ -268,13 +268,14 @@ pub struct KagariStudio {
     timeline_nle_mode: bool,
     timeline_height_expanded: bool,
     project_asset_grid_mode: bool,
-    asset_grid_scroll: f64,
+    asset_grid_scroll: f64, asset_grid_total_height: f64,
     asset_grid_width: f64,
-    asset_grid_height: f64,
+    asset_grid_height: f64, asset_grid_hover: Option<(usize, bool)>,
+    asset_grid_scrollbar_hover: bool, asset_grid_scrollbar_drag: Option<(f64, f64)>,
     shuttle_speed: f64,
     layer_attribute_clipboard: Option<kagari_vfx::core::pro_color_attrs::LayerAttributeSnapshot>,
-    clean_feed_enabled: bool,
-    viewport_split_wipe_enabled: bool,
+    clean_feed_enabled: bool, motion_path_visible: bool, auto_keyframe_enabled: bool,
+    auto_key_last_property: Option<&'static str>, viewport_split_wipe_enabled: bool,
     viewport_split_wipe_pos: f64,
     export_lufs_normalize: bool,
     export_auto_ducking: bool,
@@ -320,7 +321,7 @@ pub struct KagariStudio {
     graph_canvas_height: f64,
     timeline_zoom: f64,
     timeline_start_frame: f64,
-    timeline_vertical_scroll: f64,
+    timeline_vertical_scroll: f64, timeline_scrollbar_hover: bool, timeline_scrollbar_drag: Option<(f64, f64)>,
     virtual_list_ranges: std::collections::HashMap<String, std::ops::Range<usize>>,
     workspace_left_ratios: [f64; 16],
     workspace_center_ratios: [f64; 16],
@@ -346,13 +347,13 @@ pub struct KagariStudio {
     mask_auto_trace_threshold: f64,
     mask_caf_mode: String,
     #[allow(clippy::type_complexity)]
-    viewport_scale_drag: Option<(String, [f32; 2], [f32; 2], [f64; 2])>,
+    viewport_scale_drag: Option<(String, [f32; 2], [f32; 2], [f64; 2])>, viewport_anchor_drag: Option<(String, [f32; 2], [f32; 2], [f64; 2])>, key_nav_feedback: Option<crate::ame_studio_timeline_key_hover::KeyNavFeedback>,
     viewport_scale_axis: ScaleGizmoAxis,
     viewport_rotation_drag: Option<ViewportRotationDrag>,
     viewport_hover_pos: Option<[f64; 2]>,
     timeline_hover_pos: Option<[f64; 2]>,
     preview_revision: u64,
-    preview_cache: ame_studio_preview_store::PreviewStore,
+    preview_cache: ame_studio_preview_store::PreviewStore, preview_cache_synced_generation: u64,
     viewport_preview_request_tx: std::sync::mpsc::SyncSender<ViewportPreviewJob>,
     viewport_preview_result_rx: std::sync::mpsc::Receiver<ViewportPreviewResult>,
     viewport_preview_inflight: bool,
@@ -375,8 +376,11 @@ pub struct KagariStudio {
     roto_propagation_job: Option<RotoPropagationJob>,
     light_gizmo_drag: Option<LightGizmoDrag>,
     camera_nav_drag: Option<CameraNavDrag>,
-    timeline_scrubbing: bool,
+    timeline_scrubbing: bool, scrub_last_move_at: Option<std::time::Instant>, gesture_start_frame: Option<u32>, gesture_start_range: Option<(bool, u32, u32)>, primary_pointer_down: bool, transform_scrub_last_at: Option<std::time::Instant>, param_slider_last_at: Option<std::time::Instant>, param_slider_action: &'static str, text_edit_last_at: Option<std::time::Instant>, text_edit_action: &'static str, text_edit_source: String,
     timeline_clip_drag: Option<TimelineClipDrag>,
+    timeline_layer_reorder: Option<TimelineLayerReorderDrag>,
+    timeline_marker_drag: Option<TimelineMarkerDrag>,
+    layer_range_anchor: Option<String>,
     timeline_work_area_drag: Option<TimelineWorkAreaDragMode>,
     timeline_snap_frame: Option<u32>,
     expanded_timeline_layers: std::collections::HashSet<String>,
@@ -394,16 +398,16 @@ pub struct KagariStudio {
     properties_section: PropertiesSection,
     timeline_snap_enabled: bool,
     graph_channel: GraphChannel,
-    graph_key_drag: Option<GraphKeyDrag>,
+    graph_key_drag: Option<GraphKeyDrag>, graph_marquee: Option<(f64, f64, f64, f64)>, graph_marquee_additive: bool, graph_marquee_selection_before: Option<std::collections::BTreeSet<(String, u32)>>,
     graph_bezier_drag: Option<GraphBezierDrag>,
-    copied_graph_keyframe: Option<CopiedGraphKeyframe>,
+    copied_graph_keyframe: Option<CopiedGraphKeyframe>, copied_graph_keys: Option<CopiedGraphKeySet>,
     copied_layer_transform: Option<ame_studio_layer_ops::CopiedLayerTransform>,
     copied_layer_effects: Vec<kagari_vfx::core::timeline::Effect>,
     copied_layer_masks: Vec<kagari_vfx::core::mask::Mask>,
     flowchart_wire_drag: Option<FlowchartWireDrag>,
-    color_scope_mode: ColorScopeMode,
+    color_scope_mode: ColorScopeMode, color_scope_hover: bool,
     color_wheel_drag: Option<ColorWheelDrag>,
-    color_wheels_bounds: Option<(f64, f64, f64, f64)>,
+    color_wheels_bounds: Option<(f64, f64, f64, f64)>, color_wheels_hover: Option<usize>, accent_swatches_hover: Option<usize>, accent_swatches_size: (f64, f64),
     hide_shy_layers: bool,
     waveform_cache: std::collections::HashMap<String, std::sync::Arc<CachedAudioWaveform>>,
     waveform_cache_revisions: std::collections::HashMap<String, u64>,
@@ -428,6 +432,7 @@ pub struct KagariStudio {
     scale_y: f64,
     opacity: f64,
     effect_search: String,
+    effect_parameter_search: String, effect_parameter_animated_only: bool, effect_parameter_modified_only: bool, layer_rename_open: bool, layer_rename_draft: String,
     recent_effect_ids: Vec<String>,
     favorite_effect_ids: Vec<String>,
     effect_catalog_expanded: bool,
@@ -492,7 +497,7 @@ pub struct KagariStudio {
     project_generation: u64,
     project_fps: u32,
     history: kagari_vfx::core::history::ProjectHistory,
-    history_interaction_snapshot: Option<kagari_vfx::core::timeline::Project>,
+    history_interaction_snapshot: Option<kagari_vfx::core::timeline::Project>, history_interaction_cancel_state: Option<(bool, String)>,
     is_playing: bool,
     playback_loop: bool,
     playback_range: Option<(u32, u32)>,
@@ -531,17 +536,12 @@ pub(crate) use ame_studio_preferences_storage::*;
 #[path = "ame_studio/preferences.rs"]
 mod ame_studio_preferences;
 
-#[path = "ame_studio/app_icon_assets.rs"]
-mod ame_studio_app_icon_assets;
-#[path = "ame_studio/app_init.rs"]
-mod ame_studio_app_init;
+#[path = "ame_studio/app_icon_assets.rs"] mod ame_studio_app_icon_assets;
+#[path = "ame_studio/app_init.rs"] mod ame_studio_app_init;#[path = "ame_studio/audio_console_feedback.rs"] mod ame_studio_audio_console_feedback; #[path = "ame_studio/node_graph_feedback.rs"] mod ame_studio_node_graph_feedback; #[path = "ame_studio/flowchart_feedback.rs"] mod ame_studio_flowchart_feedback;
 
 #[path = "ame_studio/methods.rs"]
 mod ame_studio_methods;
-
-#[path = "ame_studio/composition_action_ops.rs"]
-mod ame_studio_composition_action_ops;
-#[path = "ame_studio/composition_ops.rs"]
+#[path = "ame_studio/composition_action_ops.rs"] mod ame_studio_composition_action_ops;#[path = "ame_studio/composition_ops.rs"]
 mod ame_studio_composition_ops;
 
 #[path = "ame_studio/transform_3d_ops.rs"]
@@ -665,6 +665,8 @@ pub(crate) use ame_studio_helpers_scene::*;
 mod ame_studio_app;
 #[path = "ame_studio/app_canvas_draw.rs"]
 mod ame_studio_app_canvas_draw;
+#[path = "ame_studio/app_canvas_overlays.rs"]
+mod ame_studio_app_canvas_overlays;
 #[path = "ame_studio/app_canvas_pointer_graph_viewport.rs"]
 mod ame_studio_app_canvas_pointer_graph_viewport;
 #[path = "ame_studio/app_canvas_pointer_timeline_flowchart.rs"]
@@ -713,11 +715,10 @@ mod ame_studio_viewport_pen;
 pub(crate) use ame_studio_viewport_pen::*;
 #[path = "ame_studio/timeline_property_rows.rs"]
 mod ame_studio_timeline_property_rows;
-pub(crate) use ame_studio_timeline_property_rows::*;
+#[path = "ame_studio/timeline_key_hover.rs"] mod ame_studio_timeline_key_hover; pub(crate) use ame_studio_timeline_property_rows::*; #[path = "ame_studio/timeline_solo_visuals.rs"] mod ame_studio_timeline_solo_visuals; #[path = "ame_studio/viewport_wipe_labels.rs"] mod ame_studio_viewport_wipe_labels; #[path = "ame_studio/settings_accent_swatches.rs"] mod ame_studio_settings_accent_swatches; pub(crate) use ame_studio_settings_accent_swatches::*; #[path = "ame_studio/timeline_scrollbar.rs"] mod ame_studio_timeline_scrollbar; pub(crate) use ame_studio_timeline_scrollbar::*; #[path = "ame_studio/asset_grid_scrollbar.rs"] mod ame_studio_asset_grid_scrollbar; pub(crate) use ame_studio_asset_grid_scrollbar::*;
 #[path = "ame_studio/git_ops.rs"]
-mod ame_studio_git_ops;
-#[path = "ame_studio/preview_store.rs"]
-mod ame_studio_preview_store;
+#[path = "ame_studio/git_ops.rs"] mod ame_studio_git_ops;
+#[path = "ame_studio/preview_store.rs"] mod ame_studio_preview_store; #[path = "ame_studio/undo_action_labels.rs"] mod ame_studio_undo_action_labels; pub(crate) use ame_studio_undo_action_labels::*;
 #[path = "ame_studio/ram_preview_bar.rs"]
 mod ame_studio_ram_preview_bar;
 pub(crate) use ame_studio_ram_preview_bar::*;

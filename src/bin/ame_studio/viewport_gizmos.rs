@@ -268,9 +268,9 @@ pub(crate) fn draw_layer_transform_gizmo(
         &box_path,
     );
     scene.stroke(
-        &Stroke::new(1.2),
+        &Stroke::new(1.0),
         Affine::IDENTITY,
-        Color::from_rgb8(80, 160, 255),
+        Color::from_rgba8(116, 182, 246, 225),
         None,
         &box_path,
     );
@@ -284,9 +284,9 @@ pub(crate) fn draw_layer_transform_gizmo(
         &Line::new(top_mid, rot_handle),
     );
     scene.stroke(
-        &Stroke::new(1.2),
+        &Stroke::new(1.0),
         Affine::IDENTITY,
-        Color::from_rgb8(80, 160, 255),
+        Color::from_rgba8(116, 182, 246, 225),
         None,
         &Line::new(top_mid, rot_handle),
     );
@@ -313,17 +313,23 @@ pub(crate) fn draw_layer_transform_gizmo(
 
     // Corner & Edge-Midpoint Scale Handles
     let draw_handle = |scene: &mut Scene, pt: (f64, f64), half: f64, hovered: bool| {
-        let handle = Rect::new(pt.0 - half, pt.1 - half, pt.0 + half, pt.1 + half);
+        let handle = RoundedRect::new(
+            pt.0 - half,
+            pt.1 - half,
+            pt.0 + half,
+            pt.1 + half,
+            1.0,
+        );
         let fill = if hovered {
-            Color::from_rgb8(56, 224, 255)
+            Color::from_rgb8(86, 214, 240)
         } else {
-            Color::WHITE
+            Color::from_rgb8(238, 244, 252)
         };
         scene.fill(Fill::NonZero, Affine::IDENTITY, fill, None, &handle);
         scene.stroke(
             &Stroke::new(1.0),
             Affine::IDENTITY,
-            Color::from_rgb8(30, 90, 200),
+            Color::from_rgb8(58, 112, 176),
             None,
             &handle,
         );
@@ -345,28 +351,29 @@ pub(crate) fn draw_layer_transform_gizmo(
 
     // AE Anchor crosshair
     let anchor_circle = vello::kurbo::Circle::new(anchor, if anchor_hovered { 7.0 } else { 5.0 });
+    let anchor_color = if anchor_hovered {
+        Color::from_rgb8(255, 178, 104)
+    } else {
+        Color::from_rgba8(255, 206, 158, 225)
+    };
     scene.stroke(
         &Stroke::new(if anchor_hovered { 1.8 } else { 1.2 }),
         Affine::IDENTITY,
-        if anchor_hovered {
-            Color::from_rgb8(245, 140, 75)
-        } else {
-            Color::from_rgb8(255, 70, 70)
-        },
+        anchor_color,
         None,
         &anchor_circle,
     );
     scene.stroke(
-        &Stroke::new(1.2),
+        &Stroke::new(1.1),
         Affine::IDENTITY,
-        Color::from_rgb8(255, 70, 70),
+        anchor_color,
         None,
         &Line::new((anchor.0 - 7.0, anchor.1), (anchor.0 + 7.0, anchor.1)),
     );
     scene.stroke(
-        &Stroke::new(1.2),
+        &Stroke::new(1.1),
         Affine::IDENTITY,
-        Color::from_rgb8(255, 70, 70),
+        anchor_color,
         None,
         &Line::new((anchor.0, anchor.1 - 7.0), (anchor.0, anchor.1 + 7.0)),
     );
@@ -399,7 +406,17 @@ impl KagariStudio {
         if self.viewport_rotation_drag.is_some() {
             return CursorIcon::Crosshair;
         }
+        if self.viewport_anchor_drag.is_some() {
+            return CursorIcon::Move;
+        }
         if self.selected_tool == "Selection" {
+            if self
+                .light_gizmo_screen_positions(self.current_frame)
+                .iter()
+                .any(|(_, cx, cy)| (x - cx).hypot(y - cy) <= 14.0)
+            {
+                return CursorIcon::Move;
+            }
             if let (Some(mapping), Some(id)) =
                 (self.viewport_mapping, self.selected_layer_id.as_deref())
             {
@@ -408,6 +425,9 @@ impl KagariStudio {
                     let g = compute_layer_screen_gizmo(comp, layer, self.current_frame, mapping);
                     if (x - g.rotation_handle.0).hypot(y - g.rotation_handle.1) <= 12.0 {
                         return CursorIcon::Crosshair;
+                    }
+                    if (x - g.anchor.0).hypot(y - g.anchor.1) <= 12.0 {
+                        return CursorIcon::Move;
                     }
                     if g.corners
                         .iter()
@@ -429,6 +449,12 @@ impl KagariStudio {
                     }
                 }
             }
+        }
+        if self.selected_tool == "Selection" && self.mask_vertex_hit_index(x, y).is_some() {
+            return CursorIcon::Move;
+        }
+        if self.bezier_handle_hit_kind(x, y).is_some() {
+            return CursorIcon::Move;
         }
         match self.selected_tool {
             "Hand" => CursorIcon::Grab,

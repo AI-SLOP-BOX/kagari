@@ -179,6 +179,14 @@ impl KagariStudio {
                 }
                 true
             }
+            (name, _) if name.starts_with("accent_swatch_") => {
+                if let Ok(index) = name.trim_start_matches("accent_swatch_").parse::<usize>() {
+                    if let Some(color) = ACCENT_SWATCH_COLORS.get(index) {
+                        self.set_accent_color(color);
+                    }
+                }
+                true
+            }
             ("setting_locale_changed", Some(ActionValue::Text(value)))
             | ("__ame_binding_update_ui_locale", Some(ActionValue::Text(value))) => {
                 self.set_ui_locale(value);
@@ -610,7 +618,7 @@ impl KagariStudio {
                 };
                 if let Some(path) = rfd::FileDialog::new().set_directory(initial).pick_folder() {
                     self.cache_path = path.display().to_string();
-                    self.cache_path_status = "変更は「適用」で保存されます。".to_owned();
+                    self.cache_path_status = crate::ame_studio_rust_i18n::tr("変更は「適用」で保存されます。").to_owned();
                 }
                 true
             }

@@ -115,7 +115,7 @@ impl KagariStudio {
             return;
         }
         let Some(layer_id) = self.selected_layer_id.clone() else {
-            self.proxy_status = "プロキシを生成するレイヤーを選択してください。".to_owned();
+            self.proxy_status = crate::ame_studio_rust_i18n::tr("プロキシを生成するレイヤーを選択してください。").to_owned();
             return;
         };
         let composition = self.project_model.active_composition();
@@ -133,11 +133,11 @@ impl KagariStudio {
             kagari_vfx::core::timeline::LayerType::Image { .. }
                 | kagari_vfx::core::timeline::LayerType::Video { .. }
         ) {
-            self.proxy_status = "プロキシ生成は画像と動画レイヤーに対応しています。".to_owned();
+            self.proxy_status = crate::ame_studio_rust_i18n::tr("プロキシ生成は画像と動画レイヤーに対応しています。").to_owned();
             return;
         }
         if resolution == ProxyResolution::Full {
-            self.proxy_status = "生成前に解像度を1/2、1/4、1/8から選んでください。".to_owned();
+            self.proxy_status = crate::ame_studio_rust_i18n::tr("生成前に解像度を1/2、1/4、1/8から選んでください。").to_owned();
             return;
         }
         let composition_id = composition.id.clone();
@@ -148,7 +148,7 @@ impl KagariStudio {
         };
         let proxy_root = expand_home_path(configured_cache.trim()).join("LayerProxies");
         if let Err(error) = std::fs::create_dir_all(&proxy_root) {
-            self.proxy_status = format!("プロキシ保存先を作成できません: {error}");
+            self.proxy_status = crate::ame_studio_rust_i18n::trf("プロキシ保存先を作成できません: {}", &[&error.to_string()]);
             return;
         }
         let destination = proxy_root.join(format!(
@@ -166,7 +166,7 @@ impl KagariStudio {
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut workspace_builder, 0o700);
         if let Err(error) = workspace_builder.create(&destination) {
-            self.proxy_status = format!("プロキシ用の一時フォルダーを作成できません: {error}");
+            self.proxy_status = crate::ame_studio_rust_i18n::trf("プロキシ用の一時フォルダーを作成できません: {}", &[&error.to_string()]);
             return;
         }
         let (sender, receiver) = std::sync::mpsc::channel();
@@ -212,7 +212,7 @@ impl KagariStudio {
             Ok(worker) => worker,
             Err(error) => {
                 let _ = std::fs::remove_dir(&spawn_cleanup_destination);
-                self.proxy_status = format!("プロキシ生成を開始できませんでした: {error}");
+                self.proxy_status = crate::ame_studio_rust_i18n::trf("プロキシ生成を開始できませんでした: {}", &[&error.to_string()]);
                 return;
             }
         };
@@ -228,13 +228,13 @@ impl KagariStudio {
             project_generation: self.project_generation,
         });
         self.proxy_progress = 0;
-        self.proxy_status = format!("{} プロキシを生成しています…", resolution.label());
+        self.proxy_status = crate::ame_studio_rust_i18n::trf("{} プロキシを生成しています…", &[resolution.label()]);
     }
 
     pub(crate) fn cancel_layer_proxy_generation(&mut self) {
         if let Some(job) = &self.proxy_generation {
             job.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
-            self.proxy_status = "プロキシ生成をキャンセルしています…".to_owned();
+            self.proxy_status = crate::ame_studio_rust_i18n::tr("プロキシ生成をキャンセルしています…").to_owned();
         }
     }
 
@@ -304,7 +304,7 @@ impl KagariStudio {
                                 self.mark_project_changed();
                             } else {
                                 remove_generated_proxy(&path);
-                                self.proxy_status = "生成後に対象レイヤーがなくなったため、プロキシを適用しませんでした。".to_owned();
+                                self.proxy_status = crate::ame_studio_rust_i18n::tr("生成後に対象レイヤーがなくなったため、プロキシを適用しませんでした。").to_owned();
                             }
                         }
                         Ok(path) => {
@@ -317,10 +317,10 @@ impl KagariStudio {
                             .to_owned();
                         }
                         Err(error) if error == kagari_vfx::core::proxy::PROXY_CANCELLED => {
-                            self.proxy_status = "プロキシ生成をキャンセルしました。".to_owned();
+                            self.proxy_status = crate::ame_studio_rust_i18n::tr("プロキシ生成をキャンセルしました。").to_owned();
                         }
                         Err(error) => {
-                            self.proxy_status = format!("プロキシを生成できませんでした: {error}")
+                            self.proxy_status = crate::ame_studio_rust_i18n::trf("プロキシを生成できませんでした: {}", &[&error.to_string()])
                         }
                     }
                     changed = true;
@@ -333,7 +333,7 @@ impl KagariStudio {
                     let _ = worker.join();
                 }
             }
-            self.proxy_status = "プロキシ生成ワーカーが停止しました。".to_owned();
+            self.proxy_status = crate::ame_studio_rust_i18n::tr("プロキシ生成ワーカーが停止しました。").to_owned();
             changed = true;
         }
         changed

@@ -36,7 +36,7 @@ impl KagariStudio {
             .file_stem()
             .map(|name| name.to_string_lossy().into_owned())
         else {
-            self.asset_status = "連番画像のファイル名を読み取れませんでした。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("連番画像のファイル名を読み取れませんでした。");
             return;
         };
         let composition = self.project_model.active_composition();
@@ -141,7 +141,7 @@ impl KagariStudio {
             .file_stem()
             .map(|name| name.to_string_lossy().into_owned())
         else {
-            self.asset_status = "ファイル名を読み取れませんでした。".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("ファイル名を読み取れませんでした。").to_owned();
             return;
         };
         let composition = self.project_model.active_composition();
@@ -217,7 +217,7 @@ impl KagariStudio {
                 return;
             }
             job.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
-            self.asset_status = "素材の読み込みを中止しています…".to_owned();
+            self.asset_status = crate::ame_studio_rust_i18n::tr("素材の読み込みを中止しています…").to_owned();
             self.sync_bindings_logged();
         }
     }
@@ -361,7 +361,7 @@ impl KagariStudio {
                         })
                         .is_some();
                     if replaced {
-                        self.selected_layer_id = Some(replace_layer_id.to_owned());
+                        self.select_layer_for_editing(Some(replace_layer_id.to_owned()));
                         self.asset_status = format!("動画を再指定しました: {}", job.source_name);
                         append_audio_warning(&mut self.asset_status, audio_warning.as_deref());
                         self.sync_selected_layer_controls();
@@ -395,7 +395,7 @@ impl KagariStudio {
                         false,
                     );
                     composition.add_layer(layer);
-                    self.selected_layer_id = Some(job.layer_id);
+                    self.select_layer_for_editing(Some(job.layer_id));
                     self.asset_status = if job.is_image_sequence {
                         format!("連番画像を追加しました: {}", job.source_name)
                     } else {
@@ -410,10 +410,10 @@ impl KagariStudio {
                 if let Some(import_dir) = std::path::Path::new(&asset.frames_dir).parent() {
                     let _ = std::fs::remove_dir_all(import_dir);
                 }
-                self.asset_status = "読み込み中にプロジェクトまたはコンポジションが切り替わったため、素材を追加しませんでした。".to_owned();
+                self.asset_status = crate::ame_studio_rust_i18n::tr("読み込み中にプロジェクトまたはコンポジションが切り替わったため、素材を追加しませんでした。").to_owned();
             }
             Err(_error) if job.cancel.load(std::sync::atomic::Ordering::Relaxed) => {
-                self.asset_status = "素材の読み込みを中止しました。".to_owned();
+                self.asset_status = crate::ame_studio_rust_i18n::tr("素材の読み込みを中止しました。").to_owned();
             }
             Err(error) => {
                 self.asset_status = if job.is_image_sequence {

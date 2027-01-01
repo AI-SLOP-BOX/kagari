@@ -159,6 +159,7 @@ impl KagariStudio {
                 true
             }
             ("selected_project_asset_name_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("selected_project_asset_name_changed", "アセット名を変更");
                 let name = value.trim().chars().take(128).collect::<String>();
                 if !name.is_empty() {
                     if let Some(id) = self.selected_project_asset_id.as_deref() {
@@ -178,6 +179,7 @@ impl KagariStudio {
                 true
             }
             ("rename_project_asset", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("rename_project_asset", "アセット名を変更");
                 let name = value.trim().chars().take(128).collect::<String>();
                 if !name.is_empty() {
                     if let Some(id) = selected_row_id.as_deref() {

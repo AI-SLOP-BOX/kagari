@@ -329,10 +329,10 @@ impl KagariStudio {
                 self.project_file_path = Some(path.clone());
                 self.record_recent_project(&path);
                 self.project_is_dirty = false;
-                self.save_status = "保存しました".to_owned();
+                self.save_status = crate::ame_studio_rust_i18n::tr("保存しました").to_owned();
                 self.last_autosave_at = std::time::Instant::now();
             }
-            Err(error) => self.save_status = format!("保存できませんでした: {error}"),
+            Err(error) => self.save_status = crate::ame_studio_rust_i18n::trf("保存できませんでした: {}", &[&error.to_string()]),
         }
     }
 
@@ -468,12 +468,12 @@ impl KagariStudio {
                     receiver,
                     worker: Some(worker),
                 });
-                self.save_status = "自動保存中…".to_owned();
+                self.save_status = crate::ame_studio_rust_i18n::tr("自動保存中…").to_owned();
             }
             Err(error) => {
                 self.last_autosave_at = std::time::Instant::now()
                     - std::time::Duration::from_secs(self.autosave_secs.saturating_sub(5));
-                self.save_status = format!("自動保存を開始できませんでした: {error}");
+                self.save_status = crate::ame_studio_rust_i18n::trf("自動保存を開始できませんでした: {}", &[&error.to_string()]);
             }
         }
     }
@@ -545,13 +545,13 @@ impl KagariStudio {
                     (None, _) if job.target_path == job.project_path => {
                         "自動保存しました".to_owned()
                     }
-                    (None, _) => format!("自動保存しました: {}", job.target_path.display()),
+                    (None, _) => "自動保存しました".to_owned(),
                 };
             }
             Err(error) => {
                 self.last_autosave_at = std::time::Instant::now()
                     - std::time::Duration::from_secs(self.autosave_secs.saturating_sub(5));
-                self.save_status = format!("自動保存できませんでした: {error}");
+                self.save_status = crate::ame_studio_rust_i18n::trf("自動保存できませんでした: {}", &[&error.to_string()]);
             }
         }
     }
@@ -696,18 +696,20 @@ impl KagariStudio {
         self.history.set_max_history_entries(self.undo_steps);
         kagari_vfx::core::frame_cache::bump_version();
         self.history_interaction_snapshot = None;
+        self.history_interaction_cancel_state = None;
         self.reset_project_asset_browser();
         self.collapsed_scene_layers.clear();
         self.align_selected_layer_ids.clear();
         self.project_generation = self.project_generation.wrapping_add(1);
         self.preview_revision = self.preview_revision.wrapping_add(1);
         self.reset_active_composition_view_state();
-        self.selected_layer_id = self
-            .project_model
-            .active_composition()
-            .layers
-            .first()
-            .map(|layer| layer.id.clone());
+        self.select_layer_for_editing(
+            self.project_model
+                .active_composition()
+                .layers
+                .first()
+                .map(|layer| layer.id.clone()),
+        );
         if let Some(composition) = self
             .project_model
             .compositions

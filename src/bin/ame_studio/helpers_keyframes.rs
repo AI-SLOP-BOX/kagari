@@ -202,6 +202,35 @@ pub(crate) fn layer_keyframe_shapes(
         record_track!(mask.opacity);
         record_track!(mask.expansion);
     }
+    if let Some(trim) = &layer.trim_paths {
+        record_track!(trim.start);
+        record_track!(trim.end);
+        record_track!(trim.offset);
+    }
+    if let Some(track) = layer
+        .text_animator
+        .as_ref()
+        .and_then(|animator| animator.selector.offset_anim.as_ref())
+    {
+        record_track!(track);
+    }
+    if let Some(stack) = &layer.text_animator_stack {
+        for track in stack
+            .animators
+            .iter()
+            .filter_map(|animator| animator.selector.offset_anim.as_ref())
+        {
+            record_track!(track);
+        }
+    }
+    if let kagari_vfx::core::timeline::LayerType::Video {
+        audio_wav: Some(_),
+        audio_volume,
+        ..
+    } = &layer.layer_type
+    {
+        record_track!(audio_volume);
+    }
     map.into_iter().collect()
 }
 
@@ -252,9 +281,37 @@ pub(crate) fn layer_keyframe_frames(layer: &kagari_vfx::core::timeline::Layer) -
         add_track_frames!(mask.opacity);
         add_track_frames!(mask.expansion);
     }
+    if let Some(trim) = &layer.trim_paths {
+        add_track_frames!(trim.start);
+        add_track_frames!(trim.end);
+        add_track_frames!(trim.offset);
+    }
+    if let Some(track) = layer
+        .text_animator
+        .as_ref()
+        .and_then(|animator| animator.selector.offset_anim.as_ref())
+    {
+        add_track_frames!(track);
+    }
+    if let Some(stack) = &layer.text_animator_stack {
+        for track in stack
+            .animators
+            .iter()
+            .filter_map(|animator| animator.selector.offset_anim.as_ref())
+        {
+            add_track_frames!(track);
+        }
+    }
     match &layer.layer_type {
         kagari_vfx::core::timeline::LayerType::Audio { volume, .. } => {
             add_track_frames!(volume);
+        }
+        kagari_vfx::core::timeline::LayerType::Video {
+            audio_wav: Some(_),
+            audio_volume,
+            ..
+        } => {
+            add_track_frames!(audio_volume);
         }
         kagari_vfx::core::timeline::LayerType::Shape { shape_type, .. } => match shape_type {
             kagari_vfx::core::timeline::ShapeType::Rectangle {
@@ -417,4 +474,31 @@ pub(crate) fn light_id_for_layer(layer: &kagari_vfx::core::timeline::Layer) -> O
         kagari_vfx::core::timeline::SceneObjectRef::Light { id } => Some(id.clone()),
         _ => None,
     }
+}
+
+/// 0 = constant, 1 = animated (no key at current frame), 2 = key at current frame.
+pub(crate) fn effect_param_key_state(
+    effect_type: &kagari_vfx::core::timeline::EffectType,
+    parameter_id: &str,
+    frame: u32,
+) -> i64 {
+    fn state<T: Clone>(track: &kagari_vfx::core::property::Animatable<T>, frame: u32) -> i64 {
+        match track.keyframes() {
+            Some(kfs) if kfs.iter().any(|k| k.frame == frame) => 2,
+            Some(_) => 1,
+            None => 0,
+        }
+    }
+    use kagari_vfx::core::effect_params::ParamRefRef;
+    effect_type
+        .animatable_params_ref()
+        .into_iter()
+        .find(|(id, _)| super::ame_studio_helpers_effects::effect_param_id_matches(id, parameter_id))
+        .map(|(_, param)| match param {
+            ParamRefRef::Scalar(track) => state(track, frame),
+            ParamRefRef::Vec2(track) => state(track, frame),
+            ParamRefRef::Vec3(track) => state(track, frame),
+            ParamRefRef::Vec4Color(track) => state(track, frame),
+        })
+        .unwrap_or(0)
 }

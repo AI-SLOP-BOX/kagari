@@ -280,3 +280,520 @@ fn harness_shape_and_mask_drag_value_updates_model() {
     );
     assert_eq!(app.ui.binding("mask_feather"), Some(&Value::Float(18.5)));
 }
+
+#[test]
+fn clean_feed_hides_viewport_guides_and_hud_without_touching_project() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            use ame_ui::testing::compare_snapshots;
+            let mut app = KagariStudio::new().expect("studio");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "add_solid_layer", None);
+            app.safe_area_visible = true;
+            app.thirds_guide_visible = true;
+            app.grid_visible = true;
+            app.sync_bindings().expect("sync bindings");
+            let project_before = serde_json::to_string(&app.project_model).unwrap();
+
+            let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+                .expect("harness should build");
+            for _ in 0..4 {
+                let _ = harness.render_frame_no_readback();
+            }
+            // Let the fast proxy and follow-up full preview both land before the baseline capture
+            // so the viewport image and RAM cache label stay stable across clean-feed toggles (kagari#7).
+            for _ in 0..200 {
+                let _ = harness.render_frame_no_readback();
+                let _ = harness.render_frame_no_readback();
+                if !harness.app().viewport_preview_inflight { break; }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            harness.app_mut().sync_bindings_logged();
+            let with_guides = harness.capture_snapshot().expect("guides snapshot");
+            invoke(harness.app_mut(), "toggle_clean_feed", None);
+            harness.invalidate_for_benchmark_frame();
+            let clean = harness.capture_snapshot().expect("clean snapshot");
+            let diff = compare_snapshots(&with_guides, &clean, 24).expect("compare");
+            assert!(
+                diff.changed_pixels > 2000,
+                "clean feed must hide safe area, thirds, grid and HUD overlays"
+            );
+            assert_eq!(
+                serde_json::to_string(&harness.app().project_model).unwrap(),
+                project_before,
+                "clean feed is a view-only toggle"
+            );
+
+            invoke(harness.app_mut(), "toggle_clean_feed", None);
+            harness.invalidate_for_benchmark_frame();
+            let restored = harness.capture_snapshot().expect("restored snapshot");
+            let back = compare_snapshots(&with_guides, &restored, 24).expect("compare");
+            assert!(
+                back.changed_pixels < 200,
+                "toggling clean feed off must restore overlays (changed_pixels={} bounds={:?})", back.changed_pixels, back.bounds
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn timeline_hover_readout_and_snap_badge_render() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            use ame_ui::app::{CanvasPointerEvent, CanvasPointerKind};
+            let mut app = KagariStudio::new().expect("studio");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            for _ in 0..3 {
+                invoke(&mut app, "add_solid_layer", None);
+            }
+            app.sync_bindings().expect("sync bindings");
+            let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+                .expect("harness should build");
+            for _ in 0..4 {
+                let _ = harness.render_frame_no_readback();
+            }
+            let idle = harness.capture_snapshot().expect("idle snapshot");
+            let event = CanvasPointerEvent {
+                phase: CanvasPointerPhase::Enter,
+                kind: CanvasPointerKind::Mouse,
+                pointer_id: None,
+                x: 400.0,
+                y: 40.0,
+                button: None,
+                modifiers: KeyModifiers::default(),
+                pressure: None,
+                tilt: None,
+                coalesced_samples: Vec::new(),
+                click_count: 1,
+                space_pressed: false,
+                delta_x: 0.0,
+                delta_y: 0.0,
+                locked: false,
+            };
+            harness
+                .app_mut()
+                .on_canvas_pointer_event("kagari.timeline", event);
+            harness.invalidate_for_benchmark_frame();
+            let hover = harness.capture_snapshot().expect("hover snapshot");
+            let hover_diff = compare_snapshots(&idle, &hover, 24).expect("hover compare");
+            assert!(
+                hover_diff.changed_pixels > 100,
+                "hovering the timeline should draw the hairline and timecode pill"
+            );
+            harness.app_mut().timeline_snap_frame = Some(60);
+            harness.invalidate_for_benchmark_frame();
+            let snapped = harness.capture_snapshot().expect("snap snapshot");
+            let snap_diff = compare_snapshots(&hover, &snapped, 24).expect("snap compare");
+            assert!(
+                snap_diff.changed_pixels > 100,
+                "magnetic snap should draw the SNAP confirmation badge"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn viewport_cursor_readout_shows_comp_coordinates_and_respects_clean_feed() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            use ame_ui::app::{CanvasPointerEvent, CanvasPointerKind};
+            let mut app = KagariStudio::new().expect("studio");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            for _ in 0..3 {
+                invoke(&mut app, "add_solid_layer", None);
+            }
+            app.sync_bindings().expect("sync bindings");
+            let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+                .expect("harness should build");
+            for _ in 0..4 {
+                let _ = harness.render_frame_no_readback();
+            }
+            let idle = harness.capture_snapshot().expect("idle snapshot");
+            let event = CanvasPointerEvent {
+                phase: CanvasPointerPhase::Enter,
+                kind: CanvasPointerKind::Mouse,
+                pointer_id: None,
+                x: 400.0,
+                y: 220.0,
+                button: None,
+                modifiers: KeyModifiers::default(),
+                pressure: None,
+                tilt: None,
+                coalesced_samples: Vec::new(),
+                click_count: 1,
+                space_pressed: false,
+                delta_x: 0.0,
+                delta_y: 0.0,
+                locked: false,
+            };
+            harness
+                .app_mut()
+                .on_canvas_pointer_event("kagari.viewport", event);
+            harness.invalidate_for_benchmark_frame();
+            let hover = harness.capture_snapshot().expect("hover snapshot");
+            let hover_diff = compare_snapshots(&idle, &hover, 24).expect("hover compare");
+            assert!(
+                hover_diff.changed_pixels > 100,
+                "viewport hover should draw the crosshair and coordinate pill"
+            );
+            invoke(harness.app_mut(), "toggle_clean_feed", None);
+            harness.invalidate_for_benchmark_frame();
+            let clean = harness.capture_snapshot().expect("clean snapshot");
+            let clean_diff = compare_snapshots(&hover, &clean, 24).expect("clean compare");
+            assert!(
+                clean_diff.changed_pixels > 1000,
+                "clean feed should hide the cursor readout along with other HUD"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn graph_hover_crosshair_draws_cached_frame_timecode_pill() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            use ame_ui::app::{CanvasPointerEvent, CanvasPointerKind};
+            let mut app = KagariStudio::new().expect("studio");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "add_solid_layer", None);
+            invoke(&mut app, "keyframe_position_2d", None);
+            invoke(&mut app, "workspace_graph", None);
+            app.sync_bindings().expect("sync bindings");
+            let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+                .expect("harness should build");
+            for _ in 0..4 {
+                let _ = harness.render_frame_no_readback();
+            }
+            let idle = harness.capture_snapshot().expect("idle snapshot");
+            let event = CanvasPointerEvent {
+                phase: CanvasPointerPhase::Enter,
+                kind: CanvasPointerKind::Mouse,
+                pointer_id: None,
+                x: 400.0,
+                y: 30.0,
+                button: None,
+                modifiers: KeyModifiers::default(),
+                pressure: None,
+                tilt: None,
+                coalesced_samples: Vec::new(),
+                click_count: 1,
+                space_pressed: false,
+                delta_x: 0.0,
+                delta_y: 0.0,
+                locked: false,
+            };
+            harness
+                .app_mut()
+                .on_canvas_pointer_event("kagari.graph", event);
+            harness.invalidate_for_benchmark_frame();
+            let hover = harness.capture_snapshot().expect("hover snapshot");
+            let diff = compare_snapshots(&idle, &hover, 24).expect("compare");
+            assert!(
+                diff.changed_pixels > 100,
+                "graph hover should draw crosshair and frame/timecode pill"
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn playhead_timecode_badge_highlights_when_on_selected_layer_key() {
+    use kagari_vfx::core::property::Animatable;
+    let mut app = KagariStudio::new().expect("studio");
+    app.background_render = false;
+    invoke(&mut app, "back_to_editor", None);
+    invoke(&mut app, "add_solid_layer", None);
+    invoke(&mut app, "keyframe_position_2d", None);
+    app.sync_bindings().expect("sync bindings");
+    assert!(app.current_frame_on_selected_layer_key());
+    let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+        .expect("harness should build");
+    for _ in 0..4 {
+        let _ = harness.render_frame_no_readback();
+    }
+    let on_key = harness.capture_snapshot().expect("on-key snapshot");
+    harness.app_mut().project_model.active_composition_mut().layers[0]
+        .transform
+        .position = Animatable::new_constant([960.0, 540.0]);
+    harness.app_mut().sync_bindings().expect("sync bindings");
+    harness.invalidate_for_benchmark_frame();
+    let off_key = harness.capture_snapshot().expect("off-key snapshot");
+    assert!(!harness.app().current_frame_on_selected_layer_key());
+    let diff = compare_snapshots(&on_key, &off_key, 24).expect("compare");
+    assert!(
+        diff.changed_pixels > 20,
+        "on-key playhead badge must be visually distinct"
+    );
+}
+
+#[test]
+fn graph_panel_header_displays_channel_label_and_keyframe_status() {
+    let mut app = KagariStudio::new().expect("studio");
+    app.background_render = false;
+    invoke(&mut app, "back_to_editor", None);
+    invoke(&mut app, "add_solid_layer", None);
+    invoke(&mut app, "keyframe_position_2d", None);
+    invoke(&mut app, "workspace_graph", None);
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(
+        app.ui.binding("graph_channel_label"),
+        Some(&Value::String("位置 X".to_owned()))
+    );
+    assert_eq!(
+        app.ui.binding("keyframe_status"),
+        Some(&Value::String("1 キー".to_owned()))
+    );
+    let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+        .expect("harness should build");
+    for _ in 0..4 {
+        let _ = harness.render_frame_no_readback();
+    }
+    let with_labels = harness.capture_snapshot().expect("with labels");
+    harness
+        .app_mut()
+        .ui
+        .set_binding("graph_channel_label", Value::String(String::new()))
+        .expect("blank channel label");
+    harness
+        .app_mut()
+        .ui
+        .set_binding("keyframe_status", Value::String(String::new()))
+        .expect("blank keyframe status");
+    harness.invalidate_for_benchmark_frame();
+    let without = harness.capture_snapshot().expect("without labels");
+    let diff = compare_snapshots(&with_labels, &without, 24).expect("compare");
+    assert!(
+        diff.changed_pixels > 50,
+        "graph header must actually render the channel label and keyframe status"
+    );
+}
+
+#[test]
+fn paste_properties_button_lights_up_after_copying_layer_attributes() {
+    let mut app = KagariStudio::new().expect("studio");
+    app.background_render = false;
+    invoke(&mut app, "back_to_editor", None);
+    invoke(&mut app, "add_solid_layer", None);
+    invoke(&mut app, "add_solid_layer", None);
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(
+        app.ui.binding("has_layer_attribute_clipboard"),
+        Some(&Value::Bool(false))
+    );
+    let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+        .expect("harness should build");
+    for _ in 0..4 {
+        let _ = harness.render_frame_no_readback();
+    }
+    let before = harness.capture_snapshot().expect("before copy");
+    invoke(harness.app_mut(), "copy_layer_attributes", None);
+    harness.app_mut().sync_bindings().expect("sync bindings");
+    harness.invalidate_for_benchmark_frame();
+    let after = harness.capture_snapshot().expect("after copy");
+    assert_eq!(
+        harness.app().ui.binding("has_layer_attribute_clipboard"),
+        Some(&Value::Bool(true))
+    );
+    let diff = compare_snapshots(&before, &after, 24).expect("compare");
+    assert!(
+        diff.changed_pixels > 50,
+        "paste properties button must light up once the clipboard has attributes"
+    );
+}
+
+#[test]
+fn color_scope_buttons_highlight_active_mode() {
+    let mut app = KagariStudio::new().expect("studio");
+    app.background_render = false;
+    invoke(&mut app, "back_to_editor", None);
+    invoke(&mut app, "add_solid_layer", None);
+    invoke(&mut app, "workspace_color", None);
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(
+        app.ui.binding("color_scope_mode"),
+        Some(&Value::String("parade".to_owned()))
+    );
+    let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+        .expect("harness should build");
+    for _ in 0..4 {
+        let _ = harness.render_frame_no_readback();
+    }
+    let parade = harness.capture_snapshot().expect("parade active");
+    invoke(harness.app_mut(), "color_scope_waveform", None);
+    harness.app_mut().sync_bindings().expect("sync bindings");
+    harness.invalidate_for_benchmark_frame();
+    let waveform = harness.capture_snapshot().expect("waveform active");
+    assert_eq!(
+        harness.app().ui.binding("color_scope_mode"),
+        Some(&Value::String("waveform".to_owned()))
+    );
+    let diff = compare_snapshots(&parade, &waveform, 24).expect("compare");
+    assert!(
+        diff.changed_pixels > 100,
+        "switching scope mode must visibly change the active button"
+    );
+}
+
+#[test]
+fn transform_keyframe_diamonds_reflect_on_key_and_animated_state() {
+    let mut app = KagariStudio::new().expect("studio");
+    app.background_render = false;
+    invoke(&mut app, "back_to_editor", None);
+    invoke(&mut app, "add_solid_layer", None);
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(app.ui.binding("key_state_position"), Some(&Value::Int(0)));
+    assert_eq!(app.ui.binding("key_state_opacity"), Some(&Value::Int(0)));
+
+    invoke(&mut app, "keyframe_position_2d", None);
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(
+        app.ui.binding("key_state_position"),
+        Some(&Value::Int(2)),
+        "diamond must be active when a key sits on the playhead"
+    );
+
+    let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+        .expect("harness should build");
+    for _ in 0..4 {
+        let _ = harness.render_frame_no_readback();
+    }
+    let on_key = harness.capture_snapshot().expect("on-key snapshot");
+    harness.app_mut().current_frame = 10;
+    harness.app_mut().sync_bindings().expect("sync bindings");
+    harness.invalidate_for_benchmark_frame();
+    let animated = harness.capture_snapshot().expect("animated snapshot");
+    assert_eq!(
+        harness.app().ui.binding("key_state_position"),
+        Some(&Value::Int(1)),
+        "diamond must switch to animated tone when playhead leaves the key"
+    );
+    let diff = compare_snapshots(&on_key, &animated, 24).expect("compare");
+    assert!(
+        diff.changed_pixels > 50,
+        "keyframe diamond tone must visibly change between on-key and animated"
+    );
+}
+
+#[test]
+fn composition_markers_draw_pins_and_hover_labels_on_timeline() {
+    use ame_ui::app::{CanvasPointerEvent, CanvasPointerKind};
+    let mut app = KagariStudio::new().expect("studio");
+    app.background_render = false;
+    invoke(&mut app, "back_to_editor", None);
+    invoke(&mut app, "add_solid_layer", None);
+    app.sync_bindings().expect("sync bindings");
+    let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+        .expect("harness should build");
+    for _ in 0..4 {
+        let _ = harness.render_frame_no_readback();
+    }
+    let no_marker = harness.capture_snapshot().expect("no marker");
+    harness.app_mut().current_frame = 60;
+    invoke(harness.app_mut(), "add_timeline_marker", None);
+    harness.app_mut().sync_bindings().expect("sync bindings");
+    harness.invalidate_for_benchmark_frame();
+    let with_pin = harness.capture_snapshot().expect("with pin");
+    let pin_diff = compare_snapshots(&no_marker, &with_pin, 24).expect("pin compare");
+    assert!(
+        pin_diff.changed_pixels > 50,
+        "composition marker must draw a pin and guide on the timeline"
+    );
+    let duration = harness
+        .app()
+        .project_model
+        .active_composition()
+        .duration_frames;
+    let (start, span) = harness.app().timeline_window(duration);
+    let mx = harness.app().timeline_width * (60.0 - start) / span.max(1.0);
+    let event = CanvasPointerEvent {
+        phase: CanvasPointerPhase::Enter,
+        kind: CanvasPointerKind::Mouse,
+        pointer_id: None,
+        x: mx,
+        y: 10.0,
+        button: None,
+        modifiers: KeyModifiers::default(),
+        pressure: None,
+        tilt: None,
+        coalesced_samples: Vec::new(),
+        click_count: 1,
+        space_pressed: false,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        locked: false,
+    };
+    harness
+        .app_mut()
+        .on_canvas_pointer_event("kagari.timeline", event);
+    harness.invalidate_for_benchmark_frame();
+    let with_label = harness.capture_snapshot().expect("with label");
+    let label_diff = compare_snapshots(&with_pin, &with_label, 24).expect("label compare");
+    assert!(
+        label_diff.changed_pixels > 50,
+        "hovering a composition marker must reveal its label pill"
+    );
+}
+
+#[test]
+fn effect_parameter_diamond_reflects_keyframe_state() {
+    let mut app = KagariStudio::new().expect("studio");
+    app.background_render = false;
+    invoke(&mut app, "back_to_editor", None);
+    invoke(&mut app, "add_solid_layer", None);
+    app.add_effect("blur");
+    app.sync_bindings().expect("sync bindings");
+    fn key_state(app: &KagariStudio) -> i64 {
+        let Some(Value::List(params)) = app.ui.binding("effect_parameters") else {
+            panic!("effect_parameters missing");
+        };
+        match params.first() {
+            Some(Value::Record(fields)) => match fields.get("key_state") {
+                Some(Value::Int(v)) => *v,
+                other => panic!("unexpected key_state: {other:?}"),
+            },
+            other => panic!("unexpected parameter record: {other:?}"),
+        }
+    }
+    assert_eq!(key_state(&app), 0, "constant parameter must be neutral");
+
+    app.keyframe_selected_effect_parameter("blur_radius");
+    app.current_frame = 0;
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(key_state(&app), 2, "on-key parameter must be active");
+
+    app.current_frame = 10;
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(key_state(&app), 1, "animated parameter away from key must be secondary");
+
+    let mut harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+        .expect("harness should build");
+    for _ in 0..4 {
+        let _ = harness.render_frame_no_readback();
+    }
+    let animated = harness.capture_snapshot().expect("animated");
+    harness.app_mut().current_frame = 0;
+    harness.app_mut().sync_bindings().expect("sync bindings");
+    harness.invalidate_for_benchmark_frame();
+    let on_key = harness.capture_snapshot().expect("on key");
+    let diff = compare_snapshots(&animated, &on_key, 24).expect("compare");
+    assert!(
+        diff.changed_pixels > 50,
+        "effect parameter diamond tone must be visibly distinct"
+    );
+}

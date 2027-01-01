@@ -111,16 +111,16 @@ impl KagariStudio {
                                 crate::ame_studio_rust_i18n::tr("なし")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::AlphaMatte => {
-                                crate::ame_studio_rust_i18n::tr("α")
+                                crate::ame_studio_rust_i18n::tr("アルファ")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::AlphaMatteInverted => {
-                                crate::ame_studio_rust_i18n::tr("α反転")
+                                crate::ame_studio_rust_i18n::tr("アルファ反転")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::LumaMatte => {
-                                crate::ame_studio_rust_i18n::tr("輝度")
+                                crate::ame_studio_rust_i18n::tr("輝度マット")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::LumaMatteInverted => {
-                                crate::ame_studio_rust_i18n::tr("輝度反転")
+                                crate::ame_studio_rust_i18n::tr("輝度マット反転")
                             }
                         }),
                     ),
@@ -297,16 +297,16 @@ impl KagariStudio {
                                 crate::ame_studio_rust_i18n::tr("なし")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::AlphaMatte => {
-                                crate::ame_studio_rust_i18n::tr("α")
+                                crate::ame_studio_rust_i18n::tr("アルファ")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::AlphaMatteInverted => {
-                                crate::ame_studio_rust_i18n::tr("α反転")
+                                crate::ame_studio_rust_i18n::tr("アルファ反転")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::LumaMatte => {
-                                crate::ame_studio_rust_i18n::tr("輝度")
+                                crate::ame_studio_rust_i18n::tr("輝度マット")
                             }
                             kagari_vfx::core::timeline::TrackMatteMode::LumaMatteInverted => {
-                                crate::ame_studio_rust_i18n::tr("輝度反転")
+                                crate::ame_studio_rust_i18n::tr("輝度マット反転")
                             }
                         }),
                     ),
@@ -374,6 +374,16 @@ impl KagariStudio {
             "timeline_marker_label",
             Value::String(selected_marker_label),
         )?;
+        let selected_marker_color = self
+            .selected_marker_frame
+            .and_then(|frame| composition.markers.iter().find(|marker| marker.frame == frame))
+            .map(|marker| crate::ame_studio_rust_i18n::tr(crate::ame_studio_marker_colors::marker_color_label(marker.color)))
+            .map(|label| format!("● {label}"))
+            .unwrap_or_default();
+        self.ui.set_binding(
+            "selected_marker_color_label",
+            Value::String(selected_marker_color),
+        )?;
         self.ui.set_binding(
             "timeline_marker_frame",
             Value::String(
@@ -439,6 +449,19 @@ impl KagariStudio {
         self.ui.set_binding(
             "layer_marker_label",
             Value::String(selected_layer_marker_label),
+        )?;
+        let selected_layer_marker_color = self
+            .selected_layer_marker_frame
+            .and_then(|frame| {
+                selected_layer_markers
+                    .and_then(|layer| layer.markers.iter().find(|marker| marker.frame == frame))
+            })
+            .map(|marker| crate::ame_studio_rust_i18n::tr(crate::ame_studio_marker_colors::marker_color_label(marker.color)))
+            .map(|label| format!("● {label}"))
+            .unwrap_or_default();
+        self.ui.set_binding(
+            "selected_layer_marker_color_label",
+            Value::String(selected_layer_marker_color),
         )?;
         self.ui.set_binding(
             "layer_marker_frame",

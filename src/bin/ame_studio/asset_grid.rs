@@ -1,5 +1,6 @@
 use super::*;
 use crate::ame_studio_app_canvas_draw::composition_asset_preview_cache_key;
+pub(crate) use crate::ame_studio_asset_grid_scrollbar::{asset_grid_scrollbar_geometry, asset_grid_scrollbar_hit, draw_asset_grid_scrollbar};
 
 #[derive(Debug, Clone)]
 pub(crate) struct AssetGridCardLayout {
@@ -41,6 +42,45 @@ pub(crate) fn compute_asset_grid_layout(
         });
     }
     (cards, total_h)
+}
+
+pub(crate) fn asset_grid_card_at(
+    width: f64,
+    scroll: f64,
+    x: f64,
+    y: f64,
+) -> Option<(usize, bool)> {
+    if width <= 0.0 || !x.is_finite() || !y.is_finite() {
+        return None;
+    }
+    let padding = 8.0;
+    let gap = 8.0;
+    let usable_w = (width - padding * 2.0).max(80.0);
+    let cols = ((usable_w / 104.0).floor() as usize).clamp(2, 5);
+    let card_w = ((usable_w - gap * (cols.saturating_sub(1)) as f64) / cols as f64).max(60.0);
+    let card_h = 84.0;
+    let lx = x - padding;
+    let ly = y + scroll - padding;
+    if lx < 0.0 || ly < 0.0 {
+        return None;
+    }
+    let col_f = (lx / (card_w + gap)).floor();
+    let row_f = (ly / (card_h + gap)).floor();
+    if !col_f.is_finite() || !row_f.is_finite() || col_f < 0.0 || row_f < 0.0 {
+        return None;
+    }
+    let (col, row) = (col_f as usize, row_f as usize);
+    if col >= cols {
+        return None;
+    }
+    let cx0 = padding + col as f64 * (card_w + gap);
+    let cy0 = padding + row as f64 * (card_h + gap) - scroll;
+    let rect = Rect::new(cx0, cy0, cx0 + card_w, cy0 + card_h);
+    if !rect.contains(Point::new(x, y)) {
+        return None;
+    }
+    let place_rect = Rect::new(cx0 + card_w - 22.0, cy0 + 4.0, cx0 + card_w - 4.0, cy0 + 22.0);
+    Some((row * cols + col, place_rect.contains(Point::new(x, y))))
 }
 
 impl KagariStudio {
@@ -156,6 +196,7 @@ impl KagariStudio {
             compute_asset_grid_layout(width, self.asset_grid_scroll, &layout_input);
         let max_scroll = (total_h - height).max(0.0);
         self.asset_grid_scroll = self.asset_grid_scroll.clamp(0.0, max_scroll);
+        self.asset_grid_total_height = total_h;
 
         let _ = self.update_asset_preview_results();
 
@@ -172,12 +213,18 @@ impl KagariStudio {
             let (_, ref name, ref kind_tag, _, _, ref preview_key) = items[idx];
             let selected =
                 self.selected_project_asset_id.as_deref() == Some(card.asset_id.as_str());
+            let (hovered, hover_place) = match self.asset_grid_hover {
+                Some((hover_idx, over_place)) if hover_idx == idx => (true, over_place),
+                _ => (false, false),
+            };
             let rrect = RoundedRect::from_rect(rect, 6.0);
             scene.fill(
                 Fill::NonZero,
                 Affine::IDENTITY,
                 if selected {
                     Color::from_rgb8(30, 44, 68)
+                } else if hovered {
+                    Color::from_rgb8(29, 37, 52)
                 } else {
                     Color::from_rgb8(21, 24, 31)
                 },
@@ -291,7 +338,11 @@ impl KagariStudio {
                 scene.fill(
                     Fill::NonZero,
                     Affine::IDENTITY,
-                    Color::from_rgba8(54, 114, 214, 220),
+                    if hover_place {
+                        Color::from_rgba8(92, 156, 255, 255)
+                    } else {
+                        Color::from_rgba8(54, 114, 214, 220)
+                    },
                     None,
                     &pr,
                 );
@@ -316,15 +367,21 @@ impl KagariStudio {
                 rect.x0 + 5.0,
                 rect.y1 - 16.0,
                 10.0,
-                Color::from_rgb8(232, 236, 244),
+                if hovered {
+                    Color::from_rgb8(248, 250, 255)
+                } else {
+                    Color::from_rgb8(232, 236, 244)
+                },
                 None,
             );
 
             scene.stroke(
-                &Stroke::new(if selected { 1.6 } else { 1.0 }),
+                &Stroke::new(if selected { 1.6 } else if hovered { 1.3 } else { 1.0 }),
                 Affine::IDENTITY,
                 if selected {
                     Color::from_rgb8(92, 168, 255)
+                } else if hovered {
+                    Color::from_rgb8(88, 128, 184)
                 } else {
                     Color::from_rgb8(42, 48, 60)
                 },
@@ -332,11 +389,78 @@ impl KagariStudio {
                 &rrect,
             );
         }
+        draw_asset_grid_scrollbar(scene, x, y, width, height, total_h, self.asset_grid_scroll, self.asset_grid_scrollbar_hover, self.asset_grid_scrollbar_drag.is_some());
     }
 
     pub(crate) fn handle_asset_grid_pointer(&mut self, event: CanvasPointerEvent) -> bool {
-        if event.phase != CanvasPointerPhase::Down || self.asset_grid_width <= 0.0 {
+        if self.asset_grid_width <= 0.0 {
             return false;
+        }
+        let leaving = matches!(
+            event.phase,
+            CanvasPointerPhase::Leave | CanvasPointerPhase::Cancelled
+        );
+        if let Some((start_y, start_scroll)) = self.asset_grid_scrollbar_drag {
+            if matches!(event.phase, CanvasPointerPhase::Up | CanvasPointerPhase::Cancelled) {
+                self.asset_grid_scrollbar_drag = None;
+                self.asset_grid_scrollbar_hover = false;
+                return true;
+            }
+            if leaving {
+                self.asset_grid_scrollbar_drag = None;
+                self.asset_grid_scrollbar_hover = false;
+                return false;
+            }
+            if let Some(g) = asset_grid_scrollbar_geometry(
+                self.asset_grid_width,
+                self.asset_grid_height,
+                self.asset_grid_total_height,
+                start_scroll,
+            ) {
+                let scale = g.max_scroll / (g.track_h - g.thumb_h).max(1.0);
+                self.asset_grid_scroll = (start_scroll + (event.y - start_y) * scale)
+                    .clamp(0.0, g.max_scroll);
+                self.asset_grid_hover = None;
+                return event.phase == CanvasPointerPhase::Moved;
+            }
+            self.asset_grid_scrollbar_drag = None;
+            return false;
+        }
+        let sb_hit = !leaving
+            && asset_grid_scrollbar_hit(
+                self.asset_grid_width,
+                self.asset_grid_height,
+                self.asset_grid_total_height,
+                self.asset_grid_scroll,
+                event.x,
+                event.y,
+            );
+        if sb_hit && event.phase == CanvasPointerPhase::Down {
+            self.asset_grid_scrollbar_drag = Some((event.y, self.asset_grid_scroll));
+            self.asset_grid_scrollbar_hover = true;
+            self.asset_grid_hover = None;
+            return true;
+        }
+        let hover = if leaving {
+            None
+        } else {
+            asset_grid_card_at(
+                self.asset_grid_width,
+                self.asset_grid_scroll,
+                event.x,
+                event.y,
+            )
+        };
+        let hover_changed = hover != self.asset_grid_hover
+            || sb_hit != self.asset_grid_scrollbar_hover;
+        self.asset_grid_hover = hover;
+        self.asset_grid_scrollbar_hover = sb_hit;
+        if event.phase != CanvasPointerPhase::Down {
+            return hover_changed
+                && matches!(
+                    event.phase,
+                    CanvasPointerPhase::Enter | CanvasPointerPhase::Moved
+                );
         }
         let items = self.filtered_asset_grid_items();
         let layout_input: Vec<(String, bool, bool)> = items
@@ -354,12 +478,21 @@ impl KagariStudio {
                     self.asset_grid_scroll = 0.0;
                 } else if card.placeable && card.place_rect.contains(pt) {
                     self.place_project_asset(&card.asset_id, false);
+                    self.asset_grid_hover = None;
+                }
+                if card.is_folder {
+                    self.asset_grid_hover = asset_grid_card_at(
+                        self.asset_grid_width,
+                        self.asset_grid_scroll,
+                        event.x,
+                        event.y,
+                    );
                 }
                 self.sync_bindings_logged();
                 return true;
             }
         }
-        false
+        hover_changed
     }
 
     pub(crate) fn handle_asset_grid_scroll(&mut self, event: CanvasScrollEvent) -> bool {
@@ -375,6 +508,8 @@ impl KagariStudio {
             compute_asset_grid_layout(self.asset_grid_width.max(100.0), 0.0, &layout_input);
         let max_scroll = (total_h - self.asset_grid_height.max(100.0)).max(0.0);
         self.asset_grid_scroll = (self.asset_grid_scroll - event.delta_y).clamp(0.0, max_scroll);
+        self.asset_grid_hover = None;
+        self.asset_grid_scrollbar_hover = false;
         true
     }
 }
@@ -461,6 +596,114 @@ mod tests {
                 .unwrap();
                 assert!(!app.project_assets_missing_only);
                 assert_eq!(app.asset_folder_id.as_deref(), Some("folder"));
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+
+    #[test]
+    fn asset_grid_hover_tracks_card_place_button_and_cursor() {
+        std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(|| {
+                use ame_ui::app::{App, CanvasPointerEvent, CanvasPointerKind, CanvasPointerPhase};
+                use ame_ui::event::{KeyModifiers, PointerButton};
+                use kagari_vfx::core::timeline::{ProjectItem, ProjectItemType};
+                let mut app = KagariStudio::new().unwrap();
+                app.handle_action(HostAction {
+                    name: "back_to_editor".into(),
+                    value: None,
+                    target: None,
+                })
+                .unwrap();
+                let exe = std::env::current_exe()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned();
+                app.project_model.assets.extend([
+                    ProjectItem::new(
+                        "a",
+                        "Alpha",
+                        ProjectItemType::Audio { path: exe.clone(), duration_sec: 1.0 },
+                    ),
+                    ProjectItem::new(
+                        "b",
+                        "Beta",
+                        ProjectItemType::Audio { path: exe, duration_sec: 1.0 },
+                    ),
+                ]);
+                app.project_asset_grid_mode = true;
+                app.asset_grid_width = 340.0;
+                app.asset_grid_height = 180.0;
+                app.sync_bindings().unwrap();
+                let ev = |phase: CanvasPointerPhase, x: f64, y: f64| CanvasPointerEvent {
+                    phase,
+                    kind: CanvasPointerKind::Mouse,
+                    pointer_id: None,
+                    click_count: 0,
+                    x,
+                    y,
+                    button: Some(PointerButton::Primary),
+                    pressure: None,
+                    tilt: None,
+                    coalesced_samples: Vec::new(),
+                    modifiers: KeyModifiers::default(),
+                    space_pressed: false,
+                    delta_x: 0.0,
+                    delta_y: 0.0,
+                    locked: false,
+                };
+                let fp_none = app.canvas_state_fingerprint("kagari.asset_grid");
+                assert!(app.on_canvas_pointer_event(
+                    "kagari.asset_grid",
+                    ev(CanvasPointerPhase::Moved, 50.0, 50.0),
+                ));
+                assert_eq!(app.asset_grid_hover, Some((0, false)));
+                assert_eq!(
+                    app.canvas_cursor("kagari.asset_grid", 50.0, 50.0),
+                    Some(ame_ui::CursorIcon::Pointer)
+                );
+                let fp_card0 = app.canvas_state_fingerprint("kagari.asset_grid");
+                assert_ne!(fp_none, fp_card0, "hover must invalidate cached grid scene");
+                // Place button of card 0 (top-right corner).
+                assert!(app.on_canvas_pointer_event(
+                    "kagari.asset_grid",
+                    ev(CanvasPointerPhase::Moved, 97.5, 21.0),
+                ));
+                assert_eq!(app.asset_grid_hover, Some((0, true)));
+                let fp_place = app.canvas_state_fingerprint("kagari.asset_grid");
+                assert_ne!(fp_card0, fp_place, "place-button hover must repaint");
+                // Gap between columns clears the highlight.
+                app.on_canvas_pointer_event(
+                    "kagari.asset_grid",
+                    ev(CanvasPointerPhase::Moved, 114.0, 50.0),
+                );
+                assert_eq!(app.asset_grid_hover, None);
+                assert_eq!(app.canvas_cursor("kagari.asset_grid", 114.0, 50.0), None);
+                // Second card hover + click still selects.
+                app.on_canvas_pointer_event(
+                    "kagari.asset_grid",
+                    ev(CanvasPointerPhase::Moved, 170.0, 50.0),
+                );
+                assert_eq!(app.asset_grid_hover, Some((1, false)));
+                let fp_card1 = app.canvas_state_fingerprint("kagari.asset_grid");
+                assert_ne!(fp_card0, fp_card1);
+                app.on_canvas_pointer_event(
+                    "kagari.asset_grid",
+                    ev(CanvasPointerPhase::Down, 170.0, 50.0),
+                );
+                assert_eq!(app.selected_project_asset_id.as_deref(), Some("b"));
+                app.on_canvas_pointer_event(
+                    "kagari.asset_grid",
+                    ev(CanvasPointerPhase::Leave, 170.0, 50.0),
+                );
+                assert_eq!(app.asset_grid_hover, None);
+                assert_ne!(
+                    app.canvas_state_fingerprint("kagari.asset_grid"),
+                    fp_card1,
+                    "Leave must repaint without the hover highlight"
+                );
             })
             .unwrap()
             .join()

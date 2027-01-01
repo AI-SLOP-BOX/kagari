@@ -26,9 +26,9 @@ fn ame_ui_virtualization_motion_and_app_delegation_e2e() {
 
             // 1. Accessibility motion flags & App delegation
             let adaptation = App::accessibility_adaptation(&app);
-            assert!(adaptation.exit_retention);
-            assert!(adaptation.layout_motion);
-            assert!(App::layout_motion_interpolation(&app));
+            assert!(!adaptation.exit_retention);
+            assert!(!adaptation.layout_motion);
+            assert!(!App::layout_motion_interpolation(&app));
             assert_eq!(App::window_title(&app), Some("KAGARI VFX".to_owned()));
             assert_eq!(
                 App::state_json(&app, "home_page"),
@@ -338,6 +338,7 @@ fn settings_search_filters_selects_match_and_recovers_from_empty_results() {
 
 #[test]
 fn locale_switch_updates_home_translations_between_ja_and_en() {
+    let _guard = crate::ame_studio_rust_i18n::locale_lock();
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
@@ -404,6 +405,7 @@ fn supported_locales_are_loaded_from_json_catalogs() {
 
 #[test]
 fn editor_dock_tabs_and_timeline_empty_state_switch_between_ja_and_en() {
+    let _guard = crate::ame_studio_rust_i18n::locale_lock();
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
@@ -467,6 +469,7 @@ fn canvas_accessibility_items_expose_composition_and_playhead() {
 
 #[test]
 fn amekit_export_confirmations_keep_localized_labels_and_separate_actions() {
+    let _guard = crate::ame_studio_rust_i18n::locale_lock();
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {

@@ -250,3 +250,46 @@ fn ui_authored_3d_project_save_reopen_and_nested_render() {
     let _ = std::fs::remove_file(&obj_path);
     let _ = std::fs::remove_file(&project_path);
 }
+
+#[test]
+fn material_specular_exponent_binding_synchronizes_with_selected_3d_layer() {
+    let mut app = KagariStudio::new().expect("studio");
+    invoke(&mut app, "back_to_editor", None);
+    invoke(&mut app, "add_solid_layer", None);
+    app.project_model.active_composition_mut().layers[0].is_3d = true;
+    app.project_model.active_composition_mut().layers[0]
+        .material
+        .specular_exponent = 128.0;
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(
+        app.ui.binding("material_specular_exponent"),
+        Some(&Value::Float(128.0)),
+        "the 3D material specular exponent must reach the UI binding"
+    );
+
+    invoke(
+        &mut app,
+        "material_specular_exponent_changed",
+        Some(ActionValue::Number(16.0)),
+    );
+    assert_eq!(
+        app.project_model.active_composition().layers[0]
+            .material
+            .specular_exponent,
+        16.0
+    );
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(
+        app.ui.binding("material_specular_exponent"),
+        Some(&Value::Float(16.0)),
+        "editing the specular exponent slider must be reflected back in the UI"
+    );
+
+    app.project_model.active_composition_mut().layers[0].is_3d = false;
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(
+        app.ui.binding("material_specular_exponent"),
+        Some(&Value::Float(32.0)),
+        "the default exponent stays in the valid 1..256 range when no 3D layer is selected"
+    );
+}

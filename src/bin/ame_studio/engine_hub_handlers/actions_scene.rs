@@ -10,7 +10,7 @@ impl KagariStudio {
         let showcase_directory = std::env::temp_dir().join("kagari-vfx-showcase");
         let logo_path = showcase_directory.join("assets").join("kagari_logo.webp");
         let Some(asset_directory) = logo_path.parent() else {
-            self.engine_hub_status = "ショーケース用素材の保存先を解決できませんでした".to_owned();
+            self.engine_hub_status = crate::ame_studio_rust_i18n::tr("ショーケース用素材の保存先を解決できませんでした").to_owned();
             return;
         };
         if let Err(error) = std::fs::create_dir_all(asset_directory)
@@ -47,7 +47,7 @@ impl KagariStudio {
         self.screen = Screen::Editor;
         self.workspace = Workspace::Default;
         self.render_queue = false;
-        self.engine_hub_status = "Kagari VFX ショーケースを再生中".to_owned();
+        self.engine_hub_status = crate::ame_studio_rust_i18n::tr("Kagari VFX ショーケースを再生中").to_owned();
         self.begin_playback();
     }
 
@@ -79,7 +79,7 @@ impl KagariStudio {
         }
         self.add_3d_extruded_shape();
         self.add_tracked_3d_camera();
-        self.selected_layer_id = saber_id.clone();
+        self.select_layer_for_editing(saber_id.clone());
         self.selected_effect_id = saber_id.and_then(|id| {
             self.project_model
                 .active_composition()
@@ -151,11 +151,11 @@ impl KagariStudio {
 
     pub(super) fn node_graph_swap_selected(&mut self, forward: bool) {
         let Some(target_id) = self.node_graph_selected_id else {
-            self.node_graph_status = "移動する中間ノードを選択してください。".to_owned();
+            self.node_graph_status = crate::ame_studio_rust_i18n::tr("移動する中間ノードを選択してください。").to_owned();
             return;
         };
         if target_id == 1 || target_id == 999 {
-            self.node_graph_status = "MediaIn / MediaOut は移動できません。".to_owned();
+            self.node_graph_status = crate::ame_studio_rust_i18n::tr("MediaIn / MediaOut は移動できません。").to_owned();
             return;
         }
         let Ok(mut order) = self.compositor_graph.topological_order() else {
@@ -168,13 +168,13 @@ impl KagariStudio {
             if pos + 1 < order.len() && order[pos + 1] != 999 {
                 pos + 1
             } else {
-                self.node_graph_status = "これ以上右へ移動できません。".to_owned();
+                self.node_graph_status = crate::ame_studio_rust_i18n::tr("これ以上右へ移動できません。").to_owned();
                 return;
             }
         } else if pos > 0 && order[pos - 1] != 1 {
             pos - 1
         } else {
-            self.node_graph_status = "これ以上左へ移動できません。".to_owned();
+            self.node_graph_status = crate::ame_studio_rust_i18n::tr("これ以上左へ移動できません。").to_owned();
             return;
         };
         order.swap(pos, swap_idx);
@@ -292,7 +292,7 @@ impl KagariStudio {
         let res = self.compositor_graph.evaluate(&inputs, 999);
 
         let Ok(out) = res else {
-            self.node_graph_status = "DAGベイク失敗: 評価エラー".to_owned();
+            self.node_graph_status = crate::ame_studio_rust_i18n::tr("DAGベイク失敗: 評価エラー").to_owned();
             return;
         };
         let rgba8_out: Vec<u8> = out
@@ -336,7 +336,7 @@ impl KagariStudio {
 
     pub(super) fn node_graph_adjust_selected(&mut self, dir: f32) {
         let Some(target_id) = self.node_graph_selected_id else {
-            self.node_graph_status = "調整するノードを選択してください。".to_owned();
+            self.node_graph_status = crate::ame_studio_rust_i18n::tr("調整するノードを選択してください。").to_owned();
             return;
         };
         let Some(node) = self.compositor_graph.nodes.get_mut(&target_id) else {
@@ -384,7 +384,7 @@ impl KagariStudio {
 
     pub(super) fn add_mesh_warp_effect(&mut self) {
         let Some(layer_id) = self.selected_layer_id.clone() else {
-            self.engine_hub_status = "MeshWarp を適用するレイヤーを選択してください。".to_owned();
+            self.engine_hub_status = crate::ame_studio_rust_i18n::tr("MeshWarp を適用するレイヤーを選択してください。").to_owned();
             return;
         };
         let id = format!(
@@ -414,13 +414,13 @@ impl KagariStudio {
             });
             self.selected_effect_id = Some(id);
             self.mark_project_changed();
-            self.engine_hub_status = "Mesh Warp (4隅ワープ) をレイヤーに追加しました".to_owned();
+            self.engine_hub_status = crate::ame_studio_rust_i18n::tr("Mesh Warp (4隅ワープ) をレイヤーに追加しました").to_owned();
         }
     }
 
     pub(super) fn apply_wiggle_keyframes(&mut self) {
         let Some(layer_id) = self.selected_layer_id.clone() else {
-            self.engine_hub_status = "Wiggle を適用するレイヤーを選択してください。".to_owned();
+            self.engine_hub_status = crate::ame_studio_rust_i18n::tr("Wiggle を適用するレイヤーを選択してください。").to_owned();
             return;
         };
         let f0 = self.current_frame;
@@ -466,7 +466,7 @@ impl KagariStudio {
             self.engine_hub_status =
                 "Wiggle 揺れキーフレーム (7点: position + rotation) を適用しました".to_owned();
         } else {
-            self.engine_hub_status = "選択レイヤーがロックされているか見つかりません。".to_owned();
+            self.engine_hub_status = crate::ame_studio_rust_i18n::tr("選択レイヤーがロックされているか見つかりません。").to_owned();
         }
     }
 
@@ -599,7 +599,7 @@ impl KagariStudio {
             }
             self.mark_project_changed();
         }
-        self.engine_hub_status = "3D押し出しベベルシェイプ作成 (depth=36, bevel=4)".to_owned();
+        self.engine_hub_status = crate::ame_studio_rust_i18n::tr("3D押し出しベベルシェイプ作成 (depth=36, bevel=4)").to_owned();
     }
 
     pub(super) fn apply_matte_choker(&mut self) {
@@ -714,7 +714,7 @@ impl KagariStudio {
 
     pub(super) fn mograph_clone_selected_layer(&mut self) {
         let Some(selected_id) = self.selected_layer_id.clone() else {
-            self.engine_hub_status = "複製元のレイヤーを選択してください。".to_owned();
+            self.engine_hub_status = crate::ame_studio_rust_i18n::tr("複製元のレイヤーを選択してください。").to_owned();
             return;
         };
         let clones = kagari_vfx::core::mograph_cloner::evaluate_cloner(
@@ -740,7 +740,7 @@ impl KagariStudio {
             return;
         };
         if base.locked {
-            self.engine_hub_status = "ロックされたレイヤーは MoGraph 複製できません。".to_owned();
+            self.engine_hub_status = crate::ame_studio_rust_i18n::tr("ロックされたレイヤーは MoGraph 複製できません。").to_owned();
             return;
         }
         let base_pos = base.transform.position.value_at(self.current_frame);

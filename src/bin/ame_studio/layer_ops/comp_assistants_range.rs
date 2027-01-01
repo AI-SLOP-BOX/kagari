@@ -297,13 +297,13 @@ impl KagariStudio {
                 self.set_selected_keyframes_interpolation("linear");
             }
             "set_selected_keyframes_bezier" => {
-                self.set_selected_keyframes_interpolation("bezier");
+                self.apply_selected_keyframe_preset("auto_bezier");
             }
             "set_selected_keyframes_ease_in" => {
-                self.set_selected_keyframes_interpolation("ease_in");
+                self.apply_selected_keyframe_preset("ease_in");
             }
             "set_selected_keyframes_ease_out" => {
-                self.set_selected_keyframes_interpolation("ease_out");
+                self.apply_selected_keyframe_preset("ease_out");
             }
             "duplicate_selected_keyframes_at_playhead" => {
                 self.duplicate_selected_keyframes_at_playhead();

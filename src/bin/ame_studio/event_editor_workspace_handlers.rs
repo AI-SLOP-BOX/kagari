@@ -83,12 +83,12 @@ impl KagariStudio {
             }
             ("roto_mode_foreground", _) => {
                 self.roto_foreground = true;
-                self.roto_status = "前景ストロークを選択".to_owned();
+                self.roto_status = crate::ame_studio_rust_i18n::tr("前景ストロークを選択").to_owned();
                 true
             }
             ("roto_mode_background", _) => {
                 self.roto_foreground = false;
-                self.roto_status = "背景ストロークを選択".to_owned();
+                self.roto_status = crate::ame_studio_rust_i18n::tr("背景ストロークを選択").to_owned();
                 true
             }
             ("roto_brush_radius_changed", Some(ActionValue::Number(value)))
@@ -150,6 +150,10 @@ impl KagariStudio {
             ("workspace_effects", _) => {
                 self.workspace = Workspace::Effects;
                 self.timeline_view = TimelineView::All;
+                // Match After Effects' Effects & Presets panel: show the
+                // searchable category/candidate browser immediately instead of
+                // an empty right dock until the user clicks "+ エフェクトを追加".
+                self.effect_browser_expanded = true;
                 true
             }
             ("workspace_audio", _) => {

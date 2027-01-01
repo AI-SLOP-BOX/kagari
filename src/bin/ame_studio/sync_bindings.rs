@@ -11,11 +11,86 @@ impl KagariStudio {
         }
     }
 
+    /// Frame-only binding refresh used while the playhead is being scrubbed.
+    /// Layer lists, selection, and panel state do not change on a scrub tick,
+    /// so rebuilding them every Moved event only adds latency to the drag.
+    pub(crate) fn timeline_keyframe_drag_active(&self) -> bool {
+        self.timeline_clip_drag.as_ref().is_some_and(|d| {
+            matches!(d.mode, TimelineClipDragMode::Keyframe)
+        })
+    }
+
+    pub(crate) fn timecode_overlay_active(&self) -> bool {
+        self.timeline_scrubbing
+            || self.graph_scrubbing
+            || self.graph_key_drag.is_some()
+            || self.timeline_keyframe_drag_active()
+    }
+
+    pub(crate) fn viewport_overlay_active(&self) -> bool {
+        self.viewport_drag.is_some()
+            || self.viewport_rotation_drag.is_some()
+            || self.viewport_scale_drag.is_some()
+            || self.viewport_anchor_drag.is_some()
+            || self.graph_key_drag.is_some()
+            || self.graph_scrubbing
+            || self.timeline_keyframe_drag_active()
+    }
+
+    pub(crate) fn sync_scrub_bindings(&mut self) {
+        let (time_text, frame_text, has_key) = {
+            let composition = self.project_model.active_composition();
+            let fps = composition.fps.max(1);
+            let time_text = format_timecode(
+                self.current_frame
+                    .saturating_add(composition.start_timecode_frames),
+                fps,
+            );
+            let frame_text = format!(
+                "{} / {} f",
+                self.current_frame.min(composition.duration_frames),
+                composition.duration_frames,
+            );
+            let has_key = self
+                .selected_layer_id
+                .as_deref()
+                .and_then(|id| composition.layers.iter().find(|layer| layer.id == id))
+                .map(|layer| {
+                    graph_channel_keys(
+                        layer,
+                        camera_for_layer(composition, layer),
+                        light_for_layer(composition, layer),
+                        self.selected_mask_id.as_deref(),
+                        self.selected_effect_id.as_deref(),
+                        self.graph_effect_parameter_id.as_deref(),
+                        self.graph_channel,
+                    )
+                    .iter()
+                    .any(|(frame, _)| *frame == self.current_frame)
+                })
+                .unwrap_or(false);
+            (time_text, frame_text, has_key)
+        };
+        let _ = self
+            .ui
+            .set_binding("scrub_active", Value::Bool(self.timecode_overlay_active()));
+        let _ = self.ui.set_binding(
+            "viewport_drag_active",
+            Value::Bool(self.viewport_overlay_active()),
+        );
+        let _ = self.ui.set_binding("current_time", Value::String(time_text));
+        let _ = self.ui.set_binding("status_frame", Value::String(frame_text));
+        let _ = self.ui.set_binding(
+            "graph_has_key_at_current_frame",
+            Value::Bool(has_key),
+        );
+    }
+
     pub(crate) fn sync_bindings(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         self.sync_environment_bindings()?;
         let _ = self.ui.set_binding(
             "engine_hub_status",
-            Value::String(self.engine_hub_status.clone()),
+            Value::String(crate::ame_studio_status_i18n::localized_status(&self.engine_hub_status)),
         );
         let node_graph_status =
             crate::ame_studio_status_i18n::translate_status(&self.node_graph_status)
@@ -29,11 +104,11 @@ impl KagariStudio {
         );
         let _ = self.ui.set_binding(
             "audio_plugin_status",
-            Value::String(self.audio_plugin_status.clone()),
+            Value::String(crate::ame_studio_status_i18n::localized_status(&self.audio_plugin_status)),
         );
         let _ = self.ui.set_binding(
             "local_ai_status",
-            Value::String(self.local_ai_status.clone()),
+            Value::String(crate::ame_studio_status_i18n::localized_status(&self.local_ai_status)),
         );
         let rack_text = self
             .selected_layer_id

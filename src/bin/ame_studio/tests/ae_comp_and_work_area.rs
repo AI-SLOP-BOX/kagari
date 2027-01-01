@@ -718,3 +718,51 @@ fn cinematic_vignette_mask_wipe_reveal_and_slow_push_in_work() {
         assert!((scale_kfs[1].value[0] - scale_kfs[0].value[0] * 1.08).abs() < 1e-2);
     }
 }
+
+#[test]
+fn live_work_area_label_canvas_tracks_drag_without_leaf_binding() {
+    use ame_ui::app::{CanvasPointerEvent, CanvasPointerKind, CanvasPointerPhase};
+    use ame_ui::event::PointerButton;
+    let mut app = KagariStudio::new().unwrap();
+    invoke(&mut app, "back_to_editor", None);
+    let fps = app.project_model.active_composition().fps;
+    app.playback_range = None;
+    let whole = app.live_work_area_label();
+    assert_eq!(whole, crate::ame_studio_rust_i18n::tr("全体"));
+    let fp_whole = app.canvas_state_fingerprint("kagari.live_work_area_label");
+    app.playback_range = Some((10, 40));
+    let ranged = app.live_work_area_label();
+    assert_ne!(ranged, whole);
+    assert!(ranged.contains(&format_timecode(10, fps)));
+    assert!(ranged.contains(&format_timecode(40, fps)));
+    assert_ne!(app.canvas_state_fingerprint("kagari.live_work_area_label"), fp_whole);
+
+    let duration = app.project_model.active_composition().duration_frames.max(120);
+    app.project_model.active_composition_mut().duration_frames = duration;
+    app.timeline_width = 400.0;
+    app.timeline_start_frame = 0.0;
+    app.timeline_zoom = 1.0;
+    app.playback_range = Some((0, 20));
+    let before_drag = app.live_work_area_label();
+    let ev = |phase, x, y| CanvasPointerEvent {
+        phase, kind: CanvasPointerKind::Mouse, pointer_id: None, click_count: 1, x, y,
+        button: Some(PointerButton::Primary), pressure: None, tilt: None,
+        coalesced_samples: Vec::new(), modifiers: ame_ui::KeyModifiers::default(),
+        space_pressed: false, delta_x: 0.0, delta_y: 0.0, locked: false,
+    };
+    assert!(app.on_canvas_pointer_event("kagari.timeline", ev(CanvasPointerPhase::Down, 4.0, 6.0)));
+    assert!(app.on_canvas_pointer_event("kagari.timeline", ev(CanvasPointerPhase::Moved, 200.0, 6.0)));
+    let during_drag = app.live_work_area_label();
+    assert_ne!(during_drag, before_drag, "live label must follow work-area drag");
+    let (start, end) = app.playback_range.unwrap();
+    assert!(during_drag.contains(&format_timecode(start, fps)));
+    assert!(during_drag.contains(&format_timecode(end, fps)));
+    assert!(app.on_canvas_pointer_event("kagari.timeline", ev(CanvasPointerPhase::Up, 200.0, 6.0)));
+    assert_eq!(app.live_work_area_label(), during_drag);
+
+    let bindings = include_str!("../../../ui/ame/state/bindings.ame");
+    assert!(!bindings.contains("bind work_area_label"), "stale bound label must be removed");
+    let timeline = include_str!("../../../ui/ame/components/timeline.ame");
+    assert!(timeline.contains("Canvas(\"kagari.live_work_area_label\")"));
+    assert!(!timeline.contains("{work_area_label}"));
+}

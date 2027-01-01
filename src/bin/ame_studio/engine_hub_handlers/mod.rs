@@ -504,7 +504,7 @@ impl KagariStudio {
                         Default::default(),
                     ),
                 );
-                self.node_graph_status = "Key & Grade チェーンを追加しました".to_owned();
+                self.node_graph_status = crate::ame_studio_rust_i18n::tr("Key & Grade チェーンを追加しました").to_owned();
                 true
             }
             "node_graph_preset_cinematic_glow" => {
@@ -526,7 +526,7 @@ impl KagariStudio {
                     "GlowBlur",
                     kagari_vfx::core::compositor_node_graph::NodeKind::GaussianBlur { sigma: 8.0 },
                 );
-                self.node_graph_status = "Cinematic Glow チェーンを追加しました".to_owned();
+                self.node_graph_status = crate::ame_studio_rust_i18n::tr("Cinematic Glow チェーンを追加しました").to_owned();
                 true
             }
             "node_graph_add_saber" => {
@@ -697,7 +697,7 @@ impl KagariStudio {
             "node_graph_fit_view" => {
                 self.node_graph_pan = [0.0, 0.0];
                 self.node_graph_zoom = 1.0;
-                self.node_graph_status = "DAGビューを全体フィットしました".to_owned();
+                self.node_graph_status = crate::ame_studio_rust_i18n::tr("DAGビューを全体フィットしました").to_owned();
                 true
             }
             "toggle_node_graph_preview" => {
@@ -766,7 +766,7 @@ impl KagariStudio {
                         }
                         let group_name = format!("Group {}", self.node_graph_groups.len() + 1);
                         self.node_graph_groups.push((group_name.clone(), members));
-                        self.node_graph_status = format!("{group_name} を作成しました");
+                        self.node_graph_status = crate::ame_studio_rust_i18n::trf("{group_name} を作成しました", &[&group_name]);
                     }
                 }
                 true

@@ -345,7 +345,7 @@ impl KagariStudio {
             height as f32 * 0.5,
         ]);
         comp.add_layer(fill_layer);
-        self.selected_layer_id = Some(fill_id);
+        self.select_layer_for_editing(Some(fill_id));
         self.mark_project_changed();
         true
     }

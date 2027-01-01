@@ -164,7 +164,7 @@ impl KagariStudio {
             Ok(new_ui) => {
                 self.ui = new_ui;
                 self.sync_bindings_logged();
-                self.asset_status = "AmeUI ホットリロード成功".to_owned();
+                self.asset_status = crate::ame_studio_rust_i18n::tr("AmeUI ホットリロード成功");
                 log::info!("[Kagari] AmeUI hot-reloaded successfully from disk sources");
                 Ok(())
             }

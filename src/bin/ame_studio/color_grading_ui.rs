@@ -134,6 +134,8 @@ impl KagariStudio {
     pub(crate) fn reset_color_wheels(&mut self) {
         if self.apply_color_wheel_values(0.0, 1.0, 1.0, 0.0) {
             self.mark_project_changed();
+            self.name_last_history_action("カラーホイールをリセット");
+            self.coach_text(&crate::ame_studio_rust_i18n::tr("カラーホイールをリセットしました"));
         }
     }
 
@@ -230,10 +232,15 @@ impl KagariStudio {
             None,
             &bg,
         );
+        let (border_w, border_col) = if self.color_scope_hover {
+            (1.4, vello::peniko::Color::from_rgb8(96, 170, 230))
+        } else {
+            (1.0, vello::peniko::Color::from_rgb8(34, 38, 46))
+        };
         scene.stroke(
-            &vello::kurbo::Stroke::new(1.0),
+            &vello::kurbo::Stroke::new(border_w),
             vello::kurbo::Affine::IDENTITY,
-            vello::peniko::Color::from_rgb8(34, 38, 46),
+            border_col,
             None,
             &bg,
         );

@@ -34,7 +34,7 @@ impl KagariStudio {
             .unwrap_or(0);
         comp.layers.insert(cam_pos, null_layer);
 
-        self.selected_layer_id = Some(null_id);
+        self.select_layer_for_editing(Some(null_id));
         self.sync_selected_layer_controls();
         self.mark_project_changed();
         self.preview_revision = self.preview_revision.wrapping_add(1);
@@ -287,7 +287,8 @@ impl KagariStudio {
         let sub_comp = comp.sub_compositions.remove(sub_pos);
         if sub_comp.layers.is_empty() {
             comp.layers.remove(pre_idx);
-            self.selected_layer_id = comp.layers.first().map(|l| l.id.clone());
+            let next_id = comp.layers.first().map(|l| l.id.clone());
+            self.select_layer_for_editing(next_id);
             self.sync_selected_layer_controls();
             self.mark_project_changed();
             return 0;
@@ -337,7 +338,7 @@ impl KagariStudio {
         for (offset, l) in extracted.into_iter().enumerate() {
             comp.layers.insert(pre_idx + offset, l);
         }
-        self.selected_layer_id = first_id;
+        self.select_layer_for_editing(first_id);
         self.sync_selected_layer_controls();
         self.mark_project_changed();
         self.preview_revision = self.preview_revision.wrapping_add(1);
@@ -444,7 +445,7 @@ impl KagariStudio {
         adj.transform.position =
             Animatable::new_constant([comp.width as f32 * 0.5, comp.height as f32 * 0.5]);
         comp.layers.insert(0, adj);
-        self.selected_layer_id = Some(id);
+        self.select_layer_for_editing(Some(id));
         self.add_effect("vignette");
         self.sync_selected_layer_controls();
         self.mark_project_changed();

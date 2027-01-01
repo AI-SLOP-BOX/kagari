@@ -104,10 +104,11 @@ impl KagariStudio {
         scene.fill(
             Fill::NonZero,
             Affine::IDENTITY,
-            Color::from_rgb8(8, 9, 11),
+            Color::from_rgb8(9, 11, 16),
             None,
             &viewport,
         );
+        crate::ame_studio_viewport_hud::draw_studio_backdrop(scene, x, y, width, height);
         let preview_limit = self.viewport_preview_limit();
         let composition = self.project_model.active_composition();
         let comp_fps = composition.fps.max(1);
@@ -589,13 +590,7 @@ impl KagariStudio {
                     &grip,
                 );
             }
-            scene.stroke(
-                &Stroke::new(1.0),
-                Affine::IDENTITY,
-                Color::from_rgb8(42, 48, 58),
-                None,
-                &frame,
-            );
+            crate::ame_studio_viewport_hud::draw_monitor_stage_frame(scene, &frame);
             composition_frame = Some((frame, draw_width, draw_height));
         } else {
             let frame = Rect::new(x + 16.0, y + 16.0, x + width - 16.0, y + height - 16.0);
@@ -609,7 +604,7 @@ impl KagariStudio {
             composition_frame = Some((frame, frame.width(), frame.height()));
         }
         if let Some((frame, draw_width, draw_height)) = composition_frame {
-            if self.safe_area_visible {
+            if self.safe_area_visible && !self.clean_feed_enabled {
                 for (scale, color) in [
                     (0.9, Color::from_rgba8(255, 255, 255, 70)),
                     (0.8, Color::from_rgba8(255, 190, 90, 80)),
@@ -661,10 +656,14 @@ impl KagariStudio {
                     );
                 }
             }
-            if self.thirds_guide_visible && draw_width > 12.0 && draw_height > 12.0 {
+            if self.thirds_guide_visible
+                && !self.clean_feed_enabled
+                && draw_width > 12.0
+                && draw_height > 12.0
+            {
                 self.draw_thirds_guide_overlay(scene, frame, draw_width, draw_height);
             }
-            if self.grid_visible && draw_width > 8.0 && draw_height > 8.0 {
+            if self.grid_visible && !self.clean_feed_enabled && draw_width > 8.0 && draw_height > 8.0 {
                 let spacing = self.grid_spacing.clamp(8.0, 512.0);
                 let step_x = (spacing * draw_width / f64::from(source_width)).max(4.0);
                 let step_y = (spacing * draw_height / f64::from(source_height)).max(4.0);
@@ -699,19 +698,22 @@ impl KagariStudio {
                 }
             }
         }
-        self.draw_viewport_overlays(
-            scene,
-            super::ame_studio_viewport_overlays::ViewportOverlayContext {
-                x,
-                y,
-                width,
-                height,
-                source_width,
-                source_height,
-                frame_index,
-            },
-        );
+        if !self.clean_feed_enabled {
+            self.draw_viewport_overlays(
+                scene,
+                super::ame_studio_viewport_overlays::ViewportOverlayContext {
+                    x,
+                    y,
+                    width,
+                    height,
+                    source_width,
+                    source_height,
+                    frame_index,
+                },
+            );
+        }
 
+        if !self.clean_feed_enabled {
         let hud_border = Color::from_rgba8(255, 255, 255, 24);
         scene.stroke(
             &Stroke::new(1.0),
@@ -744,6 +746,7 @@ impl KagariStudio {
             );
         }
 
+        }
         scene.pop_layer();
     }
 }

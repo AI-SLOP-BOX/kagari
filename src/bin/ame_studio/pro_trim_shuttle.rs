@@ -31,14 +31,17 @@ impl KagariStudio {
     /// and shift downstream layers earlier by the trimmed amount.
     pub(crate) fn ripple_trim_start_to_playhead(&mut self) -> bool {
         let Some(selected_id) = self.selected_layer_id.clone() else {
+            self.coach_text("リップルトリムするレイヤーを選択してください");
             return false;
         };
         let playhead = self.current_frame;
         let comp = self.project_model.active_composition_mut();
         let Some(layer) = comp.layers.iter().find(|l| l.id == selected_id) else {
+            self.coach_text("リップルトリムするレイヤーを選択してください");
             return false;
         };
         if layer.locked || playhead <= layer.in_frame || playhead > layer.out_frame {
+            self.coach_text("ロック解除済みレイヤーの範囲内に再生位置を置いてください (Q)");
             return false;
         }
         let trim_delta = playhead - layer.in_frame;
@@ -55,6 +58,13 @@ impl KagariStudio {
         self.current_frame = old_in;
         self.current_time = format_timecode(self.current_frame, self.project_fps);
         self.mark_project_changed();
+        self.name_last_history_action("リップルトリム");
+        let frame = playhead.to_string();
+        let delta = trim_delta.to_string();
+        self.coach_action(
+            "リップルトリム開始: {frame}f ({delta}f 短縮)",
+            &[&frame, &delta],
+        );
         true
     }
 
@@ -62,14 +72,17 @@ impl KagariStudio {
     /// and shift downstream layers earlier by the trimmed amount.
     pub(crate) fn ripple_trim_end_to_playhead(&mut self) -> bool {
         let Some(selected_id) = self.selected_layer_id.clone() else {
+            self.coach_text("リップルトリムするレイヤーを選択してください");
             return false;
         };
         let playhead = self.current_frame;
         let comp = self.project_model.active_composition_mut();
         let Some(layer) = comp.layers.iter().find(|l| l.id == selected_id) else {
+            self.coach_text("リップルトリムするレイヤーを選択してください");
             return false;
         };
         if layer.locked || playhead < layer.in_frame || playhead >= layer.out_frame {
+            self.coach_text("ロック解除済みレイヤーの範囲内に再生位置を置いてください (W)");
             return false;
         }
         let trim_delta = layer.out_frame - playhead;
@@ -83,25 +96,45 @@ impl KagariStudio {
             }
         }
         self.mark_project_changed();
+        self.name_last_history_action("リップルトリム");
+        let frame = playhead.to_string();
+        let delta = trim_delta.to_string();
+        self.coach_action(
+            "リップルトリム終了: {frame}f ({delta}f 短縮)",
+            &[&frame, &delta],
+        );
         true
     }
 
     /// Ripple delete: removes selected layer and closes its gap by shifting downstream layers left.
     pub(crate) fn ripple_delete_selected_layer(&mut self) -> bool {
         let Some(selected_id) = self.selected_layer_id.clone() else {
+            self.coach_text("リップル削除するレイヤーを選択してください");
             return false;
         };
         let comp = self.project_model.active_composition_mut();
+        let name = comp
+            .layers
+            .iter()
+            .find(|l| l.id == selected_id)
+            .map(|l| l.name.clone());
         let Some(next_id) = kagari_vfx::core::nle_edit::ripple_delete_layer(comp, &selected_id)
         else {
+            self.coach_text("リップル削除できるレイヤーを選択してください");
             return false;
         };
-        self.selected_layer_id = if next_id.is_empty() {
+        self.select_layer_for_editing(if next_id.is_empty() {
             None
         } else {
             Some(next_id)
-        };
+        });
         self.mark_project_changed();
+        self.name_last_history_action("リップル削除");
+        if let Some(name) = name {
+            self.coach_action("リップル削除しました: {layer_name}", &[&name]);
+        } else {
+            self.coach_text("リップル削除しました");
+        }
         true
     }
 
@@ -118,16 +151,21 @@ impl KagariStudio {
                     .max(start)
             });
         self.playback_range = Some((start, end));
+        self.report_work_area();
     }
 
     pub(crate) fn mark_timeline_out_point(&mut self) {
         let end = self.current_frame;
         let start = self.playback_range.map(|(s, _)| s.min(end)).unwrap_or(0);
         self.playback_range = Some((start, end));
+        self.report_work_area();
     }
 
     pub(crate) fn copy_selected_layer_attributes(&mut self) -> bool {
         let Some(selected_id) = self.selected_layer_id.as_deref() else {
+            self.asset_status =
+                crate::ame_studio_rust_i18n::tr("属性をコピーするレイヤーを選択してください");
+            self.sync_bindings_logged();
             return false;
         };
         let Some(layer) = self
@@ -137,26 +175,50 @@ impl KagariStudio {
             .iter()
             .find(|l| l.id == selected_id)
         else {
+            self.asset_status =
+                crate::ame_studio_rust_i18n::tr("属性をコピーするレイヤーを選択してください");
+            self.sync_bindings_logged();
             return false;
         };
+        let name = layer.name.clone();
         self.layer_attribute_clipboard = Some(
             kagari_vfx::core::pro_color_attrs::copy_layer_attributes(layer),
         );
+        self.asset_status = crate::ame_studio_rust_i18n::trf(
+            "レイヤー属性をコピーしました: {layer_name}",
+            &[&name],
+        );
+        self.sync_bindings_logged();
         true
     }
 
     pub(crate) fn paste_selected_layer_attributes(&mut self) -> bool {
         let Some(snapshot) = self.layer_attribute_clipboard.clone() else {
+            self.asset_status =
+                crate::ame_studio_rust_i18n::tr("貼り付ける属性がありません (C でコピー)");
+            self.sync_bindings_logged();
             return false;
         };
         let Some(selected_id) = self.selected_layer_id.clone() else {
+            self.asset_status =
+                crate::ame_studio_rust_i18n::tr("貼り付け先レイヤーを選択してください");
+            self.sync_bindings_logged();
             return false;
         };
         let comp = self.project_model.active_composition_mut();
         let Some(target) = comp.layers.iter_mut().find(|l| l.id == selected_id) else {
+            self.asset_status =
+                crate::ame_studio_rust_i18n::tr("貼り付け先レイヤーを選択してください");
+            self.sync_bindings_logged();
             return false;
         };
         if target.locked {
+            let name = target.name.clone();
+            self.asset_status = crate::ame_studio_rust_i18n::trf(
+                "貼り付け先レイヤーがロック中です: {layer_name}",
+                &[&name],
+            );
+            self.sync_bindings_logged();
             return false;
         }
         kagari_vfx::core::pro_color_attrs::paste_layer_attributes(
@@ -164,7 +226,13 @@ impl KagariStudio {
             &snapshot,
             kagari_vfx::core::pro_color_attrs::PasteAttributeMask::default(),
         );
+        let name = target.name.clone();
         self.mark_project_changed();
+        self.asset_status = crate::ame_studio_rust_i18n::trf(
+            "レイヤー属性を貼り付けました: {layer_name}",
+            &[&name],
+        );
+        self.sync_bindings_logged();
         true
     }
 
@@ -553,6 +621,7 @@ impl KagariStudio {
                 );
             }
         }
+        self.draw_audio_console_feedback(scene, context, bounds, x, y, width, height);
         scene.pop_layer();
     }
 
@@ -585,6 +654,7 @@ impl KagariStudio {
             -event.delta_y
         };
         self.audio_console_scroll = (self.audio_console_scroll + delta).clamp(0.0, max_scroll);
+        self.audio_console_hover = None;
         true
     }
 
@@ -595,11 +665,21 @@ impl KagariStudio {
         let Some((x, y, width, height)) = self.audio_console_bounds else {
             return false;
         };
-        let px = event.x;
-        let py = event.y;
+        let px = event.x + x;
+        let py = event.y + y;
         let meter_top = y + 20.0;
         let meter_bottom = (y + height - 26.0).max(meter_top + 16.0);
         let meter_h = meter_bottom - meter_top;
+        let hover = if matches!(
+            event.phase,
+            CanvasPointerPhase::Leave | CanvasPointerPhase::Cancelled
+        ) {
+            None
+        } else {
+            self.audio_console_hit(px, py)
+        };
+        let hover_changed = hover != self.audio_console_hover;
+        self.audio_console_hover = hover;
 
         match event.phase {
             CanvasPointerPhase::Down => {
@@ -624,7 +704,7 @@ impl KagariStudio {
                 if idx >= 0 && (idx as usize) < channels.len() {
                     let layer_id = channels[idx as usize].clone();
                     let sx = x + 6.0 + idx as f64 * strip_w - scroll_x;
-                    self.selected_layer_id = Some(layer_id.clone());
+                    self.select_layer_for_editing(Some(layer_id.clone()));
                     if py >= y + height - 24.0 && px >= sx + strip_w - 28.0 {
                         let is_solo_btn = px >= sx + strip_w - 15.5;
                         if is_solo_btn {
@@ -657,12 +737,12 @@ impl KagariStudio {
                     self.apply_audio_console_fader_y(py, meter_top, meter_h);
                     return true;
                 }
-                false
+                hover_changed
             }
             CanvasPointerPhase::Up | CanvasPointerPhase::Cancelled => {
                 self.audio_console_drag_layer_id.take().is_some()
             }
-            _ => false,
+            _ => hover_changed && event.phase == CanvasPointerPhase::Enter,
         }
     }
 

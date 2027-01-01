@@ -561,3 +561,65 @@ fn large_video_import_seek_probe() {
         assert_eq!(decoded, frame, "wrong video frame after seek");
     }
 }
+
+#[test]
+fn viewport_drag_invalidation_is_scoped_to_viewport_canvases() {
+    let mut app = KagariStudio::new().expect("studio app");
+    app.screen = Screen::Editor;
+    let timeline_fp = app.canvas_state_fingerprint("kagari.timeline");
+    let graph_fp = app.canvas_state_fingerprint("kagari.graph");
+    let audio_fp = app.canvas_state_fingerprint("kagari.audio_console");
+    assert!(timeline_fp.is_some() && graph_fp.is_some() && audio_fp.is_some());
+    app.viewport_drag = Some(("l1".to_owned(), [0.0, 0.0], [0.0, 0.0]));
+    assert_eq!(app.canvas_state_fingerprint("kagari.viewport"), None);
+    assert_eq!(app.canvas_state_fingerprint("kagari.scopes"), None);
+    assert_eq!(app.canvas_state_fingerprint("kagari.timeline"), timeline_fp);
+    assert_eq!(app.canvas_state_fingerprint("kagari.graph"), graph_fp);
+    assert_eq!(app.canvas_state_fingerprint("kagari.audio_console"), audio_fp);
+    app.viewport_drag = None;
+    app.viewport_rotation_drag = Some(ViewportRotationDrag {
+        layer_id: "l1".to_owned(),
+        anchor_comp: [0.0, 0.0],
+        start_rotation: 0.0,
+        start_angle_rad: 0.0,
+    });
+    assert_eq!(app.canvas_state_fingerprint("kagari.viewport"), None);
+    assert_eq!(app.canvas_state_fingerprint("kagari.timeline"), timeline_fp);
+    app.viewport_rotation_drag = None;
+    app.timeline_scrubbing = true;
+    assert_eq!(app.canvas_state_fingerprint("kagari.timeline"), None);
+    assert_eq!(app.canvas_state_fingerprint("kagari.graph"), None);
+}
+
+#[test]
+fn preview_cache_growth_schedules_tick_and_refreshes_ram_cache_status() {
+    let mut app = KagariStudio::new().expect("studio app");
+    app.screen = Screen::Editor;
+    app.sync_bindings().expect("sync bindings");
+    assert_eq!(
+        app.ui.binding("ram_cache_status"),
+        Some(&Value::String("RAM 0%".to_owned()))
+    );
+    assert!(app.tick_interval().is_none());
+    let image = vello::peniko::ImageData {
+        data: vello::peniko::Blob::new(std::sync::Arc::new(vec![0u8; 4])),
+        format: vello::peniko::ImageFormat::Rgba8,
+        alpha_type: vello::peniko::ImageAlphaType::Alpha,
+        width: 1,
+        height: 1,
+    };
+    app.preview_cache.insert((app.preview_revision, 1, 1, 0, 0), image);
+    assert!(
+        app.tick_interval().is_some(),
+        "a newly cached preview frame must schedule a tick"
+    );
+    app.on_tick();
+    assert_eq!(
+        app.ui.binding("ram_cache_status"),
+        Some(&Value::String("RAM 1f (0%)".to_owned()))
+    );
+    assert!(
+        app.tick_interval().is_none(),
+        "tick stops once the RAM cache status has been synced"
+    );
+}

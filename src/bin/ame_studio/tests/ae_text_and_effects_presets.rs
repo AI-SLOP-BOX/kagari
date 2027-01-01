@@ -166,3 +166,117 @@ fn radial_gradient_fill_type_roundtrips_canonical_label() {
         Some(&Value::String("放射グラデーション".to_owned()))
     );
 }
+
+#[test]
+fn all_seven_cinematic_looks_are_reachable_and_report_added_effects() {
+    let looks = [
+        ("apply_look_teal_orange", "ティール＆オレンジ"),
+        ("apply_look_film_halation", "フィルムハレーション"),
+        ("apply_look_cyberpunk", "サイバーパンク"),
+        ("apply_look_clean_commercial", "クリーン商用"),
+        ("apply_look_electric_arc", "エレクトリックアーク"),
+        ("apply_look_analog_glitch", "アナロググリッチ"),
+        ("apply_look_dream_bloom", "ドリームブルーム"),
+    ];
+    let palette = include_str!("../../../ui/ame/kagari_studio.ame");
+    let panel = include_str!("../../../ui/ame/components/effect_panel.ame");
+    let actions = include_str!("../../../ui/ame/state/pro_actions.ame");
+    let en = include_str!("../../../ui/locales/en.json");
+    let ja = include_str!("../../../ui/locales/ja.json");
+    for (action, _) in looks {
+        assert!(actions.contains(&format!("action {action};")), "{action} declared");
+        assert!(palette.contains(&format!("Command(\"{action}\",")), "{action} in palette");
+        assert!(
+            panel.contains(&format!("action: {action},")),
+            "{action} in effect panel"
+        );
+    }
+    for key in [
+        "fx_preset_clean_commercial",
+        "fx_preset_electric_arc",
+        "fx_preset_analog_glitch",
+        "fx_preset_dream_bloom",
+        "palette_apply_look_clean_commercial",
+        "palette_apply_look_electric_arc",
+        "palette_apply_look_analog_glitch",
+        "palette_apply_look_dream_bloom",
+    ] {
+        assert!(en.contains(&format!("\"{key}\":")), "{key} in en.json");
+        assert!(ja.contains(&format!("\"{key}\":")), "{key} in ja.json");
+    }
+
+    let mut app = KagariStudio::new().expect("studio");
+    app.screen = Screen::Editor;
+    invoke(&mut app, "add_solid_layer", None);
+    let layer_id = app.selected_layer_id.clone().expect("selected layer");
+    for (action, label) in looks {
+        let before = app
+            .project_model
+            .active_composition()
+            .layers
+            .iter()
+            .find(|l| l.id == layer_id)
+            .unwrap()
+            .effects
+            .len();
+        invoke(&mut app, action, None);
+        let after = app
+            .project_model
+            .active_composition()
+            .layers
+            .iter()
+            .find(|l| l.id == layer_id)
+            .unwrap()
+            .effects
+            .len();
+        assert!(after > before, "{action} must add effects");
+        assert!(
+            app.asset_status.contains(label),
+            "{action} coach must name the look, got: {}",
+            app.asset_status
+        );
+    }
+}
+
+#[test]
+fn all_seven_look_buttons_appear_in_effects_workspace_tree() {
+    use ame_ui::app::Viewport;
+    use ame_ui::testing::UiTestHarness;
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let mut app = KagariStudio::new().expect("studio");
+            app.background_render = false;
+            invoke(&mut app, "back_to_editor", None);
+            invoke(&mut app, "add_solid_layer", None);
+            invoke(&mut app, "workspace_effects", None);
+            app.effect_browser_expanded = false;
+            app.sync_bindings().expect("sync");
+            let harness = UiTestHarness::new(app, Viewport { width: 1600, height: 1000 })
+                .expect("harness");
+            fn collect(node: &ame_ui::view::ViewNode, out: &mut Vec<String>) {
+                if let ame_ui::view::ViewKind::Button { label, .. } = &node.kind {
+                    out.push(label.clone());
+                }
+                for c in &node.children {
+                    collect(c, out);
+                }
+            }
+            let mut labels = Vec::new();
+            collect(&harness.tree().root, &mut labels);
+            for label in [
+                "ティール＆オレンジ",
+                "ハレーション",
+                "サイバーパンク",
+                "クリーン商用",
+                "エレクトリックアーク",
+                "アナロググリッチ",
+                "ドリームブルーム",
+            ] {
+                assert!(labels.iter().any(|l| l == label), "{label} button missing from tree");
+            }
+        })
+        .expect("spawn")
+        .join()
+        .expect("join");
+}

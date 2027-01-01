@@ -1,74 +1,96 @@
 component HomeNavRail() {
-    If(ui_locale != "") {
     If(narrow) {
-      MinWidth(70) {
-        VStack(spacing: 0) {
-          Padding(10) { Center { BrandMark34() } }
-          VStack(spacing: 6) {
-            HitArea("ホーム", action: go_home) { CompactNavItem(active: home_page) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { If(home_page) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><polyline points='9 22 9 12 15 12 15 22'/></svg>", 20, 20) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><polyline points='9 22 9 12 15 12 15 22'/></svg>", 20, 20) } } } } }.tooltip("{t.nav_home}").a11y_label("{t.nav_home}")
-            HitArea("プロジェクト", action: go_projects) { CompactNavItem(active: projects_page) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { If(projects_page) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z'/></svg>", 20, 20) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z'/></svg>", 20, 20) } } } } }.tooltip("{t.nav_projects}").a11y_label("{t.nav_projects}")
-            HitArea("テンプレート", action: new_project) { CompactNavItem(active: false) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M3 9h18M9 21V9'/></svg>", 20, 20) } } } }.tooltip("{t.nav_templates}").a11y_label("{t.nav_templates}")
-            HitArea("ドキュメント", action: go_documents) { CompactNavItem(active: documents_page) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { If(documents_page) { AssetImage("kagari.nav.documents.active", 1, 20, 20) } else { AssetImage("kagari.nav.documents", 1, 20, 20) } } } } }.tooltip("{t.menu_documents}").a11y_label("{t.menu_documents}")
-            HitArea("設定", action: go_settings) { CompactNavItem(active: settings_nav_active) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { If(settings_nav_active) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/></svg>", 20, 20) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/></svg>", 20, 20) } } } } }.tooltip("{t.nav_settings}").a11y_label("{t.nav_settings}")
-            HitArea("終了", action: exit_app) { CompactNavItem(active: false) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2v10'/><path d='M7.1 5.2a9 9 0 1 0 9.8 0'/></svg>", 20, 20) } } } }.tooltip("{t.menu_quit}").a11y_label("{t.menu_quit}")
-          }
-          Spacer
-          Padding(4) { Center { Caption("v0.3.0") } }
+    MinWidth(70) {
+      VStack(spacing: 0) {
+        Padding(10) { Center { BrandMark34() } }
+        VStack(spacing: 6) {
+          HitArea("ホーム", action: go_home) { CompactNavItem(active: home_page) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { If(home_page) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><polyline points='9 22 9 12 15 12 15 22'/></svg>", 20, 20) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><polyline points='9 22 9 12 15 12 15 22'/></svg>", 20, 20) } } } } }.a11y_label("{t.nav_home}")
+          HitArea("プロジェクト", action: go_projects) { CompactNavItem(active: projects_page) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { If(projects_page) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z'/></svg>", 20, 20) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z'/></svg>", 20, 20) } } } } }.a11y_label("{t.nav_projects}")
+          HitArea("テンプレート", action: new_project) { CompactNavItem(active: false) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M3 9h18M9 21V9'/></svg>", 20, 20) } } } }.a11y_label("{t.nav_templates}")
+          HitArea("ドキュメント", action: go_documents) { CompactNavItem(active: documents_page) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { If(documents_page) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><path d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg>", 20, 20) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><path d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg>", 20, 20) } } } } }.a11y_label("{t.menu_documents}")
+          HitArea("設定", action: go_settings) { CompactNavItem(active: settings_nav_active) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { If(settings_nav_active) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/></svg>", 20, 20) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/></svg>", 20, 20) } } } } }.a11y_label("{t.nav_settings}")
+          HitArea("終了", action: exit_app) { CompactNavItem(active: false) { Positioned(left: 0, right: 0, top: 0, bottom: 0) { Center { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2v10'/><path d='M7.1 5.2a9 9 0 1 0 9.8 0'/></svg>", 20, 20) } } } }.a11y_label("{t.menu_quit}")
         }
+        Spacer
+        Padding(4) { Center { Caption("v0.3.0") } }
       }
+    }
     } else {
-      Grow(1) { MaxWidth(220) { Grow(1) { MinWidth(208) { Grow(1) {
-        Surface(padding: 14, spacing: 10, radius: 0, border: false, background: "#0c1018") {
-          Padding(horizontal: 10, vertical: 6) {
-            HStack(spacing: 10, align_items: center) {
-              BrandMark24()
-              Text("Kagari Studio", size: 15).weight(semibold)
-            }
+    Grow(1) { MaxWidth(196) { Grow(1) { MinWidth(184) { Grow(1) {
+      HStack(spacing: 0, align_items: stretch) {
+        Grow(1) {
+      Surface(padding: 12, spacing: 8, radius: 0, border: false, background: "#0c1018") {
+        Padding(horizontal: 8, vertical: 6) {
+          HStack(spacing: 10, align_items: center) {
+            BrandMark24()
+            Text("Kagari Studio", size: 15).weight(semibold)
           }
-          VStack(spacing: 4) {
-            HitArea("ホーム", action: go_home) {
-              SidebarNavItem(active: home_page, icon_color: home_page ? "#ff8a36" : "#aeb7bd") {
-                Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='{icon_color}' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><polyline points='9 22 9 12 15 12 15 22'/></svg>", 16, 16)
+        }
+        VStack(spacing: 3) {
+          HitArea("ホーム", action: go_home) {
+            SidebarNavItem(active: home_page) {
+              HStack(spacing: 10, align_items: center) {
+                If(home_page) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><polyline points='9 22 9 12 15 12 15 22'/></svg>", 16, 16) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><polyline points='9 22 9 12 15 12 15 22'/></svg>", 16, 16) }
                 If(home_page) { Text("{t.nav_home}", size: 14).weight(semibold) } else { Text("{t.nav_home}", size: 14) }
-              }.a11y_label("{t.nav_home}").tooltip("{t.nav_home}")
-            }
-            HitArea("プロジェクト", action: go_projects) {
-              SidebarNavItem(active: projects_page, icon_color: projects_page ? "#ff8a36" : "#aeb7bd") {
-                Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='{icon_color}' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z'/></svg>", 16, 16)
+              }
+            }.a11y_label("{t.nav_home}")
+          }
+          HitArea("プロジェクト", action: go_projects) {
+            SidebarNavItem(active: projects_page) {
+              HStack(spacing: 10, align_items: center) {
+                If(projects_page) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z'/></svg>", 16, 16) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z'/></svg>", 16, 16) }
                 If(projects_page) { Text("{t.nav_projects}", size: 14).weight(semibold) } else { Text("{t.nav_projects}", size: 14) }
-              }.a11y_label("{t.nav_projects}").tooltip("{t.nav_projects}")
-            }
-            HitArea("テンプレート", action: new_project) {
-              Surface(padding: 9, spacing: 0, radius: 8, border: false, background: "#0c1018") {
-                HStack(spacing: 10, align_items: center) {
-                  Spacer.frame(width: 3, height: 20)
-                  Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M3 9h18M9 21V9'/></svg>", 16, 16)
-                  Text("{t.nav_templates}", size: 14)
-                  Spacer
+              }
+            }.a11y_label("{t.nav_projects}")
+          }
+          HitArea("テンプレート", action: new_project) {
+            SidebarNavItem(active: false) {
+              HStack(spacing: 10, align_items: center) {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M3 9h18M9 21V9'/></svg>", 16, 16)
+                Text("{t.nav_templates}", size: 14)
+              }
+            }.a11y_label("{t.nav_templates}")
+          }
+          HitArea("設定", action: go_settings) {
+            SidebarNavItem(active: settings_nav_active) {
+              HStack(spacing: 10, align_items: center) {
+                If(settings_nav_active) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/></svg>", 16, 16) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/></svg>", 16, 16) }
+                If(settings_nav_active) { Text("{t.nav_settings}", size: 14).weight(semibold) } else { Text("{t.nav_settings}", size: 14) }
+              }
+            }.a11y_label("{t.nav_settings}")
+          }
+          HitArea("ヘルプ", action: go_documents) {
+            SidebarNavItem(active: documents_page) {
+              HStack(spacing: 10, align_items: center) {
+                If(documents_page) { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ff8a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><path d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg>", 16, 16) } else { Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#aeb7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><path d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg>", 16, 16) }
+                If(documents_page) { Text("{t.nav_help}", size: 14).weight(semibold) } else { Text("{t.nav_help}", size: 14) }
+              }
+            }.a11y_label("{t.nav_help}")
+          }
+        }
+        Spacer
+        Padding(horizontal: 10, vertical: 4) {
+          HStack(spacing: 6, align_items: center) {
+            Caption("v0.3.0")
+            Spacer
+            If(gpu_enabled) {
+              Surface(padding: 2, spacing: 0, radius: 4, border: true, background: "#0e201b") {
+                HStack(spacing: 4, align_items: center) {
+                  Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
+                  Caption("GPU")
                 }
               }
             }
-            HitArea("設定", action: go_settings) {
-              SidebarNavItem(active: settings_nav_active, icon_color: settings_nav_active ? "#ff8a36" : "#aeb7bd") {
-                Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='{icon_color}' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/></svg>", 16, 16)
-                If(settings_nav_active) { Text("{t.nav_settings}", size: 14).weight(semibold) } else { Text("{t.nav_settings}", size: 14) }
-              }.a11y_label("{t.nav_settings}").tooltip("{t.nav_settings}")
-            }
-            HitArea("ヘルプ", action: go_documents) {
-              SidebarNavItem(active: documents_page, icon_color: documents_page ? "#ff8a36" : "#aeb7bd") {
-                Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='{icon_color}' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><path d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg>", 16, 16)
-                If(documents_page) { Text("{t.nav_help}", size: 14).weight(semibold) } else { Text("{t.nav_help}", size: 14) }
-              }.a11y_label("{t.nav_help}").tooltip("{t.nav_help}")
-            }
           }
-          Spacer
-          Padding(horizontal: 10, vertical: 4) { Caption("v0.3.0") }
         }
-      } } } } }
+      }.relative_frame(height: 0.75, min_height: 440, max_height: 760)
+        }
+        Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#1a2230") { Spacer }.frame(width: 1)
+      }
+    } } } } }
     }
     }
-    }
-component SidebarNavItem(active: Bool, icon_color: String) {
+component SidebarNavItem(active: Bool) {
     Surface(padding: 9, spacing: 0, radius: 8, border: false, background: "#0c1018") {
       HStack(spacing: 10, align_items: center) {
         If(active) {
@@ -89,6 +111,24 @@ component CompactNavItem(active: Bool) {
     }
   }
 
-component BrandMark22() { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24'><rect x='1' y='1' width='22' height='22' rx='6' fill='#1c2129' stroke='#ff8a2a' stroke-width='1.5'/><path d='M12 4.5L17.5 12L12 19.5L6.5 12Z' fill='#ff8a2a'/><path d='M12 8.5L14.8 12L12 15.5L9.2 12Z' fill='#ffd180'/></svg>", 22, 22) }
-component BrandMark24() { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><rect x='1' y='1' width='22' height='22' rx='6' fill='#1c2129' stroke='#ff8a2a' stroke-width='1.5'/><path d='M12 4.5L17.5 12L12 19.5L6.5 12Z' fill='#ff8a2a'/><path d='M12 8.5L14.8 12L12 15.5L9.2 12Z' fill='#ffd180'/></svg>", 24, 24) }
-component BrandMark34() { Svg("<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 24 24'><rect x='1' y='1' width='22' height='22' rx='6' fill='#1c2129' stroke='#ff8a2a' stroke-width='1.5'/><path d='M12 4.5L17.5 12L12 19.5L6.5 12Z' fill='#ff8a2a'/><path d='M12 8.5L14.8 12L12 15.5L9.2 12Z' fill='#ffd180'/></svg>", 34, 34) }
+component BrandMark22() {
+  If(home_hero_asset_ready) {
+    AssetImage("kagari.logo", 1, 22, 22).a11y_label("Kagari Studio")
+  } else {
+    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 32 32'><defs><linearGradient id='kfl22' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#fb923c'/><stop offset='100%' stop-color='#ea580c'/></linearGradient></defs><path d='M9 24 A10 10 0 0 1 12 6.5 M23 24 A10 10 0 0 0 20 6.5' fill='none' stroke='#f97316' stroke-width='1.5' stroke-linecap='round'/><path d='M16 5.5 C12.5 10.5 11 13.5 12 17 C12.8 19.2 14.6 20.8 16 22 C17.4 20.8 19.2 19.2 20 17 C21 13.5 19.5 10.5 16 5.5 Z' fill='url(#kfl22)'/><path d='M16 10.8 C14.3 13.6 13.8 15.8 14.5 17.8 C15 19.2 15.8 20.1 16 20.8 C16.2 20.1 17 19.2 17.5 17.8 C18.2 15.8 17.7 13.6 16 10.8 Z' fill='#fef3c7'/><path d='M8.5 17.5 L16 22 L23.5 17.5 L21.2 22.2 L16 25 L10.8 22.2 Z' fill='#e2e8f0' opacity='0.88'/><path d='M14.3 22.2 L17.7 22.2 L16 26.8 Z' fill='#94a3b8'/></svg>", 22, 22)
+  }
+}
+component BrandMark24() {
+  If(home_hero_asset_ready) {
+    AssetImage("kagari.logo", 1, 24, 24).a11y_label("Kagari Studio")
+  } else {
+    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 32 32'><defs><linearGradient id='kfl24' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#fb923c'/><stop offset='100%' stop-color='#ea580c'/></linearGradient></defs><path d='M9 24 A10 10 0 0 1 12 6.5 M23 24 A10 10 0 0 0 20 6.5' fill='none' stroke='#f97316' stroke-width='1.5' stroke-linecap='round'/><path d='M16 5.5 C12.5 10.5 11 13.5 12 17 C12.8 19.2 14.6 20.8 16 22 C17.4 20.8 19.2 19.2 20 17 C21 13.5 19.5 10.5 16 5.5 Z' fill='url(#kfl24)'/><path d='M16 10.8 C14.3 13.6 13.8 15.8 14.5 17.8 C15 19.2 15.8 20.1 16 20.8 C16.2 20.1 17 19.2 17.5 17.8 C18.2 15.8 17.7 13.6 16 10.8 Z' fill='#fef3c7'/><path d='M8.5 17.5 L16 22 L23.5 17.5 L21.2 22.2 L16 25 L10.8 22.2 Z' fill='#e2e8f0' opacity='0.88'/><path d='M14.3 22.2 L17.7 22.2 L16 26.8 Z' fill='#94a3b8'/></svg>", 24, 24)
+  }
+}
+component BrandMark34() {
+  If(home_hero_asset_ready) {
+    AssetImage("kagari.logo", 1, 34, 34).a11y_label("Kagari Studio")
+  } else {
+    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 32 32'><defs><linearGradient id='kfl34' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#fb923c'/><stop offset='100%' stop-color='#ea580c'/></linearGradient></defs><path d='M9 24 A10 10 0 0 1 12 6.5 M23 24 A10 10 0 0 0 20 6.5' fill='none' stroke='#f97316' stroke-width='1.5' stroke-linecap='round'/><path d='M16 5.5 C12.5 10.5 11 13.5 12 17 C12.8 19.2 14.6 20.8 16 22 C17.4 20.8 19.2 19.2 20 17 C21 13.5 19.5 10.5 16 5.5 Z' fill='url(#kfl34)'/><path d='M16 10.8 C14.3 13.6 13.8 15.8 14.5 17.8 C15 19.2 15.8 20.1 16 20.8 C16.2 20.1 17 19.2 17.5 17.8 C18.2 15.8 17.7 13.6 16 10.8 Z' fill='#fef3c7'/><path d='M8.5 17.5 L16 22 L23.5 17.5 L21.2 22.2 L16 25 L10.8 22.2 Z' fill='#e2e8f0' opacity='0.88'/><path d='M14.3 22.2 L17.7 22.2 L16 26.8 Z' fill='#94a3b8'/></svg>", 34, 34)
+  }
+}

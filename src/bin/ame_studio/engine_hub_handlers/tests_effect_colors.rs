@@ -58,3 +58,29 @@ fn reflected_color_tracks_are_exposed_to_the_effect_color_picker() {
         }));
     }
 }
+
+#[test]
+fn effects_workspace_opens_browser_by_default() {
+    let mut app = KagariStudio::new().expect("studio app");
+    app.screen = Screen::Editor;
+    assert!(!app.effect_browser_expanded);
+    app.handle_action(HostAction {
+        name: "workspace_effects".to_owned(),
+        value: None,
+        target: None,
+    })
+    .unwrap();
+    assert!(app.effect_browser_expanded);
+    assert_eq!(
+        app.ui.binding("effect_browser_expanded"),
+        Some(&Value::Bool(true))
+    );
+    // Explicit collapse still works after entering the workspace.
+    app.handle_action(HostAction {
+        name: "effect_browser_toggle".to_owned(),
+        value: None,
+        target: None,
+    })
+    .unwrap();
+    assert!(!app.effect_browser_expanded);
+}

@@ -480,6 +480,32 @@ impl KagariStudio {
                     .any(|(frame, _)| *frame == self.current_frame),
             ),
         )?;
+        let key_frame = self.current_frame;
+        let key_states = selected_layer.map(|layer| {
+            (
+                transform_key_state(&layer.transform.position, key_frame),
+                transform_key_state(&layer.transform.anchor_point, key_frame),
+                transform_key_state(&layer.transform.scale, key_frame),
+                transform_key_state(&layer.transform.rotation, key_frame),
+                transform_key_state(&layer.transform.opacity, key_frame),
+            )
+        });
+        for (name, idx) in [
+            ("key_state_position", 0),
+            ("key_state_anchor", 1),
+            ("key_state_scale", 2),
+            ("key_state_rotation", 3),
+            ("key_state_opacity", 4),
+        ] {
+            let value = key_states.map(|states| match idx {
+                0 => states.0,
+                1 => states.1,
+                2 => states.2,
+                3 => states.3,
+                _ => states.4,
+            }).unwrap_or(0);
+            self.ui.set_binding(name, Value::Int(value))?;
+        }
         self.ui.set_binding(
             "selected_time_remap",
             Value::Bool(selected_layer.is_some_and(|layer| layer.time_remap.is_some())),
@@ -508,5 +534,14 @@ impl KagariStudio {
             ),
         )?;
         Ok(())
+    }
+}
+
+/// 0 = constant, 1 = animated (no key at current frame), 2 = key at current frame.
+fn transform_key_state<T: Clone>(track: &kagari_vfx::core::property::Animatable<T>, frame: u32) -> i64 {
+    match track.keyframes() {
+        Some(kfs) if kfs.iter().any(|k| k.frame == frame) => 2,
+        Some(_) => 1,
+        None => 0,
     }
 }

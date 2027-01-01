@@ -302,7 +302,7 @@ impl Layer {
             track_matte_layer_id: None,
             solo: false,
             motion_blur: false,
-            label: LabelColor::Red,
+            label: LabelColor::None,
             time_remap: None,
             trackers: Vec::new(),
             is_3d: false,
@@ -339,7 +339,7 @@ impl Layer {
 
     pub fn new_null(id: String, name: String, duration_frames: u32) -> Self {
         let mut l = Self::new(id, name, LayerType::Null, duration_frames);
-        l.label = LabelColor::Red;
+        l.label = LabelColor::Lavender;
         l
     }
 

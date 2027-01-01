@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "viewport_handle_hover.rs"]
+mod viewport_handle_hover;
+
 impl KagariStudio {
     pub(crate) fn draw_checkerboard_background(&self, scene: &mut Scene, frame: Rect) {
         if frame.width() <= 2.0 || frame.height() <= 2.0 {
@@ -369,6 +372,35 @@ impl KagariStudio {
             } else {
                 format!("R: {:.1}°", rot)
             }
+        } else if self.viewport_anchor_drag.is_some() {
+            let a = layer.transform.anchor_point.evaluate(self.current_frame);
+            let p = layer.transform.position.evaluate(self.current_frame);
+            if let Some(mapping) = self.viewport_mapping {
+                let gizmo = crate::ame_studio_viewport_gizmos::compute_layer_screen_gizmo(
+                    comp,
+                    layer,
+                    self.current_frame,
+                    mapping,
+                );
+                let ax = x + gizmo.anchor.0;
+                let ay = y + gizmo.anchor.1;
+                let guide = Color::from_rgba8(255, 178, 104, 150);
+                scene.stroke(
+                    &Stroke::new(1.0),
+                    Affine::IDENTITY,
+                    guide,
+                    None,
+                    &Line::new((x + 12.0, ay), (x + width - 12.0, ay)),
+                );
+                scene.stroke(
+                    &Stroke::new(1.0),
+                    Affine::IDENTITY,
+                    guide,
+                    None,
+                    &Line::new((ax, y + 38.0), (ax, y + height - 12.0)),
+                );
+            }
+            format!("A: {:.1}, {:.1}  (P: {:.0}, {:.0})", a[0], a[1], p[0], p[1])
         } else if self.viewport_scale_drag.is_some() {
             let s = layer.transform.scale.evaluate(self.current_frame);
             let base = layer.bounding_size();
@@ -445,4 +477,191 @@ impl KagariStudio {
             None,
         );
     }
+
+}
+/// Soft radial-like falloff behind the composition monitor so the stage reads as a lit
+/// room rather than a flat black rectangle. Pure geometry: zero ViewTree nodes and
+/// negligible GPU cost.
+pub(crate) fn draw_studio_backdrop(
+    scene: &mut Scene,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) {
+    for i in 0..12u32 {
+        let t = f64::from(i) / 12.0;
+        let w = width * (0.99 - t * 0.74);
+        let h = height * (0.99 - t * 0.74);
+        if w <= 0.0 || h <= 0.0 {
+            break;
+        }
+        let vx = x + (width - w) * 0.5;
+        let vy = y + (height - h) * 0.5;
+        let alpha = (1.4 + (1.0 - t) * 2.5).round() as u8;
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            Color::from_rgba8(25, 33, 48, alpha),
+            None,
+            &RoundedRect::new(vx, vy, vx + w, vy + h, (52.0 - t * 30.0).max(6.0)),
+        );
+    }
+}
+
+/// Contact-shadow halo, crisp monitor hairline and corner registration marks that
+/// frame the rendered composition like a calibrated monitor on a grading desk.
+pub(crate) fn draw_monitor_stage_frame(scene: &mut Scene, frame: &Rect) {
+    for (spread, alpha) in [(3.0_f64, 44u8), (7.0, 30), (12.0, 20), (18.0, 11)] {
+        scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            Color::from_rgba8(0, 0, 0, alpha),
+            None,
+            &RoundedRect::new(
+                frame.x0 - spread,
+                frame.y0 - spread * 0.6 + 2.0,
+                frame.x1 + spread,
+                frame.y1 + spread + 2.0,
+                4.0 + spread * 0.5,
+            ),
+        );
+    }
+    scene.stroke(
+        &Stroke::new(1.0),
+        Affine::IDENTITY,
+        Color::from_rgba8(92, 110, 138, 175),
+        None,
+        frame,
+    );
+    let m = 9.0;
+    let off = 5.5;
+    let mark = Color::from_rgba8(150, 170, 200, 150);
+    for (cx, cy, sx, sy) in [
+        (frame.x0, frame.y0, -1.0, -1.0),
+        (frame.x1, frame.y0, 1.0, -1.0),
+        (frame.x0, frame.y1, -1.0, 1.0),
+        (frame.x1, frame.y1, 1.0, 1.0),
+    ] {
+        let ox = cx + sx * off;
+        let oy = cy + sy * off;
+        scene.stroke(
+            &Stroke::new(1.2),
+            Affine::IDENTITY,
+            mark,
+            None,
+            &Line::new((ox, oy + sy * m), (ox, oy)),
+        );
+        scene.stroke(
+            &Stroke::new(1.2),
+            Affine::IDENTITY,
+            mark,
+            None,
+            &Line::new((ox, oy), (ox + sx * m, oy)),
+        );
+    }
+}
+
+/// Cache key for the viewport cursor coordinate pill glyphs.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct CursorCoordKey {
+    cx: i32,
+    cy: i32,
+    scale: u32,
+}
+
+/// Subtle pro-monitor cursor readout: a 4-arm crosshair follows the pointer and
+/// a bottom-left pill shows the composition pixel coordinate under the cursor.
+/// Glyphs are cached per coordinate so hovering stays cheap.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_viewport_cursor_readout(
+    scene: &mut Scene,
+    context: &mut CanvasContext<'_>,
+    bounds: &CanvasBounds,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    hover_pos: Option<[f64; 2]>,
+    mapping: Option<(f64, f64, f64, f64)>,
+    comp_width: u32,
+    comp_height: u32,
+) {
+    let (Some([hx, hy]), Some((map_left, map_top, scale_x, scale_y))) = (hover_pos, mapping) else {
+        return;
+    };
+    if width < 220.0 || height < 80.0 || scale_x <= 0.01 || scale_y <= 0.01 {
+        return;
+    }
+    let cx = (hx - map_left) / scale_x;
+    let cy = (hy - map_top) / scale_y;
+    if cx < 0.0 || cy < 0.0 || cx > f64::from(comp_width) || cy > f64::from(comp_height) {
+        return;
+    }
+    let sx = x + hx;
+    let sy = y + hy;
+    let gap = 6.0;
+    let arm = 4.0;
+    let stroke = Stroke::new(1.0);
+    let col = Color::from_rgba8(120, 210, 255, 155);
+    for line in [
+        Line::new((sx - gap - arm, sy), (sx - gap, sy)),
+        Line::new((sx + gap, sy), (sx + gap + arm, sy)),
+        Line::new((sx, sy - gap - arm), (sx, sy - gap)),
+        Line::new((sx, sy + gap), (sx, sy + gap + arm)),
+    ] {
+        scene.stroke(&stroke, Affine::IDENTITY, col, None, &line);
+    }
+    let cx_i = cx.round().clamp(0.0, f64::from(comp_width)) as i32;
+    let cy_i = cy.round().clamp(0.0, f64::from(comp_height)) as i32;
+    let key = CursorCoordKey {
+        cx: cx_i,
+        cy: cy_i,
+        scale: bounds.scale_factor.to_bits(),
+    };
+    let pill_w = 96.0;
+    let pill_h = 20.0;
+    let px = x + 10.0;
+    let py = y + height - 30.0;
+    let rect = RoundedRect::new(px, py, px + pill_w, py + pill_h, 4.0);
+    scene.fill(
+        Fill::NonZero,
+        Affine::IDENTITY,
+        Color::from_rgba8(12, 15, 20, 185),
+        None,
+        &rect,
+    );
+    scene.stroke(
+        &Stroke::new(1.0),
+        Affine::IDENTITY,
+        Color::from_rgba8(64, 76, 96, 150),
+        None,
+        &rect,
+    );
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<CursorCoordKey, Scene>>> = OnceLock::new();
+    let mut cache = CACHE
+        .get_or_init(|| Mutex::new(HashMap::with_capacity(128)))
+        .lock()
+        .unwrap();
+    if !cache.contains_key(&key) {
+        if cache.len() >= 128 {
+            cache.clear();
+        }
+        let mut scratch = Scene::new();
+        let label = format!("X {cx_i}  Y {cy_i}");
+        context.draw_text(
+            &mut scratch,
+            bounds,
+            &label,
+            0.0,
+            0.0,
+            10.5,
+            Color::from_rgb8(186, 224, 250),
+            None,
+        );
+        cache.insert(key, scratch);
+    }
+    scene.append(cache.get(&key).unwrap(), Some(Affine::translate((px + 8.0, py + 3.5))));
 }

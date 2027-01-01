@@ -10,7 +10,6 @@ component SettingsShortcutsPage() {
         If(shortcut_search != "") {
           IconButton("close", action: setting_shortcut_search_clear, tone: ghost, size: small)
             .a11y_label("{t.sp_clear_search}")
-            .tooltip("{t.sp_clear_search}")
         }
       }
       HStack(spacing: 8, align_items: center) {

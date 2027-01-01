@@ -29,8 +29,9 @@ component ProjectsPanel() {
       Grow(1) {
         Align(stretch) {
           VStack(spacing: 0) {
-            Padding(horizontal: 24, vertical: 14) {
-              VStack(spacing: 12) {
+            Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#0a0f18") {
+              Padding(horizontal: 24, vertical: 14) {
+                VStack(spacing: 12) {
                 HStack(spacing: 10) {
                   Text("{t.projects_title}", size: 20).weight(bold)
                   Spacer
@@ -99,7 +100,7 @@ component ProjectsPanel() {
                     Caption("{project_count_label}")
                   }
                   Spacer
-                  If(!narrow) {
+                  If(!narrow && has_recents && has_project_matches) {
                     HStack(spacing: 8) {
                       HitArea("project_sort_by_name", action: project_sort_by_name) { Caption("{t.opt_name}") }
                       Caption("/")
@@ -111,6 +112,8 @@ component ProjectsPanel() {
                 }
               }
             }
+            }
+            Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#18202e") { Spacer }.frame(height: 1)
 
             Grow(1) {
               // Keep the stable virtual list until AmeUI #256 fixes grid cell offsets.
@@ -135,72 +138,96 @@ component ProjectsPanel() {
   }
 
 component ProjectRecentListContent() {
-  If(ui_locale != "") {
-    Padding(horizontal: 16, vertical: 4) {
-      If(has_recents) {
-        If(has_project_matches) {
-          VStack(spacing: 6) {
-            ForEach(project_items, project, key: path) {
-              ZStack {
-                Card(padding: 10, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
-                  HStack(spacing: 8) {
-                    HitArea("project_toggle_select", action: project_toggle_select) { ProjectSelectionMark(selected: project.selected) }
-                    HitArea("open_recent_project", action: open_recent_project) {
-                      HStack(spacing: 8) {
-                        ProjectListPreview(index: project.preview_index)
-                        VStack(spacing: 2) {
-                          Text("{project.name}", size: 14).weight(semibold)
-                          Caption("{project.specs}")
-                        }
-                        Spacer
-                        VStack(spacing: 2) {
-                          HStack(spacing: 0) { Spacer Caption("{project.date}") }
-                          HStack(spacing: 0) { Spacer Caption("{project.location}") }
-                        }
-                        Icon("chevron_right", 16)
+  Padding(horizontal: 24, vertical: 4) {
+    If(has_recents) {
+      If(has_project_matches) {
+        VStack(spacing: 6) {
+          ForEach(project_items, project, key: path) {
+            ZStack {
+              Card(padding: 10, spacing: 0, hover_strength: 0.0, hover_elevation: 0.0) {
+                HStack(spacing: 8) {
+                  HitArea("project_toggle_select", action: project_toggle_select) { ProjectSelectionMark(selected: project.selected) }
+                  HitArea("open_recent_project", action: open_recent_project) {
+                    HStack(spacing: 8) {
+                      ProjectListPreview(index: project.preview_index)
+                      VStack(spacing: 2) {
+                        Text("{project.name}", size: 14).weight(semibold)
+                        Caption("{project.specs}")
                       }
-                    }.a11y_label("{project.name}, {t.open_enter}").tooltip("{t.open_enter}")
-                  }
-                }
-              }.context_menu() {
-                Item("{t.open_enter}", action: open_recent_project)
-                Item("{t.switch_selection}", action: project_toggle_select, checked: project.selected)
-                Separator
-                Item("{t.btn_duplicate}", action: project_duplicate_item)
-                Item("{t.reveal_in_finder}", action: project_reveal_item)
-                Separator
-                Item("{t.remove_from_list_k}", action: project_remove_selected)
-              }
-            }
-          }
-        } else {
-          Card(hover_strength: 0.0, hover_elevation: 0.0) {
-            Padding(20) {
-              HStack(spacing: 12, align_items: center) {
-                Svg("<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><rect x='0.5' y='0.5' width='35' height='35' rx='9' fill='#141a26' stroke='#273145'/><path d='M11 14a2 2 0 0 1 2-2h3l1.5 1.5H23a2 2 0 0 1 2 2V22a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2z' fill='none' stroke='#fb923c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>", 36, 36)
-                Grow(1) {
-                  VStack(spacing: 4) {
-                    Caption("{t.no_prj_match}")
-                    If(project_search != "") {
-                      Button("{t.project_search_clear}", action: project_search_clear, tone: secondary, size: small)
+                      Spacer
+                      VStack(spacing: 2) {
+                        HStack(spacing: 0) { Spacer Caption("{project.date}") }
+                        HStack(spacing: 0) { Spacer Caption("{project.location}") }
+                      }
+                      Icon("chevron_right", 16)
                     }
-                  }
+                  }.a11y_label("{project.name}, {t.open_enter}")
                 }
-                Button("{t.prj_new}", action: new_project, tone: primary, size: small)
               }
+            }.context_menu() {
+              Item("{t.open_enter}", action: open_recent_project)
+              Item("{t.switch_selection}", action: project_toggle_select, checked: project.selected)
+              Separator
+              Item("{t.btn_duplicate}", action: project_duplicate_item)
+              Item("{t.reveal_in_finder}", action: project_reveal_item)
+              Separator
+              Item("{t.remove_from_list_k}", action: project_remove_selected)
             }
           }
         }
       } else {
-        Card(hover_strength: 0.0, hover_elevation: 0.0) {
-          Padding(20) {
-            HStack(spacing: 12, align_items: center) {
-              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'><rect x='0.5' y='0.5' width='35' height='35' rx='9' fill='#141a26' stroke='#273145'/><path d='M11 14a2 2 0 0 1 2-2h3l1.5 1.5H23a2 2 0 0 1 2 2V22a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2z' fill='none' stroke='#fb923c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>", 36, 36)
-              Grow(1) { Caption("{t.projects_empty}") }
-              Button("{t.prj_new}", action: new_project, tone: primary, size: small)
+        VStack(spacing: 20) {
+          Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#0d121c", border_color: "#273246") {
+            Padding(28) {
+              HStack(spacing: 18, align_items: center) {
+                ZStack {
+                  Svg("<svg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'><defs><radialGradient id='pe2' cx='50%' cy='50%' r='60%'><stop offset='0%' stop-color='#3d210f'/><stop offset='100%' stop-color='#151b26'/></radialGradient></defs><rect x='0.5' y='0.5' width='55' height='55' rx='14' fill='url(#pe2)' stroke='#f28b3c' stroke-opacity='0.55'/></svg>", 56, 56)
+                  Center {
+                    Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z'/><path d='M12 10v6'/><path d='M9 13h6'/></svg>", 24, 24)
+                  }
+                }
+                Grow(1) {
+                  VStack(spacing: 4) {
+                    Text("{t.no_prj_match}", size: 16).weight(semibold)
+                    Caption("{t.setup_hint}")
+                  }
+                }
+                HStack(spacing: 10, align_items: center) {
+                  If(project_search != "") {
+                    Button("{t.project_search_clear}", action: project_search_clear, tone: secondary)
+                  }
+                  Button("{t.cmd_tutorial}", action: load_demo_vfx_scene, tone: secondary)
+                }
+              }
+            }
+          }
+          QuickStartTemplates()
+        }
+      }
+    } else {
+      VStack(spacing: 20) {
+        Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#0d121c", border_color: "#273246") {
+          Padding(28) {
+            HStack(spacing: 18, align_items: center) {
+              ZStack {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'><defs><radialGradient id='pe' cx='50%' cy='50%' r='60%'><stop offset='0%' stop-color='#3d210f'/><stop offset='100%' stop-color='#151b26'/></radialGradient></defs><rect x='0.5' y='0.5' width='55' height='55' rx='14' fill='url(#pe)' stroke='#f28b3c' stroke-opacity='0.55'/></svg>", 56, 56)
+                Center {
+                  Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#fb923c' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z'/><path d='M12 10v6'/><path d='M9 13h6'/></svg>", 24, 24)
+                }
+              }
+              Grow(1) {
+                VStack(spacing: 4) {
+                  Text("{t.projects_empty}", size: 16).weight(semibold)
+                  Caption("{t.setup_hint}")
+                }
+              }
+              HStack(spacing: 10, align_items: center) {
+                Button("{t.cmd_tutorial}", action: load_demo_vfx_scene, tone: secondary)
+              }
             }
           }
         }
+        QuickStartTemplates()
       }
     }
   }

@@ -164,7 +164,7 @@ impl KagariStudio {
         if matches!(codec_index, 0 | 1 | 4)
             && (!composition.width.is_multiple_of(2) || !composition.height.is_multiple_of(2))
         {
-            self.render_status = "H.264 / H.265 の書き出しには幅と高さの偶数指定が必要です。コンポジションサイズを調整するか、ProResを選択してください。".to_owned();
+            self.render_status = crate::ame_studio_rust_i18n::tr("H.264 / H.265 の書き出しには幅と高さの偶数指定が必要です。コンポジションサイズを調整するか、ProResを選択してください。").to_owned();
             return;
         }
         let frame_bytes = u64::from(composition.width.max(1))

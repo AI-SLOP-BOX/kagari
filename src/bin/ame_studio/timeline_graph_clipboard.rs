@@ -9,6 +9,12 @@ pub(crate) struct CopiedGraphKeyframe {
     pub(crate) interpolation: InterpolationType,
 }
 
+/// A copied group of graph keys with frame offsets relative to the earliest key.
+#[derive(Clone, Debug)]
+pub(crate) struct CopiedGraphKeySet {
+    pub(crate) entries: Vec<(u32, CopiedGraphKeyframe)>,
+}
+
 pub(crate) fn copy_graph_keyframe_at(
     layer: &kagari_vfx::core::timeline::Layer,
     camera: Option<&kagari_vfx::core::timeline::Camera3D>,

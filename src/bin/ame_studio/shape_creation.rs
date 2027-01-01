@@ -109,6 +109,7 @@ impl KagariStudio {
             },
             position,
         );
+        self.name_last_history_action("長方形レイヤーを追加");
         let _ = self.sync_bindings();
     }
 
@@ -137,6 +138,7 @@ impl KagariStudio {
             },
             start,
         );
+        self.name_last_history_action("ペンの線を追加");
         let _ = self.sync_bindings();
     }
 }

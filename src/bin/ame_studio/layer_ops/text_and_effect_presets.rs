@@ -89,7 +89,7 @@ impl KagariStudio {
             .collect();
 
         self.align_selected_layer_ids = matched.iter().cloned().collect();
-        self.selected_layer_id = matched.first().cloned();
+        self.select_layer_for_editing(matched.first().cloned());
         let count = matched.len();
         self.sync_selected_layer_controls();
         self.composition_settings_status =
@@ -131,7 +131,7 @@ impl KagariStudio {
         }
         self.add_effect("blur");
         self.add_effect("glow");
-        self.composition_settings_status = "ソフトブルーム (Blur + Glow) を適用しました".to_owned();
+        self.composition_settings_status = crate::ame_studio_rust_i18n::tr("ソフトブルーム (Blur + Glow) を適用しました").to_owned();
         true
     }
 
@@ -307,7 +307,7 @@ impl KagariStudio {
         self.sync_selected_layer_controls();
         self.mark_project_changed();
         self.preview_revision = self.preview_revision.wrapping_add(1);
-        self.composition_settings_status = "スピンイン登場 (16F, -90°) を適用しました".to_owned();
+        self.composition_settings_status = crate::ame_studio_rust_i18n::tr("スピンイン登場 (16F, -90°) を適用しました").to_owned();
         true
     }
 }

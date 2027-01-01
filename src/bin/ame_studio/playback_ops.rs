@@ -101,6 +101,23 @@ impl KagariStudio {
             .map(|(_, end)| end.min(last))
             .unwrap_or(last);
         self.playback_range = Some((frame, frame.max(end)));
+        self.report_work_area();
+    }
+
+    /// Announce the effective work area after B/N shortcuts so the timeline
+    /// range change is confirmed even when the playhead is far from the bars.
+    pub(crate) fn report_work_area(&mut self) {
+        let (start_frame, end_frame) = self
+            .playback_range
+            .unwrap_or((0, self.project_model.active_composition().duration_frames));
+        let start = start_frame.to_string();
+        let end = end_frame.to_string();
+        let len = (end_frame.saturating_sub(start_frame) + 1).to_string();
+        self.asset_status = crate::ame_studio_rust_i18n::trf(
+            "作業領域: {start}f – {end}f ({len}f)",
+            &[&start, &end, &len],
+        );
+        self.sync_bindings_logged();
     }
 
     pub(crate) fn set_playback_range_end(&mut self) {
@@ -120,11 +137,14 @@ impl KagariStudio {
         } else {
             (start, frame)
         });
+        self.report_work_area();
     }
 
     pub(crate) fn trim_comp_to_work_area(&mut self) -> bool {
         self.stop_playback();
         let Some((start, end)) = self.playback_range else {
+            self.asset_status = crate::ame_studio_rust_i18n::tr("作業領域を設定してください");
+            self.sync_bindings_logged();
             return false;
         };
         let old_duration = self
@@ -159,6 +179,8 @@ impl KagariStudio {
         self.current_time = format_timecode(self.current_frame, self.project_fps);
         self.mark_project_changed();
         self.sync_selected_layer_controls();
+        self.asset_status = crate::ame_studio_rust_i18n::tr("コンポを作業領域にトリムしました");
+        self.sync_bindings_logged();
         true
     }
 
@@ -166,19 +188,35 @@ impl KagariStudio {
     pub(crate) fn work_area_to_selected_layer(&mut self) -> bool {
         self.stop_playback();
         let Some(layer_id) = self.selected_layer_id.as_deref() else {
+            self.asset_status =
+                crate::ame_studio_rust_i18n::tr("作業領域: レイヤーを選択してください");
+            self.sync_bindings_logged();
             return false;
         };
         let comp = self.project_model.active_composition();
         let last = comp.duration_frames.saturating_sub(1);
         let Some(layer) = comp.layers.iter().find(|l| l.id == layer_id) else {
+            self.asset_status =
+                crate::ame_studio_rust_i18n::tr("作業領域: レイヤーを選択してください");
+            self.sync_bindings_logged();
             return false;
         };
         if layer.in_frame > last || layer.out_frame <= layer.in_frame {
+            self.asset_status =
+                crate::ame_studio_rust_i18n::tr("作業領域: レイヤーを選択してください");
+            self.sync_bindings_logged();
             return false;
         }
         let start = layer.in_frame;
         let end = layer.out_frame.saturating_sub(1).max(start).min(last);
         self.playback_range = Some((start, end));
+        let start_text = start.to_string();
+        let end_text = end.to_string();
+        self.asset_status = crate::ame_studio_rust_i18n::trf(
+            "作業領域をレイヤーに合わせました: {start}f – {end}f",
+            &[&start_text, &end_text],
+        );
+        self.sync_bindings_logged();
         true
     }
 
@@ -186,6 +224,8 @@ impl KagariStudio {
     pub(crate) fn reset_work_area(&mut self) {
         self.stop_playback();
         self.playback_range = None;
+        self.asset_status = crate::ame_studio_rust_i18n::tr("作業領域を全フレームに戻しました");
+        self.sync_bindings_logged();
     }
 
     /// Jump playhead to frame 0 (`Home`) or composition end (`End`).
@@ -246,7 +286,8 @@ impl KagariStudio {
             TimelineWorkAreaDragMode::End if frame >= start => (start, frame),
             TimelineWorkAreaDragMode::End => (frame, frame),
         });
-        self.sync_bindings_logged();
+        // Work area handles and labels are painted on the timeline canvas from
+        // host playback_range; header fields use live canvases while dragging.
     }
 
     pub(crate) fn step_playhead(&mut self, direction: i32) {
@@ -302,6 +343,20 @@ impl KagariStudio {
             }
         }
         self.current_time = format_timecode(self.current_frame, fps);
+        // Follow the playhead while playing a zoomed timeline so review never
+        // loses the playhead off-screen (AE-style auto-scroll).
+        if self.is_playing && self.timeline_zoom > 1.0 {
+            let (visible_start, visible_frames) = self.timeline_window(frame_count);
+            let frame = f64::from(self.current_frame);
+            let margin = (visible_frames * 0.08).max(2.0);
+            if frame > visible_start + visible_frames - margin
+                || frame < visible_start + margin
+            {
+                let max_start = (f64::from(frame_count) - visible_frames).max(0.0);
+                self.timeline_start_frame =
+                    (frame - visible_frames * 0.15).clamp(0.0, max_start);
+            }
+        }
         if self.current_frame != prior_frame || !self.is_playing {
             self.sync_selected_layer_controls();
             self.sync_bindings_logged();
@@ -381,6 +436,7 @@ impl KagariStudio {
                     let (_, end) = self.playback_range.unwrap_or((0, last));
                     self.stop_playback();
                     self.playback_range = Some((frame.min(last).min(end.min(last)), end.min(last)));
+                    self.report_work_area();
                 }
                 true
             }
@@ -395,12 +451,12 @@ impl KagariStudio {
                     let start = start.min(last);
                     self.stop_playback();
                     self.playback_range = Some((start, frame.min(last).max(start)));
+                    self.report_work_area();
                 }
                 true
             }
             ("clear_playback_range", _) => {
-                self.stop_playback();
-                self.playback_range = None;
+                self.reset_work_area();
                 true
             }
             ("play_rewind", _) => {

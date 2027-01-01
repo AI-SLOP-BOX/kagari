@@ -60,8 +60,14 @@ impl KagariStudio {
             ("ripple_trim_end", _) => self.ripple_trim_end_to_playhead(),
             ("ripple_delete_layer", _) => self.ripple_delete_selected_layer(),
             ("close_all_timeline_gaps", _) => self.close_all_timeline_gaps(),
-            ("copy_layer_attributes", _) => self.copy_selected_layer_attributes(),
-            ("paste_layer_attributes", _) => self.paste_selected_layer_attributes(),
+            ("copy_layer_attributes", _) => {
+                self.copy_selected_layer_attributes();
+                true
+            }
+            ("paste_layer_attributes", _) => {
+                self.paste_selected_layer_attributes();
+                true
+            }
             ("apply_cross_dissolve_15f", _) => self.apply_cross_dissolve_15f(),
             ("add_power_window", _) => {
                 if let Some(selected_id) = self.selected_layer_id.clone() {
@@ -84,8 +90,22 @@ impl KagariStudio {
                 }
                 true
             }
+            ("toggle_motion_path_visible", _) => {
+                self.motion_path_visible = !self.motion_path_visible;
+                true
+            }
             ("toggle_clean_feed", _) => {
                 self.clean_feed_enabled = !self.clean_feed_enabled;
+                true
+            }
+            ("toggle_auto_keyframe", _) => {
+                self.auto_keyframe_enabled = !self.auto_keyframe_enabled;
+                let label = if self.auto_keyframe_enabled {
+                    "自動キーフレームを有効にしました"
+                } else {
+                    "自動キーフレームを無効にしました"
+                };
+                self.coach_text(label);
                 true
             }
             ("auto_silence_cut_selected", _) => {
@@ -268,7 +288,7 @@ impl KagariStudio {
                     start,
                     fps * 3,
                 );
-                self.selected_layer_id = Some(id);
+                self.select_layer_for_editing(Some(id));
                 self.mark_project_changed();
                 true
             }
@@ -283,34 +303,37 @@ impl KagariStudio {
             | ("apply_look_electric_arc", _)
             | ("apply_look_analog_glitch", _)
             | ("apply_look_dream_bloom", _) => {
+                use kagari_vfx::core::cinematic_looks::{CinematicLookPreset, apply_cinematic_look_to_layer};
+                let (preset, label_ja) = match action_name {
+                    "apply_look_teal_orange" => (CinematicLookPreset::TealAndOrange, "ティール＆オレンジ"),
+                    "apply_look_film_halation" => (CinematicLookPreset::FilmHalation35mm, "フィルムハレーション"),
+                    "apply_look_cyberpunk" => (CinematicLookPreset::CyberpunkNeon, "サイバーパンク"),
+                    "apply_look_clean_commercial" => (CinematicLookPreset::CleanCommercial, "クリーン商用"),
+                    "apply_look_electric_arc" => (CinematicLookPreset::ElectricArc, "エレクトリックアーク"),
+                    "apply_look_analog_glitch" => (CinematicLookPreset::AnalogGlitch, "アナロググリッチ"),
+                    _ => (CinematicLookPreset::DreamBloom, "ドリームブルーム"),
+                };
                 if let Some(selected_id) = self.selected_layer_id.clone() {
-                    let preset = match action_name {
-                        "apply_look_teal_orange" => {
-                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::TealAndOrange
+                    let added = {
+                        let comp_mut = self.project_model.active_composition_mut();
+                        if let Some(layer) = comp_mut.layers.iter_mut().find(|l| l.id == selected_id) {
+                            apply_cinematic_look_to_layer(layer, preset)
+                        } else {
+                            0
                         }
-                        "apply_look_film_halation" => {
-                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::FilmHalation35mm
-                        }
-                        "apply_look_cyberpunk" => {
-                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::CyberpunkNeon
-                        }
-                        "apply_look_clean_commercial" => {
-                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::CleanCommercial
-                        }
-                        "apply_look_electric_arc" => {
-                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::ElectricArc
-                        }
-                        "apply_look_analog_glitch" => {
-                            kagari_vfx::core::cinematic_looks::CinematicLookPreset::AnalogGlitch
-                        }
-                        _ => kagari_vfx::core::cinematic_looks::CinematicLookPreset::DreamBloom,
                     };
-                    let comp_mut = self.project_model.active_composition_mut();
-                    if let Some(layer) = comp_mut.layers.iter_mut().find(|l| l.id == selected_id) {
-                        kagari_vfx::core::cinematic_looks::apply_cinematic_look_to_layer(
-                            layer, preset,
-                        );
+                    if added > 0 {
                         self.mark_project_changed();
+                        let label = crate::ame_studio_rust_i18n::tr(label_ja);
+                        let hist = crate::ame_studio_rust_i18n::trf("ルック適用: {}", &[&label]);
+                        self.name_last_history_action(&hist);
+                        let coach = crate::ame_studio_rust_i18n::trf(
+                            "「{}」ルックを適用しました (+{} エフェクト)",
+                            &[&label, &added.to_string()],
+                        );
+                        self.coach_text(&coach);
+                    } else {
+                        self.coach_text("ルックを適用するレイヤーを選択してください");
                     }
                 }
                 true
@@ -407,6 +430,53 @@ impl KagariStudio {
                 };
                 true
             }
+            ("cycle_timeline_marker_color", _) => {
+                if let Some(frame) = self.selected_marker_frame {
+                    let (name, color) = {
+                        let comp = self.project_model.active_composition_mut();
+                        let Some(marker) = comp.markers.iter_mut().find(|m| m.frame == frame) else {
+                            return true;
+                        };
+                        let (name, next) = crate::ame_studio_marker_colors::next_marker_color(marker.color);
+                        marker.color = next;
+                        (name, next)
+                    };
+                    self.mark_project_changed();
+                    self.name_last_history_action("マーカー色を変更");
+                    self.coach_text(&crate::ame_studio_rust_i18n::trf(
+                        "マーカー色を変更しました: {}",
+                        &[&crate::ame_studio_rust_i18n::tr(name)],
+                    ));
+                }
+                true
+            }
+            ("cycle_layer_marker_color", _) => {
+                if let (Some(layer_id), Some(frame)) =
+                    (self.selected_layer_id.clone(), self.selected_layer_marker_frame)
+                {
+                    let name = {
+                        let comp = self.project_model.active_composition_mut();
+                        let Some(layer) =
+                            comp.layers.iter_mut().find(|l| l.id == layer_id && !l.locked)
+                        else {
+                            return true;
+                        };
+                        let Some(marker) = layer.markers.iter_mut().find(|m| m.frame == frame) else {
+                            return true;
+                        };
+                        let (name, next) = crate::ame_studio_marker_colors::next_marker_color(marker.color);
+                        marker.color = next;
+                        name
+                    };
+                    self.mark_project_changed();
+                    self.name_last_history_action("レイヤーマーカー色を変更");
+                    self.coach_text(&crate::ame_studio_rust_i18n::trf(
+                        "レイヤーマーカー色を変更しました: {}",
+                        &[&crate::ame_studio_rust_i18n::tr(name)],
+                    ));
+                }
+                true
+            }
             ("prev_timeline_marker", _) => {
                 let comp = self.project_model.active_composition();
                 let max_frame = comp.duration_frames.saturating_sub(1);
@@ -473,6 +543,7 @@ impl KagariStudio {
                 true
             }
             ("timeline_marker_label_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("timeline_marker_label_changed", "マーカー名を変更");
                 if let Some(frame) = self.selected_marker_frame {
                     let label = value.trim().chars().take(128).collect::<String>();
                     if !label.is_empty() {
@@ -604,6 +675,7 @@ impl KagariStudio {
                 true
             }
             ("layer_marker_label_changed", Some(ActionValue::Text(value))) => {
+                self.begin_text_edit("layer_marker_label_changed", "マーカー名を変更");
                 if let (Some(layer_id), Some(frame)) = (
                     self.selected_layer_id.as_deref(),
                     self.selected_layer_marker_frame,

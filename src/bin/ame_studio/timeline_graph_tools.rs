@@ -422,9 +422,9 @@ pub(crate) fn bezier_coords_from_interp(interp: &InterpolationType) -> Option<[f
     Some(custom_bezier.unwrap_or_else(|| {
         if outgoing.speed.abs() <= f32::EPSILON && incoming.speed.abs() <= f32::EPSILON {
             [
-                outgoing.influence.clamp(0.05, 0.95),
+                outgoing.influence.clamp(0.0, 1.0),
                 0.0,
-                1.0 - incoming.influence.clamp(0.05, 0.95),
+                1.0 - incoming.influence.clamp(0.0, 1.0),
                 1.0,
             ]
         } else {
