@@ -666,6 +666,7 @@ impl KagariStudio {
             clean_feed_enabled: false, motion_path_visible, auto_keyframe_enabled: false,
             auto_key_last_property: None,
             viewport_split_wipe_enabled: false,
+            variation_state: VariationState::default(),
             viewport_split_wipe_pos: 0.5,
             export_lufs_normalize: true,
             export_auto_ducking: false,

@@ -73,6 +73,19 @@ impl KagariStudio {
                     in_editor,
                     self.graph_speed_mode,
                 ),
+                NativeMenuItem::separator(),
+                menu_item(
+                    "variation_cycle",
+                    "Variation — Next Look",
+                    Some("Shift+V"),
+                    has_layer,
+                ),
+                menu_item(
+                    "variation_reset",
+                    "Reset Variation",
+                    None,
+                    has_layer,
+                ),
             ],
         );
 

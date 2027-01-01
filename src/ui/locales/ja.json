@@ -1649,6 +1649,7 @@
   "tt_auto_fade_in_out_15f": "15フレームで自動フェードイン／アウト",
   "tt_auto_sync_selected_layer_by_waveform_cross_correlation": "波形の相互相関で選択レイヤーを自動同期",
   "tt_auto_keyframe": "自動キーフレーム（編集時にキーを記録）",
+  "tt_variation": "変奏（Shift+V で別の表情へ、1回ごとに Undo 可能）",
   "tt_bake_expressions_to_keyframes": "エクスプレッションをキーフレームに変換",
   "tt_beat_scale_pulse_6f": "ビートに合わせて6フレームのスケールパルス",
   "tt_center_horizontally": "水平方向に中央揃え",

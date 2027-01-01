@@ -132,4 +132,6 @@ mod tests {
     mod vfx_frame_qc;
     #[path = "tactile_feel.rs"]
     mod tactile_feel;
+    #[path = "variation_feel.rs"]
+    mod variation_feel;
 }

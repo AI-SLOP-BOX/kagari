@@ -111,6 +111,16 @@ pub(crate) const SHORTCUT_DEFS: &[ShortcutDef] = &[
         editor_only: true,
     },
     ShortcutDef {
+        id: "variation_cycle",
+        category: "edit",
+        category_label: "編集",
+        label: "変奏（構図と光を別の表情へ）",
+        default_keys: "Shift+V",
+        ae_keys: "Shift+V",
+        action: "variation_cycle",
+        editor_only: true,
+    },
+    ShortcutDef {
         id: "play_toggle",
         category: "playback",
         category_label: "再生",

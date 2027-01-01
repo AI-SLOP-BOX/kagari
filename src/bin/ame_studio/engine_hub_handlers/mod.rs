@@ -564,10 +564,9 @@ impl KagariStudio {
                     "3Dスタジオセット構築完了 (3D押し出し + 3Dライト + SfMカメラ)".to_owned();
                 true
             }
-            "apply_wiggle_keyframes" => {
-                self.apply_wiggle_keyframes();
-                true
-            }
+            "apply_wiggle_keyframes" => { self.apply_wiggle_keyframes(); true }
+            "variation_cycle" => { self.cycle_variation(); true }
+            "variation_reset" => { self.reset_variation(); true }
             "node_graph_param_up" => {
                 self.node_graph_adjust_selected(1.0);
                 true

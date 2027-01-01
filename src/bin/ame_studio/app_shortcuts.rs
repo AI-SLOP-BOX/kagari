@@ -44,6 +44,7 @@ impl KagariStudio {
                 "b" => Some("jump_to_work_area_start"),
                 "n" => Some("jump_to_work_area_end"),
                 "m" => Some("jump_to_next_comp_marker"),
+                "v" => Some("variation_cycle"),
                 "f9" | "named(f9)" => Some("set_selected_keyframes_ease_in"),
                 _ => None,
             };

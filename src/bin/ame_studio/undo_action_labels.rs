@@ -82,6 +82,8 @@ pub(crate) const UNDO_ACTION_LABEL_TABLE: &[(&str, &str, &str)] = &[
     ("distribute_scene_vertical", "上下に等間隔配置", "Distribute Vertically"),
     ("apply_animation_preset", "アニメーションプリセットを適用", "Apply Animation Preset"),
     ("apply_wiggle_keyframes", "ウィグルキーを追加", "Apply Wiggle Keyframes"),
+    ("variation_cycle", "変奏", "Variation"),
+    ("variation_reset", "変奏をリセット", "Reset Variation"),
     ("fill_selected_image_to_composition", "画像をコンポに合わせる", "Fit Image to Composition"),
     ("fit_selected_image_to_composition", "画像をコンポに合わせる", "Fit Image to Composition"),
     // Layer properties.

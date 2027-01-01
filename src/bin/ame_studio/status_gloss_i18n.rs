@@ -124,4 +124,11 @@ pub(crate) const STATUS_GLOSS_TABLE: &[(&str, &str)] = &[
     ("自動キーフレーム: 3Dスケール", "Auto-Keyframe: 3D Scale"),
     ("FX パラメータ: {}", "FX Parameter: {}"),
     ("エフェクトパラメータを変更: {} = {}", "Effect parameter changed: {} = {}"),
+    ("変奏", "Variation"),
+    ("変奏 {n}", "Variation {n}"),
+    ("変奏 {n} · 光と構図を再構成（Undo で戻せます）", "Variation {n} · Refreshed light and composition (Undo to revert)"),
+    ("変奏できる表示レイヤーがありません", "No visible layers to vary"),
+    ("変奏をリセット", "Reset Variation"),
+    ("変奏をリセットしました", "Variation reset"),
+    ("変奏の起点がありません", "No variation base to reset"),
 ];

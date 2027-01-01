@@ -48,6 +48,7 @@ pub(crate) fn build_studio_theme(ui_theme: &str, ui_scale: &str, accent_hex: &st
             input_border: Color::from_rgb8(196, 204, 216),
             selection: Color::from_rgba8(245, 126, 53, 72),
             focus_ring: Color::from_rgb8(245, 126, 53),
+            ..Theme::default()
         }
     } else {
         Theme {
@@ -84,6 +85,7 @@ pub(crate) fn build_studio_theme(ui_theme: &str, ui_scale: &str, accent_hex: &st
             input_border: Color::from_rgb8(43, 48, 58),
             selection: Color::from_rgba8(245, 126, 53, 108),
             focus_ring: Color::from_rgb8(255, 151, 88),
+            ..Theme::default()
         }
     };
     theme.with_accent(accent)
