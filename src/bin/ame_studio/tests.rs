@@ -128,4 +128,6 @@ mod tests {
     mod undo_action_labels;
     #[path = "auto_keyframe.rs"]
     mod auto_keyframe;
+    #[path = "vfx_frame_qc.rs"]
+    mod vfx_frame_qc;
 }

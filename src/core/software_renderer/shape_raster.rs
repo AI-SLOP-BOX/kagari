@@ -2,7 +2,10 @@
 
 use super::mask::compute_combined_mask_coverage;
 use super::raster::RasterCtx;
-use crate::core::sdf::{rasterize_shape_sdf, rasterize_shape_sdf_with_rotation, sdf_boolean_op};
+use crate::core::sdf::{
+    rasterize_shape_sdf, rasterize_shape_sdf_mapped, rasterize_shape_sdf_with_rotation,
+    sdf_boolean_op,
+};
 use crate::core::timeline::{Animatable, LayerType, ShapeType};
 
 /// Use a square domain large enough to avoid the SDF's unit-quad clip.
@@ -60,6 +63,7 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
     if super::render_cancelled() {
         return;
     }
+    let render_size = (ctx.width as f32, ctx.height as f32);
     let RasterCtx {
         layer,
         effective_frame,
@@ -75,6 +79,7 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
         bounds_x,
         bounds_y,
         base_color,
+        three_d_matrix,
         layer_buf,
         ..
     } = ctx;
@@ -244,6 +249,63 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
         }
     } else {
         let rotation_deg = sin_r.atan2(cos_r).to_degrees();
+        // 3D layers use the same projective inverse mapping as the GPU quad so
+        // perspective tilt and extrusion slices match CPU preview and export.
+        let draw_slice = |buf: &mut [u8], shift: [f32; 2], color: [f32; 4]| {
+            if let Some(matrix) = three_d_matrix {
+                let (rw, rh) = render_size;
+                rasterize_shape_sdf_mapped(
+                    buf,
+                    bw,
+                    bh,
+                    min_x,
+                    min_y,
+                    cx,
+                    cy,
+                    bounds_x,
+                    bounds_y,
+                    color,
+                    ft,
+                    sc,
+                    sw,
+                    1.0,
+                    shape_type,
+                    effective_frame,
+                    layer.trim_paths.as_ref(),
+                    |world_x, world_y| {
+                        let [u, v] = super::projective::screen_to_uv(
+                            matrix,
+                            rw,
+                            rh,
+                            world_x as f32 + 0.5 - shift[0],
+                            world_y as f32 + 0.5 - shift[1],
+                        )?;
+                        Some(((u - 0.5) * 2.0, (v - 0.5) * 2.0))
+                    },
+                );
+            } else {
+                rasterize_shape_sdf_with_rotation(
+                    buf,
+                    bw,
+                    bh,
+                    min_x,
+                    min_y,
+                    cx + shift[0],
+                    cy + shift[1],
+                    bounds_x,
+                    bounds_y,
+                    color,
+                    ft,
+                    sc,
+                    sw,
+                    1.0,
+                    shape_type,
+                    effective_frame,
+                    layer.trim_paths.as_ref(),
+                    rotation_deg,
+                );
+            }
+        };
         if *extrusion_depth > 0.1 {
             let max_steps = if super::is_preview_render() { 8 } else { 64 };
             let steps = (*extrusion_depth as usize).min(max_steps);
@@ -256,48 +318,10 @@ pub(crate) fn rasterize_shape_layer(ctx: RasterCtx<'_>) {
             // Render back-to-front extrusion slices with isometric/perspective depth
             for step in (1..=steps).rev() {
                 let offset_d = step as f32;
-                rasterize_shape_sdf_with_rotation(
-                    &mut *layer_buf,
-                    bw,
-                    bh,
-                    min_x,
-                    min_y,
-                    cx + offset_d * 0.5,
-                    cy + offset_d * 0.5,
-                    bounds_x,
-                    bounds_y,
-                    side_col,
-                    ft,
-                    sc,
-                    sw,
-                    1.0,
-                    shape_type,
-                    effective_frame,
-                    layer.trim_paths.as_ref(),
-                    rotation_deg,
-                );
+                draw_slice(&mut *layer_buf, [offset_d * 0.5, offset_d * 0.5], side_col);
             }
         }
-        rasterize_shape_sdf_with_rotation(
-            &mut *layer_buf,
-            bw,
-            bh,
-            min_x,
-            min_y,
-            cx,
-            cy,
-            bounds_x,
-            bounds_y,
-            base_color,
-            ft,
-            sc,
-            sw,
-            1.0,
-            shape_type,
-            effective_frame,
-            layer.trim_paths.as_ref(),
-            rotation_deg,
-        );
+        draw_slice(&mut *layer_buf, [0.0, 0.0], base_color);
         // Pre-effect mask (isolate): shape rasterization has no
         // baked mask, so multiply it here before effects run.
         // Solid/Text/Image bake coverage during their own raster;

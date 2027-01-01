@@ -47,7 +47,11 @@ pub fn rasterize_shape_sdf(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn rasterize_shape_sdf_with_rotation(
+/// Rasterize a shape layer into the layer buffer using SDF, with a caller-
+/// supplied mapping from destination pixel to normalized SDF coordinates.
+/// Returns true if any pixels were written.
+#[allow(clippy::too_many_arguments)]
+pub fn rasterize_shape_sdf_mapped(
     layer_buf: &mut [u8],
     bw: u32,
     bh: u32,
@@ -65,7 +69,7 @@ pub fn rasterize_shape_sdf_with_rotation(
     shape_type: &ShapeType,
     frame: u32,
     trim_paths: Option<&TrimPaths>,
-    rotation_deg: f32,
+    mut map_normalized: impl FnMut(u32, u32) -> Option<(f32, f32)>,
 ) -> bool {
     let cancel_flag = crate::core::software_renderer::get_render_cancel_flag();
     let is_cancelled = || {
@@ -76,8 +80,6 @@ pub fn rasterize_shape_sdf_with_rotation(
     if is_cancelled() {
         return false;
     }
-    let rotation = (-rotation_deg).to_radians();
-    let (sin_rotation, cos_rotation) = rotation.sin_cos();
     let mut any_written = false;
     // Hoist all frame-invariant work out of the pixel loop: scalar property
     // evaluation, bezier tessellation, and trim-path evaluation used to run
@@ -161,6 +163,7 @@ pub fn rasterize_shape_sdf_with_rotation(
     // units; degenerate bounds yield +inf, i.e. never skip).
     let reach_x = (stroke_width.max(0.0) + 4.0) / bounds_x;
     let reach_y = (stroke_width.max(0.0) + 4.0) / bounds_y;
+    let pixel_width = 4.0 / bounds_x;
     if is_cancelled() {
         return any_written;
     }
@@ -171,13 +174,9 @@ pub fn rasterize_shape_sdf_with_rotation(
         for px in 0..bw {
             let world_x = min_x + px;
             let world_y = min_y + py;
-            let raw_x = world_x as f32 - cx;
-            let raw_y = world_y as f32 - cy;
-            let local_x = raw_x * cos_rotation - raw_y * sin_rotation;
-            let local_y = raw_x * sin_rotation + raw_y * cos_rotation;
-            let nx = local_x / bounds_x;
-            let ny = local_y / bounds_y;
-
+            let Some((nx, ny)) = map_normalized(world_x, world_y) else {
+                continue;
+            };
             // The shape cannot cover pixels outside its normalized bounds.
             if nx.abs() > 1.0 + reach_x || ny.abs() > 1.0 + reach_y {
                 continue;
@@ -202,7 +201,6 @@ pub fn rasterize_shape_sdf_with_rotation(
                 SdfPrep::Empty => 1.0,
             };
 
-            let pixel_width = 4.0 / bounds_x;
             let mut alpha = (1.0 - (dist / pixel_width).clamp(0.0, 1.0)) * l_opacity;
 
             if alpha > 0.001 && trim_on {
@@ -254,6 +252,57 @@ pub fn rasterize_shape_sdf_with_rotation(
         }
     }
     any_written
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn rasterize_shape_sdf_with_rotation(
+    layer_buf: &mut [u8],
+    bw: u32,
+    bh: u32,
+    min_x: u32,
+    min_y: u32,
+    cx: f32,
+    cy: f32,
+    bounds_x: f32,
+    bounds_y: f32,
+    base_color: [f32; 4],
+    fill_type: &ShapeFillType,
+    stroke_color: [f32; 4],
+    stroke_width: f32,
+    l_opacity: f32,
+    shape_type: &ShapeType,
+    frame: u32,
+    trim_paths: Option<&TrimPaths>,
+    rotation_deg: f32,
+) -> bool {
+    let rotation = (-rotation_deg).to_radians();
+    let (sin_rotation, cos_rotation) = rotation.sin_cos();
+    rasterize_shape_sdf_mapped(
+        layer_buf,
+        bw,
+        bh,
+        min_x,
+        min_y,
+        cx,
+        cy,
+        bounds_x,
+        bounds_y,
+        base_color,
+        fill_type,
+        stroke_color,
+        stroke_width,
+        l_opacity,
+        shape_type,
+        frame,
+        trim_paths,
+        |world_x, world_y| {
+            let raw_x = world_x as f32 - cx;
+            let raw_y = world_y as f32 - cy;
+            let local_x = raw_x * cos_rotation - raw_y * sin_rotation;
+            let local_y = raw_x * sin_rotation + raw_y * cos_rotation;
+            Some((local_x / bounds_x, local_y / bounds_y))
+        },
+    )
 }
 
 #[cfg(test)]

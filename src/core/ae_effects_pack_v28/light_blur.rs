@@ -54,7 +54,8 @@ pub fn apply_light_sweep(pixels: &mut [u8], width: u32, height: u32, p: &LightSw
             // Centre peak (cosine falloff) + narrow edge spikes near |d|≈1.
             let peak = (1.0 - d * d).max(0.0);
             let edge = ((d - 0.85) / 0.15).clamp(0.0, 1.0);
-            let gain = peak * p.sweep_intensity + edge * p.edge_intensity;
+            let gain = peak * p.sweep_intensity.clamp(0.0, 1.0)
+                + edge * p.edge_intensity.clamp(0.0, 1.0);
             if gain <= 0.001 {
                 continue;
             }

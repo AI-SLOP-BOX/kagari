@@ -1,6 +1,33 @@
 use super::*;
 
 impl KagariStudio {
+    /// Ensure the active camera sits behind the z=0 plane so newly added 3D
+    /// layers are visible even in a fresh project. The legacy default camera
+    /// sits at the origin (z=0), coplanar with default 3D layers, so CPU and
+    /// GPU projection clip the entire shape while its shadow still appears.
+    pub(super) fn ensure_active_camera_sees_3d_layers(&mut self, center: [f64; 2]) {
+        use kagari_vfx::core::timeline::{Animatable, SceneObjectRef};
+        let comp = self.project_model.active_composition_mut();
+        let resolved = comp.resolve_camera_at();
+        if !matches!(resolved.transform.position, Animatable::Constant(_))
+            || resolved.transform.position.evaluate(0)[2] < -1.0
+        {
+            return;
+        }
+        let cam_pos = [center[0] as f32, center[1] as f32, -1000.0];
+        comp.resolve_camera_mut().transform.position = Animatable::new_constant(cam_pos);
+        let camera_id = comp.resolve_camera().id.clone();
+        if let Some(layer) = comp.layers.iter_mut().find(|l| {
+            matches!(
+                l.scene_object.as_ref(),
+                Some(SceneObjectRef::Camera { id }) if id == &camera_id
+            )
+        }) {
+            layer.transform_3d.position = Animatable::new_constant(cam_pos);
+        }
+        self.mark_project_changed();
+    }
+
     pub(super) fn add_ae_generator_layer(&mut self, gen_idx: u8, label: &str) {
         use kagari_vfx::core::timeline::{Animatable, BlendMode, Effect, EffectType, LayerType};
         if (2..=6).contains(&gen_idx) {
@@ -100,9 +127,9 @@ impl KagariStudio {
                                 effect_type: EffectType::LightSweep {
                                     direction_deg: Animatable::new_constant(28.0),
                                     center: Animatable::new_constant(0.32),
-                                    width: Animatable::new_constant(180.0),
-                                    sweep_intensity: Animatable::new_constant(88.0),
-                                    edge_intensity: Animatable::new_constant(28.0),
+                                    width: Animatable::new_constant(0.18),
+                                    sweep_intensity: Animatable::new_constant(0.88),
+                                    edge_intensity: Animatable::new_constant(0.28),
                                 },
                                 enabled: true,
                             });

@@ -519,7 +519,7 @@ impl KagariStudio {
                 .find(|l| l.id == cam_layer_id)
             {
                 layer.name = "SfM トラックカメラ".to_owned();
-                layer.transform_3d.position.add_keyframe(
+                layer.transform_3d.position.set_keyframe(
                     kagari_vfx::core::keyframe::Keyframe::new(
                         0,
                         [960.0, 540.0, -1000.0],
@@ -537,7 +537,7 @@ impl KagariStudio {
                         kagari_vfx::core::keyframe::InterpolationType::Linear,
                     ),
                 );
-                layer.transform_3d.rotation.add_keyframe(
+                layer.transform_3d.rotation.set_keyframe(
                     kagari_vfx::core::keyframe::Keyframe::new(
                         0,
                         [0.0, 0.0, 0.0],
@@ -599,6 +599,7 @@ impl KagariStudio {
             }
             self.mark_project_changed();
         }
+        self.ensure_active_camera_sees_3d_layers(center);
         self.engine_hub_status = crate::ame_studio_rust_i18n::tr("3D押し出しベベルシェイプ作成 (depth=36, bevel=4)").to_owned();
     }
 
