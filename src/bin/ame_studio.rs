@@ -32,7 +32,7 @@ mod ame_studio_parallel_preview;
 pub(crate) use ame_studio_parallel_preview::*;
 #[path = "ame_studio/effect_edit_ops.rs"]
 mod ame_studio_effect_edit_ops;
-#[path = "ame_studio/effect_ops.rs"] mod ame_studio_effect_ops; #[path = "ame_studio/effect_defaults.rs"] mod ame_studio_effect_defaults; #[path = "ame_studio/effect_catalog.rs"] mod ame_studio_effect_catalog; #[path = "ame_studio/effect_reset.rs"] mod ame_studio_effect_reset; #[path = "ame_studio/variation_feel.rs"] mod ame_studio_variation_feel; pub(crate) use ame_studio_variation_feel::VariationState;
+#[path = "ame_studio/effect_ops.rs"] mod ame_studio_effect_ops; #[path = "ame_studio/effect_defaults.rs"] mod ame_studio_effect_defaults; #[path = "ame_studio/effect_catalog.rs"] mod ame_studio_effect_catalog; #[path = "ame_studio/effect_reset.rs"] mod ame_studio_effect_reset; #[path = "ame_studio/variation_feel.rs"] mod ame_studio_variation_feel; #[path = "ame_studio/demo_shot.rs"] mod ame_studio_demo_shot; pub(crate) use ame_studio_variation_feel::VariationState;
 #[path = "ame_studio/effect_parameter_specs.rs"]
 mod ame_studio_effect_parameter_specs;
 pub(crate) use ame_studio_effect_parameter_specs::*;

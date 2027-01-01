@@ -56,6 +56,7 @@ impl KagariStudio {
         self.render_queue = false;
         self.tutorial_step = 1;
         self.add_ae_generator_layer(2, "VFX 背景グラデーション");
+        self.add_ae_generator_layer(4, "光学ライトリーク (Screen)");
         self.add_saber_beam_layer();
         let saber_id = self.selected_layer_id.clone();
         let comp = self.project_model.active_composition_mut();
@@ -79,6 +80,7 @@ impl KagariStudio {
         }
         self.add_3d_extruded_shape();
         self.add_tracked_3d_camera();
+        self.decorate_demo_shot();
         self.select_layer_for_editing(saber_id.clone());
         self.selected_effect_id = saber_id.and_then(|id| {
             self.project_model
@@ -97,7 +99,7 @@ impl KagariStudio {
         );
         self.node_graph_evaluate_current_frame();
         self.engine_hub_status =
-            "VFX サンプルシーン構築完了 (非破壊グラデ + Saber + 3D押し出し + SfMカメラ + DAG)"
+            "VFX サンプルシーン構築完了 (非破壊グラデ + ライトリーク + Saber + 3D押し出し + 光の粒 + フレア + タイトル + SfMカメラ + DAG)"
                 .to_owned();
     }
 

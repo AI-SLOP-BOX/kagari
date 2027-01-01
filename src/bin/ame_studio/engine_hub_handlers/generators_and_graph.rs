@@ -28,7 +28,7 @@ impl KagariStudio {
         self.mark_project_changed();
     }
 
-    pub(super) fn add_ae_generator_layer(&mut self, gen_idx: u8, label: &str) {
+    pub(crate) fn add_ae_generator_layer(&mut self, gen_idx: u8, label: &str) {
         use kagari_vfx::core::timeline::{Animatable, BlendMode, Effect, EffectType, LayerType};
         if (2..=6).contains(&gen_idx) {
             let center = {

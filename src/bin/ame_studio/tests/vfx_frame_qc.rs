@@ -75,6 +75,110 @@ fn render_and_report(
 }
 
 #[test]
+fn demo_shot_adds_cinematic_layers_while_keeping_exposure_and_title_readable() {
+    use kagari_vfx::core::timeline::{EffectType, LayerType};
+    let mut app = KagariStudio::new().expect("studio");
+    app.load_demo_vfx_scene();
+    let comp = app.project_model.active_composition();
+    let has = |needle: &str| comp.layers.iter().any(|l| l.name.contains(needle));
+    assert!(has("ライトリーク"), "demo shot needs a light leak");
+    assert!(has("パーティクル"), "demo shot needs drifting particles");
+    assert!(has("レンズフレア"), "demo shot needs an anamorphic flare");
+    let title = comp
+        .layers
+        .iter()
+        .find(|l| matches!(&l.layer_type, LayerType::Text { text, .. } if text == "KAGARI"))
+        .expect("demo shot title layer");
+    assert!(
+        title
+            .effects
+            .iter()
+            .any(|e| matches!(e.effect_type, EffectType::GlowPro { .. })),
+        "title needs a glow so it reads over the leak"
+    );
+    let leak = comp
+        .layers
+        .iter()
+        .find(|l| l.name.contains("ライトリーク"))
+        .expect("leak");
+    let sweep_ok = leak.effects.iter().any(|e| match &e.effect_type {
+        EffectType::LightSweep {
+            width,
+            sweep_intensity,
+            edge_intensity,
+            ..
+        } => {
+            width.evaluate(0) <= 0.2
+                && sweep_intensity.evaluate(0) <= 0.6
+                && edge_intensity.evaluate(0) <= 0.3
+        }
+        _ => false,
+    });
+    assert!(sweep_ok, "demo leak must stay a narrow accent, not a wash");
+    let (w, h) = (640u32, 360u32);
+    let rgba = kagari_vfx::core::software_renderer::render_frame_to_pixels(comp, 60, w, h, 0.0, 0);
+    let (mean_l, _, _, clipped, black) = frame_stats(&rgba);
+    assert!((25.0..110.0).contains(&mean_l), "demo shot mean luma out of range: {mean_l}");
+    assert!(clipped < 0.02, "demo shot clips highlights: {clipped}");
+    assert!(black < 0.05, "demo shot has crushed blacks: {black}");
+    // Warm drifting particles should be visible below the horizon.
+    let warm = rgba
+        .chunks_exact(4)
+        .enumerate()
+        .filter(|(i, p)| {
+            let y = *i as u32 / w;
+            y > h / 2 && p[0] > 150 && p[1] > 110 && p[2] < 150
+        })
+        .count();
+    assert!(warm >= 20, "expected warm particle pixels, got {warm}");
+    // Title ink: near-white pixels in the lower-center title band.
+    let title_ink = rgba
+        .chunks_exact(4)
+        .enumerate()
+        .filter(|(i, p)| {
+            let (x, y) = (*i as u32 % w, *i as u32 / w);
+            (w * 35 / 100..w * 65 / 100).contains(&x)
+                && (h * 74 / 100..h * 88 / 100).contains(&y)
+                && p[0] > 180
+                && p[1] > 180
+                && p[2] > 180
+        })
+        .count();
+    assert!(title_ink >= 150, "title should render legible ink, got {title_ink}");
+}
+
+#[test]
+#[ignore]
+fn demo_shot_gallery() {
+    let dir = std::path::Path::new("/tmp/demo_shot_qc");
+    std::fs::create_dir_all(dir).expect("create demo shot dir");
+    let (w, h) = (640, 360);
+    let mut app = KagariStudio::new().expect("studio");
+    app.load_demo_vfx_scene();
+    let names: Vec<String> = app
+        .project_model
+        .active_composition()
+        .layers
+        .iter()
+        .map(|l| l.name.clone())
+        .collect();
+    println!("DEMO_SHOT_LAYERS {names:?}");
+    let comp = app.project_model.active_composition().clone();
+    render_and_report(dir, "demo_shot", &comp, &[0, 30, 60, 90, 120, 150, 179], w, h);
+    // Variation frames on top of the richer demo shot.
+    for n in 1..=3 {
+        app.cycle_variation();
+        let comp = app.project_model.active_composition().clone();
+        let frame = app.current_frame;
+        let rgba = kagari_vfx::core::software_renderer::render_frame_to_pixels(&comp, frame, w, h, 0.0, 0);
+        let (mean_l, _, _, clipped, _) = frame_stats(&rgba);
+        let path = dir.join(format!("demo_shot_var{n}.png"));
+        save_rgba_png(&path, w, h, &rgba);
+        println!("DEMO_SHOT_VAR n={n} mean_luma={mean_l:.2} clipped={clipped:.4} path={}", path.display());
+    }
+}
+
+#[test]
 #[ignore]
 fn vfx_frame_qc_gallery() {
     let dir = std::path::Path::new("/tmp/vfx_qc");
