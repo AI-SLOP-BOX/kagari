@@ -86,6 +86,7 @@ pub(crate) const UNDO_ACTION_LABEL_TABLE: &[(&str, &str, &str)] = &[
     ("variation_reset", "変奏をリセット", "Reset Variation"),
     ("look_cycle", "ルック", "Look"),
     ("look_reset", "ルックをリセット", "Reset Look"),
+    ("auto_levels_current_frame", "自動露光", "Auto Levels"),
     ("fill_selected_image_to_composition", "画像をコンポに合わせる", "Fit Image to Composition"),
     ("fit_selected_image_to_composition", "画像をコンポに合わせる", "Fit Image to Composition"),
     // Layer properties.

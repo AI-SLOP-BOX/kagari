@@ -99,6 +99,12 @@ impl KagariStudio {
                     None,
                     has_comp,
                 ),
+                menu_item(
+                    "auto_levels_current_frame",
+                    "Auto Levels (Current Frame)",
+                    Some("Shift+E"),
+                    has_comp,
+                ),
             ],
         );
 

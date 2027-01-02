@@ -1651,6 +1651,7 @@
   "tt_auto_keyframe": "Auto-Keyframe (record keyframes while editing)",
   "tt_variation": "Variation (Shift+V — cycle a fresh look, one Undo each)",
   "tt_look": "Look (Shift+G — grade the whole shot, one Undo each)",
+  "tt_auto_levels": "Auto Levels (Shift+E — balance black and white points from the current frame)",
   "tt_bake_expressions_to_keyframes": "Bake Expressions to Keyframes",
   "tt_beat_scale_pulse_6f": "Beat Scale Pulse (6F)",
   "tt_center_horizontally": "Center Horizontally",

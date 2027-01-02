@@ -131,6 +131,16 @@ pub(crate) const SHORTCUT_DEFS: &[ShortcutDef] = &[
         editor_only: true,
     },
     ShortcutDef {
+        id: "auto_levels_current_frame",
+        category: "edit",
+        category_label: "編集",
+        label: "自動露光（いまのフレームの黒点・白点を整える）",
+        default_keys: "Shift+E",
+        ae_keys: "Shift+E",
+        action: "auto_levels_current_frame",
+        editor_only: true,
+    },
+    ShortcutDef {
         id: "play_toggle",
         category: "playback",
         category_label: "再生",

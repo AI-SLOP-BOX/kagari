@@ -136,4 +136,6 @@ mod tests {
     mod variation_feel;
     #[path = "look_feel.rs"]
     mod look_feel;
+    #[path = "auto_levels.rs"]
+    mod auto_levels;
 }

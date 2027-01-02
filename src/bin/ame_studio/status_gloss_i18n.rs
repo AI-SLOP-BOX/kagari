@@ -140,4 +140,7 @@ pub(crate) const STATUS_GLOSS_TABLE: &[(&str, &str)] = &[
     ("ルックをリセット", "Reset Look"),
     ("ルックをリセットしました", "Look reset"),
     ("適用中のルックがありません", "No active look to reset"),
+    ("自動露光", "Auto Levels"),
+    ("自動露光 (Auto Levels)", "Auto Levels (Auto Levels)"),
+    ("自動露光 · 黒点 {b} / 白点 {w} / ガンマ {g}（目玉アイコンで比較できます）", "Auto Levels · black {b} / white {w} / gamma {g} (toggle the eye icon to compare)"),
 ];
