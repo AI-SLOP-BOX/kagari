@@ -144,4 +144,6 @@ mod tests {
     mod reference_compare;
     #[path = "flip_compare.rs"]
     mod flip_compare;
+    #[path = "creative_console.rs"]
+    mod creative_console;
 }

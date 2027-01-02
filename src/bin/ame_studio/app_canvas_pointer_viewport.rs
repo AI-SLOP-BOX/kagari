@@ -65,6 +65,11 @@ impl KagariStudio {
             })
             .collect::<Vec<_>>();
 
+        if event.phase == CanvasPointerPhase::Down && self.handle_creative_console_click(event.x, event.y)
+        {
+            return true;
+        }
+
         if self.handle_motion_sketch_pointer(event.phase, point)
             || self.handle_puppet_pointer(&event, point, scale_x)
             || self.handle_viewport_wipe_pointer(
