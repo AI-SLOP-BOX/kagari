@@ -140,4 +140,6 @@ mod tests {
     mod auto_levels;
     #[path = "shot_presets.rs"]
     mod shot_presets;
+    #[path = "reference_compare.rs"]
+    mod reference_compare;
 }

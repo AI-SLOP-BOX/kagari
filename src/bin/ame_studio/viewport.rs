@@ -457,20 +457,26 @@ impl KagariStudio {
                     None
                 };
             let draw_img = filtered_image.as_ref().unwrap_or(&image);
+            let reference_compare = self.reference_compare_enabled && self.reference_frame.is_some();
+            let reference_img = if reference_compare {
+                self.reference_frame.as_ref().map(|r| r.image.clone())
+            } else {
+                None
+            };
             if self.checkerboard_visible {
                 self.draw_checkerboard_background(
                     scene,
                     Rect::new(left, top, left + draw_width, top + draw_height),
                 );
             }
-            if self.viewport_wipe_enabled {
+            if self.viewport_wipe_enabled || reference_compare {
                 let split_x =
                     (left + draw_width * self.viewport_wipe_split.clamp(0.05, 0.95)).round() + 0.5;
                 let transform = Affine::translate((left, top))
                     * Affine::scale_non_uniform(fit * pixel_aspect, fit);
                 let left_clip = Rect::new(left, top, split_x, top + draw_height);
                 scene.push_clip_layer(Fill::NonZero, Affine::IDENTITY, &left_clip);
-                scene.draw_image(&image, transform);
+                scene.draw_image(reference_img.as_ref().unwrap_or(&image), transform);
                 let hud_border = Color::from_rgba8(255, 255, 255, 24);
                 scene.stroke(
                     &Stroke::new(1.0),
@@ -557,7 +563,7 @@ impl KagariStudio {
                 );
             }
             let frame = Rect::new(left, top, left + draw_width, top + draw_height);
-            if self.viewport_wipe_enabled {
+            if self.viewport_wipe_enabled || reference_compare {
                 let split_x =
                     (left + draw_width * self.viewport_wipe_split.clamp(0.05, 0.95)).round() + 0.5;
                 let mid_y = top + draw_height * 0.5;

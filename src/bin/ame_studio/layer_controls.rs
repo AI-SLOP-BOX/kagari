@@ -327,6 +327,7 @@ impl KagariStudio {
             .retain(|id| layer_ids.contains(id.as_str()));
         self.collapsed_scene_layers
             .retain(|id| layer_ids.contains(id.as_str()));
+        self.refresh_reference_delta();
         if selected_layer_missing {
             self.select_layer_for_editing(None);
         }

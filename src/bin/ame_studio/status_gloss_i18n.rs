@@ -147,4 +147,12 @@ pub(crate) const STATUS_GLOSS_TABLE: &[(&str, &str)] = &[
     ("ショットプリセット · 鋼のノワール", "Shot Preset · Steel Noir"),
     ("ショットプリセット · {}（{}）を読み込みました", "Loaded shot preset · {} ({})"),
     ("自動露光 · 黒点 {b} / 白点 {w} / ガンマ {g}（目玉アイコンで比較できます）", "Auto Levels · black {b} / white {w} / gamma {g} (toggle the eye icon to compare)"),
+    ("リファレンス {}f をピン留め（輝度 {} · ワイプで比較）", "Pinned reference frame {}f (luma {} · wipe to compare)"),
+    ("リファレンス比較を一時停止しました（Shift+C で再開）", "Reference comparison paused (Shift+C to resume)"),
+    ("リファレンス {}f と比較中（平均差分 {}）", "Comparing with reference {}f (mean delta {})"),
+    ("ピン留めされたリファレンスフレームはありません", "No pinned reference frame"),
+    ("リファレンス比較を解除しました", "Reference comparison cleared"),
+    ("先に Shift+C でリファレンスフレームをピン留めしてください", "Pin a reference frame with Shift+C first"),
+    ("リファレンスに合わせる", "Match Reference Grade"),
+    ("リファレンスに露光を合わせました（差分 {before} → {after}）", "Matched exposure to reference (delta {before} → {after})"),
 ];

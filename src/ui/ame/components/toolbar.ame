@@ -37,6 +37,7 @@ component ToolBar() {
               IconButton("diamond", action: toggle_auto_keyframe, tone: auto_keyframe_enabled ? primary : ghost, size: small).a11y_label("{t.tt_auto_keyframe}")
               IconButton("spark", action: variation_cycle, tone: ghost, size: small).a11y_label("{t.tt_variation}")
               IconButton("star", action: look_cycle, tone: ghost, size: small).a11y_label("{t.tt_look}")
+              IconButton("split", action: reference_compare, tone: reference_compare_enabled ? primary : ghost, size: small).a11y_label("{t.tt_reference_compare}")
               IconButton("effect", action: add_adjustment_layer, tone: ghost, size: small).a11y_label("{t.tt_add_adjustment}")
               IconButton("particle", action: add_particle_layer, tone: ghost, size: small).a11y_label("{t.tt_add_particle}")
               If(roto_analysis_busy) { Button("{t.roto_cancel}", action: roto_cancel, tone: ghost, size: regular) }
@@ -50,19 +51,19 @@ component ToolBar() {
                 BrandMark22()
               }
               If(editor_page) {
-                Surface(padding: 4, spacing: 0, radius: 6, border: true, background: "#10141d") {
-                  HStack(spacing: 6, align_items: center) {
+                Surface(padding: 2, spacing: 0, radius: 6, border: true, background: "#10141d") {
+                  HStack(spacing: 3, align_items: center) {
                     If(project_is_dirty) {
                       Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#f59e0b'/></svg>", 6, 6)
                     } else {
                       Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
                     }
-                    MaxWidth(164) { Caption("{project_name}") }
+                    MaxWidth(148) { Caption("{project_name}") }
                   }
                 }
               }
               Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
-                HStack(spacing: 2, align_items: center) {
+                HStack(spacing: 1, align_items: center) {
                   IconButton("cursor", action: tool_select, tone: selected_tool == "Selection" ? primary : ghost, size: small).a11y_label("{t.tt_tool_select}")
                   IconButton("hand", action: tool_hand, tone: selected_tool == "Hand" ? primary : ghost, size: small).a11y_label("{t.tt_tool_hand}")
                   IconButton("zoom_in", action: tool_zoom, tone: selected_tool == "Zoom" ? primary : ghost, size: small).a11y_label("{t.tt_tool_zoom}")
@@ -75,12 +76,13 @@ component ToolBar() {
               }
               Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#262c37") { Spacer }.frame(width: 1, height: 16)
               Surface(padding: 2, spacing: 0, radius: 8, border: true, background: "#10141d") {
-                HStack(spacing: 2, align_items: center) {
+                HStack(spacing: 0, align_items: center) {
                   IconButton("undo", action: undo_project, tone: ghost, size: small, disabled: !can_undo).a11y_label("{t.tt_undo} ({shortcut_undo})")
                   IconButton("redo", action: redo_project, tone: ghost, size: small, disabled: !can_redo).a11y_label("{t.tt_redo} ({shortcut_redo})")
                   IconButton("diamond", action: toggle_auto_keyframe, tone: auto_keyframe_enabled ? primary : ghost, size: small).a11y_label("{t.tt_auto_keyframe}")
                   IconButton("spark", action: variation_cycle, tone: ghost, size: small).a11y_label("{t.tt_variation}")
               IconButton("star", action: look_cycle, tone: ghost, size: small).a11y_label("{t.tt_look}")
+              IconButton("split", action: reference_compare, tone: reference_compare_enabled ? primary : ghost, size: small).a11y_label("{t.tt_reference_compare}")
                   IconButton("effect", action: add_adjustment_layer, tone: ghost, size: small).a11y_label("{t.tt_add_adjustment}")
                   IconButton("particle", action: add_particle_layer, tone: ghost, size: small).a11y_label("{t.tt_add_particle}")
                   If(roto_analysis_busy) { Button("{t.roto_cancel}", action: roto_cancel, tone: ghost, size: small) }
@@ -130,6 +132,7 @@ component ToolBar() {
                     IconButton("diamond", action: toggle_auto_keyframe, tone: auto_keyframe_enabled ? primary : ghost, size: small).a11y_label("{t.tt_auto_keyframe}")
                     IconButton("spark", action: variation_cycle, tone: ghost, size: small).a11y_label("{t.tt_variation}")
               IconButton("star", action: look_cycle, tone: ghost, size: small).a11y_label("{t.tt_look}")
+              IconButton("split", action: reference_compare, tone: reference_compare_enabled ? primary : ghost, size: small).a11y_label("{t.tt_reference_compare}")
                     IconButton("effect", action: add_adjustment_layer, tone: ghost, size: small).a11y_label("{t.tt_add_adjustment}")
                     IconButton("particle", action: add_particle_layer, tone: ghost, size: small).a11y_label("{t.tt_add_particle}")
                     If(roto_analysis_busy) { Button("{t.roto_cancel}", action: roto_cancel, tone: ghost, size: small) }

@@ -268,6 +268,7 @@ impl KagariStudio {
             &[p.ja, p.en],
         );
         self.engine_hub_status = self.asset_status.clone();
+        self.refresh_reference_delta();
         self.sync_bindings_logged();
     }
 }

@@ -32,7 +32,7 @@ mod ame_studio_parallel_preview;
 pub(crate) use ame_studio_parallel_preview::*;
 #[path = "ame_studio/effect_edit_ops.rs"]
 mod ame_studio_effect_edit_ops;
-#[path = "ame_studio/effect_ops.rs"] mod ame_studio_effect_ops; #[path = "ame_studio/effect_defaults.rs"] mod ame_studio_effect_defaults; #[path = "ame_studio/effect_catalog.rs"] mod ame_studio_effect_catalog; #[path = "ame_studio/effect_reset.rs"] mod ame_studio_effect_reset; #[path = "ame_studio/variation_feel.rs"] mod ame_studio_variation_feel; #[path = "ame_studio/demo_shot.rs"] mod ame_studio_demo_shot; #[path = "ame_studio/look_feel.rs"] mod ame_studio_look_feel; #[path = "ame_studio/auto_levels.rs"] mod ame_studio_auto_levels; #[path = "ame_studio/shot_presets.rs"] mod ame_studio_shot_presets; pub(crate) use ame_studio_variation_feel::VariationState;
+#[path = "ame_studio/effect_ops.rs"] mod ame_studio_effect_ops; #[path = "ame_studio/effect_defaults.rs"] mod ame_studio_effect_defaults; #[path = "ame_studio/effect_catalog.rs"] mod ame_studio_effect_catalog; #[path = "ame_studio/effect_reset.rs"] mod ame_studio_effect_reset; #[path = "ame_studio/variation_feel.rs"] mod ame_studio_variation_feel; #[path = "ame_studio/demo_shot.rs"] mod ame_studio_demo_shot; #[path = "ame_studio/look_feel.rs"] mod ame_studio_look_feel; #[path = "ame_studio/auto_levels.rs"] mod ame_studio_auto_levels; #[path = "ame_studio/shot_presets.rs"] mod ame_studio_shot_presets; #[path = "ame_studio/reference_compare.rs"] mod ame_studio_reference_compare; pub(crate) use ame_studio_variation_feel::VariationState; pub(crate) use ame_studio_reference_compare::ReferenceFrame;
 #[path = "ame_studio/effect_parameter_specs.rs"]
 mod ame_studio_effect_parameter_specs;
 pub(crate) use ame_studio_effect_parameter_specs::*;
@@ -275,7 +275,7 @@ pub struct KagariStudio {
     shuttle_speed: f64,
     layer_attribute_clipboard: Option<kagari_vfx::core::pro_color_attrs::LayerAttributeSnapshot>,
     clean_feed_enabled: bool, motion_path_visible: bool, auto_keyframe_enabled: bool,
-    auto_key_last_property: Option<&'static str>, viewport_split_wipe_enabled: bool, variation_state: VariationState, look_index: u32,
+    auto_key_last_property: Option<&'static str>, viewport_split_wipe_enabled: bool, variation_state: VariationState, look_index: u32, reference_frame: Option<ReferenceFrame>, reference_compare_enabled: bool, reference_delta: f64,
     viewport_split_wipe_pos: f64,
     export_lufs_normalize: bool,
     export_auto_ducking: bool,

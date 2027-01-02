@@ -7,10 +7,10 @@
 use super::*;
 use kagari_vfx::core::timeline::{Animatable, Effect, EffectType, Layer, LayerType};
 
-const AUTO_LEVELS_LAYER_ID: &str = "kagari_auto_levels";
+pub(crate) const AUTO_LEVELS_LAYER_ID: &str = "kagari_auto_levels";
 
-/// 実フレームの 1% / 99% / 50% 輝度から、品位を保った露光パラメータを推定する。
-fn estimate_levels(rgba: &[u8]) -> (f32, f32, f32) {
+/// 実フレームの輝度ヒストグラムから 1% / 50% / 99% パーセンタイルを返す。
+pub(crate) fn luma_percentiles(rgba: &[u8]) -> (f32, f32, f32) {
     let mut hist = [0u64; 256];
     for px in rgba.chunks_exact(4) {
         let luma = (0.2126 * f64::from(px[0])
@@ -22,7 +22,7 @@ fn estimate_levels(rgba: &[u8]) -> (f32, f32, f32) {
     }
     let total: u64 = hist.iter().sum();
     if total == 0 {
-        return (0.0, 1.0, 1.0);
+        return (0.0, 0.5, 1.0);
     }
     let percentile = |p: f64| -> f32 {
         let target = (total as f64 * p).floor() as u64;
@@ -35,9 +35,12 @@ fn estimate_levels(rgba: &[u8]) -> (f32, f32, f32) {
         }
         1.0
     };
-    let p01 = percentile(0.01);
-    let p50 = percentile(0.50);
-    let p99 = percentile(0.99);
+    (percentile(0.01), percentile(0.50), percentile(0.99))
+}
+
+/// 実フレームの 1% / 99% / 50% 輝度から、品位を保った露光パラメータを推定する。
+fn estimate_levels(rgba: &[u8]) -> (f32, f32, f32) {
+    let (p01, p50, p99) = luma_percentiles(rgba);
     let spread = p99 - p01;
     // 1% の少し下を黒点、99% の少し上を白点にして、ディテールを潰さない。
     let black = (p01 - 0.02).clamp(0.0, 0.10);
@@ -89,7 +92,26 @@ impl KagariStudio {
                 layer.visible = was;
             }
         }
-        let comp = self.project_model.active_composition_mut();
+        self.apply_levels_layer(black, white, gamma, "自動露光");
+        self.asset_status = crate::ame_studio_rust_i18n::trf(
+            "自動露光 · 黒点 {b} / 白点 {w} / ガンマ {g}（目玉アイコンで比較できます）",
+            &[
+                &format!("{black:.2}"),
+                &format!("{white:.2}"),
+                &format!("{gamma:.2}"),
+            ],
+        );
+        self.sync_bindings_logged();
+    }
+
+    /// 算出済みの Levels を専用調整レイヤーへ 1 Undo で適用する。
+    pub(crate) fn apply_levels_layer(
+        &mut self,
+        black: f32,
+        white: f32,
+        gamma: f32,
+        undo_label: &str,
+    ) {
         let effects = vec![Effect {
             id: "kagari_auto_levels_kernel".to_string(),
             name: "Auto Levels".to_string(),
@@ -102,7 +124,19 @@ impl KagariStudio {
             },
             enabled: true,
         }];
+        self.apply_adjustment_effects("自動露光 (Auto Levels)", effects, undo_label);
+    }
+
+    /// 専用の露出／色合わせ調整レイヤーへ効果を 1 Undo で適用する。
+    pub(crate) fn apply_adjustment_effects(
+        &mut self,
+        layer_name: &str,
+        effects: Vec<Effect>,
+        undo_label: &str,
+    ) {
+        let comp = self.project_model.active_composition_mut();
         if let Some(layer) = comp.layers.iter_mut().find(|l| l.id == AUTO_LEVELS_LAYER_ID) {
+            layer.name = layer_name.to_string();
             layer.effects = effects;
             layer.visible = true;
             layer.locked = false;
@@ -110,7 +144,7 @@ impl KagariStudio {
         } else {
             let mut layer = Layer::new(
                 AUTO_LEVELS_LAYER_ID.to_string(),
-                "自動露光 (Auto Levels)".to_string(),
+                layer_name.to_string(),
                 LayerType::AdjustmentLayer,
                 comp.duration_frames,
             );
@@ -121,15 +155,8 @@ impl KagariStudio {
             comp.layers.push(layer);
         }
         self.mark_project_changed();
-        self.history.rename_current_action("自動露光");
-        self.asset_status = crate::ame_studio_rust_i18n::trf(
-            "自動露光 · 黒点 {b} / 白点 {w} / ガンマ {g}（目玉アイコンで比較できます）",
-            &[
-                &format!("{black:.2}"),
-                &format!("{white:.2}"),
-                &format!("{gamma:.2}"),
-            ],
-        );
+        self.history.rename_current_action(undo_label);
+        self.refresh_reference_delta();
         self.sync_bindings_logged();
     }
 }

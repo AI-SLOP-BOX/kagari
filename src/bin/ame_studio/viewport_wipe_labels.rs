@@ -81,6 +81,7 @@ pub(crate) fn draw_viewport_wipe_labels(
     comp_width: u32,
     comp_height: u32,
     wipe_enabled: bool,
+    reference_compare: Option<(u32, u32, f64)>,
     wipe_split: f64,
     split_wipe_enabled: bool,
     split_wipe_pos: f64,
@@ -96,7 +97,33 @@ pub(crate) fn draw_viewport_wipe_labels(
         .lock()
         .unwrap();
 
-    if wipe_enabled {
+    if let Some((ref_frame, now_frame, delta)) = reference_compare {
+        if let Some((left, top, sx, sy)) = viewport_mapping {
+            let fl = x + left;
+            let ft = y + top;
+            let fw = f64::from(comp_width.max(1)) * sx;
+            let fh = f64::from(comp_height.max(1)) * sy;
+            let split = fl + fw * wipe_split.clamp(0.05, 0.95);
+            let (la, lb) = if en {
+                (format!("REF {ref_frame}f"), format!("NOW {now_frame}f · Δ {delta:.1}"))
+            } else {
+                (format!("基準 {ref_frame}f"), format!("現在 {now_frame}f · Δ {delta:.1}"))
+            };
+            cached_wipe_chip(
+                scene, &mut cache, context, bounds, &la, (176, 140, 255),
+                fl + 8.0, ft + 8.0, split - 4.0,
+            );
+            cached_wipe_chip(
+                scene, &mut cache, context, bounds, &lb, (245, 156, 86),
+                split + 8.0, ft + 8.0, fl + fw - 4.0,
+            );
+            let pct = format!("{}%", (wipe_split.clamp(0.05, 0.95) * 100.0).round() as u32);
+            cached_wipe_chip(
+                scene, &mut cache, context, bounds, &pct, (176, 140, 255),
+                split - 24.0, ft + fh - 26.0, fl + fw - 2.0,
+            );
+        }
+    } else if wipe_enabled {
         if let Some((left, top, sx, sy)) = viewport_mapping {
             let fl = x + left;
             let ft = y + top;

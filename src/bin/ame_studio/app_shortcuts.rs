@@ -47,6 +47,8 @@ impl KagariStudio {
                 "v" => Some("variation_cycle"),
                 "g" => Some("look_cycle"),
                 "e" => Some("auto_levels_current_frame"),
+                "c" => Some("reference_compare"),
+                "x" => Some("reference_clear"),
                 "f9" | "named(f9)" => Some("set_selected_keyframes_ease_in"),
                 _ => None,
             };
@@ -57,6 +59,7 @@ impl KagariStudio {
                 "arrowright" | "named(arrowright)" => Some("nudge_selected_keyframes_right_1f"),
                 "home" | "named(home)" => Some("center_anchor_point"),
                 "c" => Some("copy_layer_attributes"),
+                "g" => Some("match_reference_grade"),
                 "v" => Some("paste_layer_attributes"),
                 "m" => Some("jump_to_prev_comp_marker"),
                 "delete" | "backspace" | "named(delete)" | "named(backspace)" => {

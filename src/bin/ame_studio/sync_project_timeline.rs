@@ -283,6 +283,10 @@ impl KagariStudio {
         self.ui
             .set_binding("auto_keyframe_enabled", Value::Bool(self.auto_keyframe_enabled))?;
         self.ui.set_binding(
+            "reference_compare_enabled",
+            Value::Bool(self.reference_compare_enabled),
+        )?;
+        self.ui.set_binding(
             "has_layer_attribute_clipboard",
             Value::Bool(self.layer_attribute_clipboard.is_some()),
         )?;

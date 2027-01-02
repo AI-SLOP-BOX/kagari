@@ -591,6 +591,7 @@ impl KagariStudio {
             "変奏 {n} · 光と構図を再構成（Undo で戻せます）",
             &[&index.to_string()],
         );
+        self.refresh_reference_delta();
         self.sync_bindings_logged();
     }
 
@@ -751,6 +752,7 @@ impl KagariStudio {
         self.mark_project_changed();
         self.name_last_history_action("変奏をリセット");
         self.asset_status = crate::ame_studio_rust_i18n::tr("変奏をリセットしました");
+        self.refresh_reference_delta();
         self.sync_bindings_logged();
     }
 }

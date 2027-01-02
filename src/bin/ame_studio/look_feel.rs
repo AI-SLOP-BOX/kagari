@@ -304,6 +304,7 @@ impl KagariStudio {
             "ルック {n} · {name} で仕上げました（目玉アイコンで比較できます）",
             &[&index.to_string(), ja],
         );
+        self.refresh_reference_delta();
         self.sync_bindings_logged();
     }
 
@@ -331,6 +332,7 @@ impl KagariStudio {
         self.mark_project_changed();
         self.name_last_history_action("ルックをリセット");
         self.asset_status = crate::ame_studio_rust_i18n::tr("ルックをリセットしました");
+        self.refresh_reference_delta();
         self.sync_bindings_logged();
     }
 }

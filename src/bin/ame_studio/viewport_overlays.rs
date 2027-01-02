@@ -765,7 +765,7 @@ pub(crate) fn light_gizmo_screen_positions(&self, frame: u32) -> Vec<(String, f6
         scale_x: f64,
         alt_pressed: bool,
     ) -> bool {
-        if !self.viewport_wipe_enabled {
+        if !self.viewport_wipe_enabled && !(self.reference_compare_enabled && self.reference_frame.is_some()) {
             return false;
         }
         let comp_w = f64::from(self.project_model.active_composition().width.max(1));

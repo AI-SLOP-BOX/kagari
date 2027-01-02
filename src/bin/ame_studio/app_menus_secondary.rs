@@ -105,6 +105,24 @@ impl KagariStudio {
                     Some("Shift+E"),
                     has_comp,
                 ),
+                menu_item(
+                    "reference_compare",
+                    "Reference Compare — Pin / Wipe",
+                    Some("Shift+C"),
+                    has_comp,
+                ),
+                menu_item(
+                    "reference_clear",
+                    "Clear Reference Frame",
+                    Some("Shift+X"),
+                    has_comp,
+                ),
+                menu_item(
+                    "match_reference_grade",
+                    "Match Grade to Reference",
+                    Some("Alt+Shift+G"),
+                    has_comp,
+                ),
             ],
         );
 
