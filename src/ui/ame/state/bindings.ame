@@ -367,6 +367,7 @@
   bind clean_feed_enabled: Bool = false;
   bind auto_keyframe_enabled: Bool = false;
   bind reference_compare_enabled: Bool = false;
+  bind flip_show_before: Bool = false;
   bind has_layer_attribute_clipboard: Bool = false;
   bind viewport_split_wipe_enabled: Bool = false;
   bind shuttle_label: String = "";

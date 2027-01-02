@@ -668,6 +668,7 @@ impl KagariStudio {
             viewport_split_wipe_enabled: false,
             variation_state: VariationState::default(),
             look_index: 0, reference_frame: None, reference_compare_enabled: false, reference_delta: 0.0,
+            flip_before: None, flip_show_before: false, flip_delta: 0.0,
             viewport_split_wipe_pos: 0.5,
             export_lufs_normalize: true,
             export_auto_ducking: false,

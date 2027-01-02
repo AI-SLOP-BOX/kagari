@@ -456,8 +456,18 @@ impl KagariStudio {
                 } else {
                     None
                 };
-            let draw_img = filtered_image.as_ref().unwrap_or(&image);
-            let reference_compare = self.reference_compare_enabled && self.reference_frame.is_some();
+            let flip_active = self.flip_show_before && self.flip_before.is_some();
+            let flip_img = if flip_active {
+                self.flip_before.as_ref().map(|f| f.image.clone())
+            } else {
+                None
+            };
+            let draw_img = flip_img.as_ref().unwrap_or(
+                filtered_image.as_ref().unwrap_or(&image),
+            );
+            let reference_compare = !flip_active
+                && self.reference_compare_enabled
+                && self.reference_frame.is_some();
             let reference_img = if reference_compare {
                 self.reference_frame.as_ref().map(|r| r.image.clone())
             } else {
@@ -469,7 +479,7 @@ impl KagariStudio {
                     Rect::new(left, top, left + draw_width, top + draw_height),
                 );
             }
-            if self.viewport_wipe_enabled || reference_compare {
+            if (self.viewport_wipe_enabled && !flip_active) || reference_compare {
                 let split_x =
                     (left + draw_width * self.viewport_wipe_split.clamp(0.05, 0.95)).round() + 0.5;
                 let transform = Affine::translate((left, top))
@@ -563,7 +573,7 @@ impl KagariStudio {
                 );
             }
             let frame = Rect::new(left, top, left + draw_width, top + draw_height);
-            if self.viewport_wipe_enabled || reference_compare {
+            if (self.viewport_wipe_enabled && !flip_active) || reference_compare {
                 let split_x =
                     (left + draw_width * self.viewport_wipe_split.clamp(0.05, 0.95)).round() + 0.5;
                 let mid_y = top + draw_height * 0.5;

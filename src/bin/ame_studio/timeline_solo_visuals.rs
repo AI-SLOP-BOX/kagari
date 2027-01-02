@@ -506,3 +506,65 @@ pub(crate) fn draw_viewport_reference_badge(
         scene.append(glyph, Some(Affine::translate((px + 17.0, py + 4.0))));
     }
 }
+
+/// 直前フレーム表示中のバッジ（"直前 · 変奏 · Δ 12.4" / "BEFORE · VAR · Δ 12.4"）。
+pub(crate) fn draw_viewport_flip_badge(
+    scene: &mut Scene,
+    context: &CanvasContext<'_>,
+    bounds: &CanvasBounds,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    label: &str,
+    delta: f64,
+    py_offset: f64,
+    en: bool,
+) {
+    if width < 200.0 || height < 80.0 {
+        return;
+    }
+    let text = if en {
+        format!("BEFORE · {label} · Δ {delta:.1}")
+    } else {
+        format!("直前 · {label} · Δ {delta:.1}")
+    };
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    #[derive(Clone, PartialEq, Eq, Hash)]
+    struct Key { scale: u32, label: String }
+    static CACHE: OnceLock<Mutex<HashMap<Key, Scene>>> = OnceLock::new();
+    let key = Key { scale: bounds.scale_factor.to_bits(), label: text.clone() };
+    let mut cache = CACHE
+        .get_or_init(|| Mutex::new(HashMap::with_capacity(8)))
+        .lock()
+        .unwrap();
+    if !cache.contains_key(&key) {
+        if cache.len() > 32 {
+            cache.clear();
+        }
+        let mut scratch = Scene::new();
+        context.draw_text(
+            &mut scratch, bounds, &text, 0.0, 0.0, 10.0,
+            Color::from_rgb8(255, 238, 205), None,
+        );
+        cache.insert(key.clone(), scratch);
+    }
+    let pill_w = crate::ame_studio_nle_tracks::pill_width_for_label(&text, 110.0, 240.0) + 10.0;
+    let px = x + width - pill_w - 10.0;
+    let py = y + py_offset;
+    let rect = RoundedRect::new(px, py, px + pill_w, py + 21.0, 4.5);
+    scene.fill(
+        Fill::NonZero, Affine::IDENTITY, Color::from_rgba8(74, 52, 14, 238), None, &rect,
+    );
+    scene.stroke(
+        &Stroke::new(1.3), Affine::IDENTITY, Color::from_rgb8(255, 190, 92), None, &rect,
+    );
+    scene.fill(
+        Fill::NonZero, Affine::IDENTITY, Color::from_rgb8(255, 190, 92), None,
+        &vello::kurbo::Circle::new((px + 9.0, py + 10.5), 3.2),
+    );
+    if let Some(glyph) = cache.get(&key) {
+        scene.append(glyph, Some(Affine::translate((px + 17.0, py + 4.0))));
+    }
+}

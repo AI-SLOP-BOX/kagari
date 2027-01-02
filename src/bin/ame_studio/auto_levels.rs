@@ -58,6 +58,7 @@ fn estimate_levels(rgba: &[u8]) -> (f32, f32, f32) {
 impl KagariStudio {
     /// 現在フレームの実ピクセルから自動露光を計算し、調整レイヤーへ適用する。
     pub(crate) fn auto_levels_current_frame(&mut self) {
+        self.capture_flip_before("自動露光");
         let (w, h) = (160u32, 90u32);
         // 既存の自動露光を一時的に外して「元の絵」を解析する。
         // これで何回押しても同じパラメータへ収束し、露出が暴れない。
@@ -157,6 +158,7 @@ impl KagariStudio {
         self.mark_project_changed();
         self.history.rename_current_action(undo_label);
         self.refresh_reference_delta();
+        self.refresh_flip_delta();
         self.sync_bindings_logged();
     }
 }

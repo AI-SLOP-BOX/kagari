@@ -133,6 +133,7 @@ impl KagariStudio {
         let Some(p) = palettes().into_iter().nth((preset.saturating_sub(1)) as usize) else {
             return;
         };
+        self.capture_flip_before("ショットプリセット");
         // デモシーン構築中の複数 mark_project_changed を 1 つの Undo に束ねる。
         let before = self.project_model.clone();
         self.history_interaction_snapshot = Some(before);
@@ -269,6 +270,7 @@ impl KagariStudio {
         );
         self.engine_hub_status = self.asset_status.clone();
         self.refresh_reference_delta();
+        self.refresh_flip_delta();
         self.sync_bindings_logged();
     }
 }

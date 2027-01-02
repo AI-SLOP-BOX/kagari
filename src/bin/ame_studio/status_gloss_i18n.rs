@@ -155,4 +155,7 @@ pub(crate) const STATUS_GLOSS_TABLE: &[(&str, &str)] = &[
     ("先に Shift+C でリファレンスフレームをピン留めしてください", "Pin a reference frame with Shift+C first"),
     ("リファレンスに合わせる", "Match Reference Grade"),
     ("リファレンスに露光を合わせました（差分 {before} → {after}）", "Matched exposure to reference (delta {before} → {after})"),
+    ("直前フレームの記憶がありません。変奏・ルック・露光などを触ると自動で記録されます", "No remembered frame yet. Variation, Look, Auto Levels and other edits record one automatically"),
+    ("直前フレーム（{label}）を表示中 · 差分 {delta}", "Showing previous frame ({label}) · delta {delta}"),
+    ("現在フレームに戻しました", "Back to the live frame"),
 ];

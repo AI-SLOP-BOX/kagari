@@ -236,6 +236,7 @@ impl KagariStudio {
             self.sync_bindings_logged();
             return;
         }
+        self.capture_flip_before("変奏");
         let index = self.variation_state.index.wrapping_add(1).max(1);
         let frame = self.current_frame;
         let auto_key = self.auto_keyframe_enabled;
@@ -592,6 +593,7 @@ impl KagariStudio {
             &[&index.to_string()],
         );
         self.refresh_reference_delta();
+        self.refresh_flip_delta();
         self.sync_bindings_logged();
     }
 
@@ -602,6 +604,7 @@ impl KagariStudio {
             self.sync_bindings_logged();
             return;
         }
+        self.capture_flip_before("変奏リセット");
         let frame = self.current_frame;
         let auto_key = self.auto_keyframe_enabled;
         let base = self.variation_state.base.clone();
@@ -753,6 +756,7 @@ impl KagariStudio {
         self.name_last_history_action("変奏をリセット");
         self.asset_status = crate::ame_studio_rust_i18n::tr("変奏をリセットしました");
         self.refresh_reference_delta();
+        self.refresh_flip_delta();
         self.sync_bindings_logged();
     }
 }

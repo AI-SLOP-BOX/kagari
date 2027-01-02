@@ -49,6 +49,7 @@ impl KagariStudio {
                 "e" => Some("auto_levels_current_frame"),
                 "c" => Some("reference_compare"),
                 "x" => Some("reference_clear"),
+                "f" => Some("flip_compare"),
                 "f9" | "named(f9)" => Some("set_selected_keyframes_ease_in"),
                 _ => None,
             };

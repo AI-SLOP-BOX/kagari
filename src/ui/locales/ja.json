@@ -1659,6 +1659,8 @@
   "cmd_reference_compare": "リファレンス比較（ピン留め／ワイプ）",
   "cmd_reference_clear": "リファレンス比較を解除",
   "cmd_match_reference_grade": "リファレンスに露光を合わせる",
+  "tt_flip_compare": "直前比較（Shift+F で直前の絵と現在の絵を切り替え）",
+  "cmd_flip_compare": "直前フレームと切り替え比較",
   "tt_bake_expressions_to_keyframes": "エクスプレッションをキーフレームに変換",
   "tt_beat_scale_pulse_6f": "ビートに合わせて6フレームのスケールパルス",
   "tt_center_horizontally": "水平方向に中央揃え",

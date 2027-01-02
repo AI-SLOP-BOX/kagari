@@ -328,6 +328,7 @@ impl KagariStudio {
         self.collapsed_scene_layers
             .retain(|id| layer_ids.contains(id.as_str()));
         self.refresh_reference_delta();
+        self.refresh_flip_delta();
         if selected_layer_missing {
             self.select_layer_for_editing(None);
         }
@@ -349,6 +350,7 @@ impl KagariStudio {
         let name = self.history.undo_action_name()
             .filter(|n| *n != "編集" && *n != "Edit Project")
             .map(|n| n.to_owned());
+        self.capture_flip_before("Undo");
         if let Some(project) = self.history.undo().cloned() {
             self.restore_history_project(project);
             self.asset_status = match name {
@@ -366,6 +368,7 @@ impl KagariStudio {
         let name = self.history.redo_action_name()
             .filter(|n| *n != "編集" && *n != "Edit Project")
             .map(|n| n.to_owned());
+        self.capture_flip_before("Redo");
         if let Some(project) = self.history.redo().cloned() {
             self.restore_history_project(project);
             self.asset_status = match name {

@@ -165,12 +165,17 @@ impl KagariStudio {
     /// 各チャンネルの平均値からゲインを求め、ChannelMixer を専用調整レイヤーに載せる。
     /// 1 Undo で戻せ、目玉アイコンで前後を瞬時に比較できる。
     pub(crate) fn match_reference_grade(&mut self) -> bool {
-        let (ref_means, width, height) = {
+        let ref_means = {
             let Some(pin) = self.reference_frame.as_ref() else {
                 self.coach_text("先に Shift+C でリファレンスフレームをピン留めしてください");
                 return false;
             };
-            (channel_means(&pin.pixels), pin.width, pin.height)
+            channel_means(&pin.pixels)
+        };
+        self.capture_flip_before("リファレンスに合わせる");
+        let (width, height) = {
+            let pin = self.reference_frame.as_ref().expect("pin checked above");
+            (pin.width, pin.height)
         };
         let before = self.reference_delta;
         let level_id = crate::ame_studio_auto_levels::AUTO_LEVELS_LAYER_ID;

@@ -765,6 +765,9 @@ pub(crate) fn light_gizmo_screen_positions(&self, frame: u32) -> Vec<(String, f6
         scale_x: f64,
         alt_pressed: bool,
     ) -> bool {
+        if self.flip_show_before && self.flip_before.is_some() {
+            return false;
+        }
         if !self.viewport_wipe_enabled && !(self.reference_compare_enabled && self.reference_frame.is_some()) {
             return false;
         }

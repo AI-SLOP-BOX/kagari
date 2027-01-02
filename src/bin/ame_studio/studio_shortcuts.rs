@@ -171,6 +171,16 @@ pub(crate) const SHORTCUT_DEFS: &[ShortcutDef] = &[
         editor_only: true,
     },
     ShortcutDef {
+        id: "flip_compare",
+        category: "edit",
+        category_label: "編集",
+        label: "直前フレームと切り替え比較（変奏・ルック・露光の前後）",
+        default_keys: "Shift+F",
+        ae_keys: "Shift+F",
+        action: "flip_compare",
+        editor_only: true,
+    },
+    ShortcutDef {
         id: "play_toggle",
         category: "playback",
         category_label: "再生",

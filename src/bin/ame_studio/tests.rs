@@ -142,4 +142,6 @@ mod tests {
     mod shot_presets;
     #[path = "reference_compare.rs"]
     mod reference_compare;
+    #[path = "flip_compare.rs"]
+    mod flip_compare;
 }

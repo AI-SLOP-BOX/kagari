@@ -269,6 +269,7 @@ impl KagariStudio {
 
     /// 次の仕上げルックへ切り替える。調整レイヤーが無ければ最前面に一枚作る。
     pub(crate) fn cycle_look(&mut self) {
+        self.capture_flip_before("ルック");
         let index = if self.look_index >= LOOK_COUNT {
             1
         } else {
@@ -305,6 +306,7 @@ impl KagariStudio {
             &[&index.to_string(), ja],
         );
         self.refresh_reference_delta();
+        self.refresh_flip_delta();
         self.sync_bindings_logged();
     }
 
@@ -321,6 +323,7 @@ impl KagariStudio {
             self.sync_bindings_logged();
             return;
         }
+        self.capture_flip_before("ルックリセット");
         self.project_model
             .active_composition_mut()
             .layers
@@ -333,6 +336,7 @@ impl KagariStudio {
         self.name_last_history_action("ルックをリセット");
         self.asset_status = crate::ame_studio_rust_i18n::tr("ルックをリセットしました");
         self.refresh_reference_delta();
+        self.refresh_flip_delta();
         self.sync_bindings_logged();
     }
 }

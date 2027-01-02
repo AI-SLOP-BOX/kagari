@@ -123,6 +123,12 @@ impl KagariStudio {
                     Some("Alt+Shift+G"),
                     has_comp,
                 ),
+                menu_item(
+                    "flip_compare",
+                    "Flip Before/After Frame",
+                    Some("Shift+F"),
+                    has_comp,
+                ),
             ],
         );
 
