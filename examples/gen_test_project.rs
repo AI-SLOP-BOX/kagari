@@ -80,6 +80,7 @@ fn main() {
             stroke_color: [0.9, 0.4, 0.1, 1.0],
             stroke_width: 3.0,
             text_on_path: false,
+            vertical: false,
         },
         30,
     );
@@ -125,10 +126,12 @@ fn main() {
         use_gpu_compute: false,
         compositions: vec![comp],
         active_composition_idx: 0,
+        active_subcomp_path: Vec::new(),
         assets: Vec::new(),
     };
 
     let json = serde_json::to_string_pretty(&project).expect("serialize");
-    std::fs::write("test_project.json", json).expect("write");
-    println!("Wrote test_project.json");
+    std::fs::create_dir_all("tests/fixtures").expect("fixtures dir");
+    std::fs::write("tests/fixtures/test_project.json", json).expect("write");
+    println!("Wrote tests/fixtures/test_project.json");
 }

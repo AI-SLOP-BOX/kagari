@@ -1,0 +1,49 @@
+component HistoryRow(label: String, current: Bool) {
+  If(current) {
+    Surface(padding: 5, spacing: 0, radius: 5, border: true, background: "#2a1f12") {
+      HStack(spacing: 8, align_items: center) {
+        Grow(1) { Caption("{label}") }
+      }
+    }
+  } else {
+    Surface(padding: 5, spacing: 0, radius: 5, border: false, background: "#141a26") {
+      HStack(spacing: 8, align_items: center) {
+        Grow(1) { Caption("{label}") }
+      }
+    }
+  }
+}
+
+component HistoryPanelModal() {
+  Padding(horizontal: 16, vertical: 0) {
+    MinWidth(360) {
+      MaxWidth(540) {
+        Card(hover_strength: 0.0, hover_elevation: 0.0, background: "#101520", border_color: "#2b3548") {
+          Padding(18) {
+            VStack(spacing: 12) {
+              HStack(spacing: 8, align_items: center) {
+                Text("{t.history_panel_title}", size: 16).weight(semibold)
+                Spacer
+                Button("{t.btn_cancel}", action: close_history_panel, tone: ghost, size: small)
+              }
+              Caption("{t.history_panel_hint}")
+              If(has_history_items) {
+                ScrollView(320) {
+                  VStack(spacing: 4) {
+                    ForEach(history_items, item, key: id) {
+                      HitArea("jump_to_history", action: jump_to_history) {
+                        HistoryRow(label: item.label, current: item.current)
+                      }
+                    }
+                  }
+                }
+              } else {
+                Caption("{t.history_panel_empty}")
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

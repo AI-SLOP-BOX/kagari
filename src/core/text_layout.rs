@@ -22,6 +22,7 @@ pub struct TextLine {
     pub text: String,
     pub width: f32,
     pub y_offset: f32,
+    pub paragraph_last: bool,
 }
 
 /// Layout result containing all lines and total dimensions.
@@ -30,6 +31,26 @@ pub struct TextLayout {
     pub lines: Vec<TextLine>,
     pub total_width: f32,
     pub total_height: f32,
+}
+
+pub fn justification_space_width(
+    line: &TextLine,
+    actual_line_width: f32,
+    box_width: f32,
+    alignment: TextAlign,
+) -> f32 {
+    if alignment != TextAlign::Justify || line.paragraph_last || box_width <= 0.0 {
+        return 0.0;
+    }
+    let spaces = line
+        .text
+        .chars()
+        .filter(|character| *character == ' ')
+        .count();
+    if spaces == 0 || !actual_line_width.is_finite() {
+        return 0.0;
+    }
+    (box_width - actual_line_width).max(0.0) / spaces as f32
 }
 
 /// Compute the width of a text string given font size and tracking.
@@ -70,6 +91,7 @@ pub fn layout_text(
                 text: String::new(),
                 width: 0.0,
                 y_offset: all_lines.len() as f32 * line_height,
+                paragraph_last: true,
             });
             continue;
         }
@@ -81,36 +103,34 @@ pub fn layout_text(
                 text: paragraph.to_string(),
                 width: w,
                 y_offset: all_lines.len() as f32 * line_height,
+                paragraph_last: true,
             });
         } else {
             // Word-wrap
-            let words: Vec<&str> = paragraph.split_whitespace().collect();
-            let mut current_line = String::new();
-            let mut current_width = 0.0f32;
+            let mut words = paragraph.split_whitespace();
+            let Some(first_word) = words.next() else {
+                continue;
+            };
+            let mut current_line = first_word.to_owned();
+            let mut current_width = measure_text_width(first_word, font_size, tracking);
 
-            for word in &words {
+            for word in words {
                 let word_width = measure_text_width(word, font_size, tracking);
-                let space_width = if current_line.is_empty() {
-                    0.0
-                } else {
-                    font_size * 0.25 + tracking * 0.1
-                };
+                let space_width = font_size * 0.25 + tracking * 0.1;
 
-                if current_width + space_width + word_width > box_width && !current_line.is_empty()
-                {
+                if current_width + space_width + word_width > box_width {
                     // Flush current line
                     all_lines.push(TextLine {
-                        text: current_line.clone(),
+                        text: std::mem::take(&mut current_line),
                         width: current_width,
                         y_offset: all_lines.len() as f32 * line_height,
+                        paragraph_last: false,
                     });
-                    current_line = word.to_string();
+                    current_line.push_str(word);
                     current_width = word_width;
                 } else {
-                    if !current_line.is_empty() {
-                        current_line.push(' ');
-                        current_width += space_width;
-                    }
+                    current_line.push(' ');
+                    current_width += space_width;
                     current_line.push_str(word);
                     current_width += word_width;
                 }
@@ -121,6 +141,7 @@ pub fn layout_text(
                     text: current_line,
                     width: current_width,
                     y_offset: all_lines.len() as f32 * line_height,
+                    paragraph_last: true,
                 });
             }
         }
@@ -146,6 +167,81 @@ pub fn get_alignment_offset(line_width: f32, box_width: f32, alignment: TextAlig
         TextAlign::Center => (box_width - line_width) * 0.5,
         TextAlign::Right => box_width - line_width,
         TextAlign::Justify => 0.0, // Justify handled per-word during rasterization
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VerticalGlyphPlacement {
+    pub ch: char,
+    pub x: f32,
+    pub y: f32,
+    pub rotate_90_cw: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct VerticalTextLayout {
+    pub glyphs: Vec<VerticalGlyphPlacement>,
+    pub total_width: f32,
+    pub total_height: f32,
+}
+
+pub fn is_vertical_rotated_char(ch: char) -> bool {
+    matches!(
+        ch,
+        'ー' | '〜'
+            | '～'
+            | '（'
+            | '）'
+            | '「'
+            | '」'
+            | '『'
+            | '』'
+            | '【'
+            | '】'
+            | '〈'
+            | '〉'
+            | '《'
+            | '》'
+            | '-'
+            | '–'
+            | '—'
+    )
+}
+
+/// Lay out text vertically (columns right-to-left, characters top-to-bottom),
+/// flagging CJK punctuation / dashes that require 90-degree clockwise rotation.
+pub fn layout_vertical_text(
+    text: &str,
+    font_size: f32,
+    tracking: f32,
+    leading: f32,
+) -> VerticalTextLayout {
+    let size = font_size.max(1.0);
+    let col_advance = size * leading.max(0.5);
+    let char_advance = size + tracking;
+    let columns: Vec<&str> = text.split('\n').collect();
+    let num_cols = columns.len().max(1);
+    let max_chars = columns.iter().map(|c| c.chars().count()).max().unwrap_or(0);
+    let total_width = (num_cols as f32) * col_advance;
+    let total_height = (max_chars as f32 * char_advance).max(size);
+
+    let mut glyphs = Vec::new();
+    for (col_idx, col_text) in columns.iter().enumerate() {
+        let x = ((num_cols - 1 - col_idx) as f32) * col_advance;
+        for (row_idx, ch) in col_text.chars().enumerate() {
+            let y = (row_idx as f32) * char_advance;
+            glyphs.push(VerticalGlyphPlacement {
+                ch,
+                x,
+                y,
+                rotate_90_cw: is_vertical_rotated_char(ch),
+            });
+        }
+    }
+    VerticalTextLayout {
+        glyphs,
+        total_width,
+        total_height,
     }
 }
 
@@ -193,5 +289,20 @@ mod tests {
         assert_eq!(get_alignment_offset(50.0, 100.0, TextAlign::Left), 0.0);
         assert_eq!(get_alignment_offset(50.0, 100.0, TextAlign::Center), 25.0);
         assert_eq!(get_alignment_offset(50.0, 100.0, TextAlign::Right), 50.0);
+    }
+
+    #[test]
+    fn test_vertical_text_layout_columns_rtl_and_rotation() {
+        let layout = layout_vertical_text("あー\nい", 20.0, 2.0, 1.5);
+        assert_eq!(layout.glyphs.len(), 3);
+        // Column 0 ("あー") sits on the right (x = 30.0), column 1 ("い") sits on the left (x = 0.0)
+        assert_eq!(layout.glyphs[0].ch, 'あ');
+        assert!((layout.glyphs[0].x - 30.0).abs() < 1e-3);
+        assert!(!layout.glyphs[0].rotate_90_cw);
+        assert_eq!(layout.glyphs[1].ch, 'ー');
+        assert!(layout.glyphs[1].rotate_90_cw);
+        assert!((layout.glyphs[1].y - 22.0).abs() < 1e-3);
+        assert_eq!(layout.glyphs[2].ch, 'い');
+        assert!((layout.glyphs[2].x - 0.0).abs() < 1e-3);
     }
 }

@@ -76,12 +76,31 @@ pub fn blend_echo_frame(
         let ea = (echo[idx + 3] as f32 / 255.0) * w.min(1.0);
 
         let (nr, ng, nb, na) = match op {
-            EchoOperator::Add => (
-                (ar + er).min(1.0),
-                (ag + eg).min(1.0),
-                (ab + eb).min(1.0),
-                (aa + ea).min(1.0),
-            ),
+            EchoOperator::Add => {
+                // AE-style premultiplied add: the accumulated layer buffer is
+                // straight alpha, so the weighted echo contribution must land
+                // in PREMULTIPLIED space (color * alpha * weight) and the
+                // straight result is recovered by dividing by the accumulated
+                // alpha. Accumulating the weighted color directly into
+                // straight RGB double-applied the weight once the compositor
+                // premultiplied the buffer again, rendering opaque echoes at
+                // weight-squared brightness.
+                let ea_full = echo[idx + 3] as f32 / 255.0;
+                let acc_premul_r = ar * aa + er * ea_full;
+                let acc_premul_g = ag * aa + eg * ea_full;
+                let acc_premul_b = ab * aa + eb * ea_full;
+                let na = (aa + ea).min(1.0);
+                if na <= 0.0 {
+                    (0.0, 0.0, 0.0, 0.0)
+                } else {
+                    (
+                        (acc_premul_r / na).min(1.0),
+                        (acc_premul_g / na).min(1.0),
+                        (acc_premul_b / na).min(1.0),
+                        na,
+                    )
+                }
+            }
             EchoOperator::Screen => (
                 1.0 - (1.0 - ar) * (1.0 - er.min(1.0)),
                 1.0 - (1.0 - ag) * (1.0 - eg.min(1.0)),

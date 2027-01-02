@@ -126,21 +126,50 @@ pub fn layout_text_along_path(
     closed: bool,
     options: &PathTextOptions,
 ) -> Vec<PlacedGlyph> {
-    if text.is_empty() || vertices.len() < 2 {
+    layout_with_offsets(text, font_size, vertices, closed, options, None)
+}
+
+pub(crate) fn layout_with_offsets(
+    text: &str,
+    font_size: f32,
+    vertices: &[MaskVertex],
+    closed: bool,
+    options: &PathTextOptions,
+    offsets: Option<&[f32]>,
+) -> Vec<PlacedGlyph> {
+    if text.is_empty() || vertices.len() < 2 || !font_size.is_finite() || font_size <= 0.0 {
         return Vec::new();
     }
 
     let mut path_vertices = vertices.to_vec();
     if options.reverse_path {
         path_vertices.reverse();
+        for vertex in &mut path_vertices {
+            std::mem::swap(&mut vertex.tangent_in, &mut vertex.tangent_out);
+        }
     }
 
-    // Step 1: Compute cumulative arc-lengths for all Bezier segments
-    let num_segments = if closed {
+    // Linear edges need one-third handles for uniform parameter speed.
+    // A cubic with both handles at the endpoints eases between anchors.
+    let edges = if closed {
         path_vertices.len()
     } else {
         path_vertices.len() - 1
     };
+    for i in 0..edges {
+        let j = (i + 1) % path_vertices.len();
+        if path_vertices[i].tangent_out == [0.0; 2] && path_vertices[j].tangent_in == [0.0; 2] {
+            for axis in 0..2 {
+                let third =
+                    (path_vertices[j].position[axis] - path_vertices[i].position[axis]) / 3.0;
+                path_vertices[i].tangent_out[axis] = third;
+                path_vertices[j].tangent_in[axis] = -third;
+            }
+        }
+    }
+
+    // Step 1: Compute cumulative arc-lengths for all Bezier segments
+    let num_segments = edges;
     let mut total_path_length = 0.0f32;
     let mut segment_lengths = Vec::with_capacity(num_segments);
 
@@ -165,18 +194,44 @@ pub fn layout_text_along_path(
     // Step 2: Lay out glyphs along total arc-length
     let char_width = font_size * 0.6; // Average glyph spacing estimate
     let mut glyphs = Vec::new();
-    let mut current_dist = options.first_margin;
-
-    for ch in text.chars() {
-        if current_dist > total_path_length {
+    let end = total_path_length - options.last_margin.max(0.0);
+    let start = options.first_margin.max(0.0);
+    let count = text.chars().count();
+    if end < start {
+        return Vec::new();
+    }
+    let available = end - start;
+    let justify = options.force_alignment || options.alignment == PathTextAlignment::ForceJustify;
+    let advance = if justify && count > 1 {
+        // On a closed path the last endpoint coincides with the first.
+        let wrap = closed && start == 0.0 && end == total_path_length;
+        available / (count - 1 + usize::from(wrap)) as f32
+    } else {
+        char_width
+    };
+    let offsets = offsets.filter(|values| !justify && values.len() == count);
+    let distance = |i: usize| offsets.map_or_else(|| i as f32 * advance, |values| values[i]);
+    let spare = (available - distance(count - 1)).max(0.0);
+    let offset = match options.alignment {
+        _ if justify => 0.0,
+        PathTextAlignment::Center => spare * 0.5,
+        PathTextAlignment::Right => spare,
+        _ => 0.0,
+    };
+    let mut first_segment = 0;
+    let mut accum_d = 0.0;
+    for (index, ch) in text.chars().enumerate() {
+        let current_dist = start + offset + distance(index);
+        if current_dist > end + 0.0001 {
             break;
         }
 
         // Find which Bezier segment contains current_dist using arc-length search
-        let mut accum_d = 0.0f32;
-        for i in 0..num_segments {
+        let start_segment = first_segment;
+        for i in start_segment..num_segments {
             let seg_len = segment_lengths[i];
             if current_dist <= accum_d + seg_len || i == num_segments - 1 {
+                first_segment = i;
                 let local_d = (current_dist - accum_d).clamp(0.0, seg_len);
                 let seg_t = if seg_len > 0.0001 {
                     local_d / seg_len
@@ -210,8 +265,6 @@ pub fn layout_text_along_path(
             }
             accum_d += seg_len;
         }
-
-        current_dist += char_width;
     }
 
     glyphs
@@ -222,6 +275,67 @@ mod tests {
     use super::*;
 
     #[test]
+    fn alignment_uses_margins_and_keeps_uniform_spacing_when_reversed() {
+        let path = [MaskVertex::new(0.0, 0.0), MaskVertex::new(100.0, 0.0)];
+        for (alignment, expected) in [
+            (PathTextAlignment::Left, [10., 22.]),
+            (PathTextAlignment::Center, [39., 51.]),
+            (PathTextAlignment::Right, [68., 80.]),
+            (PathTextAlignment::ForceJustify, [10., 80.]),
+        ] {
+            for reverse_path in [false, true] {
+                let options = PathTextOptions {
+                    first_margin: 10.,
+                    last_margin: 20.,
+                    alignment,
+                    reverse_path,
+                    ..Default::default()
+                };
+                let placed = layout_text_along_path("AB", 20., &path, false, &options);
+                assert_eq!(placed.len(), 2);
+                for (g, x) in placed.iter().zip(expected) {
+                    let target = if reverse_path { 100. - x } else { x };
+                    assert!((g.position[0] - target).abs() < 0.01);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn centered_run_uses_measured_glyph_positions() {
+        let path = [MaskVertex::new(0., 0.), MaskVertex::new(100., 0.)];
+        let options = PathTextOptions {
+            alignment: PathTextAlignment::Center,
+            ..Default::default()
+        };
+        let placed = layout_with_offsets("III", 20., &path, false, &options, Some(&[0., 10., 30.]));
+        assert_eq!(placed.len(), 3);
+        for (glyph, x) in placed.iter().zip([35., 45., 65.]) {
+            assert!((glyph.position[0] - x).abs() < 0.01);
+        }
+    }
+
+    #[test]
+    fn closed_justify_does_not_stack_last_glyph_on_first() {
+        let path = [
+            MaskVertex::new(0., 0.),
+            MaskVertex::new(40., 0.),
+            MaskVertex::new(40., 40.),
+            MaskVertex::new(0., 40.),
+        ];
+        let options = PathTextOptions {
+            force_alignment: true,
+            ..Default::default()
+        };
+        let placed = layout_text_along_path("abcd", 15., &path, true, &options);
+        assert_eq!(placed.len(), 4);
+        for (glyph, anchor) in placed.iter().zip(path) {
+            assert!((glyph.position[0] - anchor.position[0]).abs() < 0.01);
+            assert!((glyph.position[1] - anchor.position[1]).abs() < 0.01);
+        }
+    }
+
+    #[test]
     fn test_layout_text_along_straight_path() {
         let vertices = vec![MaskVertex::new(0.0, 0.0), MaskVertex::new(500.0, 0.0)];
 
@@ -229,6 +343,7 @@ mod tests {
         let glyphs = layout_text_along_path("AURA", 24.0, &vertices, false, &options);
 
         assert_eq!(glyphs.len(), 4);
+        assert!((glyphs[3].position[0] - 43.2).abs() < 0.01);
         assert_eq!(glyphs[0].position[0], 0.0);
         assert!((glyphs[0].rotation_deg - 0.0).abs() < 0.1);
     }

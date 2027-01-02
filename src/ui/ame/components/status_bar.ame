@@ -1,0 +1,166 @@
+component SelectedToolLabel() {
+  If(selected_tool_select) { Caption("{t.cmd_tool_select}") } else {
+    If(selected_tool_hand) { Caption("{t.cmd_tool_hand}") } else {
+      If(selected_tool_zoom) { Caption("{t.cmd_tool_zoom}") } else {
+        If(selected_tool_text) { Caption("{t.cmd_tool_text}") } else {
+          If(selected_tool_shape) { Caption("{t.cmd_tool_shape}") } else {
+            If(selected_tool_pen) { Caption("{t.cmd_tool_pen}") } else {
+              If(selected_tool_roto) { Caption("{t.cmd_tool_roto}") } else { Caption("{t.cmd_tool_select}") }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+component StatusBar() {
+  VStack(spacing: 0) {
+    Surface(padding: 0, spacing: 0, radius: 0, border: false, background: "#222732") { Spacer }.frame(height: 1)
+    Surface(padding: 5, spacing: 0, radius: 0, border: false, background: "#090b10") {
+      If(wide) {
+        HStack(spacing: 8, align_items: center) {
+          HStack(spacing: 6, align_items: center) {
+            Svg("<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><circle cx='4' cy='4' r='3.5' fill='#38bdf8'/></svg>", 8, 8)
+            Text("Kagari Studio", size: 12).weight(semibold)
+          }
+          Surface(padding: 3, spacing: 0, radius: 5, border: false, background: "#121722") {
+            SelectedToolLabel()
+          }
+          If(gpu_enabled) {
+            Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#0e201b") {
+              HStack(spacing: 4, align_items: center) {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
+                Caption("GPU")
+              }
+            }
+          } else {
+            Surface(padding: 3, spacing: 0, radius: 5, border: false, background: "#121722") {
+              Caption("CPU")
+            }
+          }
+          If(status_resolution != "") { Caption("{status_resolution}") }
+          If(status_resolution != "" && status_frame != "") { Caption("·") }
+          If(status_frame != "") { Caption("{status_frame}") }
+          If(selected_layer && layer_name != "") {
+            Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#1b202b") {
+              Caption("{layer_name}")
+            }
+          }
+          If(shuttle_label != "") {
+            Surface(padding: 3, spacing: 0, radius: 4, border: false, background: "#2a1f12") {
+              Caption("{shuttle_label}")
+            }
+          }
+          If(preview_fallback_reason != "") {
+            Caption("({preview_fallback_reason})")
+          }
+          Spacer
+          Button("{ram_cache_status}", action: purge_ram_cache, tone: ghost, size: small)
+          Canvas("kagari.vu_meter").frame(width: 88, height: 14)
+          If(asset_status_notice) {
+            MaxWidth(420) {
+              Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#2a1f12") {
+                HStack(spacing: 4, align_items: center) {
+                  Grow(1) { Caption("{asset_status_display}") }
+                  If(status_select_offer) {
+                    Button("{t.tt_select_layer}", action: select_first_unlocked_layer, tone: ghost, size: small)
+                  } else {
+                    If(status_unlock_offer) {
+                      Button("{t.tt_unlock_layer}", action: toggle_selected_layer_locked, tone: ghost, size: small)
+                    } else {
+                      If(can_undo) { Button("{t.tt_undo}", action: undo_project, tone: ghost, size: small).a11y_label("{t.tt_undo} ({shortcut_undo})") }
+                      If(can_redo) { Button("{t.tt_redo}", action: redo_project, tone: ghost, size: small).a11y_label("{t.tt_redo} ({shortcut_redo})") }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          Caption("{save_status}")
+        }
+      } else {
+        If(compact) {
+          VStack(spacing: 3) {
+            HStack(spacing: 8, align_items: center) {
+              HStack(spacing: 4, align_items: center) {
+                Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 8 8'><circle cx='4' cy='4' r='3.5' fill='#38bdf8'/></svg>", 6, 6)
+                Text("Kagari", size: 12).weight(semibold)
+              }
+              If(gpu_enabled) {
+                Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#0e201b") {
+                  HStack(spacing: 4, align_items: center) {
+                    Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
+                    Caption("GPU")
+                  }
+                }
+              } else {
+                Caption("{preview_badge}")
+              }
+              Spacer
+              If(save_status != "") { MaxWidth(180) { Caption("{save_status}") } }
+            }
+            If(asset_status_notice) {
+              MaxWidth(360) {
+                Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#2a1f12") {
+                  HStack(spacing: 4, align_items: center) {
+                    Grow(1) { Caption("{asset_status_display}") }
+                    If(status_select_offer) {
+                      Button("{t.tt_select_layer}", action: select_first_unlocked_layer, tone: ghost, size: small)
+                    } else {
+                      If(status_unlock_offer) {
+                        Button("{t.tt_unlock_layer}", action: toggle_selected_layer_locked, tone: ghost, size: small)
+                      } else {
+                        If(can_undo) { Button("{t.tt_undo}", action: undo_project, tone: ghost, size: small).a11y_label("{t.tt_undo} ({shortcut_undo})") }
+                        If(can_redo) { Button("{t.tt_redo}", action: redo_project, tone: ghost, size: small).a11y_label("{t.tt_redo} ({shortcut_redo})") }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        } else {
+          HStack(spacing: 8, align_items: center) {
+            HStack(spacing: 5, align_items: center) {
+              Svg("<svg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 8 8'><circle cx='4' cy='4' r='3.5' fill='#38bdf8'/></svg>", 7, 7)
+              Text("Kagari", size: 12).weight(semibold)
+            }
+            Surface(padding: 3, spacing: 0, radius: 5, border: false, background: "#121722") {
+              SelectedToolLabel()
+            }
+            If(gpu_enabled) {
+              Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#0e201b") {
+                HStack(spacing: 4, align_items: center) {
+                  Svg("<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'><circle cx='3' cy='3' r='2.8' fill='#34d399'/></svg>", 6, 6)
+                  Caption("GPU")
+                }
+              }
+            } else {
+              Caption("{preview_badge}")
+            }
+            If(status_resolution != "") { Caption("{status_resolution}") }
+            If(status_resolution != "" && status_frame != "") { Caption("·") }
+            If(status_frame != "") { Caption("{status_frame}") }
+            If(selected_layer) {
+              Surface(padding: 3, spacing: 0, radius: 4, border: true, background: "#1b202b") {
+                Caption("{layer_name}")
+              }
+            }
+            If(asset_status_notice) {
+              MaxWidth(340) {
+                Surface(padding: 3, spacing: 0, radius: 5, border: true, background: "#2a1f12") {
+                  Caption("{asset_status_display}")
+                }
+              }
+            }
+            Spacer
+            Canvas("kagari.vu_meter").frame(width: 72, height: 14)
+            Caption("{save_status}")
+          }
+        }
+      }
+    }
+  }
+
+}

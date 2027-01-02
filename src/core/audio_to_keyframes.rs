@@ -10,6 +10,31 @@ use crate::core::property::Animatable;
 use crate::core::timeline::{Composition, Effect, EffectType, Layer};
 use std::path::Path;
 
+/// RMS for the left and right channels of an interleaved PCM slice.
+fn channel_rms(samples: &[f32], channels: usize, start: usize, end: usize) -> (f32, f32) {
+    let (mut sum_sq_l, mut sum_sq_r) = (0.0f64, 0.0f64);
+    let count = end.saturating_sub(start).max(1) as f64;
+    for sample_frame in start..end {
+        let base = sample_frame * channels;
+        let left = samples[base];
+        let right = if channels >= 2 {
+            samples[base + 1]
+        } else {
+            left
+        };
+        if left.is_finite() {
+            sum_sq_l += f64::from(left) * f64::from(left);
+        }
+        if right.is_finite() {
+            sum_sq_r += f64::from(right) * f64::from(right);
+        }
+    }
+    (
+        ((sum_sq_l / count).sqrt() * 50.0) as f32,
+        ((sum_sq_r / count).sqrt() * 50.0) as f32,
+    )
+}
+
 /// Convert audio file samples into an "Audio Amplitude" layer in the composition.
 pub fn convert_audio_to_keyframes(
     comp: &mut Composition,
@@ -21,7 +46,9 @@ pub fn convert_audio_to_keyframes(
     let fps = comp.fps.max(1);
     let total_frames = comp.duration_frames;
     let sample_rate = buf.sample_rate.max(1);
+    let channels = buf.channels.max(1) as usize;
     let samples_per_frame = (sample_rate as f32 / fps as f32).max(1.0) as usize;
+    let available_frames = buf.samples.len() / channels;
 
     let mut left_kfs = Vec::with_capacity(total_frames as usize);
     let mut right_kfs = Vec::with_capacity(total_frames as usize);
@@ -33,23 +60,9 @@ pub fn convert_audio_to_keyframes(
         };
         let end_sample = start_sample
             .saturating_add(samples_per_frame)
-            .min(buf.samples.len());
+            .min(available_frames);
 
-        let (mut sum_sq_l, mut sum_sq_r) = (0.0f64, 0.0f64);
-        let count = (end_sample.saturating_sub(start_sample)).max(1) as f64;
-
-        if start_sample < buf.samples.len() {
-            for &s in &buf.samples[start_sample..end_sample] {
-                if s.is_finite() {
-                    let square = f64::from(s) * f64::from(s);
-                    sum_sq_l += square;
-                    sum_sq_r += square; // Mono/interleaved RMS proxy
-                }
-            }
-        }
-
-        let rms_l = ((sum_sq_l / count).sqrt() * 50.0) as f32;
-        let rms_r = ((sum_sq_r / count).sqrt() * 50.0) as f32;
+        let (rms_l, rms_r) = channel_rms(&buf.samples, channels, start_sample, end_sample);
         let rms_both = (rms_l + rms_r) * 0.5;
 
         left_kfs.push(Keyframe::new(f, rms_l, InterpolationType::Linear));
@@ -58,7 +71,7 @@ pub fn convert_audio_to_keyframes(
     }
 
     let mut amp_layer = Layer::new_null(
-        format!("audio_amp_{}", comp.layers.len() + 1),
+        comp.next_layer_id("audio_amp"),
         "Audio Amplitude".to_string(),
         total_frames,
     );
@@ -118,7 +131,7 @@ pub fn convert_multiband_audio_to_keyframes(
     );
 
     let mut amp_layer = Layer::new_null(
-        format!("audio_multiband_amp_{}", comp.layers.len() + 1),
+        comp.next_layer_id("audio_multiband_amp"),
         "Audio Multi-Band Amplitude".to_string(),
         total_frames,
     );
@@ -462,6 +475,22 @@ mod tests {
         let scale_10 = layer.transform.scale.evaluate(10);
         assert_eq!(scale_0, [100.0, 100.0]);
         assert_eq!(scale_10, [120.0, 120.0]);
+    }
+
+    #[test]
+    fn channel_rms_reads_interleaved_stereo_independently() {
+        // 4 stereo frames: constant L=0.5, R=0.1.
+        let mut samples = Vec::new();
+        for _ in 0..4 {
+            samples.push(0.5);
+            samples.push(0.1);
+        }
+        let (rms_l, rms_r) = channel_rms(&samples, 2, 0, 4);
+        assert!((rms_l - 25.0).abs() < 1e-3, "left RMS {rms_l}");
+        assert!((rms_r - 5.0).abs() < 1e-3, "right RMS {rms_r}");
+        // Mono: both channels fall back to the single channel.
+        let (mono_l, mono_r) = channel_rms(&[0.5, 0.5], 1, 0, 2);
+        assert!((mono_l - mono_r).abs() < 1e-6);
     }
 
     #[test]

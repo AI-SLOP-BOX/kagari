@@ -1,0 +1,20 @@
+component SettingsExperimentalPage() {
+  VStack(spacing: 12) {
+    VStack(spacing: 4) { Title("{t.settings_cat_experimental}") Caption("{t.settings_experimental_hint}") }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.exp_lbl}", size: 13)
+      Caption("{t.experimental_hint}")
+      Caption("{t.no_experimental}")
+      Caption("{t.issue_request}")
+    }
+
+    Card(padding: 12, spacing: 10, hover_strength: 0.0, hover_elevation: 0.0) {
+      Text("{t.about_build}", size: 13)
+      Text("Kagari VFX", size: 18)
+      Text("Version 0.3.0", size: 14)
+      Caption("{t.license_line}")
+      Caption("{t.third_party_notices}")
+    }
+  }
+}
