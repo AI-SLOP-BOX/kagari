@@ -670,6 +670,7 @@ impl KagariStudio {
             look_index: 0, reference_frame: None, reference_compare_enabled: false, reference_delta: 0.0,
             flip_before: None, flip_show_before: false, flip_delta: 0.0,
             creative_console_area: None,
+            tour_active: false, tour_step: 0, tour_seen: false,
             viewport_split_wipe_pos: 0.5,
             export_lufs_normalize: true,
             export_auto_ducking: false,
@@ -785,6 +786,7 @@ impl KagariStudio {
         app.sync_recent_projects_bindings()?;
         if std::env::var_os("KAGARI_OPEN_DEMO").is_some() {
             app.load_demo_vfx_scene();
+            app.start_first_run_tour();
             app.sync_bindings()?;
         }
         Ok(app)

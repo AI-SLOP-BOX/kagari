@@ -1661,6 +1661,8 @@
   "cmd_match_reference_grade": "Match Grade to Reference",
   "tt_flip_compare": "Flip Before/After (Shift+F — flick between the frame before and after your last edit)",
   "cmd_flip_compare": "Flip Before/After Frame",
+  "cmd_tour_start": "First VFX Tour",
+  "cmd_tour_skip": "Close VFX Tour",
   "tt_bake_expressions_to_keyframes": "Bake Expressions to Keyframes",
   "tt_beat_scale_pulse_6f": "Beat Scale Pulse (6F)",
   "tt_center_horizontally": "Center Horizontally",

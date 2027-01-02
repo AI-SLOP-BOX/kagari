@@ -59,6 +59,7 @@ impl KagariStudio {
             "File",
             vec![
                 menu_item("new_project", "New Project...", Some("Primary+N"), true),
+                menu_item("tour_start", "First VFX Tour", None, true),
                 menu_item("open_project", "Open Project...", None, true),
                 menu_item("save_project", "Save Project", Some("Primary+S"), in_editor),
                 menu_item(

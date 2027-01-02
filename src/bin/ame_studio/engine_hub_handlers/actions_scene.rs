@@ -780,6 +780,9 @@ impl KagariStudio {
         match action_name {
             "load_demo_vfx_scene" => {
                 self.load_demo_vfx_scene();
+                if !self.tour_seen {
+                    self.start_first_run_tour();
+                }
                 true
             }
             "load_splash_vfx_showcase" => {

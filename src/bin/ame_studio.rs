@@ -32,7 +32,7 @@ mod ame_studio_parallel_preview;
 pub(crate) use ame_studio_parallel_preview::*;
 #[path = "ame_studio/effect_edit_ops.rs"]
 mod ame_studio_effect_edit_ops;
-#[path = "ame_studio/effect_ops.rs"] mod ame_studio_effect_ops; #[path = "ame_studio/effect_defaults.rs"] mod ame_studio_effect_defaults; #[path = "ame_studio/effect_catalog.rs"] mod ame_studio_effect_catalog; #[path = "ame_studio/effect_reset.rs"] mod ame_studio_effect_reset; #[path = "ame_studio/variation_feel.rs"] mod ame_studio_variation_feel; #[path = "ame_studio/demo_shot.rs"] mod ame_studio_demo_shot; #[path = "ame_studio/look_feel.rs"] mod ame_studio_look_feel; #[path = "ame_studio/auto_levels.rs"] mod ame_studio_auto_levels; #[path = "ame_studio/shot_presets.rs"] mod ame_studio_shot_presets; #[path = "ame_studio/reference_compare.rs"] mod ame_studio_reference_compare; #[path = "ame_studio/flip_compare.rs"] mod ame_studio_flip_compare; #[path = "ame_studio/creative_console.rs"] mod ame_studio_creative_console; pub(crate) use ame_studio_variation_feel::VariationState; pub(crate) use ame_studio_reference_compare::ReferenceFrame; pub(crate) use ame_studio_flip_compare::FlipFrame;
+#[path = "ame_studio/effect_ops.rs"] mod ame_studio_effect_ops; #[path = "ame_studio/effect_defaults.rs"] mod ame_studio_effect_defaults; #[path = "ame_studio/effect_catalog.rs"] mod ame_studio_effect_catalog; #[path = "ame_studio/effect_reset.rs"] mod ame_studio_effect_reset; #[path = "ame_studio/variation_feel.rs"] mod ame_studio_variation_feel; #[path = "ame_studio/demo_shot.rs"] mod ame_studio_demo_shot; #[path = "ame_studio/look_feel.rs"] mod ame_studio_look_feel; #[path = "ame_studio/auto_levels.rs"] mod ame_studio_auto_levels; #[path = "ame_studio/shot_presets.rs"] mod ame_studio_shot_presets; #[path = "ame_studio/reference_compare.rs"] mod ame_studio_reference_compare; #[path = "ame_studio/flip_compare.rs"] mod ame_studio_flip_compare; #[path = "ame_studio/creative_console.rs"] mod ame_studio_creative_console; #[path = "ame_studio/first_run_tour.rs"] mod ame_studio_first_run_tour; pub(crate) use ame_studio_variation_feel::VariationState; pub(crate) use ame_studio_reference_compare::ReferenceFrame; pub(crate) use ame_studio_flip_compare::FlipFrame;
 #[path = "ame_studio/effect_parameter_specs.rs"]
 mod ame_studio_effect_parameter_specs;
 pub(crate) use ame_studio_effect_parameter_specs::*;
@@ -275,7 +275,7 @@ pub struct KagariStudio {
     shuttle_speed: f64,
     layer_attribute_clipboard: Option<kagari_vfx::core::pro_color_attrs::LayerAttributeSnapshot>,
     clean_feed_enabled: bool, motion_path_visible: bool, auto_keyframe_enabled: bool,
-    auto_key_last_property: Option<&'static str>, viewport_split_wipe_enabled: bool, variation_state: VariationState, look_index: u32, reference_frame: Option<ReferenceFrame>, reference_compare_enabled: bool, reference_delta: f64, flip_before: Option<FlipFrame>, flip_show_before: bool, flip_delta: f64, creative_console_area: Option<[f64; 4]>,
+    auto_key_last_property: Option<&'static str>, viewport_split_wipe_enabled: bool, variation_state: VariationState, look_index: u32, reference_frame: Option<ReferenceFrame>, reference_compare_enabled: bool, reference_delta: f64, flip_before: Option<FlipFrame>, flip_show_before: bool, flip_delta: f64, creative_console_area: Option<[f64; 4]>, tour_active: bool, tour_step: u32, tour_seen: bool,
     viewport_split_wipe_pos: f64,
     export_lufs_normalize: bool,
     export_auto_ducking: bool,

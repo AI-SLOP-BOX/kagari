@@ -287,6 +287,8 @@ impl KagariStudio {
             Value::Bool(self.reference_compare_enabled),
         )?;
         self.ui.set_binding("flip_show_before", Value::Bool(self.flip_show_before))?;
+        self.ui.set_binding("tour_active", Value::Bool(self.tour_active))?;
+        self.ui.set_binding("tour_step", Value::Int(i64::from(self.tour_step)))?;
         self.ui.set_binding(
             "has_layer_attribute_clipboard",
             Value::Bool(self.layer_attribute_clipboard.is_some()),

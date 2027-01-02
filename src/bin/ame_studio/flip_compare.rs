@@ -79,6 +79,7 @@ impl KagariStudio {
         self.flip_show_before = !self.flip_show_before;
         self.refresh_flip_delta();
         if self.flip_show_before {
+            self.advance_tour("flip_compare");
             let label = self
                 .flip_before
                 .as_ref()

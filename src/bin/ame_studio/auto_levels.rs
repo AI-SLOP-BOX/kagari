@@ -157,6 +157,7 @@ impl KagariStudio {
         }
         self.mark_project_changed();
         self.history.rename_current_action(undo_label);
+        self.advance_tour("auto_levels_current_frame");
         self.refresh_reference_delta();
         self.refresh_flip_delta();
         self.sync_bindings_logged();

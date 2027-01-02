@@ -53,7 +53,9 @@ impl KagariStudio {
         let action = if let Some(custom_act) = custom_action {
             Some(custom_act)
         } else if !modifiers.alt && !modifiers.shift && is_escape {
-            if self.history_panel_open {
+            if self.tour_active {
+                Some("tour_skip")
+            } else if self.history_panel_open {
                 Some("close_history_panel")
             } else if self.settings_open {
                 Some("close_settings")

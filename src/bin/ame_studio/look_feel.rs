@@ -305,6 +305,7 @@ impl KagariStudio {
             "ルック {n} · {name} で仕上げました（目玉アイコンで比較できます）",
             &[&index.to_string(), ja],
         );
+        self.advance_tour("look_cycle");
         self.refresh_reference_delta();
         self.refresh_flip_delta();
         self.sync_bindings_logged();

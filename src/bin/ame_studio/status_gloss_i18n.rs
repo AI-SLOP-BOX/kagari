@@ -158,4 +158,10 @@ pub(crate) const STATUS_GLOSS_TABLE: &[(&str, &str)] = &[
     ("直前フレームの記憶がありません。変奏・ルック・露光などを触ると自動で記録されます", "No remembered frame yet. Variation, Look, Auto Levels and other edits record one automatically"),
     ("直前フレーム（{label}）を表示中 · 差分 {delta}", "Showing previous frame ({label}) · delta {delta}"),
     ("現在フレームに戻しました", "Back to the live frame"),
+    ("まず下の『変奏 V』を押して、絵を別の表情に変えてみて", "Press VAR below to give the shot a fresh look"),
+    ("いいね！次は『ルック』を押して色を映画風に仕上げて", "Now press LOOK to grade it like a movie"),
+    ("決まった！『直前 F』で変える前と後を行ったり来たり", "Press BEFORE to flip between the looks"),
+    ("最後は『露光 E』を押して明るさを自動調整！", "Finish with EXPOSURE for automatic levels"),
+    ("これがあなたの最初のVFXカット！Ctrl+S で保存 · Esc でツアーを閉じる", "That's your first VFX cut! Save with Ctrl+S · Esc closes the tour"),
+    ("ツアーを終了しました（メニューの VFX ツアーで再開できます）", "Tour closed (reopen it from the First VFX Tour menu item)"),
 ];

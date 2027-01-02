@@ -146,4 +146,6 @@ mod tests {
     mod flip_compare;
     #[path = "creative_console.rs"]
     mod creative_console;
+    #[path = "first_run_tour.rs"]
+    mod first_run_tour;
 }

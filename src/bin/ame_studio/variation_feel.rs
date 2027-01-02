@@ -592,6 +592,7 @@ impl KagariStudio {
             "変奏 {n} · 光と構図を再構成（Undo で戻せます）",
             &[&index.to_string()],
         );
+        self.advance_tour("variation_cycle");
         self.refresh_reference_delta();
         self.refresh_flip_delta();
         self.sync_bindings_logged();
