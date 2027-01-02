@@ -142,5 +142,9 @@ pub(crate) const STATUS_GLOSS_TABLE: &[(&str, &str)] = &[
     ("適用中のルックがありません", "No active look to reset"),
     ("自動露光", "Auto Levels"),
     ("自動露光 (Auto Levels)", "Auto Levels (Auto Levels)"),
+    ("ショットプリセット · ネオン東京", "Shot Preset · Neon Tokyo"),
+    ("ショットプリセット · 黄金の火の粉", "Shot Preset · Golden Embers"),
+    ("ショットプリセット · 鋼のノワール", "Shot Preset · Steel Noir"),
+    ("ショットプリセット · {}（{}）を読み込みました", "Loaded shot preset · {} ({})"),
     ("自動露光 · 黒点 {b} / 白点 {w} / ガンマ {g}（目玉アイコンで比較できます）", "Auto Levels · black {b} / white {w} / gamma {g} (toggle the eye icon to compare)"),
 ];

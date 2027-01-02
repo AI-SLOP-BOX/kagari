@@ -138,4 +138,6 @@ mod tests {
     mod look_feel;
     #[path = "auto_levels.rs"]
     mod auto_levels;
+    #[path = "shot_presets.rs"]
+    mod shot_presets;
 }

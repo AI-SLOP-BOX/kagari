@@ -566,7 +566,7 @@ impl KagariStudio {
             }
             "apply_wiggle_keyframes" => { self.apply_wiggle_keyframes(); true }
             "variation_cycle" => { self.cycle_variation(); true } "variation_reset" => { self.reset_variation(); true }
-            "look_cycle" => { self.cycle_look(); true } "look_reset" => { self.reset_look(); true } "auto_levels_current_frame" => { self.auto_levels_current_frame(); true }
+            "look_cycle" => { self.cycle_look(); true } "look_reset" => { self.reset_look(); true } "auto_levels_current_frame" => { self.auto_levels_current_frame(); true } "shot_preset_neon" => { self.load_shot_preset(1); true } "shot_preset_embers" => { self.load_shot_preset(2); true } "shot_preset_noir" => { self.load_shot_preset(3); true }
             "node_graph_param_up" => {
                 self.node_graph_adjust_selected(1.0);
                 true

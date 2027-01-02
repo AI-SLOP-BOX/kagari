@@ -87,6 +87,9 @@ pub(crate) const UNDO_ACTION_LABEL_TABLE: &[(&str, &str, &str)] = &[
     ("look_cycle", "ルック", "Look"),
     ("look_reset", "ルックをリセット", "Reset Look"),
     ("auto_levels_current_frame", "自動露光", "Auto Levels"),
+    ("shot_preset_neon", "ショットプリセット · ネオン東京", "Shot Preset · Neon Tokyo"),
+    ("shot_preset_embers", "ショットプリセット · 黄金の火の粉", "Shot Preset · Golden Embers"),
+    ("shot_preset_noir", "ショットプリセット · 鋼のノワール", "Shot Preset · Steel Noir"),
     ("fill_selected_image_to_composition", "画像をコンポに合わせる", "Fit Image to Composition"),
     ("fit_selected_image_to_composition", "画像をコンポに合わせる", "Fit Image to Composition"),
     // Layer properties.

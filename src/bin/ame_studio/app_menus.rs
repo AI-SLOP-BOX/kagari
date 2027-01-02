@@ -67,6 +67,15 @@ impl KagariStudio {
                     None,
                     in_editor,
                 ),
+                NativeMenuItem::submenu(
+                    "Shot Presets",
+                    vec![
+                        menu_item("load_demo_vfx_scene", "VFX Showcase", None, true),
+                        menu_item("shot_preset_neon", "Neon Tokyo", None, true),
+                        menu_item("shot_preset_embers", "Golden Embers", None, true),
+                        menu_item("shot_preset_noir", "Steel Noir", None, true),
+                    ],
+                ),
                 NativeMenuItem::separator(),
                 menu_item(
                     "go_export",
