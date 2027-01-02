@@ -121,6 +121,16 @@ pub(crate) const SHORTCUT_DEFS: &[ShortcutDef] = &[
         editor_only: true,
     },
     ShortcutDef {
+        id: "look_cycle",
+        category: "edit",
+        category_label: "編集",
+        label: "ルック（全体の色と空気を仕上げる）",
+        default_keys: "Shift+G",
+        ae_keys: "Shift+G",
+        action: "look_cycle",
+        editor_only: true,
+    },
+    ShortcutDef {
         id: "play_toggle",
         category: "playback",
         category_label: "再生",

@@ -84,6 +84,8 @@ pub(crate) const UNDO_ACTION_LABEL_TABLE: &[(&str, &str, &str)] = &[
     ("apply_wiggle_keyframes", "ウィグルキーを追加", "Apply Wiggle Keyframes"),
     ("variation_cycle", "変奏", "Variation"),
     ("variation_reset", "変奏をリセット", "Reset Variation"),
+    ("look_cycle", "ルック", "Look"),
+    ("look_reset", "ルックをリセット", "Reset Look"),
     ("fill_selected_image_to_composition", "画像をコンポに合わせる", "Fit Image to Composition"),
     ("fit_selected_image_to_composition", "画像をコンポに合わせる", "Fit Image to Composition"),
     // Layer properties.

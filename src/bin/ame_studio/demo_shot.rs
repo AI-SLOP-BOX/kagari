@@ -11,10 +11,36 @@ impl KagariStudio {
     /// `load_demo_vfx_scene` の終盤で呼ばれる。選択中レイヤーは呼び出し側で
     /// Saber に戻すため、ここでは追加レイヤーの構築だけに専念する。
     pub(crate) fn decorate_demo_shot(&mut self) {
+        self.tune_demo_background();
         self.tune_demo_light_leak();
         self.decorate_demo_particles();
         self.add_ae_generator_layer(6, "アナモルフィック・レンズフレア (Add)");
         self.decorate_demo_title();
+    }
+
+    /// 背景ネビューラの GradientMap は明るい青が標準だが、1 ショットの主役を
+    /// 引き立てるため深い夜空のレンジへ寄せる（GPU / CPU いずれでも露出を維持）。
+    fn tune_demo_background(&mut self) {
+        let comp = self.project_model.active_composition_mut();
+        let Some(layer) = comp
+            .layers
+            .iter_mut()
+            .find(|l| l.name.contains("背景グラデーション"))
+        else {
+            return;
+        };
+        for effect in &mut layer.effects {
+            if let EffectType::GradientMap {
+                low_color,
+                mid_color,
+                high_color,
+            } = &mut effect.effect_type
+            {
+                *low_color = Animatable::new_constant([0.005, 0.008, 0.018]);
+                *mid_color = Animatable::new_constant([0.025, 0.065, 0.145]);
+                *high_color = Animatable::new_constant([0.105, 0.225, 0.380]);
+            }
+        }
     }
 
     /// 生成直後のライトリークは帯が太く画面全体が明るくなりすぎるため、
@@ -53,8 +79,11 @@ impl KagariStudio {
                     *high_color = Animatable::new_constant([1.0, 0.80, 0.46]);
                 }
                 EffectType::GlowPro {
-                    radius, intensity, ..
+                    threshold,
+                    radius,
+                    intensity,
                 } => {
+                    *threshold = Animatable::new_constant(0.72);
                     *radius = Animatable::new_constant(28.0);
                     *intensity = Animatable::new_constant(0.6);
                 }
@@ -166,7 +195,7 @@ impl KagariStudio {
                 id: "demo_title_glow".to_owned(),
                 name: "Title Glow".to_owned(),
                 effect_type: EffectType::GlowPro {
-                    threshold: Animatable::new_constant(30.0),
+                    threshold: Animatable::new_constant(0.62),
                     radius: Animatable::new_constant(26.0),
                     intensity: Animatable::new_constant(1.7),
                 },

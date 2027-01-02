@@ -131,4 +131,13 @@ pub(crate) const STATUS_GLOSS_TABLE: &[(&str, &str)] = &[
     ("変奏をリセット", "Reset Variation"),
     ("変奏をリセットしました", "Variation reset"),
     ("変奏の起点がありません", "No variation base to reset"),
+    ("ルック", "Look"),
+    ("ルック · シネマ", "Look · Cinema"),
+    ("ルック · 暖色フィルム", "Look · Warm Film"),
+    ("ルック · クールノワール", "Look · Cool Noir"),
+    ("ルック · ドリームグロー", "Look · Dream Glow"),
+    ("ルック {n} · {name} で仕上げました（目玉アイコンで比較できます）", "Look {n} · {name} applied (toggle the eye icon to compare)"),
+    ("ルックをリセット", "Reset Look"),
+    ("ルックをリセットしました", "Look reset"),
+    ("適用中のルックがありません", "No active look to reset"),
 ];

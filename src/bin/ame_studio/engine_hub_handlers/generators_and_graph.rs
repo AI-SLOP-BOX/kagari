@@ -147,7 +147,7 @@ impl KagariStudio {
                                 id: format!("proc_leak_glow_{}", self.current_frame),
                                 name: "Optical Bloom".to_owned(),
                                 effect_type: EffectType::GlowPro {
-                                    threshold: Animatable::new_constant(35.0),
+                                    threshold: Animatable::new_constant(0.35),
                                     radius: Animatable::new_constant(42.0),
                                     intensity: Animatable::new_constant(1.4),
                                 },
@@ -209,7 +209,7 @@ impl KagariStudio {
                                 id: format!("proc_flare_glow_{}", self.current_frame),
                                 name: "Streak Glow".to_owned(),
                                 effect_type: EffectType::GlowPro {
-                                    threshold: Animatable::new_constant(40.0),
+                                    threshold: Animatable::new_constant(0.40),
                                     radius: Animatable::new_constant(36.0),
                                     intensity: Animatable::new_constant(1.2),
                                 },

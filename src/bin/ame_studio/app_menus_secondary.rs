@@ -86,6 +86,19 @@ impl KagariStudio {
                     None,
                     has_layer,
                 ),
+                NativeMenuItem::separator(),
+                menu_item(
+                    "look_cycle",
+                    "Look — Next Grade",
+                    Some("Shift+G"),
+                    has_comp,
+                ),
+                menu_item(
+                    "look_reset",
+                    "Reset Look",
+                    None,
+                    has_comp,
+                ),
             ],
         );
 

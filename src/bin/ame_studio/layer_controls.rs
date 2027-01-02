@@ -236,6 +236,9 @@ impl KagariStudio {
         self.camera_nav_drag = None;
         self.flowchart_wire_drag = None;
         self.project_model = project;
+        self.variation_state.index = 0;
+        self.variation_state.base_generation = 0;
+        self.reconcile_look_index();
         self.load_node_graph_from_composition();
         let composition = self.project_model.active_composition();
         self.project_fps = composition.fps.max(1);

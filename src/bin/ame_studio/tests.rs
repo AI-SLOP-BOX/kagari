@@ -134,4 +134,6 @@ mod tests {
     mod tactile_feel;
     #[path = "variation_feel.rs"]
     mod variation_feel;
+    #[path = "look_feel.rs"]
+    mod look_feel;
 }

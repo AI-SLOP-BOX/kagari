@@ -1650,6 +1650,7 @@
   "tt_auto_sync_selected_layer_by_waveform_cross_correlation": "Auto-Sync Selected Layer by Waveform Cross-Correlation",
   "tt_auto_keyframe": "Auto-Keyframe (record keyframes while editing)",
   "tt_variation": "Variation (Shift+V — cycle a fresh look, one Undo each)",
+  "tt_look": "Look (Shift+G — grade the whole shot, one Undo each)",
   "tt_bake_expressions_to_keyframes": "Bake Expressions to Keyframes",
   "tt_beat_scale_pulse_6f": "Beat Scale Pulse (6F)",
   "tt_center_horizontally": "Center Horizontally",

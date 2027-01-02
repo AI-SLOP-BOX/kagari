@@ -12,7 +12,7 @@ use kagari_vfx::core::timeline::{EffectType, LayerType};
 #[derive(Clone, Default)]
 pub(crate) struct VariationState {
     pub(crate) index: u32,
-    base_generation: u64,
+    pub(crate) base_generation: u64,
     base: Vec<VariationLayerBase>,
 }
 
@@ -111,7 +111,7 @@ impl KagariStudio {
             .active_composition()
             .layers
             .iter()
-            .filter(|layer| layer.visible && !layer.locked)
+            .filter(|layer| layer.visible && !layer.locked && !layer.is_adjustment_layer)
             .map(|layer| VariationLayerBase {
                 id: layer.id.clone(),
                 is_text: matches!(layer.layer_type, LayerType::Text { .. }),

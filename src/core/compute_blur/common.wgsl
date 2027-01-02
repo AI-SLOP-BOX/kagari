@@ -36,11 +36,13 @@ struct Params {
 @group(0) @binding(2) var<storage, read_write> dst: array<u32>;
 @group(0) @binding(3) var<storage, read> kernel: array<f32>;
 
+// RGBA8 bytes are uploaded via bytemuck::cast_slice as little-endian u32:
+// [r, g, b, a] -> r | g<<8 | b<<16 | a<<24. Keep pack/unpack symmetric.
 fn unpack(px: u32) -> vec4<f32> {
-    let r = f32((px >> 24u) & 0xFFu) / 255.0;
-    let g = f32((px >> 16u) & 0xFFu) / 255.0;
-    let b = f32((px >> 8u) & 0xFFu) / 255.0;
-    let a = f32(px & 0xFFu) / 255.0;
+    let r = f32(px & 0xFFu) / 255.0;
+    let g = f32((px >> 8u) & 0xFFu) / 255.0;
+    let b = f32((px >> 16u) & 0xFFu) / 255.0;
+    let a = f32((px >> 24u) & 0xFFu) / 255.0;
     return vec4<f32>(r, g, b, a);
 }
 
@@ -49,7 +51,7 @@ fn pack(c: vec4<f32>) -> u32 {
     let g = u32(clamp(c.g, 0.0, 1.0) * 255.0 + 0.5);
     let b = u32(clamp(c.b, 0.0, 1.0) * 255.0 + 0.5);
     let a = u32(clamp(c.a, 0.0, 1.0) * 255.0 + 0.5);
-    return (r << 24u) | (g << 16u) | (b << 8u) | a;
+    return r | (g << 8u) | (b << 16u) | (a << 24u);
 }
 
 // ── Color correction kernel ──
