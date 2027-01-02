@@ -17,6 +17,15 @@ pub(crate) struct VariationState {
 }
 
 #[derive(Clone)]
+struct VariationParticleBase {
+    rate: f32,
+    speed: f32,
+    size_start: f32,
+    color_start: [f32; 4],
+    color_end: [f32; 4],
+}
+
+#[derive(Clone)]
 struct VariationLayerBase {
     id: String,
     is_text: bool,
@@ -28,7 +37,11 @@ struct VariationLayerBase {
     light_sweep: Option<[f32; 5]>,
     tint_intensity: Option<f32>,
     glow_pro: Option<[f32; 2]>,
+    glow: Option<[f32; 2]>,
     hue_sat: Option<[f32; 2]>,
+    lens_flare: Option<[f32; 3]>,
+    lens_flare_color: Option<[f32; 4]>,
+    particle: Option<VariationParticleBase>,
     color: Option<[f32; 4]>,
 }
 
@@ -157,6 +170,50 @@ impl KagariStudio {
                         None
                     }
                 }),
+                glow: layer.effects.iter().find_map(|effect| {
+                    if let EffectType::Glow {
+                        radius, intensity, ..
+                    } = &effect.effect_type
+                    {
+                        Some([intensity.value_at(frame), radius.value_at(frame)])
+                    } else {
+                        None
+                    }
+                }),
+                lens_flare: layer.effects.iter().find_map(|effect| {
+                    if let EffectType::LensFlare {
+                        position_x,
+                        position_y,
+                        intensity,
+                        ..
+                    } = &effect.effect_type
+                    {
+                        Some([
+                            position_x.value_at(frame),
+                            position_y.value_at(frame),
+                            intensity.value_at(frame),
+                        ])
+                    } else {
+                        None
+                    }
+                }),
+                lens_flare_color: layer.effects.iter().find_map(|effect| {
+                    if let EffectType::LensFlare { color, .. } = &effect.effect_type {
+                        Some(color.value_at(frame))
+                    } else {
+                        None
+                    }
+                }),
+                particle: match &layer.layer_type {
+                    LayerType::Particle { emitter } => Some(VariationParticleBase {
+                        rate: emitter.rate,
+                        speed: emitter.speed,
+                        size_start: emitter.size_start,
+                        color_start: emitter.color_start,
+                        color_end: emitter.color_end,
+                    }),
+                    _ => None,
+                },
                 color: match &layer.layer_type {
                     LayerType::Shape { color, .. } if !matches!(layer.layer_type, LayerType::Text { .. }) => Some(*color),
                     LayerType::Solid { color } if !matches!(layer.layer_type, LayerType::Text { .. }) => Some(*color),
@@ -402,6 +459,128 @@ impl KagariStudio {
                     }
                 }
             }
+
+            if let Some(base_glow) = item.glow {
+                for effect in &mut layer.effects {
+                    if let EffectType::Glow {
+                        radius, intensity, ..
+                    } = &mut effect.effect_type
+                    {
+                        if variation_track_editable(intensity, auto_key) {
+                            set_animatable_at_frame_auto_key(
+                                intensity,
+                                frame,
+                                clamp_f32(f64::from(base_glow[0]) * (1.0 + variation_signed(seed, 20) * 0.25), 0.0, 100.0),
+                                auto_key,
+                            );
+                        }
+                        if variation_track_editable(radius, auto_key) {
+                            set_animatable_at_frame_auto_key(
+                                radius,
+                                frame,
+                                clamp_f32(f64::from(base_glow[1]) * (1.0 + variation_signed(seed, 21) * 0.20), 0.0, 200.0),
+                                auto_key,
+                            );
+                        }
+                    }
+                }
+            }
+
+            if let Some(base_flare) = item.lens_flare {
+                for effect in &mut layer.effects {
+                    if let EffectType::LensFlare {
+                        position_x,
+                        position_y,
+                        intensity,
+                        link_to_light,
+                        ..
+                    } = &mut effect.effect_type
+                    {
+                        if link_to_light.is_none() {
+                            if variation_track_editable(position_x, auto_key) {
+                                set_animatable_at_frame_auto_key(
+                                    position_x,
+                                    frame,
+                                    clamp_f32(f64::from(base_flare[0]) + variation_signed(seed, 22) * 0.06, 0.05, 0.95),
+                                    auto_key,
+                                );
+                            }
+                            if variation_track_editable(position_y, auto_key) {
+                                set_animatable_at_frame_auto_key(
+                                    position_y,
+                                    frame,
+                                    clamp_f32(f64::from(base_flare[1]) + variation_signed(seed, 23) * 0.06, 0.05, 0.95),
+                                    auto_key,
+                                );
+                            }
+                        }
+                        if variation_track_editable(intensity, auto_key) {
+                            set_animatable_at_frame_auto_key(
+                                intensity,
+                                frame,
+                                clamp_f32(f64::from(base_flare[2]) * (1.0 + variation_signed(seed, 24) * 0.25), 0.1, 3.0),
+                                auto_key,
+                            );
+                        }
+                    }
+                }
+            }
+
+            if let Some(base_flare_color) = item.lens_flare_color {
+                let hue = variation_signed(seed, 25) * 30.0;
+                let rgb = rotate_hue(
+                    [base_flare_color[0], base_flare_color[1], base_flare_color[2]],
+                    hue as f32,
+                );
+                let new_color = [rgb[0], rgb[1], rgb[2], base_flare_color[3]];
+                for effect in &mut layer.effects {
+                    if let EffectType::LensFlare { color, .. } = &mut effect.effect_type {
+                        if variation_track_editable(color, auto_key) {
+                            set_animatable_at_frame_auto_key(color, frame, new_color, auto_key);
+                        }
+                    }
+                }
+            }
+
+            if let Some(base_particle) = &item.particle {
+                if let LayerType::Particle { emitter } = &mut layer.layer_type {
+                    emitter.rate = clamp_f32(
+                        f64::from(base_particle.rate) * (1.0 + variation_signed(seed, 26) * 0.20),
+                        1.0,
+                        5000.0,
+                    );
+                    emitter.speed = clamp_f32(
+                        f64::from(base_particle.speed) * (1.0 + variation_signed(seed, 27) * 0.20),
+                        0.0,
+                        2000.0,
+                    );
+                    emitter.size_start = clamp_f32(
+                        f64::from(base_particle.size_start) * (1.0 + variation_signed(seed, 28) * 0.20),
+                        0.5,
+                        200.0,
+                    );
+                    let hue_start = variation_signed(seed, 29) * 35.0;
+                    let rgb_s = rotate_hue(
+                        [
+                            base_particle.color_start[0],
+                            base_particle.color_start[1],
+                            base_particle.color_start[2],
+                        ],
+                        hue_start as f32,
+                    );
+                    emitter.color_start = [rgb_s[0], rgb_s[1], rgb_s[2], base_particle.color_start[3]];
+                    let hue_end = variation_signed(seed, 30) * 35.0;
+                    let rgb_e = rotate_hue(
+                        [
+                            base_particle.color_end[0],
+                            base_particle.color_end[1],
+                            base_particle.color_end[2],
+                        ],
+                        hue_end as f32,
+                    );
+                    emitter.color_end = [rgb_e[0], rgb_e[1], rgb_e[2], base_particle.color_end[3]];
+                }
+            }
         }
 
         self.variation_state.index = index;
@@ -511,6 +690,60 @@ impl KagariStudio {
                             set_animatable_at_frame_auto_key(saturation, frame, hs[1], auto_key);
                         }
                     }
+                }
+            }
+            if let Some(g) = item.glow {
+                for effect in &mut layer.effects {
+                    if let EffectType::Glow {
+                        radius, intensity, ..
+                    } = &mut effect.effect_type
+                    {
+                        if variation_track_editable(intensity, auto_key) {
+                            set_animatable_at_frame_auto_key(intensity, frame, g[0], auto_key);
+                        }
+                        if variation_track_editable(radius, auto_key) {
+                            set_animatable_at_frame_auto_key(radius, frame, g[1], auto_key);
+                        }
+                    }
+                }
+            }
+            if let Some(f) = item.lens_flare {
+                for effect in &mut layer.effects {
+                    if let EffectType::LensFlare {
+                        position_x,
+                        position_y,
+                        intensity,
+                        ..
+                    } = &mut effect.effect_type
+                    {
+                        if variation_track_editable(position_x, auto_key) {
+                            set_animatable_at_frame_auto_key(position_x, frame, f[0], auto_key);
+                        }
+                        if variation_track_editable(position_y, auto_key) {
+                            set_animatable_at_frame_auto_key(position_y, frame, f[1], auto_key);
+                        }
+                        if variation_track_editable(intensity, auto_key) {
+                            set_animatable_at_frame_auto_key(intensity, frame, f[2], auto_key);
+                        }
+                    }
+                }
+            }
+            if let Some(fc) = item.lens_flare_color {
+                for effect in &mut layer.effects {
+                    if let EffectType::LensFlare { color, .. } = &mut effect.effect_type {
+                        if variation_track_editable(color, auto_key) {
+                            set_animatable_at_frame_auto_key(color, frame, fc, auto_key);
+                        }
+                    }
+                }
+            }
+            if let Some(p) = &item.particle {
+                if let LayerType::Particle { emitter } = &mut layer.layer_type {
+                    emitter.rate = p.rate;
+                    emitter.speed = p.speed;
+                    emitter.size_start = p.size_start;
+                    emitter.color_start = p.color_start;
+                    emitter.color_end = p.color_end;
                 }
             }
         }

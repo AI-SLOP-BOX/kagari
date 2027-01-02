@@ -227,6 +227,175 @@ fn variation_cycle_records_auto_keyframes_when_enabled() {
 }
 
 #[test]
+fn variation_extends_to_glow_lens_flare_and_particles() {
+    use kagari_vfx::core::timeline::{Animatable, Effect};
+    let mut app = demo_app();
+    // Attach a plain Glow effect to the first layer so variation can exercise it.
+    {
+        let layer = app
+            .project_model
+            .active_composition_mut()
+            .layers
+            .iter_mut()
+            .find(|l| l.visible && !l.locked)
+            .expect("visible layer");
+        layer.effects.push(Effect {
+            id: "variation_test_glow".to_string(),
+            name: "Glow".to_string(),
+            effect_type: EffectType::Glow {
+                threshold: Animatable::new_constant(30.0),
+                radius: Animatable::new_constant(12.0),
+                intensity: Animatable::new_constant(50.0),
+                color: Animatable::new_constant([1.0, 1.0, 1.0, 1.0]),
+            },
+            enabled: true,
+        });
+    }
+    let frame = app.current_frame;
+    let glow_of = |app: &KagariStudio| -> (f32, f32) {
+        app.project_model
+            .active_composition()
+            .layers
+            .iter()
+            .find_map(|l| {
+                l.effects.iter().find_map(|e| {
+                    if let EffectType::Glow {
+                        radius, intensity, ..
+                    } = &e.effect_type
+                    {
+                        Some((intensity.value_at(frame), radius.value_at(frame)))
+                    } else {
+                        None
+                    }
+                })
+            })
+            .expect("glow effect present")
+    };
+    let flare_of = |app: &KagariStudio| -> ([f32; 3], [f32; 4]) {
+        app.project_model
+            .active_composition()
+            .layers
+            .iter()
+            .find_map(|l| {
+                l.effects.iter().find_map(|e| {
+                    if let EffectType::LensFlare {
+                        position_x,
+                        position_y,
+                        intensity,
+                        color,
+                        ..
+                    } = &e.effect_type
+                    {
+                        Some((
+                            [
+                                position_x.value_at(frame),
+                                position_y.value_at(frame),
+                                intensity.value_at(frame),
+                            ],
+                            color.value_at(frame),
+                        ))
+                    } else {
+                        None
+                    }
+                })
+            })
+            .expect("lens flare present")
+    };
+    let particle_of = |app: &KagariStudio| -> (f32, f32, f32, [f32; 4], [f32; 4]) {
+        app.project_model
+            .active_composition()
+            .layers
+            .iter()
+            .find_map(|l| {
+                if let LayerType::Particle { emitter } = &l.layer_type {
+                    Some((
+                        emitter.rate,
+                        emitter.speed,
+                        emitter.size_start,
+                        emitter.color_start,
+                        emitter.color_end,
+                    ))
+                } else {
+                    None
+                }
+            })
+            .expect("particle layer present")
+    };
+    let base_glow = glow_of(&app);
+    let base_flare = flare_of(&app);
+    let base_particle = particle_of(&app);
+
+    app.cycle_variation();
+    let now_glow = glow_of(&app);
+    let now_flare = flare_of(&app);
+    let now_particle = particle_of(&app);
+    assert_ne!(now_glow, base_glow, "glow should vary");
+    assert_ne!(now_flare, base_flare, "lens flare should vary");
+    assert_ne!(now_particle, base_particle, "particles should vary");
+    assert!((0.0..=100.0).contains(&now_glow.0) && (0.0..=200.0).contains(&now_glow.1));
+    assert!((0.05..=0.95).contains(&now_flare.0[0]) && (0.05..=0.95).contains(&now_flare.0[1]));
+    assert!((0.1..=3.0).contains(&now_flare.0[2]));
+    assert_eq!(now_flare.1[3], base_flare.1[3], "flare alpha stays intact");
+    assert_eq!(now_particle.3[3], base_particle.3[3], "particle start alpha stays intact");
+    assert_eq!(now_particle.4[3], base_particle.4[3], "particle end alpha stays intact");
+
+    // A second press recomputes from base (deterministic, no accumulation).
+    app.cycle_variation();
+    app.variation_state.index = 0;
+    app.cycle_variation();
+    assert_eq!(glow_of(&app), now_glow);
+    assert_eq!(flare_of(&app), now_flare);
+    assert_eq!(particle_of(&app), now_particle);
+
+    app.reset_variation();
+    assert_eq!(glow_of(&app), base_glow);
+    assert_eq!(flare_of(&app), base_flare);
+    assert_eq!(particle_of(&app), base_particle);
+}
+
+#[test]
+fn variation_keeps_light_linked_flare_position_fixed() {
+    let mut app = demo_app();
+    for layer in &mut app.project_model.active_composition_mut().layers {
+        for effect in &mut layer.effects {
+            if let EffectType::LensFlare { link_to_light, .. } = &mut effect.effect_type {
+                *link_to_light = Some("light_1".to_string());
+            }
+        }
+    }
+    let frame = app.current_frame;
+    let flare_position = |app: &KagariStudio| -> (f32, f32) {
+        app.project_model
+            .active_composition()
+            .layers
+            .iter()
+            .find_map(|l| {
+                l.effects.iter().find_map(|e| {
+                    if let EffectType::LensFlare {
+                        position_x,
+                        position_y,
+                        ..
+                    } = &e.effect_type
+                    {
+                        Some((position_x.value_at(frame), position_y.value_at(frame)))
+                    } else {
+                        None
+                    }
+                })
+            })
+            .expect("lens flare present")
+    };
+    let before = flare_position(&app);
+    app.cycle_variation();
+    app.cycle_variation();
+    assert_eq!(
+        flare_position(&app),
+        before,
+        "a flare linked to a comp light must keep tracking that light"
+    );
+}
+
+#[test]
 #[ignore]
 fn variation_gallery() {
     let dir = std::path::Path::new("/tmp/variation_qc");
